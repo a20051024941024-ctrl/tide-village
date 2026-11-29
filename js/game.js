@@ -9887,7 +9887,7 @@ function tsuOldH(px, pz){ const O = TSU_OLD, S = O.steps, H = O.hill; if (px >= 
 function tsuLocal(x, z){ return [-(x - TSU.ox), -(z - TSU.oz)]; }
 function tsuW(px, pz){ return [TSU.ox - px, TSU.oz - pz]; }
 function tsuBand(px, pz){ const dx = px, dz = pz - TSU_R; return { d: Math.hypot(dx, dz), a: Math.atan2(dx, -dz) }; }
-function tsuOnBridge(px, pz){ return px <= TSU_BR.x0 + 0.5 && px >= TSU_BR.x1 - 0.5 && Math.abs(pz - TSU_BR.z) <= TSU_BR.w; }
+function tsuOnBridge(px, pz){ if (px > TSU_BR.x0 + 0.5 || px < TSU_BR.x1 - 0.5) return false; const u = Math.max(0, Math.min(1, (TSU_BR.x0 - px) / (TSU_BR.x0 - TSU_BR.x1))); return Math.abs(pz - TSU_BR.z - Math.sin(u * Math.PI) * 1.2) <= TSU_BR.w - 0.15; }   /* v1063 作者：「我走不過去」→ 橋面中間往北彎 1.2 公尺，能走的範圍也跟著彎（以前是直的，走到中間會被看不到的邊擋住） */
 function tsuBridgeY(px){ const u = Math.max(0, Math.min(1, (TSU_BR.x0 - px) / (TSU_BR.x0 - TSU_BR.x1))); return TSU_WALK_Y + 0.12 + TSU_BR.up * Math.sin(u * Math.PI); }
 function tsuOnDock(px, pz){ const sa = Math.sin(TSU_DK.a), ca = Math.cos(TSU_DK.a), rx = px, rz = pz - TSU_R, along = rx * sa - rz * ca, side = rx * ca + rz * sa; return along >= TSU_DK.d0 && along <= TSU_DK.d1 && Math.abs(side) <= TSU_DK.w; }
 function tsuPlaza(px, pz){ return (px >= -37 && px <= 58 && pz >= 6.2 && pz <= 44) || (px >= -168 && px <= -121 && pz >= -6 && pz <= 44); }
@@ -26438,6 +26438,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1063', d:'11/29', items:[['🌉','修好：淡水情人橋走到中間會被看不到的邊擋住（橋面往北彎，能走的範圍以前是直的）']] },
   { id:'u1062', d:'11/29', items:[['⛪','淡水又多了五個地方：山坡上紅毛城兩邊是紅磚洋樓和小白宮（山坡上有橫的步道連起來）、老街東邊的淡水禮拜堂（有鐘樓）、老街最東邊的淡水車站和站前廣場、車站南邊河邊的一片水筆仔紅樹林']] },
   { id:'u1061', d:'11/29', items:[['🌉','淡水修正：情人橋改成平的木頭橋面（以前像走在圓管上），纜線少一半；港裡的漁船和遊艇改成有尖船頭、船艙有窗戶，桅杆變細；廣場一直鋪到海風飯店門口（中間不再隔一條水），飯店牆面多了腰線、壁柱和側面的窗；情人塔遠遠看不會變成一片淡白']] },
   { id:'u1060', d:'11/29', items:[['🌅','淡水：弧形木棧道兩頭彎上來的地方，腳不會再陷進木板'], ['⛴️','坐阿海的船去淡水，船從消波塊堆外面繞進河口，不會在消波塊中間開'], ['🪁','淡水天上沒人拉的風箏先拿掉'], ['🗺️','在淡水打開地圖，看到的是淡水的地圖（攤位、店、阿海的船、你在哪裡），也可以直接坐船回主島']] },
