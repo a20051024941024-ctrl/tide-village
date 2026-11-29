@@ -252,7 +252,7 @@ async function oldStreet(A, g, U){ const { THREE, GLTFLoader, colliders, tsuW: t
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++){ const [wx, wz] = tsuW(O.fort.x + i * r * 0.62, O.fort.z + j * d * 0.62); colliders.push({ t: 'c', x: wx, z: wz, r: Math.min(r, d) * 0.45 }); } }
   /* 老街的店屋：兩排，騎樓朝著石板路。北邊一排中間留紅毛城石階的路口 */
   const SS = 3.4, names = ['河口魚丸', '潮汐阿給', '海風魚酥', '老街鐵蛋', '夕陽古早味', '阿嬤酸梅湯', '淡水伴手禮', '小鎮蝦捲', '古早味茶飲', '漁港手工餅', '紅磚咖啡'];
-  const north = [-184, -190.5, -197, -203.5, -210, -216.5, -223, -262, -268.5, -275], south = [-187, -193.5, -200, -206.5, -213, -219.5, -226, -232.5];   /* 東邊（px -285 以東）留給之後的淡水車站廣場 */
+  const SP = 4.3, run = (a, b) => { const r = []; for (let x = a; x >= b; x -= SP) r.push(x); return r; }, north = [...run(-182, -226), ...run(-262, -290)], south = run(-184, -236);   /* v1070 作者：「房子不要密一點嗎」→ 一棟挨一棟，中間不留縫（真的老街是連在一起的街屋） */   /* 東邊（px -285 以東）留給之後的淡水車站廣場 */
   const kinds = [sA, sB, sC]; let ni = 0; TSU.oldShops = [];
   const shop = (x, z, face) => { const src = kinds[(ni + (face > 0 ? 1 : 0)) % 3]; const o = place(src, x, z, SS, face > 0 ? 0 : Math.PI); if (!o) return; const bb = o.userData.bb, fz = face > 0 ? bb.max.z : bb.min.z;
     const nm = names[ni % names.length]; ni++; sign(og, [nm], '#fbf6ea', '#5a3216', 3.4, 0.72, x, 0.5 * (bb.max.y + bb.min.y) + 0.05 * (bb.max.y - bb.min.y) - 0.2, fz + face * 0.06, face > 0 ? 0 : Math.PI);
