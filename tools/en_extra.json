@@ -10365,5 +10365,16 @@
  "淡水的地形、店、人、台詞、坐船的航道整理成一包資料（全球主城的第一步，以後加新城市比較快），淡水看起來跟原本一樣": "Tamsui's terrain, shops, people, lines and boat route are now packed into one data bundle (the first step toward world cities, so new cities can be added faster). Tamsui looks the same as before.",
  "淡水的房子、情人橋、情人塔這些蓋法也搬到淡水自己的資料夾：沒去淡水的人不用下載，遊戲打開快一點；淡水看起來一樣": "Tamsui's buildings, Lover's Bridge and Lover's Tower now live in Tamsui's own folder too. Players who don't visit Tamsui don't download them, so the game opens a bit faster. Tamsui looks the same.",
  "淡水多了老街和紅毛城：從情人塔那一岸往東走，穿過「淡水老街」牌樓，兩邊是紅磚、洗石子、淡黃色的老店屋（有騎樓可以走進去）；老街中間有石階走上山坡，上面就是紅磚的紅毛城": "Tamsui now has an Old Street and Fort San Domingo: walk east from the Lover's Tower side, pass through the Tamsui Old Street archway, and you'll find old shophouses in red brick, washed stone and pale yellow on both sides (you can walk under their arcades). Stone steps in the middle of the street lead up the hill to the red-brick Fort San Domingo.",
- "🏮 淡水老街：從情人塔那一岸往東走就到了，老街中間的石階可以走上山坡看紅毛城": "🏮 Tamsui Old Street: walk east from the Lover's Tower side. The stone steps in the middle of the street lead up the hill to Fort San Domingo."
+ "🏮 淡水老街：從情人塔那一岸往東走就到了，老街中間的石階可以走上山坡看紅毛城": "🏮 Tamsui Old Street: walk east from the Lover's Tower side. The stone steps in the middle of the street lead up the hill to Fort San Domingo.",
+ "淡水：弧形木棧道兩頭彎上來的地方，腳不會再陷進木板": "Tamsui: feet no longer sink into the planks where the curved boardwalk bends up at both ends",
+ "坐阿海的船去淡水，船從消波塊堆外面繞進河口，不會在消波塊中間開": "Taking A-Hai's boat to Tamsui, the boat now goes around the tetrapods into the river mouth instead of through them",
+ "淡水天上沒人拉的風箏先拿掉": "Removed the kites over Tamsui that nobody was flying",
+ "在淡水打開地圖，看到的是淡水的地圖（攤位、店、阿海的船、你在哪裡），也可以直接坐船回主島": "Opening the map in Tamsui now shows a Tamsui map (food stalls, shops, A-Hai's boat and where you are), and you can take the boat home from there",
+ "這是淡水漁人碼頭的地圖。點下面的按鈕可以坐阿海的船回主島。": "This is the map of Tamsui Fisherman's Wharf. Tap the button below to take A-Hai's boat back to the main island.",
+ "⛴️ 坐阿海的船回主島": "⛴️ Take A-Hai's boat home",
+ "⛴️ 阿海的船": "⛴️ A-Hai's boat",
+ "你在這裡": "You are here",
+ "◀ 🏮 淡水老街": "◀ 🏮 Tamsui Old Street",
+ "🏮 淡水老街 ▶": "🏮 Tamsui Old Street ▶",
+ "雜貨店": "General store"
 }

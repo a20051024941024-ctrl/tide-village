@@ -7151,6 +7151,27 @@ const WORLD_REGIONS = [
   { label:'🌌 深海浮台（找港口的阿海坐船）', edge:[0.97, 0.3] },
   { label:'🌲 苔森之島（找港口的阿海坐船）', edge:[0.97, 0.72] },
 ];   // 地圖顯示 -58..58 公尺
+/* v1060 淡水的地圖：從正上方拍一張淡水（第一次打開時拍，之後用同一張），標上攤位、店、浮動碼頭和自己；下面是回主島的船 */
+const TSU_MAP = { L: [-95, 95, -40, 58] };   /* 拍的範圍（淡水自己的座標：px 由西到東、pz 由河到岸） */
+function tsuMapShot(){ if (TSU.mapUrl) return TSU.mapUrl; const [x0, x1, z0, z1] = TSU_MAP.L, W = 640, H = Math.round(W * (z1 - z0) / (x1 - x0)), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, C = tsuW(cx, cz);
+  const cam = new THREE.OrthographicCamera(-(x1 - x0) / 2, (x1 - x0) / 2, (z1 - z0) / 2, -(z1 - z0) / 2, 1, 400); cam.position.set(C[0], 200, C[1]); cam.up.set(0, 0, 1); cam.lookAt(C[0], 0, C[1]); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  const rt = new THREE.WebGLRenderTarget(W, H), fog = scene.fog; scene.fog = null; const vis = []; scene.traverse(o => { if (o.isSprite || (o.userData && o.userData.tag)) { vis.push([o, o.visible]); o.visible = false; } });
+  renderer.setRenderTarget(rt); renderer.render(scene, cam); const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px); renderer.setRenderTarget(null); scene.fog = fog; vis.forEach(([o, v]) => o.visible = v); rt.dispose();
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'), im = c.createImageData(W, H); for (let y = 0; y < H; y++) im.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); c.putImageData(im, 0, 0);
+  TSU.mapCam = cam; TSU.mapWH = [W, H]; TSU.mapUrl = cv; return cv; }
+function tsuMapXY(wx, wz){ const v = new THREE.Vector3(wx, 0, wz).project(TSU.mapCam), [W, H] = TSU.mapWH; return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; }
+function tsuMapRender(body){
+  body.appendChild(el('p', 'sub', '這是淡水漁人碼頭的地圖。點下面的按鈕可以坐阿海的船回主島。'));
+  let img; try { img = tsuMapShot(); } catch(e){ console.warn('tsumap', e); }
+  if (img){ const [W, H] = TSU.mapWH, wrap = el('div', 'mapwrap'), cv = el('canvas', 'mapcv'); cv.width = W; cv.height = H; cv.style.aspectRatio = `${W} / ${H}`; cv.style.width = '100%'; cv.style.height = 'auto'; wrap.appendChild(cv); body.appendChild(wrap);
+    const c = cv.getContext('2d'); c.drawImage(img, 0, 0); c.textAlign = 'center'; c.textBaseline = 'middle';
+    const tag = (x, y, t, bg) => { c.font = '800 15px "Noto Sans TC",sans-serif'; const w = c.measureText(t).width + 14; c.fillStyle = bg || 'rgba(23,54,79,.88)'; c.beginPath(); c.roundRect(x - w / 2, y - 12, w, 24, 12); c.fill(); c.fillStyle = '#fff'; c.fillText(t, x, y + 1); };
+    const C = TSU.C || {}, seen = new Set();
+    for (const sh of C.shops || []){ const nm = sh.label || (sh.shop === 'tackle' ? '釣具店' : sh.shop === 'shop' ? '雜貨店' : ''); if (!nm || seen.has(nm)) continue; seen.add(nm); const W2p = tsuW(sh.lx, sh.lz), [x, y] = tsuMapXY(W2p[0], W2p[1]); tag(x, y, nm); }
+    { const D = tsuW(Math.sin(TSU_DK.a) * 70, TSU_R - Math.cos(TSU_DK.a) * 70), [x, y] = tsuMapXY(D[0], D[1]); tag(x, y - 6, '⛴️ 阿海的船', 'rgba(47,137,199,.92)'); }
+    { const O = tsuW(-90, 30), [x, y] = tsuMapXY(O[0], O[1]); tag(Math.min(W - 70, Math.max(70, x)), y, x < W / 2 ? '◀ 🏮 淡水老街' : '🏮 淡水老街 ▶'); }
+    { const [x, y] = tsuMapXY(me.pos.x, me.pos.z); c.beginPath(); c.arc(x, y, 8, 0, Math.PI * 2); c.fillStyle = PALETTE.coral; c.fill(); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke(); tag(x, y - 22, '你在這裡', 'rgba(232,90,70,.92)'); } }
+  const L = el('div', 'tplist'), b = el('button', 'tpbtn', '⛴️ 坐阿海的船回主島'); b.addEventListener('click', () => { closeSheet(); tsuSailHome(); }); L.appendChild(b); body.appendChild(L); }
 function getMapImage(){
   if (mapImg) return mapImg;
   const N = 232, cv = document.createElement('canvas'); cv.width = cv.height = N; const ctx = cv.getContext('2d'), img = ctx.createImageData(N, N), c = [0, 0, 0];
@@ -7176,6 +7197,7 @@ function seaPinsCall(fn, args, okMsg){ if (!Cloud.on || !Cloud.sb){ toast('連�
   return Cloud.sb.rpc(fn, args || {}).then(({ data, error }) => { SeaPins.busy = false; if (error){ toast(String(error.message || '現在連不上，等一下再試').slice(0, 60)); return false; } seaPinsSet(data); if (okMsg) toast(okMsg); return true; }, () => { SeaPins.busy = false; toast('現在連不上，等一下再試'); return false; }); }
 function seaPinsLoad(force){ if (!Cloud.on || !Cloud.sb) return Promise.resolve(false); if (!force && Date.now() - SeaPins.at < 60000) return Promise.resolve(true); return seaPinsCall('sea_pins_list'); }
 function renderMap(body){
+  if (typeof tsuHere === 'function' && TSU.g && tsuHere()){ tsuMapRender(body); return; }   /* v1060 作者截圖：在淡水打開地圖還是新主島（「淡水這裡還沒改」→「改」）→ 人在淡水就畫淡水的地圖 */
   const W2V = !!(W2S.on && W2 && W2.mapImg && W2.near(me.pos.x, me.pos.z)), W2M = W2V ? W2.mapImg() : null;   /* v935 人在新主島：地圖畫新主島 */
   body.appendChild(el('p', 'sub', W2V ? '這是新主島的地圖。點地圖上的店、人、釣點，會有箭頭帶你走過去；下面的按鈕可以傳送到別的地方。' : '走到新的地點就會解鎖。點地圖上的地點，或下面的按鈕，就能直接傳送過去。'));
   /* v294 玩家說地圖太亂：還沒去過的只畫「？」小點、標籤不重疊、可以放大拖動、外島放在四邊的小箭頭、上面可以只看釣點／商店／村民 */
@@ -9870,7 +9892,7 @@ function tsuBridgeY(px){ const u = Math.max(0, Math.min(1, (TSU_BR.x0 - px) / (T
 function tsuOnDock(px, pz){ const sa = Math.sin(TSU_DK.a), ca = Math.cos(TSU_DK.a), rx = px, rz = pz - TSU_R, along = rx * sa - rz * ca, side = rx * ca + rz * sa; return along >= TSU_DK.d0 && along <= TSU_DK.d1 && Math.abs(side) <= TSU_DK.w; }
 function tsuPlaza(px, pz){ return (px >= -37 && px <= 58 && pz >= 6.2 && pz <= 44) || (px >= -168 && px <= -121 && pz >= -6 && pz <= 44); }
 function tsuWalk(x, z){ const [px, pz] = tsuLocal(x, z); if (tsuPlaza(px, pz) || tsuOnBridge(px, pz) || tsuOnDock(px, pz) || tsuOldH(px, pz) != null) return true; const b = tsuBand(px, pz); return Math.abs(b.a) <= TSU_A && b.d >= 53.5 && b.d <= 60.55 && pz <= 44; }
-function tsuH(x, z){ const [px, pz] = tsuLocal(x, z); if (tsuOnBridge(px, pz)) return tsuBridgeY(px); if (tsuOnDock(px, pz)) return TSU_WALK_Y; const b = tsuBand(px, pz);   /* v1049 作者：「這裡高低不均勻…碼頭這片木板也是一樣」→ 浮動碼頭跟木棧道一樣高，走過去不會往下掉一階 */ if (Math.abs(b.a) <= TSU_A + 0.02 && b.d >= 53 && b.d <= 61.2 && pz < 8) return TSU_WALK_Y; if (tsuPlaza(px, pz) || (px > -40 && px < 60 && pz >= 5 && pz <= 46)) return TSU_PLAZA_Y; { const oh = tsuOldH(px, pz); if (oh != null) return oh; } return -3; }
+function tsuH(x, z){ const [px, pz] = tsuLocal(x, z); if (tsuOnBridge(px, pz)) return tsuBridgeY(px); if (tsuOnDock(px, pz)) return TSU_WALK_Y; const b = tsuBand(px, pz);   /* v1049 作者：「這裡高低不均勻…碼頭這片木板也是一樣」→ 浮動碼頭跟木棧道一樣高，走過去不會往下掉一階 */ if (Math.abs(b.a) <= TSU_A + 0.02 && b.d >= 53.9 && b.d <= 61.2) return TSU_WALK_Y;   /* v1060 作者：「腳陷進去了」→ 弧形木棧道兩頭彎上來的那幾段（pz 超過 8）以前被當成廣場，比木板低 22 公分，人陷進木板裡 */ if (tsuPlaza(px, pz) || (px > -40 && px < 60 && pz >= 5 && pz <= 46)) return TSU_PLAZA_Y; { const oh = tsuOldH(px, pz); if (oh != null) return oh; } return -3; }
 function tsuWater(x, z){ const [px, pz] = tsuLocal(x, z); if ((px > -40 && px < 60 && pz >= 5) || (px >= -170 && px <= -119 && pz >= -8) || pz > 46 || (px >= -336 && px <= -168 && pz >= -9.5)) return false; const b = tsuBand(px, pz); if (Math.abs(b.a) <= TSU_A + 0.03 && b.d <= 60.95) return false; if (tsuOnDock(px, pz)) return false; return true; }
 function tsuHere(){ return tsuNear(me.pos.x, me.pos.z); }
 function tsuHomeSign(){ return TSU.sign && tsuHere() && Math.hypot(me.pos.x - TSU.sign.x, me.pos.z - TSU.sign.z) < 2.2; }
@@ -19462,7 +19484,8 @@ function w2VoyPath(lane, id){ const V = W2.posts.voy, P = [V.dock.slice(0, 2)].c
   if (d){ const m = P[P.length - 1]; if (d[1] < 0.3){ const sx = d[0] >= 0 ? 1 : -1, wx = W2.ox + sx * 245; P.push([wx, m[1] + 20]); P.push([wx + d[0] * 60, m[1] + 20 + d[1] * 140]); } else P.push([m[0] + d[0] * 150, m[1] + d[1] * 150]); }   /* v945 往海平線上那座島的方向開（往北的先繞過島的東邊或西邊），開到外海畫面一暗再接到原本的航道 */
   return { P: P.concat(id === 'tamsui' ? [] : [[56, -50]], lane), jump: P.length }; }   /* v1055 淡水：外海畫面一暗直接接到淡水河口外 */
 /* v1055 作者說好：「我們之前的渡輪那個」→ 去淡水也坐阿海的船真的開過去：開出主島港口 → 外海畫面一暗 → 從淡水河口外開進來、停在浮動碼頭；回家反過來 */
-function tsuVoyLane(){ return ((TSU.C && TSU.C.voyage && TSU.C.voyage.lane) || [[260, -110], [120, -90], [60, -76], [30, -56], [24, -40], [27, -19]]).map(q => tsuW(q[0], q[1])); }
+/* v1060 作者：「淡水的船在一群消波塊間開」→ 航道從消波塊堆的南邊外面繞（離最近的消波塊 16 公尺，以前 4 公尺；資料在 places/tamsui/city.json） */
+function tsuVoyLane(){ return ((TSU.C && TSU.C.voyage && TSU.C.voyage.lane) || [[260, -120], [120, -120], [40, -110], [18, -80], [14, -50], [22, -30], [27, -19]]).map(q => tsuW(q[0], q[1])); }
 function tsuVoyBack(){ if (!W2S.on || !W2 || !W2.posts || !W2.posts.voy) return null; const V = W2.posts.voy, L = tsuVoyLane().reverse(), out = V.out.map(q => q.slice()).reverse(); return { P: L.concat(out, [V.dock.slice(0, 2)]), jump: L.length }; }
 function tsuSail(){ voyStart({ id:'tamsui', label:'淡水漁人碼頭', x: TSU.ox, z: TSU.oz - 1.6, rot: 0, color:'#e88a4a' }); }
 function tsuSailHome(){ const h = TRAVEL.find(t => t.id === 'harborsq'); if (!h) return; const back = tsuVoyBack(); if (!back){ travelTo(h); return; } voyStart(Object.assign({}, h, { tsuBack: true })); }
@@ -26415,6 +26438,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1060', d:'11/29', items:[['🌅','淡水：弧形木棧道兩頭彎上來的地方，腳不會再陷進木板'], ['⛴️','坐阿海的船去淡水，船從消波塊堆外面繞進河口，不會在消波塊中間開'], ['🪁','淡水天上沒人拉的風箏先拿掉'], ['🗺️','在淡水打開地圖，看到的是淡水的地圖（攤位、店、阿海的船、你在哪裡），也可以直接坐船回主島']] },
   { id:'u1059', d:'11/29', items:[['🏮','淡水多了老街和紅毛城：從情人塔那一岸往東走，穿過「淡水老街」牌樓，兩邊是紅磚、洗石子、淡黃色的老店屋（有騎樓可以走進去）；老街中間有石階走上山坡，上面就是紅磚的紅毛城']] },
   { id:'u1058', d:'11/29', items:[['🗂️','淡水的房子、情人橋、情人塔這些蓋法也搬到淡水自己的資料夾：沒去淡水的人不用下載，遊戲打開快一點；淡水看起來一樣']] },
   { id:'u1057', d:'11/29', items:[['🗂️','淡水的地形、店、人、台詞、坐船的航道整理成一包資料（全球主城的第一步，以後加新城市比較快），淡水看起來跟原本一樣']] },
