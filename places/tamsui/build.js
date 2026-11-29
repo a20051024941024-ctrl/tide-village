@@ -15,15 +15,23 @@ export async function build(A){
     if (lit) GL.push([m, 0.1, 0.9]); const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); s.position.set(x, y, z); s.rotation.y = ry || 0; p.add(s); return s; };
   const noFog = gr => { const keep = new Set(GL.map(q => q[0])), done = new Map(); gr.traverse(o => { const m = o.material; if (!m || keep.has(m) || (TSU.led && TSU.led.includes(o))) return; if (!done.has(m)){ const c = m.clone(); c.fog = false; done.set(m, c); } o.material = done.get(m); }); };   /* v1060 不吃霧（照燈的材質不動，晚上才會亮） */
   const WY = TSU.WY = WATER_LEVEL - TSU_G;   /* 群組裡的水面高度 */
-  const wood = Mt('#a5704a'), wood2 = Mt('#7f5536'), rail = Mt('#efe9dc', { roughness: 0.5 }), stone = Mt('#a49d92'), tile = Mt('#c9b79c'), tile2 = Mt('#b49f83'), white = Mt('#f6f4ef', { roughness: 0.45 }), blue = Mt('#2f6fb3', { roughness: 0.5 });
+  const wood = Mt('#9a7d68'), wood2 = Mt('#76604f'), rail = Mt('#efe9dc', { roughness: 0.5 }), stone = Mt('#a49d92'), tile = Mt('#c9b79c'), tile2 = Mt('#b49f83'), white = Mt('#f6f4ef', { roughness: 0.45 }), blue = Mt('#2f6fb3', { roughness: 0.5 });
   /* ---- 弧形木棧道（29 段）＋欄杆＋長椅 ---- */
   const BW = []; for (let i = -14; i <= 14; i++){ const a = i * 0.045; BW.push([Math.sin(a) * TSU_R, -Math.cos(a) * TSU_R + TSU_R, a]); }
-  for (const [x, z, a] of BW){ const s = new THREE.Group(); box(s, 2.75, 0.25, 7, wood, 0, 0, 2.5); for (let k = -3; k <= 3; k++) box(s, 2.76, 0.02, 0.05, wood2, 0, 0.13, 2.5 + k);
-    if (Math.abs(a - TSU_DK.a) > 0.03){ box(s, 0.14, 1.1, 0.14, rail, 0, 0.65, -0.95); box(s, 2.8, 0.1, 0.12, rail, 0, 1.2, -0.95); box(s, 2.8, 0.06, 0.06, rail, 0, 0.75, -0.95); } box(s, 2.8, 3.2, 0.5, stone, 0, -1.8, -0.7);   /* v1049 作者：「還有柵欄」→ 接浮動碼頭的那一段木棧道不放欄杆，走出去不會穿過欄杆 */
+  /* v1066 作者給了真的照片：「差很多的感覺」→ 照片的樣子：灰褐色的窄木板橫著鋪、深咖啡木欄杆（直條）＋白色方柱、靠欄杆放的深色長椅、頂上一顆白燈罩的直路燈、木棧道上一座灰屋頂的涼亭 */
+  const G1 = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+  const plankG = mergeGeometries(Array.from({ length: 8 }, (_, k) => G1(0.03, 0.02, 6.96, -1.22 + k * 0.35, 0.13, 2.5)));
+  const railBG = mergeGeometries([G1(2.8, 0.09, 0.16, 0, 1.12, -0.95), G1(2.8, 0.06, 0.08, 0, 0.2, -0.95), ...Array.from({ length: 10 }, (_, k) => G1(0.05, 0.9, 0.05, -1.1 + k * 0.245, 0.66, -0.95))]);
+  const railWG = mergeGeometries([G1(0.2, 1.2, 0.2, -1.375, 0.6, -0.95), G1(0.26, 0.06, 0.26, -1.375, 1.22, -0.95)]);
+  const railB = Mt('#5a3a2a', { roughness: 0.8 });
+  for (const [x, z, a] of BW){ const s = new THREE.Group(); box(s, 2.75, 0.25, 7, wood, 0, 0, 2.5); s.add(new THREE.Mesh(plankG, wood2));
+    if (Math.abs(a - TSU_DK.a) > 0.03){ s.add(new THREE.Mesh(railBG, railB)); s.add(new THREE.Mesh(railWG, white)); } box(s, 2.8, 3.2, 0.5, stone, 0, -1.8, -0.7);   /* v1049 作者：「還有柵欄」→ 接浮動碼頭的那一段木棧道不放欄杆，走出去不會穿過欄杆 */
     s.position.set(x, 0, z); s.rotation.y = -a; g.add(s); }
   /* 長椅：面向河口，每隔幾段一張 */
-  const bench = (x, z, ry) => { const b = new THREE.Group(); box(b, 1.8, 0.08, 0.5, wood, 0, 0.45, 0); box(b, 1.8, 0.5, 0.06, wood, 0, 0.75, 0.24); for (const s of [-0.75, 0.75]) box(b, 0.08, 0.45, 0.5, Mt('#444'), s, 0.22, 0); b.position.set(x, 0.12, z); b.rotation.y = ry; g.add(b); };
-  for (const i of [-11, -7, -3, 3, 7, 11]){ const [x, z, a] = BW[i + 14]; bench(x - Math.sin(a) * 0.2 + Math.sin(a + Math.PI / 2) * 0, z + 4.3 * Math.cos(a), -a); const [wx, wz] = tsuW(x, z + 4.3 * Math.cos(a)); colliders.push({ t: 'c', x: wx, z: wz, r: 0.8 }); }
+  const benchM = Mt('#5a4232');
+  const bench = (x, z, ry, m) => { const b = new THREE.Group(); box(b, 1.8, 0.08, 0.5, m || wood, 0, 0.45, 0); box(b, 1.8, 0.5, 0.06, m || wood, 0, 0.75, 0.24); for (const s of [-0.75, 0.75]) box(b, 0.08, 0.45, 0.5, Mt('#444'), s, 0.22, 0); b.position.set(x, 0.12, z); b.rotation.y = ry; g.add(b); };
+  /* 長椅：靠著欄杆，面向木棧道（照片的樣子） */
+  for (const i of [-10, -6, -2, 3, 7, 11]){ const [x, z, a] = BW[i + 14], lz = -0.42, bx = x - Math.sin(a) * lz, bz = z + Math.cos(a) * lz; bench(bx, bz, Math.PI - a, benchM); const [wx, wz] = tsuW(bx, bz); colliders.push({ t: 'c', x: wx, z: wz, r: 0.6 }); }
   /* ---- 廣場：地磚、花台、彩旗 ---- */
   box(g, 95, 0.2, 38, tile, 10.5, -0.2, 25); for (let i = 0; i < 18; i++) box(g, 0.08, 0.01, 38, tile2, -37 + i * 5.5, -0.09, 25); for (let j = 0; j < 7; j++) box(g, 95, 0.01, 0.08, tile2, 10.5, -0.09, 6.5 + j * 5.5);
   for (const [x, z] of [[-30, 30], [-14, 32], [34, 30], [48, 22]]){ box(g, 4, 0.6, 2, Mt('#9a8a74'), x, 0.2, z); for (let k = 0; k < 6; k++){ const f = new THREE.Mesh(new THREE.SphereGeometry(0.35 + rand() * 0.2, 8, 6), Mt(pick(['#ff7fa8', '#ffd25a', '#ff6a3d', '#c48cff', '#6fd06f']))); f.position.set(x - 1.5 + k * 0.6, 0.65, z + (rand() - 0.5)); g.add(f); } const [wx, wz] = tsuW(x, z); colliders.push({ t: 'b', x: wx, z: wz, hw: 2.1, hd: 1.1 }); }
@@ -32,8 +40,18 @@ export async function build(A){
     p.position.set(x, 0, z + 6.2 * Math.cos(a)); p.rotation.y = -a; g.add(p); }
   /* ---- 路燈（暖黃色，晚上會亮） ---- */
   const lampM = glow('#ffe2a8', 0, 2.4, '#fff4d6'), post = Mt('#2f3439');
-  for (const i of [-13, -9, -5, 5, 9, 13]){ const [x, z, a] = BW[i + 14], p = new THREE.Group(); cyl(p, 0.07, 0.1, 4.2, post, 0, 2.1, 0, 8); box(p, 0.7, 0.08, 0.08, post, 0, 4.2, -0.3);
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), lampM); b.position.set(0, 4.0, -0.6); p.add(b); p.position.set(x, 0, z + 4.8 * Math.cos(a)); p.rotation.y = -a; g.add(p); const [wx, wz] = tsuW(x, z + 4.8 * Math.cos(a)); colliders.push({ t: 'c', x: wx, z: wz, r: 0.25 }); }
+  /* v1066 照片的路燈：深色直柱子，頂上一顆白色燈罩，沿著靠海那邊的欄杆一路排過去 */
+  const globeG = new THREE.SphereGeometry(0.26, 14, 10); globeG.scale(1, 1.3, 1);
+  for (const i of [-13, -10, -7, -4, 4, 7, 10, 13]){ const [x, z, a] = BW[i + 14], lx = 1.35, lz = -0.55, px = x + Math.cos(a) * lx - Math.sin(a) * lz, pz = z + Math.sin(a) * lx + Math.cos(a) * lz, p = new THREE.Group();
+    cyl(p, 0.06, 0.1, 3.9, post, 0, 1.95, 0, 8); cyl(p, 0.14, 0.14, 0.12, post, 0, 0.2, 0, 10); cyl(p, 0.1, 0.07, 0.14, post, 0, 3.92, 0, 10);
+    const b = new THREE.Mesh(globeG, lampM); b.position.y = 4.27; p.add(b); const cp = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.18, 10), post); cp.position.y = 4.66; p.add(cp);
+    p.position.set(px, 0, pz); g.add(p); const [wx, wz] = tsuW(px, pz); colliders.push({ t: 'c', x: wx, z: wz, r: 0.2 }); }
+  /* v1066 木棧道中間的涼亭：四根深色柱子、灰色四角屋頂（照片裡木棧道上那座） */
+  { const [x, z, a] = BW[14], pv = new THREE.Group(), colM = Mt('#4a3426'), roofM = Mt('#59606a', { roughness: 0.7 });
+    for (const lx of [-2.6, 2.6]) for (const lz of [-0.25, 5.25]){ box(pv, 0.32, 3.2, 0.32, colM, lx, 1.6, lz); const qx = x + Math.cos(a) * lx - Math.sin(a) * lz, qz = z + Math.sin(a) * lx + Math.cos(a) * lz, [wx, wz] = tsuW(qx, qz); colliders.push({ t: 'c', x: wx, z: wz, r: 0.25 }); }
+    box(pv, 6.0, 0.25, 6.2, colM, 0, 3.3, 2.5); const rf = new THREE.Mesh(new THREE.ConeGeometry(4.9, 1.7, 4, 1), roofM); rf.rotation.y = Math.PI / 4; rf.scale.set(1, 1, 1.05); rf.position.set(0, 4.25, 2.5); pv.add(rf);
+    box(pv, 6.6, 0.12, 6.8, roofM, 0, 3.47, 2.5); cyl(pv, 0.04, 0.04, 0.7, post, 0, 5.3, 2.5, 6);
+    pv.position.set(x, 0, z); pv.rotation.y = -a; g.add(pv); }
   /* ---- 攤車：烤魷魚、霜淇淋、魚丸湯、酸梅湯（陽傘＋車＋招牌） ---- */
   const STALL = [['烤魷魚', '#c8402e', -22, 14], ['霜淇淋', '#2f89c7', -8, 16], ['魚丸湯', '#3f9a5a', 8, 16], ['酸梅湯', '#8a3a7a', 24, 14]];
   TSU.stalls = [];
