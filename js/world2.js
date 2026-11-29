@@ -642,56 +642,59 @@ export function init(A){
         const inner = new THREE.Group(), cs = 18, BV = 0.07;
         const ext = (sh, d, bv) => { const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelThickness: bv, bevelSize: bv, bevelSegments: 5, curveSegments: cs }); g.translate(0, 0, -d / 2); g.computeVertexNormals(); return g; };
         const add = (geo, m, x = 0, y = 0, z = 0) => { const ms = new THREE.Mesh(geo, m); ms.position.set(x, y, z); inner.add(ms); return ms; };
-        /* 車身：側面的輪廓，兩個輪拱挖出來，整塊擠出來再磨圓邊，所以是一體的（擠出的圓邊會往外長 BV，輪拱先挖大一點） */
-        const WX = [-0.6, 0.6], WY = -0.27, WR = 0.18, AR = 0.21 + BV, YB = -0.33 + BV;
+        /* v1084 作者：「我想像駕艙車一樣」→ 低低長長的流線車身、一顆大泡泡玻璃罩從車頭一路蓋到車尾、前面兩輪後面一輪（三輪）、從上面看是水滴形（車尾比較窄）。
+           車身：側面的輪廓，輪拱挖出來，整塊擠出來再磨圓邊，所以是一體的（擠出的圓邊會往外長 BV，輪拱先挖大一點） */
+        const WX = [-0.56, 0.6], WY = -0.27, WR = 0.18, AR = 0.21 + BV, YB = -0.33 + BV;
+        const taper = x => x < -0.2 ? 1 - 0.1 * THREE.MathUtils.smoothstep(-x, 0.55, 1.0) : 1 - 0.32 * THREE.MathUtils.smoothstep(x, -0.2, 1.0);   // 從上面看：水滴形
+        const pinch = g => { const P = g.attributes.position; for (let k = 0; k < P.count; k++) P.setZ(k, P.getZ(k) * taper(P.getX(k))); g.computeVertexNormals(); return g; };
         const aa = Math.asin(Math.min(1, (YB - WY) / AR)), b = new THREE.Shape();
-        b.moveTo(-0.8, YB); b.lineTo(WX[0] - AR * Math.cos(aa), YB); b.absarc(WX[0], WY, AR, Math.PI - aa, aa, true);
-        b.lineTo(WX[1] - AR * Math.cos(aa), YB); b.absarc(WX[1], WY, AR, Math.PI - aa, aa, true); b.lineTo(0.8, YB);
-        b.bezierCurveTo(0.88, YB, 0.9, -0.16, 0.88, -0.07); b.bezierCurveTo(0.86, 0.01, 0.81, 0.04, 0.72, 0.05);   // 車尾圓圓的
-        b.lineTo(-0.46, 0.05); b.bezierCurveTo(-0.66, 0.04, -0.8, 0.0, -0.86, -0.08);   // 引擎蓋往前斜下去
-        b.bezierCurveTo(-0.9, -0.16, -0.89, YB + 0.02, -0.8, YB);   // 車頭圓鼻子
+        b.moveTo(-0.78, YB); b.lineTo(WX[0] - AR * Math.cos(aa), YB); b.absarc(WX[0], WY, AR, Math.PI - aa, aa, true);
+        b.lineTo(0.8, YB);   /* 後輪包在車身裡面，只露出下面一截 */
+        b.bezierCurveTo(0.9, YB, 0.93, -0.18, 0.9, -0.1); b.bezierCurveTo(0.88, -0.03, 0.84, 0.0, 0.76, 0.0);   // 車尾圓圓的
+        b.lineTo(-0.5, 0.0); b.bezierCurveTo(-0.7, -0.01, -0.86, -0.06, -0.92, -0.14);   // 短短的車頭往前斜下去
+        b.bezierCurveTo(-0.96, -0.2, -0.92, YB + 0.02, -0.78, YB);   // 車頭圓鼻子
         const bodyM = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.36, metalness: 0 });
         bodyM.onBeforeCompile = sh => { sh.vertexShader = 'varying vec3 vCp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCp = position;');
-          sh.fragmentShader = 'varying vec3 vCp;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float wv = -0.1 + 0.026 * sin(vCp.x * 9.0 + 0.6) + 0.01 * sin(vCp.x * 23.0); float e = smoothstep(wv - 0.005, wv + 0.005, vCp.y); float foam = (1.0 - smoothstep(0.004, 0.012, abs(vCp.y - wv - 0.02))) * 0.9; vec3 blue = mix(vec3(0.22, 0.55, 0.80), vec3(0.36, 0.70, 0.90), smoothstep(-0.4, wv, vCp.y)); diffuseColor.rgb = mix(blue, vec3(0.97, 0.98, 0.99), max(e, foam)); }'); };   /* 上白下淺藍，分界是一道浪，浪上面一條白白的浪花 */
-        bodyM.customProgramCacheKey = () => 'tgCar1083';
-        const body = add(ext(b, 0.72, BV), bodyM);
-        /* 車窗：圓圓的玻璃罩，半透明看得到裡面 */
-        const gs = new THREE.Shape(); gs.moveTo(-0.46, 0.04); gs.bezierCurveTo(-0.36, 0.26, -0.24, 0.4, -0.04, 0.42); gs.lineTo(0.4, 0.42); gs.bezierCurveTo(0.58, 0.41, 0.68, 0.26, 0.73, 0.04); gs.closePath();
-        const glassM = new THREE.MeshStandardMaterial({ color: '#a6dcf2', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.38, depthWrite: false });
-        const glass = add(ext(gs, 0.6, 0.06), glassM); glass.renderOrder = 2;
-        /* 車頂：白色，蓋在玻璃上 */
-        const rs = new THREE.Shape(); rs.moveTo(-0.02, 0.43); rs.bezierCurveTo(0.04, 0.445, 0.1, 0.45, 0.16, 0.45); rs.lineTo(0.38, 0.45); rs.bezierCurveTo(0.44, 0.45, 0.5, 0.44, 0.54, 0.425); rs.closePath();
+          sh.fragmentShader = 'varying vec3 vCp;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float wv = -0.14 + 0.024 * sin(vCp.x * 9.0 + 0.6) + 0.01 * sin(vCp.x * 23.0); float e = smoothstep(wv - 0.005, wv + 0.005, vCp.y); float foam = (1.0 - smoothstep(0.004, 0.012, abs(vCp.y - wv - 0.02))) * 0.9; vec3 blue = mix(vec3(0.22, 0.55, 0.80), vec3(0.36, 0.70, 0.90), smoothstep(-0.4, wv, vCp.y)); diffuseColor.rgb = mix(blue, vec3(0.97, 0.98, 0.99), max(e, foam)); }'); };   /* 上白下淺藍，分界是一道浪，浪上面一條白白的浪花 */
+        bodyM.customProgramCacheKey = () => 'tgCar1084';
+        const body = add(pinch(ext(b, 0.72, BV)), bodyM);
+        /* 駕艙：一顆大泡泡玻璃罩，從車頭一路蓋到車尾，半透明看得到裡面 */
+        const gs = new THREE.Shape(); gs.moveTo(-0.58, -0.02); gs.bezierCurveTo(-0.42, 0.3, -0.16, 0.42, 0.12, 0.42); gs.bezierCurveTo(0.46, 0.42, 0.72, 0.26, 0.84, -0.02); gs.closePath();
+        const glassM = new THREE.MeshStandardMaterial({ color: '#a6dcf2', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.4, depthWrite: false });
+        glassM.onBeforeCompile = sh => { sh.vertexShader = 'varying vec3 vGp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGp = position;');
+          sh.fragmentShader = 'varying vec3 vGp;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float r = smoothstep(0.355, 0.365, vGp.y) * step(-0.12, vGp.x) * step(vGp.x, 0.52); float f = 1.0 - smoothstep(0.03, 0.045, vGp.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.98, 0.99), r); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.23, 0.25, 0.28), f * (1.0 - r)); diffuseColor.a = mix(diffuseColor.a, 1.0, max(r, f)); }'); };   /* 泡泡最上面一片是白色車頂、最下面一圈深灰窗框，其他是透明玻璃 */
+        glassM.customProgramCacheKey = () => 'tgGlass1084';
+        const glass = add(pinch(ext(gs, 0.58, 0.07)), glassM); glass.renderOrder = 2;
         const whiteM = new THREE.MeshStandardMaterial({ color: '#f6f8fa', roughness: 0.34 });
-        add(ext(rs, 0.56, 0.05), whiteM);
         const frM = new THREE.MeshStandardMaterial({ color: '#3a4048', roughness: 0.6 }), B = (w, h, d, x, y, z, m) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z);
         /* 找車身表面：從外面往裡面射一條線，碰到車身的那一點 */
         body.updateMatrixWorld(); const rc = new THREE.Raycaster(), hit = (o, d) => { rc.set(new THREE.Vector3(...o), new THREE.Vector3(...d).normalize()); const h = rc.intersectObject(body)[0]; return h ? h.point : null; };
         const sideZ = (x, y) => { const p = hit([x, y, 2], [0, 0, -1]); return p ? p.z : 0.43; };
         for (const sd of [1, -1]){
-          B(0.05, 0.3, 0.03, 0.16, 0.27, sd * 0.36, frM);   // 中間柱子（前後門分開）
-          for (const dx of [-0.44, 0.16, 0.7]){ const z = sideZ(dx, -0.12); B(0.008, 0.3, 0.006, dx, -0.11, sd * (z + 0.002), frM); }   // 車門縫
-          for (const dx of [0.04, 0.6]){ const z = sideZ(dx, 0.0); B(0.07, 0.016, 0.012, dx, 0.0, sd * (z + 0.004), frM); }   // 門把
-          B(0.05, 0.05, 0.1, -0.4, 0.13, sd * 0.43, whiteM); B(0.02, 0.02, 0.07, -0.4, 0.11, sd * 0.37, frM); }   // 白色後照鏡
+          B(0.045, 0.3, 0.03, 0.16, 0.14, sd * 0.36 * taper(0.16), frM);   // 中間柱子（前後門分開）
+          for (const dx of [-0.42, 0.16, 0.62]){ const z = sideZ(dx, -0.12); B(0.008, 0.3, 0.006, dx, -0.11, sd * (z + 0.002), frM); }   // 車門縫
+          for (const dx of [0.04, 0.6]){ const z = sideZ(dx, -0.04); B(0.07, 0.016, 0.012, dx, -0.04, sd * (z + 0.004), frM); }   // 門把
+          B(0.05, 0.05, 0.1, -0.46, 0.1, sd * 0.43, whiteM); B(0.02, 0.02, 0.07, -0.46, 0.08, sd * 0.37, frM); }   // 白色後照鏡
         /* 車頭白燈帶（晚上會亮）、紅尾燈：貼著車身表面放 */
         const lampM = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff4d6', emissiveIntensity: 0.15, roughness: 0.2 });
-        { const pts = []; for (let k = 0; k <= 12; k++){ const z = -0.33 + k * 0.055, p = hit([-2, -0.06, z], [1, 0, 0]); if (p) pts.push(new THREE.Vector3(p.x - 0.006, p.y, z)); }
+        { const pts = []; for (let k = 0; k <= 12; k++){ const z = -0.3 + k * 0.05, p = hit([-2, -0.12, z], [1, 0, 0]); if (p) pts.push(new THREE.Vector3(p.x - 0.006, p.y, z)); }
           if (pts.length > 2) add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.024, 6, false), lampM); }
         const tailM = new THREE.MeshBasicMaterial({ color: '#e0383e', toneMapped: false });
-        for (const sd of [1, -1]){ const p = hit([2, -0.07, sd * 0.3], [-1, 0, 0]); if (p) B(0.02, 0.05, 0.14, p.x + 0.004, -0.07, sd * 0.3, tailM); }
+        for (const sd of [1, -1]){ const p = hit([2, -0.1, sd * 0.2], [-1, 0, 0]); if (p){ const t = B(0.02, 0.045, 0.12, p.x + 0.004, -0.1, sd * 0.2, tailM); t.rotation.y = sd * 0.3; } }
         /* 車裡面：4 個座位、方向盤 */
         const seatM = new THREE.MeshStandardMaterial({ color: '#56616c', roughness: 0.8 });
-        for (const sx of [-0.12, 0.4]) for (const sz of [0.17, -0.17]){ B(0.2, 0.05, 0.22, sx, 0.15, sz, seatM); B(0.05, 0.17, 0.22, sx + 0.1, 0.24, sz, seatM); }
-        { const sw = add(new THREE.TorusGeometry(0.055, 0.012, 6, 16), frM, -0.3, 0.22, 0.17); sw.rotation.y = Math.PI / 2; sw.rotation.x = 0.5; }
+        for (const sx of [-0.16, 0.34]) for (const sz of [0.16, -0.16]){ B(0.2, 0.05, 0.2, sx, 0.08, sz * taper(sx), seatM); B(0.05, 0.2, 0.2, sx + 0.1, 0.19, sz * taper(sx), seatM); }
+        { const sw = add(new THREE.TorusGeometry(0.055, 0.012, 6, 16), frM, -0.34, 0.16, 0.16); sw.rotation.y = Math.PI / 2; sw.rotation.x = 0.5; }
         /* 輪子（輪框貼圖在 taxiCar 那邊加，會轉） */
         const tireM = new THREE.MeshStandardMaterial({ color: '#2b2e33', roughness: 0.9 }), tg = new THREE.CylinderGeometry(WR, WR, 0.12, 24).rotateX(Math.PI / 2);
-        for (const wx of WX) for (const sd of [1, -1]) add(tg, tireM, wx, WY, sd * 0.39);
+        for (const sd of [1, -1]) add(tg, tireM, WX[0], WY, sd * 0.39 * taper(WX[0])); add(tg, tireM, WX[1], WY, 0);   // 前兩輪、後一輪
         inner.traverse(o => { if (o.isMesh){ o.castShadow = o !== glass; o.receiveShadow = true; } });
         /* 大小對齊原本的模型：長 1.9、輪子底在 -0.45 */
         const bb = new THREE.Box3().setFromObject(body), s = 1.9 / (bb.max.x - bb.min.x), cx = (bb.max.x + bb.min.x) / 2, dy = -0.45 - (WY - WR) * s;
         inner.scale.setScalar(s); inner.position.set(-cx * s, dy, 0);
         const T = (x, y, z) => [(x - cx) * s, y * s + dy, z * s];
         const car = new THREE.Group(); car.add(inner);
-        car.userData = { code: 1, lamp: lampM, hubs: WX.map(x => T(x, WY, 0.452)), hubR: WR * 0.62 * s, logo: [...T(-0.14, -0.08, sideZ(-0.14, -0.08) + 0.004), 0.42 * s, 0.13 * s] };
+        car.userData = { code: 1, lamp: lampM, hubs: [T(WX[0], WY, 0.39 * taper(WX[0]) + 0.062), T(WX[1], WY, 0.062)], hubR: WR * 0.62 * s, logo: [...T(-0.14, -0.08, sideZ(-0.14, -0.08) + 0.004), 0.42 * s, 0.13 * s] };
         return car; };
       W2X.car = tidegoCar();
       /* 平交道：大路跟鐵軌交叉的地方 */
