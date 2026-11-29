@@ -2489,7 +2489,7 @@ function flkTick(dt, t){
    5. 坐阿海的船去四座島：真的坐一段（voyStart／voyDrive，9～22 秒，沿著航道），右上可以按「跳過」。到了以後照原本的 travelTo 上岸。
       別人看到的是你坐在小船上沿著航道走（presence 的 bt）。地圖的快速傳送沒有改，還是一按就到。
    位置都是寫死的，每支手機一樣，不用同步。 */
-const SEA_LANES = { wilddock: [[68, -56], [100, -92], [96, -128], [WILD.x - WILD_RE - 8.2, WILD.z]], frostdock: [[68, -56], [20, -92], [-60, -96], [-133, -13]], abyssdock: [[68, -56], [66, -134]], greendock: [[68, -56], [95, -20], [105, 40], [128, 93]], mystdock: [[68, -56], [95, -20], [105, 40], [60, 105], [-20, 140], [-47, 144]] };
+const SEA_LANES = { tamsui: tsuVoyLane(), wilddock: [[68, -56], [100, -92], [96, -128], [WILD.x - WILD_RE - 8.2, WILD.z]], frostdock: [[68, -56], [20, -92], [-60, -96], [-133, -13]], abyssdock: [[68, -56], [66, -134]], greendock: [[68, -56], [95, -20], [105, 40], [128, 93]], mystdock: [[68, -56], [95, -20], [105, 40], [60, 105], [-20, 140], [-47, 144]] };
 const SEA_LM = [
   { id:'wreck',  ic:'⚓', n:'老福號的桅杆', x:100,  z:-95,  r:0,   d:'很多年前沉在這裡的漁船，只剩桅杆露出水面。聽老港說，下面就是沉船深海。' },
   { id:'beacon', ic:'🚨', n:'北礁燈標',     x:-20,  z:-114, r:3.4, d:'礁岩上的小燈標，晚上會亮，提醒船不要撞上暗礁。' },
@@ -2563,9 +2563,10 @@ function lvGate(k){ const need = LV_GATE[k]; if (!need) return 0; let L = 99; tr
 function voyBackPath(tp){ if (!W2S.on || !W2 || !W2.posts || !W2.posts.voy) return null; const r = w2Redirect(tp); if (!r || r.id !== 'w2harbor') return null;
   let id = null, bd = 60; for (const k in SEA_LANES){ if (CUT_DOCK.has(k)) continue; const d0 = TRAVEL.find(t => t.id === k); if (!d0) continue; const d = Math.hypot(me.pos.x - d0.x, me.pos.z - d0.z); if (d < bd){ bd = d; id = k; } } if (!id) return null;
   const f = w2VoyPath(SEA_LANES[id], id), L = f.P.length; return { P: f.P.slice().reverse(), jump: L - f.jump, from: id }; }
-function voyStart(tp){ if (!tp) return; if (CUT_DOCK.has(tp.id)){ toast('那座島現在去不了了'); return; } { const g = lvGate(tp.id); if (g){ toast(`要到 Lv.${g} 阿海才會載你去那裡`); return; } } const lane = SEA_LANES[tp.id], back = !lane && !onIsle && !Voy.on ? voyBackPath(tp) : null; if ((!lane && !back) || onIsle || Voy.on){ travelTo(tp); return; } if (tyBlock('出海')) return;
+function voyStart(tp){ if (!tp) return; if (CUT_DOCK.has(tp.id)){ toast('那座島現在去不了了'); return; } { const g = lvGate(tp.id); if (g){ toast(`要到 Lv.${g} 阿海才會載你去那裡`); return; } } const lane = SEA_LANES[tp.id], back = tp.tsuBack ? tsuVoyBack() : !lane && !onIsle && !Voy.on ? voyBackPath(tp) : null; if ((!lane && !back) || onIsle || Voy.on){ travelTo(tp); return; } if (tyBlock('出海')) return;
   closeSheet(); if (Photo.on) exitPhoto(); if (Dive.on) endDive('', true); if (myBoat){ const b = myBoat; myBoat = null; me.sitting = false; b.m.position.set(b.dock.x, WATER_LEVEL, b.dock.z); b.m.rotation.set(0, b.dock.rot, 0); } if (F.phase !== 'idle') cancelFishing(); try { if (Bike.on) bikeOff(); } catch(e){} if (mySeat) try { standUp(); } catch(e){}
-  const W2V = back || (W2S.on && W2 && W2.posts && W2.posts.voy && W2.near(me.pos.x, me.pos.z) ? w2VoyPath(lane, tp.id) : null);   /* v933 從新主島出發：先開出新主島的港口，再接到外島的航道 */
+  const W2V = back || (W2S.on && W2 && W2.posts && W2.posts.voy && W2.near(me.pos.x, me.pos.z) ? w2VoyPath(lane, tp.id) : null);
+  if (tp.id === 'tamsui'){ if (!W2V && !back){ tsuGo(true); return; } try { tsuBuild(); } catch(e){} }   /* v1055 去淡水：一出發就開始蓋淡水，開到外海畫面一暗時已經蓋好 */   /* v933 從新主島出發：先開出新主島的港口，再接到外島的航道 */
   const P = W2V ? W2V.P : [VOY_DOCK.slice(0, 2), [40, -30.5], [52, -30], [56, -50]].concat(lane), cum = [0];   /* 沿著出港的水道，不壓過碼頭 */ for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + (W2V && i === W2V.jump ? 0 : Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]))); const len = cum[cum.length - 1];   /* 中間那一大段海算 0 公尺：開到那裡畫面一暗就接過去 */
   if (!Voy.m){ Voy.m = twBoat(0, 0, 0, 1.7); Voy.m.visible = false; }   /* v596 作者：「船的比例不對」→ 0.82 倍的船比人還小，放大到 1.7 倍（船長大約 10 公尺、駕駛艙比人高） */
   if (!Voy.btn){ const b = el('button', 'tbtn', '跳過 ▶'); b.id = 'voySkip'; b.style.cssText = 'position:fixed;right:calc(var(--gr, 8px) + 10px);top:calc(var(--gt, 8px) + 96px);z-index:40;padding:10px 18px;font-size:15px'; b.addEventListener('click', () => voyEnd(true)); document.body.appendChild(b); Voy.btn = b; }
@@ -7866,7 +7867,7 @@ function actionDown(){
     { const h = blHere(); if (h){ act.classList.remove('down'); blOpen(h.i); return; } }   /* v852 建地島：站在一格建地上 */
     if (Wild.place){ act.classList.remove('down'); wildPlaceConfirm(); return; }   /* v600 放營火、遮雨棚、小木屋 */
     { const wn = nearWildNode(); if (wn){ act.classList.remove('down'); wildGather(wn); return; } }   /* v590 漂流島：撿材料 */
-    if (tsuHomeSign()){ act.classList.remove('down'); travelTo(TRAVEL.find(t => t.id === 'harborsq')); return; }   /* v1043 淡水渡船頭：坐船回家 */
+    if (tsuHomeSign()){ act.classList.remove('down'); tsuSailHome(); return; }   /* v1043 淡水渡船頭：坐船回家 */
     if (nearWildBoat()){ act.classList.remove('down'); Wild.trip = null; travelTo(TRAVEL.find(t => t.id === 'harborsq')); return; }   /* v592 漂流島碼頭：坐船回村子 */
     { const wb = !Wild.busy && nearWildBed(); if (wb && (Wild.sleep || !nearWildFire())){ act.classList.remove('down'); wildSleepToggle(wb); return; } }   /* v592 小木屋：睡覺 */
     { const wf = !Wild.busy && !Wild.build && nearWildFire(); if (wf && wildRawFood()){ act.classList.remove('down'); wildCook(wf); return; } }   /* v592 營火：烤魚 */
@@ -17502,7 +17503,7 @@ function renderFerry(body){
     body.appendChild(ul); }
   { body.appendChild(el('div', 'dexhead', '🗺️ 真實的釣魚名點')); const ul = el('ul', 'shoplist'), li = el('li'); li.appendChild(el('span', 'dishic', '🌅'));   /* v1043 第一個：淡水漁人碼頭 */
     const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', '淡水漁人碼頭')); d.appendChild(el('div', 'sub2', '淡水河出海口的木棧道，對岸是觀音山，夕陽從海上落下。地形照真實的高度做；烏魚、黑鯛、七星鱸、白帶魚，運氣好有大海鰱')); li.appendChild(d);
-    const a = el('div', 'tacts'), b = el('button', 'tbtn', '載我去'); b.addEventListener('click', () => { closeSheet(); tsuGo(); }); a.appendChild(b); li.appendChild(a); ul.appendChild(li); body.appendChild(ul); }
+    const a = el('div', 'tacts'), b = el('button', 'tbtn', '載我去'); b.addEventListener('click', () => { closeSheet(); tsuSail(); }); a.appendChild(b); li.appendChild(a); ul.appendChild(li); body.appendChild(ul); }
   { body.appendChild(el('div', 'dexhead', `🤿 潛水（進階）${hasDive('dive_suit') ? `・氧氣 ${diveO2()} 秒` : ''}`)); const ul = el('ul', 'shoplist');
     for (const [k, S] of Object.entries(DIVE_SITES)){ if (S.boat) continue; const ok = diveSiteOk(k), li = el('li', ok ? '' : 'lock'); li.appendChild(el('span', 'dishic', S.icon));
       const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', S.name)); d.appendChild(el('div', 'sub2', ok ? S.desc : `要先買：${S.need.filter(id => !hasDive(id)).map(id => DIVE_BY_ID[id].name).join('、')}`)); li.appendChild(d);
@@ -19574,7 +19575,12 @@ function w2Redirect(tp){ if (!tp || !W2 || !W2S.home || !W2.posts || !W2.posts.v
 /* 新主島的人坐船去外島：先從新主島的港口開出去一段，畫面一暗、接到外島的航道（中間 1500 公尺的海不畫） */
 function w2VoyPath(lane, id){ const V = W2.posts.voy, P = [V.dock.slice(0, 2)].concat(V.out.map(q => q.slice())), d = W2.horizon && W2.horizon[id];
   if (d){ const m = P[P.length - 1]; if (d[1] < 0.3){ const sx = d[0] >= 0 ? 1 : -1, wx = W2.ox + sx * 245; P.push([wx, m[1] + 20]); P.push([wx + d[0] * 60, m[1] + 20 + d[1] * 140]); } else P.push([m[0] + d[0] * 150, m[1] + d[1] * 150]); }   /* v945 往海平線上那座島的方向開（往北的先繞過島的東邊或西邊），開到外海畫面一暗再接到原本的航道 */
-  return { P: P.concat([[56, -50]], lane), jump: P.length }; }
+  return { P: P.concat(id === 'tamsui' ? [] : [[56, -50]], lane), jump: P.length }; }   /* v1055 淡水：外海畫面一暗直接接到淡水河口外 */
+/* v1055 作者說好：「我們之前的渡輪那個」→ 去淡水也坐阿海的船真的開過去：開出主島港口 → 外海畫面一暗 → 從淡水河口外開進來、停在浮動碼頭；回家反過來 */
+function tsuVoyLane(){ return [[260, -110], [120, -90], [60, -76], [30, -56], [24, -40], [27, -19]].map(q => tsuW(q[0], q[1])); }
+function tsuVoyBack(){ if (!W2S.on || !W2 || !W2.posts || !W2.posts.voy) return null; const V = W2.posts.voy, L = tsuVoyLane().reverse(), out = V.out.map(q => q.slice()).reverse(); return { P: L.concat(out, [V.dock.slice(0, 2)]), jump: L.length }; }
+function tsuSail(){ voyStart({ id:'tamsui', label:'淡水漁人碼頭', x: TSU.ox, z: TSU.oz - 1.6, rot: 0, color:'#e88a4a' }); }
+function tsuSailHome(){ const h = TRAVEL.find(t => t.id === 'harborsq'); if (!h) return; const back = tsuVoyBack(); if (!back){ travelTo(h); return; } voyStart(Object.assign({}, h, { tsuBack: true })); }
 /* 新主島的蔚博士：平常在水族館入口旁邊；今天調查的那一種水新主島也有（海邊、外海、河、溪、湖、紅樹林）就站到那一種水的岸邊（位置 world2.js 排好了）。
    水下攝影機、保冷箱、調查旗跟著放在她旁邊。今天調查的地方換了（過了一天、資料剛到）會再換位置。 */
 /* v984 作者：「蔚博士怎麼一直在這裡」→ 今天調查的釣點（礁岩、池子、外島…）在新主島沒有對應的站位時，她就一直站在廣場邊的預設位置。改成：先找新主島有的釣點（她自己的站位或發光釣點），都沒有才站預設位置 */
@@ -26523,6 +26529,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1055', d:'11/29', items:[['⛴️','去淡水改成真的坐阿海的船：從主島港口開出去，到外海畫面一暗，再從淡水河口外開進來，經過燈塔和消波塊，停在浮動碼頭；在淡水渡船頭按「回家」也是坐船開回主島港口（不想等可以按「跳過」）']] },
   { id:'u1054', d:'11/29', items:[['🗺️','上次在淡水下線，下次進遊戲就直接在淡水（回主島再下線，下次就在主島）']] },
   { id:'u1053', d:'11/29', items:[['🏛️','海洋博物館的展示缸有星星了：有展出 1 顆、捐到一半 2 顆（上面多一盞投射燈）、捐齊 3 顆（金色底座）；星星越多，來參觀的遊客越多，會在缸前面看、拍手、聊兩句'], ['🎟️','捐過魚的人每天可以跟館長領一次門票分紅：每捐過 1 種 🪙10，最多 🪙600（館長的「收集獎勵」頁）']] },
   { id:'u1052', d:'11/29', items:[['🪨','淡水漁人碼頭的水裡也有地形了：浮標落在木棧道石墩、情人橋橋墩、浮動碼頭旁邊，黑鯛、花身鯻、金錢魚比較多；消波塊旁邊多青蟳、海鱸；出海口多烏魚、虱目魚、尖吻鱸（跟主島一樣，釣 3 次圖鑑會記「常在哪裡」）']] },
