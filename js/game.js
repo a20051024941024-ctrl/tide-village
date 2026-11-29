@@ -6399,7 +6399,7 @@ class Fisher {
     const sc = fishShowScale(w), o = new THREE.Group(), m = fishModel(f, sc);   /* v258 手上的魚照實際重量決定大小（跟從水裡飛上來的那條一樣大），大魚不會一到手上就變小 */
     const y = (a.kid ? 0.8 : 0.98) + Math.max(0, sc - 0.9) * 0.12; o.position.set(0, y, (a.kid ? 0.42 : 0.48) + Math.max(0, sc - 0.6) * 0.12); o.add(m); a.g.add(o);
     this.held = { o, y, z: o.position.z, until: now() + (secs || 6) }; try { fishAct(m, 'hand'); } catch(e){}   /* v448 捧在手上的魚偶爾會猛甩幾下 */
-    this.say(`${f.rarity === '傳說' ? '🌟 傳說・' : ''}${f.name} ${fmtKg(w)}`, 'emote', secs || 6);   /* v1006 頭上寫出稀有度，旁邊的人一看就知道 */
+    if (!duelLive()) this.say(`${f.rarity === '傳說' ? '🌟 傳說・' : ''}${f.name} ${fmtKg(w)}`, 'emote', secs || 6);   /* v1006 頭上寫出稀有度，旁邊的人一看就知道 */
   }
   dispose(){ if (this.carMesh){ scene.remove(this.carMesh); this.carMesh = null; } if (this.fkG){ scene.remove(this.fkG); this.fkG = null; } if (this.pet){ petFree(this.pet); this.pet = null; } KID.wait.delete(this); if (this.hookM){ scene.remove(this.hookM); this.hookM = null; } if (this.boatMesh) scene.remove(this.boatMesh); scene.remove(this.av.g, this.bob, this.line); if (this.blob) scene.remove(this.blob); this.tag.remove(); }
   update(dt, t){ if (this === me){ if (KJ.muF === frameNo) KJ.muN = (KJ.muN || 1) + 1; else { KJ.meUpd = KJ.muN || 1; KJ.muN = 1; KJ.muF = frameNo; } }
@@ -8147,7 +8147,7 @@ function updateBiteShadow(dt, t, want){ const B = BiteFish;
    稀有、傳說的魚咬了會響三聲、跳提示，等你自己來拉（咬住的時間拉長到 8 秒）。走開、打開別的東西就停。雙手可以拿去聊天 */
 const AutoF = { on: false, el: null, st: 0, p0: 0, t0: 0, rang: 0 };
 function autoFishUi(){ const show = AutoF.on || (F.phase !== 'idle' && F.phase !== 'charging' && !F.boss && !(F.spot && F.spot.id === 'shrimp') && !Dive.on); let e = AutoF.el;
-  if (!show){ if (e) e.hidden = true; return; } if (!e){ e = AutoF.el = el('button', 'autofish'); e.addEventListener('click', ev => { ev.stopPropagation(); AutoF.on = !AutoF.on; AutoF.st = 0; AutoF.at = [me.pos.x, me.pos.z]; SFX.click(); toast(AutoF.on ? '🛋️ 掛著釣：常見的魚會自己拉上來，稀有的魚會叫你。可以放心聊天了' : '掛著釣關掉了'); autoFishUi(); }); document.body.appendChild(e); }
+  if (!show){ if (e) e.hidden = true; return; } if (!e){ e = AutoF.el = el('button', 'autofish'); e.addEventListener('click', ev => { ev.stopPropagation(); AutoF.on = !AutoF.on; AutoF.st = 0; AutoF.at = [me.pos.x, me.pos.z]; SFX.click(); if (!duelLive()) toast(AutoF.on ? '🛋️ 掛著釣：常見的魚會自己拉上來，稀有的魚會叫你。可以放心聊天了' : '掛著釣關掉了'); autoFishUi(); }); document.body.appendChild(e); }
   e.hidden = false; const tx = AutoF.on ? '🛋️ 掛著釣中' : '🛋️ 掛著釣'; if (e.textContent !== tx) e.textContent = tx; e.classList.toggle('on', AutoF.on); }
 /* v1013 作者：「掛著釣是百分百中魚嗎」→ 改成常見的魚也會脫鉤跑掉：沒裝鉤子 25%、倒刺鉤 18%、圓形鉤和鍛造重鉤 13%、金鉤 8%；釣竿耐久度 0 再多 10%。自己拉照舊 */
 function autoEscP(){ const h = rec.hook, b = h === 'hk_gold' ? 0.08 : (h === 'hk_circle' || h === 'hk_forge') ? 0.13 : h === 'hk_barb' ? 0.18 : 0.25; return b + (rodDur(rec.rod) <= 0 ? 0.1 : 0); }
@@ -14471,6 +14471,8 @@ function poolHudTick(){ const h = Pool.hud, T = Pool.tables[Pool.ti]; if (!h || 
    兩個人、3 分鐘、比這段時間釣到的魚的總重量。分數全部在伺服器算（supabase/172_duel.sql：釣到魚時伺服器自己把重量記進對決），手機只負責顯示。
    第一步：在「玩家」分頁按別人旁邊的「⚔️ 對決」邀請 → 對方接受 → 倒數 → 上面出現比分條 → 時間到跳結果卡（勝敗、連勝）。
    通知：邀請、回應、對手釣到魚都用大廳訊息 room.emit('duel') 提醒對方「去問伺服器」；訊息掉了也沒關係，手機本來就會定時問。 */
+/* v1043 作者：「都排位賽我覺得很多動作都是多餘的」→ 對決進行中，畫面只留上面的比分：不跳「XX 釣到…好厲害」、朋友釣到的卡片、聊天列的「你釣到了」、頭上的魚名、掛著釣的說明 */
+function duelLive(){ const d = typeof Duel !== 'undefined' && Duel.d; return !!(d && d.status === 'active'); }
 const Duel = { d: null, off: 0, polled: 0, busy: false, asked: 0, shown: 0, startTold: 0, goTold: 0, stats: null, statsAt: 0, bar: null, card: null, subKey: '' };
 function duelOn(){ return !!(Cloud.on && Cloud.sb && Cloud.userId); }
 async function duelRpc(fn, args){ if (!duelOn()) return undefined; try { const { data, error } = await Cloud.sb.rpc(fn, args || {}); if (error) return undefined; return data === undefined ? null : data; } catch(e){ return undefined; } }   /* undefined＝連不上；null＝沒有對決 */
@@ -21171,7 +21173,7 @@ function rxPick(peer, r){ let P = $('#rxPick'); if (P) P.remove(); if (!peer || 
   document.body.appendChild(P); const w = P.offsetWidth || 220; P.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px'; P.style.top = Math.max(8, r.top - 54) + 'px'; setTimeout(() => { const off = ev => { if (!P.contains(ev.target)){ P.remove(); removeEventListener('pointerdown', off, true); } }; addEventListener('pointerdown', off, true); }, 50); setTimeout(() => P.remove(), 6000); }
 function onRxMsg(m){ if (!m || m.sameTab || !m.data || isBlockedPeer(m.peer)) return; const d = m.data; if (d.e === 'slap'){ slapRecv(m); return; } if (!RX_EM.includes(d.e)) return; const mine = room && room.key;
   const tf = d.to === mine ? me : (peers.get(d.to) || {}).fisher; if (!tf) return; rxPop(tf, d.e); if (d.to === mine){ const p = peers.get(m.peer); if (p) rxPop(p.fisher, '💬'); } }
-function praiseOffer(peer, name, f){ if (Kid.on) return; let b = $('#praiseBtn'); if (b) b.remove(); b = el('button', 'praisebtn panel', `👏 ${name} 釣到${f.name}！好厲害`); b.id = 'praiseBtn'; b.addEventListener('click', () => { rxSend(peer, '👏'); me.say('好厲害！', '', 3); b.remove(); }); document.body.appendChild(b); setTimeout(() => b.remove(), 8000); }
+function praiseOffer(peer, name, f){ if (Kid.on || duelLive()) return; let b = $('#praiseBtn'); if (b) b.remove(); b = el('button', 'praisebtn panel', `👏 ${name} 釣到${f.name}！好厲害`); b.id = 'praiseBtn'; b.addEventListener('click', () => { rxSend(peer, '👏'); me.say('好厲害！', '', 3); b.remove(); }); document.body.appendChild(b); setTimeout(() => b.remove(), 8000); }
 /* ===== v1005 好友互整：用魚拍一下（作者 11/28 說「要」）=====
    只有互相加好友的人能拍你：拍的人手上甩出一條魚啪一下，被拍的人頭上轉星星、往後退一步、喊「哎唷！」，不扣東西也不會怎樣。被拍的人畫面跳「🐟 拍回去」。 */
 const Slap = { list: [], cd: 0, last: new Map() };
@@ -22161,7 +22163,7 @@ function fishNowGood(f){ if (!f || f.of || f.rs || f.sev || (f.fest && !festOn(f
   return has; }
 function nowGoodList(){ const RK = { '稀有': 0, '常見': 1, '傳說': 2 }, L = FISH.filter(f => fishNowGood(f) && (!rec.count[f.id] || starsOf(f) < 2)).sort((a, b) => (fishSpecial(b) ? 1 : 0) - (fishSpecial(a) ? 1 : 0) || (rec.count[a.id] ? 1 : 0) - (rec.count[b.id] ? 1 : 0) || RK[a.rarity] - RK[b.rarity]);
   const out = [], sp = new Set(); for (const f of L) if (!sp.has(f.spot)){ sp.add(f.spot); out.push(f); } for (const f of L) if (!out.includes(f)) out.push(f); return out; }   /* 特別條件（潮水、天氣、季節、黃昏）的先；稀有比傳說好達成；不同釣點輪流排 */
-function frNotice(name, f, w, best, peer){ const t = document.createElement('div'); t.className = 'toast panel frnote';
+function frNotice(name, f, w, best, peer){ if (duelLive()) return; const t = document.createElement('div'); t.className = 'toast panel frnote';
   t.innerHTML = `<b>${esc(name)}</b> ${best ? '破自己的紀錄了：' : '釣到了'} <span class="chip r-${f.rarity}">${f.of ? '變種' : f.rarity}</span> <b>${esc(f.name)}</b> ${fmtKg(w)}`;
   const b = document.createElement('button'); b.className = 'tbtn'; b.textContent = '👀 過去看'; b.addEventListener('click', () => { const q = peers.get(peer); t.remove(); if (!q){ toast('他已經離開了'); return; } const P = q.fisher.pos, a = q.fisher.rot + Math.PI * 0.75; travelTo({ id: 'friend', label: name, x: P.x + Math.sin(a) * 1.6, z: P.z + Math.cos(a) * 1.6, rot: q.fisher.rot + Math.PI, color: '#f6b04a' }); });
   t.appendChild(b); $('#toasts').appendChild(t); try { SFX.chat(); } catch(e){} setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 600); }, 9000); }
@@ -22177,7 +22179,7 @@ function pillarTick(dt){ for (let i = Pillars.length - 1; i >= 0; i--){ const P 
     const rs = 1 + (t % 1.5) * 6; P.ring.scale.set(rs, rs, rs); P.ring.material.opacity = 0.9 * (1 - (t % 1.5) / 1.5) * k;
     if (t > 8){ scene.remove(P.g); P.g.traverse(o => { if (o.isMesh){ o.geometry.dispose(); o.material.dispose(); } }); Pillars.splice(i, 1); } } }
 function announceCatch(f, w, spot){ if (f.rarity === '傳說' && !f.rs) legendPillar(me.pos.x, me.pos.z); if (f.rarity !== '常見') npcCheerAt(me.pos.x, me.pos.z); if (room && room.connected() && chatAllowed) room.emit('catch', { f: f.id, w, s: spot, b: F.lastBest ? 1 : 0 }).catch(() => {});
-  if (f.rarity !== '常見') ticker(`${f.rarity === '傳說' ? '🎉' : '🎣'} <b>你</b> 在${esc(SPOT_BY_ID[f.spot].short)}釣到 <span class="chip r-${f.rarity}">${f.rarity}</span> <b>${esc(f.name)}</b> ${fmtKg(w)}`);   /* 跑馬燈只報稀有和傳說，自己的也會出現 */ logMsg('', `你釣到了 ${f.name} ${w.toFixed(2)}kg`, true); }
+  if (f.rarity !== '常見') ticker(`${f.rarity === '傳說' ? '🎉' : '🎣'} <b>你</b> 在${esc(SPOT_BY_ID[f.spot].short)}釣到 <span class="chip r-${f.rarity}">${f.rarity}</span> <b>${esc(f.name)}</b> ${fmtKg(w)}`);   /* 跑馬燈只報稀有和傳說，自己的也會出現 */ if (!duelLive()) logMsg('', `你釣到了 ${f.name} ${w.toFixed(2)}kg`, true); }
 const Rare = { rows: null, at: 0 };
 const lb = { best: [], total: [] }; let lbLoading = false, lbSlow = false, lbMode = 'best';
 
@@ -26072,6 +26074,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1043', d:'11/29', items:[['⚔️','對決的時候畫面只留上面的比分：不再跳「XX 釣到…好厲害」、朋友釣到的卡片、頭上的魚名和聊天列的「你釣到了」']] },
   { id:'u1042', d:'11/29', items:[['🖤','碼頭的阿默平常也換穿他的聯名黑色長版風衣了']] },
   { id:'u1041', d:'11/29', items:[['🖤','阿默聯名「黑影」整套換成新的黑色長版風衣：到膝蓋、立領、雙排釦、腰間綁帶，裡面和釦子是紫色。已經拿到整套的人會自動補給你，衣櫃上衣多一格「長版風衣」'], ['🧢','聯名的帽子和口罩以前有時候會變成白色或膚色，現在照設計的顏色']] },
   { id:'u1040', d:'11/29', items:[['🎣','魚跑掉的動作改順：竿子和身體從原本的姿勢自然彈回來再慢慢停，浮標照拋物線飛回來掉在水面上，不會再一下跳到直立']] },
