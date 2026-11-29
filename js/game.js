@@ -9887,8 +9887,10 @@ function tsuOldH(px, pz){ const O = TSU_OLD, S = O.steps, H = O.hill; if (px >= 
 function tsuLocal(x, z){ return [-(x - TSU.ox), -(z - TSU.oz)]; }
 function tsuW(px, pz){ return [TSU.ox - px, TSU.oz - pz]; }
 function tsuBand(px, pz){ const dx = px, dz = pz - TSU_R; return { d: Math.hypot(dx, dz), a: Math.atan2(dx, -dz) }; }
-function tsuOnBridge(px, pz){ if (px > TSU_BR.x0 + 0.5 || px < TSU_BR.x1 - 0.5) return false; const u = Math.max(0, Math.min(1, (TSU_BR.x0 - px) / (TSU_BR.x0 - TSU_BR.x1))); return Math.abs(pz - TSU_BR.z - Math.sin(u * Math.PI) * 1.2) <= TSU_BR.w - 0.15; }   /* v1063 作者：「我走不過去」→ 橋面中間往北彎 1.2 公尺，能走的範圍也跟著彎（以前是直的，走到中間會被看不到的邊擋住） */
-function tsuBridgeY(px){ const u = Math.max(0, Math.min(1, (TSU_BR.x0 - px) / (TSU_BR.x0 - TSU_BR.x1))); return TSU_WALK_Y + 0.12 + TSU_BR.up * Math.sin(u * Math.PI); }
+function tsuOnBridge(px, pz){ if (px > TSU_BR.x0 + 0.5 || px < TSU_BR.x1 - 1.2) return false;   /* v1067 作者：「我還是過不來啊」→ 橋西頭跟對岸的地中間有一條 25 公分走不過去的縫（-120.5 到 -121），橋多伸進去一點接上 */ const u = Math.max(0, Math.min(1, (TSU_BR.x0 - px) / (TSU_BR.x0 - TSU_BR.x1))); return Math.abs(pz - TSU_BR.z - Math.sin(u * Math.PI) * 1.2) <= TSU_BR.w - 0.15; }   /* v1063 作者：「我走不過去」→ 橋面中間往北彎 1.2 公尺，能走的範圍也跟著彎（以前是直的，走到中間會被看不到的邊擋住） */
+function tsuBridgeY(px){ const u = Math.max(0, Math.min(1, (TSU_BR.x0 - px) / (TSU_BR.x0 - TSU_BR.x1)));
+  if (TSU.brW == null){ const W = tsuW(TSU_BR.x1 - 2.5, TSU_BR.z), h = tsuH(W[0], W[1]); TSU.brW = isFinite(h) ? h : TSU_WALK_Y; }   /* v1067 作者：「我還是過不來啊」→ 橋西頭的地比橋面低 30 公分，從西邊上不了橋；橋面兩頭各自接到兩邊地面的高度 */
+  const e = TSU_WALK_Y + 0.12, w = Math.min(e, TSU.brW + 0.02); return e + (w - e) * u + TSU_BR.up * Math.sin(u * Math.PI); }
 function tsuOnDock(px, pz){ const sa = Math.sin(TSU_DK.a), ca = Math.cos(TSU_DK.a), rx = px, rz = pz - TSU_R, along = rx * sa - rz * ca, side = rx * ca + rz * sa; return along >= TSU_DK.d0 && along <= TSU_DK.d1 && Math.abs(side) <= TSU_DK.w; }
 function tsuPlaza(px, pz){ return (px >= -37 && px <= 58 && pz >= 6.2 && pz <= 44) || (px >= -168 && px <= -121 && pz >= -6 && pz <= 44); }
 function tsuWalk(x, z){ const [px, pz] = tsuLocal(x, z); if (tsuPlaza(px, pz) || tsuOnBridge(px, pz) || tsuOnDock(px, pz) || tsuOldH(px, pz) != null) return true; const b = tsuBand(px, pz); return Math.abs(b.a) <= TSU_A && b.d >= 53.5 && b.d <= 60.55 && pz <= 44; }
@@ -26438,6 +26440,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1067', d:'11/29', items:[['🌉','淡水情人橋從西邊那頭也走得上去了（以前橋頭跟地面中間有一條縫卡住）']] },
   { id:'u1066', d:'11/29', items:[['📸','淡水漁人碼頭的木棧道照真的照片重做：灰褐色窄木板、深咖啡色直條欄杆配白色方柱、靠欄杆放的深色長椅、一整排頂上白燈罩的路燈，木棧道中間多了一座灰屋頂的涼亭']] },
   { id:'u1065', d:'11/29', items:[['🌳','淡水碼頭跟老街中間多了一段河岸步道「金色水岸」：木頭步道沿著河邊，一排大榕樹、樹下有長椅可以看河、花台和路燈。走完這段才到老街牌樓，比較像真的從漁人碼頭散步到老街']] },
   { id:'u1064', d:'11/29', items:[['⛰️','淡水的遠景照真的比例重做：對岸八里在兩百公尺外、觀音山在一公里外，看起來是遠方的山和城鎮（以前縮得太小、太近，像積木漂在船後面）；港裡的船都停進情人橋圍起來的漁港，木棧道前面是開闊的河口']] },
