@@ -2,7 +2,7 @@
 // 原本寫在 js/game.js 的 tsuBuild 裡，原封不動搬過來；需要的東西由 game.js 傳進來（A）。
 // 本地座標 px＝往西、pz＝往北（群組轉 180 度）。資料在 city.json，真實地形高度在 dem.bin（地形資料：AWS Terrain Tiles（SRTM 等公開資料））。
 export async function build(A){
-  const { THREE, RoundedBoxGeometry, mergeGeometries, scene, colliders, WATER_LEVEL, TSU, TSU_BR, TSU_DK, TSU_G, TSU_R, tsuW, tsuBridgeY, tsuTex, cityData, cityApplyTsu } = A;
+  const { GLTFLoader } = A; const { THREE, RoundedBoxGeometry, mergeGeometries, scene, colliders, WATER_LEVEL, TSU, TSU_BR, TSU_DK, TSU_G, TSU_R, tsuW, tsuBridgeY, tsuTex, cityData, cityApplyTsu } = A;
   const C = await cityData('tamsui'), CD = (C && C.dem) || { file: 'places/tamsui/dem.bin', n: 151, cell: 103.74, scale: 0.032 }; if (C) cityApplyTsu(C);
   const buf = await (await fetch(CD.file + '?v=1057')).arrayBuffer(), DEM = new Int16Array(buf), N = CD.n, CELL = CD.cell;
   const g = new THREE.Group(); g.position.set(TSU.ox, TSU_G, TSU.oz); g.rotation.y = Math.PI; scene.add(g); g.visible = false;   /* 木棧道比水面高 1.36 公尺（不到要撈網的 1.6） */
@@ -122,9 +122,9 @@ export async function build(A){
   /* ---- 遠方：真實高度資料做的觀音山、淡水河、對岸（縮小 0.032 倍放遠處，不吃霧，自己加一點空氣色） ---- */
   { const S = CD.scale || 0.032, n = N, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), idx = [];
     const cS = new THREE.Color('#d8c79a'), cG = new THREE.Color('#5f8a4f'), cD = new THREE.Color('#3f6640'), cT = new THREE.Color('#8fa874'), cU = new THREE.Color('#a39d92'), tmp = new THREE.Color();
-    const X = c => -(c - 75) * CELL, Z = r => (75 - r) * CELL;
+    const X = c => -(c - 75) * CELL, Z = r => (75 - r) * CELL, OLDCUT = (x, z) => x < -4600 && x > -11500 && z > -700 && z < 3800;   /* v1059 老街那一塊（往東）也拿掉遠方縮小的地，不然會疊在老街上 */
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){ const i = r * n + c, e = DEM[i], x = X(c), z = Z(r), d = Math.hypot(x, z);
-      const y = e <= 0 || d < 950 || (z > -700 && d < 6500) ? -60 : 1.2 + e * 1.3;   /* 碼頭這一岸（北邊）近的地拿掉：近的地方是手做的港口、飯店，遠方縮小的地會疊在港口裡 */ pos[i * 3] = x * S; pos[i * 3 + 1] = y * S; pos[i * 3 + 2] = z * S;
+      const y = e <= 0 || d < 950 || (z > -700 && d < 6500) || OLDCUT(x, z) ? -60 : 1.2 + e * 1.3;   /* 碼頭這一岸（北邊）近的地拿掉：近的地方是手做的港口、飯店，遠方縮小的地會疊在港口裡 */ pos[i * 3] = x * S; pos[i * 3 + 1] = y * S; pos[i * 3 + 2] = z * S;
       const sl = Math.abs(DEM[Math.min(n * n - 1, i + 1)] - DEM[Math.max(0, i - 1)]) + Math.abs(DEM[Math.min(n * n - 1, i + n)] - DEM[Math.max(0, i - n)]);
       if (e <= 3) tmp.copy(cS); else if (e < 40 && sl < 12) tmp.copy(cU).lerp(cG, 0.3); else tmp.copy(cG).lerp(cD, Math.min(1, sl / 90)).lerp(cT, Math.min(1, Math.max(0, (e - 250) / 350)));
       col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b; }
@@ -132,11 +132,60 @@ export async function build(A){
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const bm = TSU.farM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, fog: false, emissive: '#000000' }), far = new THREE.Mesh(geo, bm); far.position.y = WY; far.frustumCulled = false; far.renderOrder = -2; g.add(far);
     const hm = TSU.farB = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, fog: false, emissive: '#ffcf8a', emissiveIntensity: 0 }), cand = [];
-    for (let r = 2; r < n - 2; r++) for (let c = 2; c < n - 2; c++){ const i = r * n + c, e = DEM[i]; if (e < 4 || e > 45) continue; const sl = Math.abs(DEM[i + 1] - DEM[i - 1]) + Math.abs(DEM[i + n] - DEM[i - n]); if (sl > 16) continue; const d = Math.hypot(X(c), Z(r)); if (d < 1100 || d > 7000 || (Z(r) > -700 && d < 6500)) continue; cand.push(i); }
+    for (let r = 2; r < n - 2; r++) for (let c = 2; c < n - 2; c++){ const i = r * n + c, e = DEM[i]; if (e < 4 || e > 45) continue; const sl = Math.abs(DEM[i + 1] - DEM[i - 1]) + Math.abs(DEM[i + n] - DEM[i - n]); if (sl > 16) continue; const d = Math.hypot(X(c), Z(r)); if (d < 1100 || d > 7000 || (Z(r) > -700 && d < 6500) || OLDCUT(X(c), Z(r))) continue; cand.push(i); }
     const K = Math.min(1400, cand.length * 3), im = new THREE.InstancedMesh(BOX, hm, K), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), cc = new THREE.Color();
     for (let k = 0; k < K; k++){ const i = cand[Math.floor(rand() * cand.length)], r = Math.floor(i / n), c = i % n, w = (16 + rand() * 24) * S, h = (8 + rand() * (DEM[i] < 15 ? 40 : 22)) * S;
       m4.compose(new THREE.Vector3((X(c) + (rand() - 0.5) * CELL) * S, (1.2 + DEM[i] * 1.3) * S + h / 2 + WY, (Z(r) + (rand() - 0.5) * CELL) * S), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand()), new THREE.Vector3(w, h, w)); im.setMatrixAt(k, m4); im.setColorAt(k, cc.set(pick(['#e8e2d6', '#d6cfc2', '#c9c3b8', '#b8c0c4']))); }
     im.frustumCulled = false; g.add(im); }
+  try { await oldStreet(A, g, { Mt, box, sign, stone, tile, tile2, white, wood, glow, rand, pick }); } catch(e){ console.warn('tsu old street', e); }
   g.traverse(o => { if (o.isMesh) o.userData.keep = true; });
   return { g, BW };
+}
+
+/* ===== v1059 第 2 階段：淡水老街＋紅毛城（作者生的模型：紅毛城、老街店屋 A／B／C；Claude 縮成 3.5 萬／2.5 萬面，放在 places/tamsui/models/）=====
+   位置照真的方向排：從漁人碼頭過情人橋、情人塔那一岸再往東（本地 px 往負的方向）就是老街；老街北邊的山坡上是紅毛城，走石階上去。
+   真的距離有好幾公里，這裡縮成走路一兩分鐘。地面高度、能不能走在 game.js 的 tsuOld 回答（兩邊要一起改）。 */
+export const OLD = { x0: -335, x1: -169, z0: -9, z1: 52, st: { z0: 19, z1: 27 }, steps: { x0: -255, x1: -245, z0: 37, z1: 52, up: 5 }, hill: { x0: -282, x1: -218, z0: 52, z1: 100 }, fort: { x: -250, z: 78, s: 7 } };
+async function oldStreet(A, g, U){ const { THREE, GLTFLoader, colliders, tsuW, TSU, tsuTex } = A, { Mt, box, sign, stone, tile, tile2, white, wood, glow, rand, pick } = U, O = OLD;
+  const og = new THREE.Group(); g.add(og); TSU.old = og;
+  const cx = (O.x0 + O.x1) / 2, w = O.x1 - O.x0;
+  /* 地面：跟港口那一岸接起來，河邊一道石牆 */
+  box(og, w, 1.6, O.z1 - O.z0, tile, cx, -0.9, (O.z0 + O.z1) / 2); box(og, w, 3, 1, stone, cx, -1.5, O.z0 - 0.5);
+  box(og, w - 10, 0.05, O.st.z1 - O.st.z0, Mt('#9c8f80'), cx - 5, -0.075, (O.st.z0 + O.st.z1) / 2);   /* 老街的石板路 */
+  for (let i = 0; i < 30; i++) box(og, 0.06, 0.01, O.st.z1 - O.st.z0, tile2, O.x1 - 8 - i * 5.3, -0.04, (O.st.z0 + O.st.z1) / 2);
+  /* 河邊步道：木欄杆 */
+  for (let x = O.x1 - 2; x > O.x0 + 2; x -= 3){ box(og, 0.12, 1, 0.12, white, x, 0.4, O.z0 + 0.6); } box(og, w - 4, 0.1, 0.12, white, cx, 0.95, O.z0 + 0.6);
+  /* 山坡：草地＋石階 */
+  const H = O.hill, S2 = O.steps, top = -0.1 + S2.up;
+  box(og, H.x1 - H.x0, S2.up + 1.6, H.z1 - H.z0, Mt('#7fa65a'), (H.x0 + H.x1) / 2, top - (S2.up + 1.6) / 2, (H.z0 + H.z1) / 2);
+  box(og, H.x1 - H.x0, S2.up, 1.2, stone, (H.x0 + H.x1) / 2, top - S2.up / 2, H.z0 + 0.3);
+  { const n = 12, run = (S2.z1 - S2.z0) / n; for (let i = 0; i < n; i++){ const y = -0.1 + S2.up * (i + 1) / n; box(og, S2.x1 - S2.x0, y + 0.1, run, i % 2 ? Mt('#b9ab97') : Mt('#c8bba6'), (S2.x0 + S2.x1) / 2, y / 2 - 0.05, S2.z0 + run * (i + 0.5)); }
+    for (const sx of [S2.x0 - 0.3, S2.x1 + 0.3]){ box(og, 0.4, 1, S2.z1 - S2.z0, white, sx, S2.up / 2 + 0.4, (S2.z0 + S2.z1) / 2).rotation.x = -Math.atan2(S2.up, S2.z1 - S2.z0); } }
+  /* 山坡上的步道到紅毛城 */
+  box(og, 10, 0.06, 26, Mt('#c8bba6'), O.fort.x, top + 0.02, H.z0 + 13);
+  /* 模型 */
+  const L = new GLTFLoader(), get = f => L.loadAsync('places/tamsui/models/' + f + '?v=1059').then(r => r.scene, e => { console.warn('tsu model', f, e); return null; });
+  const [fort, sA, sB, sC] = await Promise.all(['fort.glb', 'shopA.glb', 'shopB.glb', 'shopC.glb'].map(get));
+  const prep = o => { o.traverse(m => { if (m.isMesh){ m.castShadow = false; m.receiveShadow = true; if (m.material){ m.material.metalness = 0; m.material.roughness = 0.75; } } }); return o; };
+  const place = (src, x, z, s, ry, y) => { if (!src) return null; const o = prep(src.clone()); o.scale.setScalar(s); const bb = new THREE.Box3().setFromObject(o); o.position.set(x, (y == null ? -0.1 : y) - bb.min.y, z); o.rotation.y = ry; o.updateMatrixWorld(true); o.userData.bb = new THREE.Box3().setFromObject(o); og.add(o); return o; };   /* bb：還沒放進群組前算，才是老街自己的座標 */
+  /* 紅毛城：面向南邊的老街 */
+  if (fort){ place(fort, O.fort.x, O.fort.z, O.fort.s, Math.PI, top); const r = 0.95 * O.fort.s, d = 0.74 * O.fort.s;
+    sign(og, ['紅毛城'], '#f6eedb', '#7a2e1c', 3.4, 0.9, O.fort.x, top + 5.4, O.fort.z - d - 0.08, Math.PI);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++){ const [wx, wz] = tsuW(O.fort.x + i * r * 0.62, O.fort.z + j * d * 0.62); colliders.push({ t: 'c', x: wx, z: wz, r: Math.min(r, d) * 0.45 }); } }
+  /* 老街的店屋：兩排，騎樓朝著石板路。北邊一排中間留紅毛城石階的路口 */
+  const SS = 3.4, names = ['河口魚丸', '潮汐阿給', '海風魚酥', '老街鐵蛋', '夕陽古早味', '阿嬤酸梅湯', '淡水伴手禮', '小鎮蝦捲', '古早味茶飲', '漁港手工餅', '紅磚咖啡'];
+  const north = [-184, -190.5, -197, -203.5, -210, -216.5, -223, -262, -268.5, -275], south = [-187, -193.5, -200, -206.5, -213, -219.5, -226, -232.5];   /* 東邊（px -285 以東）留給之後的淡水車站廣場 */
+  const kinds = [sA, sB, sC]; let ni = 0; TSU.oldShops = [];
+  const shop = (x, z, face) => { const src = kinds[(ni + (face > 0 ? 1 : 0)) % 3]; const o = place(src, x, z, SS, face > 0 ? 0 : Math.PI); if (!o) return; const bb = o.userData.bb, fz = face > 0 ? bb.max.z : bb.min.z;
+    const nm = names[ni % names.length]; ni++; sign(og, [nm], '#fbf6ea', '#5a3216', 3.4, 0.72, x, 0.5 * (bb.max.y + bb.min.y) + 0.05 * (bb.max.y - bb.min.y) - 0.2, fz + face * 0.06, face > 0 ? 0 : Math.PI);
+    const back = face > 0 ? -1 : 1, dz = (bb.max.z - bb.min.z), [wx, wz] = tsuW(x, z + back * dz * 0.18); colliders.push({ t: 'c', x: wx, z: wz, r: Math.min(bb.max.x - bb.min.x, dz) * 0.42 });
+    TSU.oldShops.push({ x, z: fz + face * 1.2, name: nm }); };
+  for (const x of north) shop(x, 30.5, -1); for (const x of south) shop(x, 15.5, 1);
+  /* 老街入口的牌樓 */
+  { const ax = O.x1 - 4, az = (O.st.z0 + O.st.z1) / 2, red = Mt('#b8432f'); for (const dz of [-4.6, 4.6]){ box(og, 0.6, 5.2, 0.6, red, ax, 2.5, az + dz); const [wx, wz] = tsuW(ax, az + dz); colliders.push({ t: 'c', x: wx, z: wz, r: 0.45 }); }
+    box(og, 0.8, 0.6, 10.6, red, ax, 5.2, az); box(og, 1.2, 0.5, 11.6, Mt('#3d3a36'), ax, 5.7, az); sign(og, ['淡水老街'], '#b8432f', '#fff3d0', 4.6, 1.1, ax - 0.42, 4.25, az, -Math.PI / 2); sign(og, ['淡水老街'], '#b8432f', '#fff3d0', 4.6, 1.1, ax + 0.42, 4.25, az, Math.PI / 2); }
+  /* 往紅毛城的指標 */
+  sign(og, ['↑ 紅毛城'], '#2f5d3a', '#ffffff', 2.4, 0.6, S2.x1 + 1.6, 1.6, S2.z0 - 0.5, Math.PI); box(og, 0.12, 1.4, 0.12, Mt('#555'), S2.x1 + 1.6, 0.6, S2.z0 - 0.45);
+  /* 路燈 */
+  for (let x = O.x1 - 12; x > O.x0 + 6; x -= 14) for (const z of [O.st.z0 + 0.4, O.st.z1 - 0.4]){ box(og, 0.12, 3.4, 0.12, Mt('#3b3b3b'), x, 1.6, z); const l = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), glow('#ffd79a', 0.15, 2.2, '#fff6e0')); l.position.set(x, 3.4, z); og.add(l); }
 }

@@ -9857,7 +9857,11 @@ async function cityData(id){ const c = CITIES[id]; if (!c) return null; if (c.da
   c.busy = fetch(c.url + '?v=1057').then(r => r.ok ? r.json() : null).then(d => { c.data = d; c.busy = null; return d; }, () => { c.busy = null; return null; }); return c.busy; }
 /* 淡水：讀到的資料蓋過程式裡原本寫的（讀不到就照原本的） */
 function cityApplyTsu(C){ TSU.C = C; if (C.say) Object.assign(TSU_SAY, C.say); if (Array.isArray(C.shops) && C.shops.length) TSU_SHOPS.splice(0, TSU_SHOPS.length, ...C.shops); if (C.voyage && C.voyage.lane) SEA_LANES.tamsui = tsuVoyLane(); }
-function tsuNear(x, z){ return Math.abs(x - TSU.ox) < 210 && Math.abs(z - TSU.oz) < 150; }
+function tsuNear(x, z){ return x - TSU.ox < 210 && x - TSU.ox > -210 - 150 * 0 && Math.abs(z - TSU.oz) < 150 || (x - TSU.ox > 160 && x - TSU.ox < 345 && z - TSU.oz < 12 && z - TSU.oz > -110); }   /* v1059 往東多了老街（世界座標 x 變大的那邊） */
+/* v1059 淡水老街＋紅毛城的山坡（跟 places/tamsui/build.js 的 OLD 一樣，兩邊要一起改） */
+const TSU_OLD = { x0: -335, x1: -169, z0: -9, z1: 52, steps: { x0: -255, x1: -245, z0: 37, z1: 52, up: 5 }, hill: { x0: -282, x1: -218, z0: 52, z1: 100 } };
+function tsuOldH(px, pz){ const O = TSU_OLD, S = O.steps, H = O.hill; if (px >= S.x0 && px <= S.x1 && pz >= S.z0 && pz <= S.z1 + 0.4) return TSU_PLAZA_Y + S.up * Math.max(0, Math.min(1, (pz - S.z0) / (S.z1 - S.z0)));
+  if (px >= H.x0 + 0.5 && px <= H.x1 - 0.5 && pz >= H.z0 && pz <= H.z1 - 0.5) return TSU_PLAZA_Y + S.up; if (px >= O.x0 + 0.5 && px <= O.x1 + 2 && pz >= O.z0 + 0.6 && pz <= O.z1 - 0.3) return TSU_PLAZA_Y; return null; }
 function tsuLocal(x, z){ return [-(x - TSU.ox), -(z - TSU.oz)]; }
 function tsuW(px, pz){ return [TSU.ox - px, TSU.oz - pz]; }
 function tsuBand(px, pz){ const dx = px, dz = pz - TSU_R; return { d: Math.hypot(dx, dz), a: Math.atan2(dx, -dz) }; }
@@ -9865,9 +9869,9 @@ function tsuOnBridge(px, pz){ return px <= TSU_BR.x0 + 0.5 && px >= TSU_BR.x1 - 
 function tsuBridgeY(px){ const u = Math.max(0, Math.min(1, (TSU_BR.x0 - px) / (TSU_BR.x0 - TSU_BR.x1))); return TSU_WALK_Y + 0.12 + TSU_BR.up * Math.sin(u * Math.PI); }
 function tsuOnDock(px, pz){ const sa = Math.sin(TSU_DK.a), ca = Math.cos(TSU_DK.a), rx = px, rz = pz - TSU_R, along = rx * sa - rz * ca, side = rx * ca + rz * sa; return along >= TSU_DK.d0 && along <= TSU_DK.d1 && Math.abs(side) <= TSU_DK.w; }
 function tsuPlaza(px, pz){ return (px >= -37 && px <= 58 && pz >= 6.2 && pz <= 44) || (px >= -168 && px <= -121 && pz >= -6 && pz <= 44); }
-function tsuWalk(x, z){ const [px, pz] = tsuLocal(x, z); if (tsuPlaza(px, pz) || tsuOnBridge(px, pz) || tsuOnDock(px, pz)) return true; const b = tsuBand(px, pz); return Math.abs(b.a) <= TSU_A && b.d >= 53.5 && b.d <= 60.55 && pz <= 44; }
-function tsuH(x, z){ const [px, pz] = tsuLocal(x, z); if (tsuOnBridge(px, pz)) return tsuBridgeY(px); if (tsuOnDock(px, pz)) return TSU_WALK_Y; const b = tsuBand(px, pz);   /* v1049 作者：「這裡高低不均勻…碼頭這片木板也是一樣」→ 浮動碼頭跟木棧道一樣高，走過去不會往下掉一階 */ if (Math.abs(b.a) <= TSU_A + 0.02 && b.d >= 53 && b.d <= 61.2 && pz < 8) return TSU_WALK_Y; if (tsuPlaza(px, pz) || (px > -40 && px < 60 && pz >= 5 && pz <= 46)) return TSU_PLAZA_Y; return -3; }
-function tsuWater(x, z){ const [px, pz] = tsuLocal(x, z); if ((px > -40 && px < 60 && pz >= 5) || (px >= -170 && px <= -119 && pz >= -8) || pz > 46) return false; const b = tsuBand(px, pz); if (Math.abs(b.a) <= TSU_A + 0.03 && b.d <= 60.95) return false; if (tsuOnDock(px, pz)) return false; return true; }
+function tsuWalk(x, z){ const [px, pz] = tsuLocal(x, z); if (tsuPlaza(px, pz) || tsuOnBridge(px, pz) || tsuOnDock(px, pz) || tsuOldH(px, pz) != null) return true; const b = tsuBand(px, pz); return Math.abs(b.a) <= TSU_A && b.d >= 53.5 && b.d <= 60.55 && pz <= 44; }
+function tsuH(x, z){ const [px, pz] = tsuLocal(x, z); if (tsuOnBridge(px, pz)) return tsuBridgeY(px); if (tsuOnDock(px, pz)) return TSU_WALK_Y; const b = tsuBand(px, pz);   /* v1049 作者：「這裡高低不均勻…碼頭這片木板也是一樣」→ 浮動碼頭跟木棧道一樣高，走過去不會往下掉一階 */ if (Math.abs(b.a) <= TSU_A + 0.02 && b.d >= 53 && b.d <= 61.2 && pz < 8) return TSU_WALK_Y; if (tsuPlaza(px, pz) || (px > -40 && px < 60 && pz >= 5 && pz <= 46)) return TSU_PLAZA_Y; { const oh = tsuOldH(px, pz); if (oh != null) return oh; } return -3; }
+function tsuWater(x, z){ const [px, pz] = tsuLocal(x, z); if ((px > -40 && px < 60 && pz >= 5) || (px >= -170 && px <= -119 && pz >= -8) || pz > 46 || (px >= -336 && px <= -168 && pz >= -9.5)) return false; const b = tsuBand(px, pz); if (Math.abs(b.a) <= TSU_A + 0.03 && b.d <= 60.95) return false; if (tsuOnDock(px, pz)) return false; return true; }
 function tsuHere(){ return tsuNear(me.pos.x, me.pos.z); }
 function tsuHomeSign(){ return TSU.sign && tsuHere() && Math.hypot(me.pos.x - TSU.sign.x, me.pos.z - TSU.sign.z) < 2.2; }
 function tsuGo(){ const go = () => { travelTo({ id:'tamsui', label:'淡水漁人碼頭', x: TSU.ox, z: TSU.oz - 1.6, rot: 0, color:'#e88a4a' }); setTimeout(() => { if (tsuHere()) cam.pitch = Math.min(cam.pitch, 0.16); }, 400); };   /* 鏡頭放低一點，一到就看得到對岸的觀音山 */
@@ -9876,8 +9880,8 @@ function tsuTex(lines, bg, fg, w, h, font){ const cv = document.createElement('c
   const L = Array.isArray(lines) ? lines : [lines], fs = font || Math.min(h / L.length * 0.62, w / Math.max(...L.map(s => [...s].length)) * 0.92); c.font = `900 ${fs}px "Noto Sans TC",sans-serif`; L.forEach((s, i) => c.fillText(i18nT(s), w / 2, h * (i + 0.5) / L.length + 2));
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 async function tsuBuild(){ if (TSU.g) return; if (TSU.busy) return TSU.busy; TSU.busy = (async () => {
-  const m = await import('../places/tamsui/build.js?v=1058');   /* v1058 淡水的蓋法搬到 places/tamsui/build.js：進城才下載 */
-  const { g, BW } = await m.build({ THREE, RoundedBoxGeometry, mergeGeometries, scene, colliders, WATER_LEVEL, TSU, TSU_BR, TSU_DK, TSU_G, TSU_R, tsuW, tsuBridgeY, tsuTex, cityData, cityApplyTsu });
+  const m = await import('../places/tamsui/build.js?v=1059');   /* v1058 淡水的蓋法搬到 places/tamsui/build.js：進城才下載 */
+  const { g, BW } = await m.build({ GLTFLoader, THREE, RoundedBoxGeometry, mergeGeometries, scene, colliders, WATER_LEVEL, TSU, TSU_BR, TSU_DK, TSU_G, TSU_R, tsuW, tsuBridgeY, tsuTex, cityData, cityApplyTsu });
   TSU.g = g; tsuPeople(BW); })(); return TSU.busy; }
 /* ---- 碼頭上的人：遊戲裡的 Q 版人物。釣客在欄杆邊釣（偶爾上鉤）、遊客沿著木棧道和情人橋走、攤販、情侶看夕陽、街頭藝人 ---- */
 const TSU_SAY = { fish: ['今天退潮，黑鯛比較會咬', '這邊烏魚很多，用麵包餌就好', '夕陽出來魚就開始吃了', '上禮拜有人在這釣到大海鰱！', '晚上白帶魚會游到河口'], walk: ['夕陽好美喔', '等一下去吃烤魷魚', '情人塔排隊的人好多', '要不要坐渡輪去八里？', '風好大，帽子要飛走了'],
@@ -9942,6 +9946,7 @@ function placeResume(){ if (PlaceMem.done) return; if (!W2 || !W2S.on || frameNo
 function placeMemTick(){ if (!PlaceMem.done || frameNo % 60) return; const here = tsuHere() ? 'tamsui' : ''; if (here === 'tamsui' || (!here && W2 && W2.near && W2.near(me.pos.x, me.pos.z))){ if (LS.get('tide.place', '') !== here) LS.set('tide.place', here); } }
 function tsuTick(dt, t){ try { placeResume(); placeMemTick(); } catch(e){} if (!TSU.g) return; const here = tsuHere() || tsuNear(camera.position.x, camera.position.z);
   if (here !== TSU.in){ TSU.in = here; TSU.g.visible = here; camera.far = here ? 320 : 220; camera.updateProjectionMatrix(); }
+  if (TSU.old && frameNo % 15 === 0){ const v = here && Math.hypot(camera.position.x - (TSU.ox + 252), camera.position.z - (TSU.oz - 40)) < 175; if (TSU.old.visible !== v) TSU.old.visible = v; }   /* v1059 老街離遠了就不畫 */
   tsuPeopleTick(dt, t); if (!here) return;
   waterSurface.position.x = Math.round(camera.position.x / 16) * 16; waterSurface.position.z = Math.round(camera.position.z / 16) * 16;
   const lamp = (typeof DayNight !== 'undefined' && DayNight.lamp) || 0; for (const [m, d0, n1] of TSU.glow) m.emissiveIntensity = d0 + (n1 - d0) * lamp;
@@ -24941,6 +24946,7 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+      "🏮 淡水老街：從情人塔那一岸往東走就到了，老街中間的石階可以走上山坡看紅毛城",
       "🏛️ 博物館：每個展示缸有 0～3 顆星，星星越多遊客越多；捐過魚的人每天可以跟館長領門票分紅",
       "🍢 從背包吃料理，角色會拿在手上吃幾秒，別人也看得到",
       "🎣 釣竿平常背在背上，按「拋竿」會自己抽出來，不用另外拿；擺、收釣魚裝備時會蹲下去",
@@ -26409,6 +26415,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1059', d:'11/29', items:[['🏮','淡水多了老街和紅毛城：從情人塔那一岸往東走，穿過「淡水老街」牌樓，兩邊是紅磚、洗石子、淡黃色的老店屋（有騎樓可以走進去）；老街中間有石階走上山坡，上面就是紅磚的紅毛城']] },
   { id:'u1058', d:'11/29', items:[['🗂️','淡水的房子、情人橋、情人塔這些蓋法也搬到淡水自己的資料夾：沒去淡水的人不用下載，遊戲打開快一點；淡水看起來一樣']] },
   { id:'u1057', d:'11/29', items:[['🗂️','淡水的地形、店、人、台詞、坐船的航道整理成一包資料（全球主城的第一步，以後加新城市比較快），淡水看起來跟原本一樣']] },
   { id:'u1056', d:'11/29', items:[['🎣','拉魚的時候竿子和手不再一直閃，釣線也不會變成兩條'], ['⛵','祕密窩點拿掉了：打窩沒有「提前打」，阿海的選單也沒有「你的祕密窩點」和「自己選地點」'], ['⛱️','釣魚裝備的遮陽傘撐高一點，站在旁邊頭不會穿過傘']] },
