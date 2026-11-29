@@ -559,6 +559,8 @@ function mystH(x, z){ const d = Math.hypot(x - MYST.x, z - MYST.z); if (d > MYST
 function frostHole(x, z, r){ for (const h of FROST.holes) if (Math.hypot(x - h[0], z - h[1]) < (r || 0.45)) return h; return null; }
 const TSU = { ox: -3000, oz: 0, g: null, in: false, glow: [], floats: [], boats: [] };
 const TSU_G = 1.35, TSU_WALK_Y = TSU_G + 0.125, TSU_PLAZA_Y = TSU_G - 0.1, TSU_R = 60, TSU_A = 0.65;   /* v1043 淡水漁人碼頭放在世界的哪裡（離所有島都很遠） */
+const TSU_BR = { x0: -36, x1: -120, z: 12, w: 1.6, up: 2.6 };   /* 情人橋（本地座標）：從木棧道東端走到對面的碼頭 */
+const TSU_DK = { a: 0.357, d0: 60.4, d1: 76, w: 1.4 };            /* 浮動碼頭：從木棧道往外伸出去 */
 const SPOTS = [
   { id:'river',  label:'月灣河岸', short:'河岸',   subtitle:'木橋下的河灣，河魚最多',         pos:V3(-20.4, -17.6), color:PALETTE.river, dir:V2(0.25, -1),  fish:['perch','crucian','catfish','koi','tilapia','eel','snakehead','zacco','acro','pseudorasbora','koi_sanke','koi_showa','koi_ogon','catfish_albino','tilapia_red','grasscarp','yellowcheek','pleco','pleco_albino','clarias','clarias_albino','giantsnake','giantsnake_red','alligatorgar'] },
   { id:'lake',   label:'鏡湖',     short:'湖邊',   subtitle:'平靜如鏡的湖，錦鯉偶爾會浮上來', pos:V3(-21.8, -2),    color:'#62c9e0',     dir:V2(-1, 0.05),  fish:['crucian','perch','koi','carp','bass','goldfish','sturgeon','arowana','bighead','koi_sanke','koi_showa','koi_ogon','goldfish_ranchu','goldfish_telescope','goldfish_pearl','carp_mirror','arowana_red','koi_red','koi_fuku','softshell'], legendBoost:1.4 },
@@ -9803,115 +9805,213 @@ function wildHud(){ let h = $('#wildHud'); const on = onWild() && !Wild.down && 
   const why = Wild.sleep ? '😴 睡覺中' : (Wild.why || []).length ? '⚠️ ' + Wild.why.join('、') + '：體力在掉' : S.hun < 25 ? '🍗 肚子餓了，找東西吃' : ''; const w = h.querySelector('.wh-w'); if (w.textContent !== why) w.textContent = why; }
 function wildHomeRest(dt){ if (typeof House === 'undefined' || !House.on || !mySeat || !mySeat.bed){ Wild.homeT = 0; return; } Wild.homeT = (Wild.homeT || 0) + dt; if (Wild.homeT > 5 && !wildSt().rested){ wildSt().rested = true; wildSave(); toast('睡飽了：下一趟去漂流島，體力上限 120'); } }
 function nearWildBoat(){ if (!onWild()) return false; return Math.hypot(me.pos.x - (WILD.x - WILD_RE - 6.5), me.pos.z - WILD.z) < 1.8; }
-/* ===== v1043 真實釣魚名點第一個：淡水漁人碼頭 =====
+/* ===== v1043 真實釣魚名點第一個：淡水漁人碼頭（v1045 作者：「地點可以，但那邊的場景不對」→ 補真的地標、東西做細、人變多變熱鬧）=====
    作者 11/29：「還原真實的釣魚名點」「然後是當地的真實地形吧」「你先加一個」。
-   放在離所有島都很遠的海上（TSU.ox, TSU.oz），坐阿海的船去。站的地方（木棧道、後面的廣場）是手做的；
-   遠方的觀音山、淡水河、對岸的房子是照真實的高度資料（AWS Terrain Tiles，SRTM 等公開資料，每格約 104 公尺）縮小放在遠處，
+   放在離所有島都很遠的海上（TSU.ox, TSU.oz），坐阿海的船去。站的地方是手做的；
+   遠方的觀音山、淡水河、對岸的房子照真實的高度資料（AWS Terrain Tiles，SRTM 等公開資料，每格約 104 公尺）縮小放在遠處，
    從碼頭看過去山的大小、方向跟真的一樣（縮小 0.032 倍、也放近 0.032 倍，看起來角度一樣）。
-   方向：玩家面向南（+z）看觀音山，右手邊（西）是出海口，夕陽從那邊下去。
-   本地座標（px, pz）：px＝往西、pz＝往北（跟做預覽那頁一樣），群組轉 180 度擺進世界。 */
-function tsuNear(x, z){ return Math.abs(x - TSU.ox) < 130 && Math.abs(z - TSU.oz) < 130; }
+   本地座標（px, pz）：px＝往西、pz＝往北；群組轉 180 度擺進世界。玩家面向南（+z）看觀音山，右手邊（西）是出海口和夕陽。
+   配置（照真的漁人碼頭）：弧形木棧道面向河口；東邊是漁港（滿滿的漁船、遊艇），白色的情人橋橫跨港口可以走過去；
+   港口另一邊是會上下轉的情人塔；廣場後面是藍白地中海風的飯店；西邊有浮動碼頭，渡輪一直來回。 */
+function tsuNear(x, z){ return Math.abs(x - TSU.ox) < 210 && Math.abs(z - TSU.oz) < 150; }
 function tsuLocal(x, z){ return [-(x - TSU.ox), -(z - TSU.oz)]; }
-function tsuBand(px, pz){ const dx = px, dz = pz - TSU_R, d = Math.hypot(dx, dz), a = Math.atan2(dx, -dz); return { d, a }; }
-function tsuWalk(x, z){ const [px, pz] = tsuLocal(x, z); if (Math.abs(px) < 58 && pz >= 6.2 && pz <= 44) return true; const b = tsuBand(px, pz); return Math.abs(b.a) <= TSU_A && b.d >= 53.5 && b.d <= 60.55 && pz <= 44; }
-function tsuH(x, z){ const [px, pz] = tsuLocal(x, z); const b = tsuBand(px, pz); if (Math.abs(b.a) <= TSU_A + 0.02 && b.d >= 53 && b.d <= 61.2 && pz < 8) return TSU_WALK_Y; if (Math.abs(px) < 60 && pz >= 5 && pz <= 46) return TSU_PLAZA_Y; return -3; }
-function tsuWater(x, z){ const [px, pz] = tsuLocal(x, z); if (Math.abs(px) < 60 && pz >= 5) return false; const b = tsuBand(px, pz); if (Math.abs(b.a) <= TSU_A + 0.03 && b.d <= 60.95) return false; if (px < -45 && px > -135 && pz < -18 && pz > -32) return false; return true; }   /* 漁船停的地方也不算 */
+function tsuW(px, pz){ return [TSU.ox - px, TSU.oz - pz]; }
+function tsuBand(px, pz){ const dx = px, dz = pz - TSU_R; return { d: Math.hypot(dx, dz), a: Math.atan2(dx, -dz) }; }
+function tsuOnBridge(px, pz){ return px <= TSU_BR.x0 + 0.5 && px >= TSU_BR.x1 - 0.5 && Math.abs(pz - TSU_BR.z) <= TSU_BR.w; }
+function tsuBridgeY(px){ const u = Math.max(0, Math.min(1, (TSU_BR.x0 - px) / (TSU_BR.x0 - TSU_BR.x1))); return TSU_WALK_Y + 0.12 + TSU_BR.up * Math.sin(u * Math.PI); }
+function tsuOnDock(px, pz){ const sa = Math.sin(TSU_DK.a), ca = Math.cos(TSU_DK.a), rx = px, rz = pz - TSU_R, along = rx * sa - rz * ca, side = rx * ca + rz * sa; return along >= TSU_DK.d0 && along <= TSU_DK.d1 && Math.abs(side) <= TSU_DK.w; }
+function tsuPlaza(px, pz){ return (px >= -37 && px <= 58 && pz >= 6.2 && pz <= 44) || (px >= -168 && px <= -121 && pz >= -6 && pz <= 44); }
+function tsuWalk(x, z){ const [px, pz] = tsuLocal(x, z); if (tsuPlaza(px, pz) || tsuOnBridge(px, pz) || tsuOnDock(px, pz)) return true; const b = tsuBand(px, pz); return Math.abs(b.a) <= TSU_A && b.d >= 53.5 && b.d <= 60.55 && pz <= 44; }
+function tsuH(x, z){ const [px, pz] = tsuLocal(x, z); if (tsuOnBridge(px, pz)) return tsuBridgeY(px); if (tsuOnDock(px, pz)) return TSU_G - 0.25; const b = tsuBand(px, pz); if (Math.abs(b.a) <= TSU_A + 0.02 && b.d >= 53 && b.d <= 61.2 && pz < 8) return TSU_WALK_Y; if (tsuPlaza(px, pz) || (px > -40 && px < 60 && pz >= 5 && pz <= 46)) return TSU_PLAZA_Y; return -3; }
+function tsuWater(x, z){ const [px, pz] = tsuLocal(x, z); if ((px > -40 && px < 60 && pz >= 5) || (px >= -170 && px <= -119 && pz >= -8) || pz > 46) return false; const b = tsuBand(px, pz); if (Math.abs(b.a) <= TSU_A + 0.03 && b.d <= 60.95) return false; if (tsuOnDock(px, pz)) return false; return true; }
 function tsuHere(){ return tsuNear(me.pos.x, me.pos.z); }
 function tsuHomeSign(){ return TSU.sign && tsuHere() && Math.hypot(me.pos.x - TSU.sign.x, me.pos.z - TSU.sign.z) < 2.2; }
 function tsuGo(){ const go = () => { travelTo({ id:'tamsui', label:'淡水漁人碼頭', x: TSU.ox, z: TSU.oz - 1.6, rot: 0, color:'#e88a4a' }); setTimeout(() => { if (tsuHere()) cam.pitch = Math.min(cam.pitch, 0.16); }, 400); };   /* 鏡頭放低一點，一到就看得到對岸的觀音山 */
   if (TSU.g){ go(); return; } toast('出發去淡水…'); tsuBuild().then(go, e => { console.warn('tsu', e); toast('淡水那邊現在去不了，等一下再試'); }); }
+function tsuTex(lines, bg, fg, w, h, font){ const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); c.fillStyle = bg; c.fillRect(0, 0, w, h); c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const L = Array.isArray(lines) ? lines : [lines], fs = font || Math.min(h / L.length * 0.62, w / Math.max(...L.map(s => [...s].length)) * 0.92); c.font = `900 ${fs}px "Noto Sans TC",sans-serif`; L.forEach((s, i) => c.fillText(i18nT(s), w / 2, h * (i + 0.5) / L.length + 2));
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 async function tsuBuild(){ if (TSU.g) return; if (TSU.busy) return TSU.busy; TSU.busy = (async () => {
   const buf = await (await fetch('models/places/tamsui_dem.bin?v=1043')).arrayBuffer(), DEM = new Int16Array(buf), N = 151, CELL = 103.74;
   const g = new THREE.Group(); g.position.set(TSU.ox, TSU_G, TSU.oz); g.rotation.y = Math.PI; scene.add(g); g.visible = false;   /* 木棧道比水面高 1.36 公尺（不到要撈網的 1.6） */
   let sd = 11; const rand = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), pick = a => a[Math.floor(rand() * a.length)];
-  const Mt = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85 }, o || {})), BOX = new THREE.BoxGeometry(1, 1, 1);
-  const box = (p, w, h, d, m, x, y, z) => { const o = new THREE.Mesh(BOX, m); o.scale.set(w, h, d); o.position.set(x, y, z); o.castShadow = false; o.receiveShadow = true; p.add(o); return o; };
-  const GL = TSU.glow = []; const glow = (c, d0, n1) => { const m = new THREE.MeshStandardMaterial({ color: '#222', emissive: c, emissiveIntensity: n1, roughness: 0.6 }); GL.push([m, d0, n1]); return m; };
+  const Mt = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85 }, o || {})), BOX = new THREE.BoxGeometry(1, 1, 1), RB = new RoundedBoxGeometry(1, 1, 1, 2, 0.12);
+  const box = (p, w, h, d, m, x, y, z, rnd) => { const o = new THREE.Mesh(rnd ? RB : BOX, m); o.scale.set(w, h, d); o.position.set(x, y, z); o.receiveShadow = true; p.add(o); return o; };
+  const cyl = (p, r0, r1, h, m, x, y, z, seg) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg || 14), m); o.position.set(x, y, z); p.add(o); return o; };
+  const GL = TSU.glow = []; const glow = (c, d0, n1, base) => { const m = new THREE.MeshStandardMaterial({ color: base || '#222', emissive: c, emissiveIntensity: n1, roughness: 0.6 }); GL.push([m, d0, n1]); return m; };
+  const sign = (p, txt, bg, fg, w, h, x, y, z, ry, lit) => { const t = tsuTex(txt, bg, fg, 512, Math.round(512 * h / w)), m = lit ? new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: 0.1, roughness: 0.6 }) : new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 });
+    if (lit) GL.push([m, 0.1, 0.9]); const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); s.position.set(x, y, z); s.rotation.y = ry || 0; p.add(s); return s; };
   const WY = TSU.WY = WATER_LEVEL - TSU_G;   /* 群組裡的水面高度 */
-  /* 木棧道：沿著一個半徑 60 公尺的弧，29 段 */
-  const wood = Mt('#a5704a'), wood2 = Mt('#7f5536'), rail = Mt('#efe9dc'), stone = Mt('#a49d92'), BW = [];
-  for (let i = -14; i <= 14; i++){ const a = i * 0.045; BW.push([Math.sin(a) * TSU_R, -Math.cos(a) * TSU_R + TSU_R, a]); }
-  for (const [x, z, a] of BW){ const s = new THREE.Group(); box(s, 2.75, 0.25, 7, wood, 0, 0, 2.5); for (let k = -3; k <= 3; k++) box(s, 2.76, 0.02, 0.06, wood2, 0, 0.13, 2.5 + k);
-    box(s, 0.14, 1.1, 0.14, rail, 0, 0.65, -0.95); box(s, 2.8, 0.1, 0.1, rail, 0, 1.2, -0.95); box(s, 2.8, 0.07, 0.07, rail, 0, 0.75, -0.95); box(s, 2.8, 3.2, 0.5, stone, 0, -1.8, -0.7);
+  const wood = Mt('#a5704a'), wood2 = Mt('#7f5536'), rail = Mt('#efe9dc', { roughness: 0.5 }), stone = Mt('#a49d92'), tile = Mt('#c9b79c'), tile2 = Mt('#b49f83'), white = Mt('#f6f4ef', { roughness: 0.45 }), blue = Mt('#2f6fb3', { roughness: 0.5 });
+  /* ---- 弧形木棧道（29 段）＋欄杆＋長椅 ---- */
+  const BW = []; for (let i = -14; i <= 14; i++){ const a = i * 0.045; BW.push([Math.sin(a) * TSU_R, -Math.cos(a) * TSU_R + TSU_R, a]); }
+  for (const [x, z, a] of BW){ const s = new THREE.Group(); box(s, 2.75, 0.25, 7, wood, 0, 0, 2.5); for (let k = -3; k <= 3; k++) box(s, 2.76, 0.02, 0.05, wood2, 0, 0.13, 2.5 + k);
+    box(s, 0.14, 1.1, 0.14, rail, 0, 0.65, -0.95); box(s, 2.8, 0.1, 0.12, rail, 0, 1.2, -0.95); box(s, 2.8, 0.06, 0.06, rail, 0, 0.75, -0.95); box(s, 2.8, 3.2, 0.5, stone, 0, -1.8, -0.7);
     s.position.set(x, 0, z); s.rotation.y = -a; g.add(s); }
-  box(g, 120, 0.2, 40, Mt('#b9a68c'), 0, -0.2, 26);
-  for (let i = 0; i < 12; i++) box(g, 0.08, 0.01, 40, Mt('#a89276'), -55 + i * 10, -0.09, 26);
-  /* 路燈 */
-  const lampM = glow('#ffe2a8', 0, 2.4), post = Mt('#3a3f45');
-  for (const i of [-13, -9, -5, 5, 9, 13]){ const [x, z, a] = BW[i + 14]; const p = new THREE.Group(); box(p, 0.12, 4.2, 0.12, post, 0, 2.1, 0); box(p, 0.6, 0.08, 0.08, post, 0, 4.2, -0.25);
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), lampM); b.position.set(0, 4.05, -0.5); p.add(b); p.position.set(x, 0, z + 4.8); p.rotation.y = -a; g.add(p); colliders.push({ t: 'c', x: TSU.ox - x, z: TSU.oz - (z + 4.8), r: 0.25 }); }
-  /* 情人橋：白色彎橋、一根斜塔、鋼索 */
-  { const bg = new THREE.Group(), wh = Mt('#f4f4f2', { roughness: 0.4 }), pts = [];
-    for (let i = 0; i <= 24; i++){ const u = i / 24, a = -1.05 + u * 2.1; pts.push(new THREE.Vector3(Math.sin(a) * 48, 2.6 + Math.sin(u * Math.PI) * 3, -Math.cos(a) * 48 + 48)); }
-    const deck = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 1.1, 6, false), wh); deck.scale.y = 0.45; bg.add(deck);
-    const bl = glow('#fff3d6', 0, 1.8); for (let i = 1; i < 24; i += 2){ const p = pts[i], l = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 4), bl); l.position.set(p.x, p.y * 0.45 + 0.9, p.z); bg.add(l); }
-    for (const i of [4, 20]){ const p = pts[i]; box(bg, 1, p.y * 0.45 - WY + 1, 1, Mt('#d8d8d6'), p.x, (p.y * 0.45 + WY) / 2, p.z); }
-    const top = new THREE.Vector3(-6, 30, 26), base = pts[12].clone(); base.y *= 0.45;
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.1, base.distanceTo(top), 10), wh); mast.position.copy(base).lerp(top, 0.5); mast.lookAt(top); mast.rotateX(Math.PI / 2); bg.add(mast);
-    const ml = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), glow('#ffffff', 0.3, 2.6)); ml.position.copy(top); bg.add(ml);
-    const cm = new THREE.LineBasicMaterial({ color: '#ffffff' }); for (let i = 2; i <= 22; i += 2){ if (i === 12) continue; const p = pts[i].clone(); p.y *= 0.45; bg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, base.clone().lerp(top, 0.45 + Math.abs(i - 12) / 12 * 0.5)]), cm)); }
-    bg.position.set(-62, 0, -48); g.add(bg); }
-  /* 漁船、消波塊、防波堤、小燈塔 */
+  /* 長椅：面向河口，每隔幾段一張 */
+  const bench = (x, z, ry) => { const b = new THREE.Group(); box(b, 1.8, 0.08, 0.5, wood, 0, 0.45, 0); box(b, 1.8, 0.5, 0.06, wood, 0, 0.75, 0.24); for (const s of [-0.75, 0.75]) box(b, 0.08, 0.45, 0.5, Mt('#444'), s, 0.22, 0); b.position.set(x, 0.12, z); b.rotation.y = ry; g.add(b); };
+  for (const i of [-11, -7, -3, 3, 7, 11]){ const [x, z, a] = BW[i + 14]; bench(x - Math.sin(a) * 0.2 + Math.sin(a + Math.PI / 2) * 0, z + 4.3 * Math.cos(a), -a); const [wx, wz] = tsuW(x, z + 4.3 * Math.cos(a)); colliders.push({ t: 'c', x: wx, z: wz, r: 0.8 }); }
+  /* ---- 廣場：地磚、花台、彩旗 ---- */
+  box(g, 95, 0.2, 38, tile, 10.5, -0.2, 25); for (let i = 0; i < 18; i++) box(g, 0.08, 0.01, 38, tile2, -37 + i * 5.5, -0.09, 25); for (let j = 0; j < 7; j++) box(g, 95, 0.01, 0.08, tile2, 10.5, -0.09, 6.5 + j * 5.5);
+  for (const [x, z] of [[-30, 30], [-14, 32], [34, 30], [48, 22]]){ box(g, 4, 0.6, 2, Mt('#9a8a74'), x, 0.2, z); for (let k = 0; k < 6; k++){ const f = new THREE.Mesh(new THREE.SphereGeometry(0.35 + rand() * 0.2, 8, 6), Mt(pick(['#ff7fa8', '#ffd25a', '#ff6a3d', '#c48cff', '#6fd06f']))); f.position.set(x - 1.5 + k * 0.6, 0.65, z + (rand() - 0.5)); g.add(f); } const [wx, wz] = tsuW(x, z); colliders.push({ t: 'b', x: wx, z: wz, hw: 2.1, hd: 1.1 }); }
+  const flags = TSU.flags = []; for (const i of [-13, -10, 10, 13]){ const [x, z, a] = BW[i + 14], p = new THREE.Group(); cyl(p, 0.05, 0.06, 5, Mt('#888'), 0, 2.5, 0, 6);
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.6, 6, 1), new THREE.MeshStandardMaterial({ color: pick(['#ff6a3d', '#2f89c7', '#ffd25a', '#3fbf9d', '#e8473a']), side: THREE.DoubleSide, roughness: 0.7 })); fl.position.set(0.32, 4, 0); p.add(fl); flags.push(fl);
+    p.position.set(x, 0, z + 6.2 * Math.cos(a)); p.rotation.y = -a; g.add(p); }
+  /* ---- 路燈（暖黃色，晚上會亮） ---- */
+  const lampM = glow('#ffe2a8', 0, 2.4, '#fff4d6'), post = Mt('#2f3439');
+  for (const i of [-13, -9, -5, 5, 9, 13]){ const [x, z, a] = BW[i + 14], p = new THREE.Group(); cyl(p, 0.07, 0.1, 4.2, post, 0, 2.1, 0, 8); box(p, 0.7, 0.08, 0.08, post, 0, 4.2, -0.3);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), lampM); b.position.set(0, 4.0, -0.6); p.add(b); p.position.set(x, 0, z + 4.8 * Math.cos(a)); p.rotation.y = -a; g.add(p); const [wx, wz] = tsuW(x, z + 4.8 * Math.cos(a)); colliders.push({ t: 'c', x: wx, z: wz, r: 0.25 }); }
+  /* ---- 攤車：烤魷魚、霜淇淋、魚丸湯、酸梅湯（陽傘＋車＋招牌） ---- */
+  const STALL = [['烤魷魚', '#c8402e', -22, 14], ['霜淇淋', '#2f89c7', -8, 16], ['魚丸湯', '#3f9a5a', 8, 16], ['酸梅湯', '#8a3a7a', 24, 14]];
+  TSU.stalls = [];
+  for (const [nm, col, x, z] of STALL){ const s = new THREE.Group(); box(s, 2.2, 0.9, 1.1, Mt(col, { roughness: 0.5 }), 0, 0.75, 0, true); box(s, 2.3, 0.08, 1.2, white, 0, 1.24, 0);
+    for (const k of [-0.7, 0.7]){ const w = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.12, 14), Mt('#222')); w.rotation.x = Math.PI / 2; w.position.set(k, 0.28, -0.58); s.add(w); }
+    cyl(s, 0.04, 0.04, 2.4, Mt('#ddd'), 0, 2.1, 0.2, 6); const um = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.7, 8, 1, true), new THREE.MeshStandardMaterial({ color: col, side: THREE.DoubleSide, roughness: 0.6 })); um.position.set(0, 3.3, 0.2); s.add(um);
+    const um2 = new THREE.Mesh(new THREE.ConeGeometry(1.71, 0.7, 8, 1, true), new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide, roughness: 0.6, transparent: true, opacity: 0.9 })); um2.position.copy(um.position); um2.rotation.y = Math.PI / 8; um2.scale.set(1.001, 1, 1.001); s.add(um2);
+    sign(s, nm, '#fff7e0', col, 1.9, 0.5, 0, 1.6, -0.62, Math.PI, true); const bl = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), glow('#fff2b0', 0.2, 2.6, '#fff')); bl.position.set(0, 2.85, -0.3); s.add(bl);
+    if (nm === '霜淇淋'){ const c = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 10), Mt('#e8b66a')); c.position.set(0.9, 1.7, 0); c.rotation.x = Math.PI; s.add(c); const ic = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 8), Mt('#fff6e0')); ic.position.set(0.9, 2.05, 0); s.add(ic); }
+    s.position.set(x, 0, z); g.add(s); const [wx, wz] = tsuW(x, z); colliders.push({ t: 'b', x: wx, z: wz, hw: 1.2, hd: 0.7 }); TSU.stalls.push([x, z + 1.3]); }
+  /* ---- 「淡水漁人碼頭」立牌（石頭底座） ---- */
+  box(g, 6.4, 1.2, 1.1, Mt('#8d857a'), 40, 0.5, 9, true); sign(g, '淡水漁人碼頭', '#1d4f7a', '#ffffff', 6, 1.2, 40, 1.75, 8.42, Math.PI, true); box(g, 6.2, 1.3, 0.12, Mt('#1d4f7a'), 40, 1.75, 8.5);
+  { const [wx, wz] = tsuW(40, 9); colliders.push({ t: 'b', x: wx, z: wz, hw: 3.3, hd: 0.7 }); }
+  /* ---- 情人橋：白色、一根斜斜的帆形塔、鋼索像一片帆；可以走過去，晚上燈會換顏色 ---- */
+  { const bg = new THREE.Group(), wh = Mt('#f8f8f6', { roughness: 0.35 }), B = TSU_BR, L = B.x0 - B.x1, pts = [];
+    for (let i = 0; i <= 40; i++){ const u = i / 40, px = B.x0 - L * u; pts.push(new THREE.Vector3(px, tsuBridgeY(px) - TSU_G - 0.12, B.z + Math.sin(u * Math.PI) * 1.2)); }
+    const cur = new THREE.CatmullRomCurve3(pts);
+    const deck = new THREE.Mesh(new THREE.TubeGeometry(cur, 80, 1, 8, false), wh); deck.scale.set(1, 1, 1); bg.add(deck);
+    const walk = new THREE.Mesh(new THREE.TubeGeometry(cur, 80, 0.98, 4, false), Mt('#b98a5e')); walk.position.y = 0.42; walk.scale.set(1, 0.08, 1); bg.add(walk);
+    for (const s of [-1, 1]){ const rp = pts.map(p => new THREE.Vector3(p.x, p.y + 1.15, p.z + s * 1.45)); const r = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rp), 80, 0.06, 5, false), rail); bg.add(r);
+      for (let i = 0; i <= 40; i += 2){ const p = rp[i]; box(bg, 0.06, 1.1, 0.06, rail, p.x, p.y - 0.55, p.z); } }
+    const LED = TSU.led = []; for (let i = 0; i <= 40; i++){ const p = pts[i]; const l = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 4), new THREE.MeshStandardMaterial({ color: '#222', emissive: '#ffffff', emissiveIntensity: 0 })); l.position.set(p.x, p.y - 0.85, p.z + (i % 2 ? 1.05 : -1.05)); bg.add(l); LED.push(l); }
+    for (const i of [8, 32]){ const p = pts[i]; cyl(bg, 0.55, 0.7, p.y - WY + 0.2, Mt('#e6e6e2'), p.x, (p.y + WY) / 2 - 0.4, p.z, 10); }
+    /* 帆形塔：在港口東岸，往西斜，像一面立起來的帆 */
+    const base = new THREE.Vector3(B.x1 - 4, WY + 1.2, B.z - 6), top = new THREE.Vector3(B.x1 + 16, 36, B.z + 4), mh = base.distanceTo(top);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.5, mh, 12), wh); mast.position.copy(base).lerp(top, 0.5); mast.lookAt(top); mast.rotateX(Math.PI / 2); bg.add(mast);
+    const ml = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 8), glow('#ff3b2f', 0.3, 2.4, '#fff')); ml.position.copy(top); bg.add(ml);
+    const cm = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9 }), cp = [];
+    for (let i = 2; i <= 40; i += 2){ const p = pts[i]; const k = 0.25 + 0.72 * (i / 40); const q = base.clone().lerp(top, k); cp.push(new THREE.Vector3(p.x, p.y - 0.3, p.z), q); }
+    bg.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(cp), cm)); g.add(bg); }
+  /* ---- 漁港：漁船、遊艇（桅桿）、浮筒 ---- */
   const boats = TSU.boats = [];
-  for (let i = 0; i < 7; i++){ const b = new THREE.Group(), c = Mt(pick(['#e9edf0', '#2a62b8', '#c8402e', '#f2c230']), { roughness: 0.5 }), w = Mt('#f6f6f4');
-    box(b, 3, 1.2, 9, c, 0, 0, 0); box(b, 3.05, 0.3, 9.05, w, 0, 0.55, 0); box(b, 2, 1.8, 2.6, w, 0, 1.5, -1.4); box(b, 0.12, 3.8, 0.12, Mt('#555'), 0, 2.6, 1.6);
-    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 4), glow('#fff2b0', 0.2, 2)); fl.position.set(0, 4.3, 1.6); b.add(fl);
-    b.position.set(-105 + i * 6.2 + (rand() - 0.5), WY + 0.2, -25 + (rand() - 0.5) * 6); b.rotation.y = 0.1 + (rand() - 0.5) * 0.2; g.add(b); boats.push(b); }
+  const boat = (x, z, ry, yacht) => { const b = new THREE.Group();
+    if (yacht){ box(b, 2.6, 1, 8, white, 0, 0, 0, true); box(b, 2.62, 0.18, 8.02, blue, 0, 0.35, 0); box(b, 1.8, 0.9, 2.6, white, 0, 0.9, 0.4, true); box(b, 1.6, 0.35, 2.3, Mt('#1d2a38', { roughness: 0.2 }), 0, 1.05, 0.4);
+      cyl(b, 0.07, 0.09, 11, Mt('#d8d8d8'), 0, 6, -0.6, 6); const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 4.5, 8), Mt('#e8e8e0')); sl.rotation.x = Math.PI / 2; sl.position.set(0, 1.8, -2.6); b.add(sl); }
+    else { const c = pick(['#e9edf0', '#2a62b8', '#c8402e', '#f2c230', '#3f9a5a']); box(b, 3, 1.2, 9, Mt(c, { roughness: 0.5 }), 0, 0, 0, true); box(b, 3.05, 0.3, 9.05, white, 0, 0.55, 0); box(b, 2, 1.8, 2.6, white, 0, 1.5, -1.4, true); box(b, 1.9, 0.5, 2.5, Mt('#1d2a38', { roughness: 0.2 }), 0, 1.9, -1.4);
+      cyl(b, 0.07, 0.07, 3.8, Mt('#555'), 0, 2.6, 1.6, 6); for (let k = 0; k < 4; k++){ const l = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), glow('#fff2b0', 0.1, 2.2, '#fff')); l.position.set(0, 3.2 - k * 0.6, 1.6 + 0.3); b.add(l); }
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.45), new THREE.MeshStandardMaterial({ color: pick(['#e8473a', '#ffd25a', '#2f89c7']), side: THREE.DoubleSide })); fl.position.set(0.36, 4.3, 1.6); b.add(fl); }
+    b.position.set(x, WY + 0.25, z); b.rotation.y = ry; g.add(b); boats.push(b); };
+  for (let i = 0; i < 7; i++) boat(-50 - i * 9.5, 27 + (i % 2) * 3, Math.PI / 2 + (rand() - 0.5) * 0.1, i % 3 === 1);
+  for (let i = 0; i < 8; i++) boat(-48 - i * 9, -6 - (i % 2) * 4, Math.PI / 2 + (rand() - 0.5) * 0.15, i % 2 === 0);
+  for (let i = 0; i < 6; i++) boat(-60 - i * 10, -26, Math.PI / 2, false);
+  box(g, 80, 0.5, 1.6, wood, -82, WY + 0.3, 22); box(g, 80, 0.5, 1.6, wood, -82, WY + 0.3, 1.5); box(g, 80, 0.5, 1.6, wood, -82, WY + 0.3, -19);   /* 港內的浮動棧橋 */
+  /* 港口兩邊的岸：東邊是情人塔那一邊 */
+  box(g, 50, 1.6, 56, tile, -144, -0.9, 19); box(g, 50, 3, 1, stone, -144, -1.5, -9.5);
+  /* 消波塊、防波堤、紅白小燈塔（西邊出海口） */
   { const leg = new THREE.CylinderGeometry(0.35, 0.6, 1.6, 7); leg.translate(0, 0.8, 0); const parts = [[0, 1, 0], [0.94, -0.33, 0], [-0.47, -0.33, 0.82], [-0.47, -0.33, -0.82]].map(d => { const m = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...d))); return leg.clone().applyMatrix4(m); });
-    const tg = mergeGeometries(parts), tm = Mt('#b9b4aa'), n = 90, im = new THREE.InstancedMesh(tg, tm, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    for (let i = 0; i < n; i++){ q.setFromEuler(e.set(rand() * 6, rand() * 6, rand() * 6)); m4.compose(new THREE.Vector3(38 + rand() * 70, WY + rand() * 1.4 - 0.4 + (i % 3) * 0.4, -10 - rand() * 22 - i * 0.35), q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, m4); }
+    const tg = mergeGeometries(parts), n = 120, im = new THREE.InstancedMesh(tg, Mt('#bdb8ae'), n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (let i = 0; i < n; i++){ q.setFromEuler(e.set(rand() * 6, rand() * 6, rand() * 6)); m4.compose(new THREE.Vector3(40 + rand() * 75, WY + rand() * 1.4 - 0.4 + (i % 3) * 0.4, -12 - rand() * 22 - i * 0.28), q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, m4); }
     g.add(im); }
-  box(g, 80, 2.2, 6, Mt('#9b968c'), 72, WY + 0.6, -34);
-  { const lh = new THREE.Group(), l = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 8, 14), Mt('#e9e7e1')); l.position.y = 4; lh.add(l); const r = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 1.6, 14), Mt('#c8402e')); r.position.y = 6.5; lh.add(r);
-    const t = new THREE.Mesh(new THREE.SphereGeometry(0.8, 10, 8), glow('#fff2c0', 0.5, 3)); t.position.y = 8.6; lh.add(t); lh.position.set(110, WY + 1.7, -34); g.add(lh); }
-  /* 後面的房子 */
-  for (let i = 0; i < 12; i++){ const h = 6 + rand() * 14, w = 8 + rand() * 7, x = -62 + i * 11.5; box(g, w, h, 8, Mt(pick(['#e6dccb', '#d1c5b3', '#c9b7a0', '#b8c4c4'])), x, h / 2, 50 + rand() * 6);
-    if (rand() < 0.7) box(g, w * 0.6, h * 0.5, 0.2, glow(pick(['#ffd79a', '#ffe9c6']), 0, 0.8), x, h * 0.55, 45.9); }
-  /* 渡船頭：坐船回家的牌子 */
-  { const sx = 12, sz = 3.6, p = new THREE.Group(); box(p, 0.12, 2.2, 0.12, Mt('#444'), 0, 1.1, 0);
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160; const c = cv.getContext('2d'); c.fillStyle = '#1c3f7a'; c.fillRect(0, 0, 512, 160); c.strokeStyle = '#fff'; c.lineWidth = 8; c.strokeRect(8, 8, 496, 144); c.fillStyle = '#fff'; c.font = '900 64px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(i18nT('⛴️ 渡船頭・回家'), 256, 84);
-    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.8), new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide })); sg.position.set(0, 2.2, 0); p.add(sg);
-    p.position.set(sx, 0, sz); p.rotation.y = Math.PI; g.add(p); TSU.sign = { x: TSU.ox - sx, z: TSU.oz - sz }; colliders.push({ t: 'c', x: TSU.sign.x, z: TSU.sign.z, r: 0.2 }); }
-  /* 一起釣魚的人（不會動，竿子線浮標都有） */
-  { const SK = ['#f2d2b6', '#e3b896', '#c99a74'], CL = ['#c8102e', '#2a62b8', '#f2f2f2', '#1d1d1d', '#f4b400', '#7bc4a4', '#e78fb3'], rodM = Mt('#262626'), lineM = new THREE.LineBasicMaterial({ color: '#eeeeee', transparent: true, opacity: 0.55 });
-    TSU.floats = [];
-    for (let i = -13; i <= 13; i += 2){ if (Math.abs(i) <= 3) continue; if (rand() < 0.25) continue; const [x, z, a] = BW[i + 14], p = new THREE.Group();
-      const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.62, 4, 8), Mt(pick(CL))); b.position.y = 0.88; p.add(b); const h = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), Mt(pick(SK))); h.position.y = 1.56; p.add(h);
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 12), Mt(pick(['#f4b400', '#2a62b8', '#fff', '#c8402e']))); cap.position.y = 1.78; p.add(cap);
-      p.position.set(x + Math.sin(a) * 0.5, 0.12, z + 1.1); p.rotation.y = Math.PI - a; g.add(p); colliders.push({ t: 'c', x: TSU.ox - p.position.x, z: TSU.oz - p.position.z, r: 0.35 });
-      const hand = new THREE.Vector3(x, 1.35, z + 0.6), dir = new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)), tip = hand.clone().addScaledVector(dir, 3.2); tip.y += 2.6;
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.04, 4.2, 6), rodM); rod.position.copy(hand).lerp(tip, 0.5); rod.lookAt(tip); rod.rotateX(Math.PI / 2); g.add(rod);
-      const fx = x + Math.sin(a) * (10 + rand() * 8), fz = z - Math.cos(a) * (10 + rand() * 8), pts = []; for (let k = 0; k <= 10; k++){ const u = k / 10; pts.push(new THREE.Vector3(tip.x + (fx - tip.x) * u, tip.y + (WY - tip.y) * u - Math.sin(u * Math.PI) * 0.6, tip.z + (fz - tip.z) * u)); }
-      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineM)); const fl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), Mt('#ff4020')); fl.position.set(fx, WY, fz); g.add(fl); TSU.floats.push(fl); } }
-  /* 遠方：照真實高度資料做的觀音山、淡水河、對岸，縮小 0.032 倍放在遠處（不吃霧，自己加一層淡淡的空氣色） */
+  box(g, 85, 2.2, 6, Mt('#9b968c'), 76, WY + 0.6, -36);
+  { const lh = new THREE.Group(); cyl(lh, 1.1, 1.4, 8, white, 0, 4, 0); for (let k = 0; k < 3; k++) cyl(lh, 1.42 - k * 0.1, 1.45 - k * 0.1, 0.8, Mt('#c8402e'), 0, 1.4 + k * 2.4, 0);
+    const t = new THREE.Mesh(new THREE.SphereGeometry(0.8, 10, 8), glow('#fff2c0', 0.5, 3, '#fff')); t.position.y = 8.6; lh.add(t); lh.position.set(116, WY + 1.7, -36); g.add(lh); TSU.lhLamp = t; }
+  /* ---- 情人塔：白色的高柱，一圈玻璃觀景艙慢慢上下、一邊轉 ---- */
+  { const tw = new THREE.Group(); box(tw, 14, 4, 14, white, 0, 2, 0, true); box(tw, 14.2, 0.4, 14.2, blue, 0, 4.1, 0); cyl(tw, 1.4, 1.8, 62, white, 0, 33, 0, 20);
+    for (let k = 0; k < 6; k++) cyl(tw, 1.45, 1.45, 0.25, Mt('#9fc6e8'), 0, 10 + k * 9, 0, 20);
+    cyl(tw, 0.3, 0.5, 6, Mt('#d8d8d8'), 0, 67, 0, 8); const tl = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), glow('#ff3b2f', 0.4, 2.6, '#fff')); tl.position.y = 70.3; tw.add(tl);
+    const cab = new THREE.Group(); cab.add(new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.6, 3.4, 28, 1, true), new THREE.MeshStandardMaterial({ color: '#6fb6e8', roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.7, side: THREE.DoubleSide })));
+    for (const y of [-1.8, 1.8]){ const r = new THREE.Mesh(new THREE.CylinderGeometry(5.9, 5.9, 0.4, 28), white); r.position.y = y; cab.add(r); }
+    const cl = glow('#fff1cf', 0, 1.4, '#ffffff'); for (let k = 0; k < 12; k++){ const a = k / 12 * Math.PI * 2, l = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.18), cl); l.position.set(Math.cos(a) * 5.9, -1.5, Math.sin(a) * 5.9); cab.add(l); }
+    cab.position.y = 8; tw.add(cab); TSU.cab = cab; tw.position.set(-148, -0.1, 30); g.add(tw); }
+  /* ---- 地中海風的飯店（白牆、藍屋頂、拱門），一樓是商店街 ---- */
+  { const ht = new THREE.Group(), W2 = 74, D = 16, FL = 4, FH = 3.6;
+    box(ht, W2, FL * FH, D, white, 0, FL * FH / 2, 0);
+    for (let f = 1; f < FL; f++){ for (let k = 0; k < 16; k++){ const x = -W2 / 2 + 2.6 + k * 4.6; box(ht, 2.2, 1.8, 0.2, glow('#ffe2b0', 0, 0.75, '#3a5a78'), x, f * FH + 1.6, -D / 2 - 0.05); box(ht, 2.6, 0.18, 0.7, white, x, f * FH + 0.6, -D / 2 - 0.35); box(ht, 2.6, 0.5, 0.06, rail, x, f * FH + 0.9, -D / 2 - 0.68); } }
+    for (let k = 0; k < 12; k++){ const x = -W2 / 2 + 3.6 + k * 6, ar = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.25, 6, 14, Math.PI), white); ar.position.set(x, 2.6, -D / 2 - 0.4); ht.add(ar); box(ht, 0.5, 2.6, 0.5, white, x - 1.6, 1.3, -D / 2 - 0.4); box(ht, 0.5, 2.6, 0.5, white, x + 1.6, 1.3, -D / 2 - 0.4);
+      box(ht, 2.6, 2.4, 0.1, glow('#ffd79a', 0.15, 1.0, '#6a8aa8'), x, 1.6, -D / 2 + 0.1); }
+    for (const [x, w] of [[-26, 14], [0, 18], [26, 14]]){ const roof = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, D - 2, 18, 1, false, 0, Math.PI), blue); roof.rotation.z = Math.PI / 2; roof.rotation.y = Math.PI / 2; roof.scale.y = 0.35; roof.position.set(x, FL * FH, 0); ht.add(roof); }
+    sign(ht, ['海風飯店', '咖啡・冰淇淋・伴手禮'], '#ffffff', '#1d4f7a', 9, 1.6, 0, FL * FH - 1.2, -D / 2 - 0.12, Math.PI, true);
+    ht.position.set(8, -0.1, 54); ht.rotation.y = 0; g.add(ht); }
+  /* ---- 浮動碼頭和渡輪（一直來回） ---- */
+  { const dk = new THREE.Group(), a = TSU_DK.a, sa = Math.sin(a), ca = Math.cos(a), L = TSU_DK.d1 - TSU_DK.d0, mid = (TSU_DK.d0 + TSU_DK.d1) / 2;
+    box(dk, TSU_DK.w * 2, 0.35, L, wood, 0, 0, 0); for (const s of [-1, 1]){ box(dk, 0.08, 1, L, rail, s * TSU_DK.w, 0.55, 0); for (let k = 0; k < L; k += 2.5) box(dk, 0.08, 1, 0.08, rail, s * TSU_DK.w, 0.5, -L / 2 + k); }
+    for (let k = 0; k < L; k += 3){ const f = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.6, 10), Mt('#d84a3a')); f.rotation.z = Math.PI / 2; f.position.set(0, -0.35, -L / 2 + k); dk.add(f); }
+    dk.position.set(sa * mid, -0.25 - 0.1, TSU_R - ca * mid); dk.rotation.y = -a; g.add(dk);
+    const fe = new THREE.Group(); box(fe, 4.2, 1.6, 16, white, 0, 0, 0, true); box(fe, 4.25, 0.5, 16.05, Mt('#1d5fa8'), 0, -0.4, 0); box(fe, 3.6, 1.8, 9, white, 0, 1.6, -1, true);
+    for (let k = 0; k < 6; k++){ box(fe, 0.06, 0.8, 1.1, glow('#ffe7b0', 0.05, 1.3, '#2a3a50'), 1.82, 1.7, -4.6 + k * 1.45); box(fe, 0.06, 0.8, 1.1, glow('#ffe7b0', 0.05, 1.3, '#2a3a50'), -1.82, 1.7, -4.6 + k * 1.45); }
+    box(fe, 3.2, 0.2, 8, Mt('#1d5fa8'), 0, 2.6, -1); sign(fe, '藍色航線', '#1d5fa8', '#ffffff', 3.2, 0.6, 0, 2.2, 3.52, 0, true); cyl(fe, 0.25, 0.3, 1.5, Mt('#c8402e'), 0, 3.4, -3, 10);
+    g.add(fe); TSU.ferry = fe; TSU.ferryP = { a, sa, ca }; }
+  /* ---- 渡船頭：坐船回家的牌子 ---- */
+  { const sx = 16.5, sz = 4.6, p = new THREE.Group(); cyl(p, 0.06, 0.06, 2.4, Mt('#444'), 0, 1.2, 0, 6); sign(p, '⛴️ 渡船頭・回家', '#1c3f7a', '#ffffff', 2.6, 0.8, 0, 2.3, 0, Math.PI, true);
+    p.position.set(sx, 0, sz); g.add(p); TSU.sign = { x: TSU.ox - sx, z: TSU.oz - sz }; colliders.push({ t: 'c', x: TSU.sign.x, z: TSU.sign.z, r: 0.2 }); }
+  /* ---- 天上的風箏、海鷗 ---- */
+  TSU.kites = []; for (const [x, z, c] of [[-2, 24, '#ff6a3d'], [30, 26, '#2f89c7'], [-26, 22, '#ffd25a']]){ const k = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshStandardMaterial({ color: c, side: THREE.DoubleSide, roughness: 0.6 })); k.rotation.z = Math.PI / 4; g.add(k);
+    const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6 })); g.add(ln); TSU.kites.push({ k, ln, x, z, ph: rand() * 6 }); }
+  TSU.gulls = []; { const gm = Mt('#f4f4f4'); for (let i = 0; i < 8; i++){ const b = new THREE.Group(), body = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), gm); body.scale.set(1, 0.7, 1.8); b.add(body); for (const s of [-1, 1]){ const w = box(b, 1.1, 0.04, 0.4, gm, s * 0.6, 0, 0); w.userData.s = s; } b.userData = { r: 20 + rand() * 30, c: new THREE.Vector3((rand() - 0.5) * 80, 14 + rand() * 10, -30 - rand() * 40), sp: 0.15 + rand() * 0.2, ph: rand() * 6 }; g.add(b); TSU.gulls.push(b); } }
+  /* ---- 遠方：真實高度資料做的觀音山、淡水河、對岸（縮小 0.032 倍放遠處，不吃霧，自己加一點空氣色） ---- */
   { const S = 0.032, n = N, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), idx = [];
     const cS = new THREE.Color('#d8c79a'), cG = new THREE.Color('#5f8a4f'), cD = new THREE.Color('#3f6640'), cT = new THREE.Color('#8fa874'), cU = new THREE.Color('#a39d92'), tmp = new THREE.Color();
     const X = c => -(c - 75) * CELL, Z = r => (75 - r) * CELL;
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){ const i = r * n + c, e = DEM[i], x = X(c), z = Z(r), d = Math.hypot(x, z);
-      const y = e <= 0 || d < 950 ? -60 : 1.2 + e * 1.3; pos[i * 3] = x * S; pos[i * 3 + 1] = y * S; pos[i * 3 + 2] = z * S;
+      const y = e <= 0 || d < 950 || (z > -700 && d < 6500) ? -60 : 1.2 + e * 1.3;   /* 碼頭這一岸（北邊）近的地拿掉：近的地方是手做的港口、飯店，遠方縮小的地會疊在港口裡 */ pos[i * 3] = x * S; pos[i * 3 + 1] = y * S; pos[i * 3 + 2] = z * S;
       const sl = Math.abs(DEM[Math.min(n * n - 1, i + 1)] - DEM[Math.max(0, i - 1)]) + Math.abs(DEM[Math.min(n * n - 1, i + n)] - DEM[Math.max(0, i - n)]);
       if (e <= 3) tmp.copy(cS); else if (e < 40 && sl < 12) tmp.copy(cU).lerp(cG, 0.3); else tmp.copy(cG).lerp(cD, Math.min(1, sl / 90)).lerp(cT, Math.min(1, Math.max(0, (e - 250) / 350)));
       col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b; }
     for (let r = 0; r < n - 1; r++) for (let c = 0; c < n - 1; c++){ const a = r * n + c, b = a + 1, d = a + n, e2 = d + 1; idx.push(a, d, b, b, d, e2); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const bm = TSU.farM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, fog: false, emissive: '#000000' }), far = new THREE.Mesh(geo, bm); far.position.y = WY; far.frustumCulled = false; far.renderOrder = -2; g.add(far);
-    /* 平地上的房子，晚上窗戶微亮 */
     const hm = TSU.farB = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, fog: false, emissive: '#ffcf8a', emissiveIntensity: 0 }), cand = [];
-    for (let r = 2; r < n - 2; r++) for (let c = 2; c < n - 2; c++){ const i = r * n + c, e = DEM[i]; if (e < 4 || e > 45) continue; const sl = Math.abs(DEM[i + 1] - DEM[i - 1]) + Math.abs(DEM[i + n] - DEM[i - n]); if (sl > 16) continue; const d = Math.hypot(X(c), Z(r)); if (d < 1100 || d > 7000) continue; cand.push(i); }
+    for (let r = 2; r < n - 2; r++) for (let c = 2; c < n - 2; c++){ const i = r * n + c, e = DEM[i]; if (e < 4 || e > 45) continue; const sl = Math.abs(DEM[i + 1] - DEM[i - 1]) + Math.abs(DEM[i + n] - DEM[i - n]); if (sl > 16) continue; const d = Math.hypot(X(c), Z(r)); if (d < 1100 || d > 7000 || (Z(r) > -700 && d < 6500)) continue; cand.push(i); }
     const K = Math.min(1400, cand.length * 3), im = new THREE.InstancedMesh(BOX, hm, K), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), cc = new THREE.Color();
     for (let k = 0; k < K; k++){ const i = cand[Math.floor(rand() * cand.length)], r = Math.floor(i / n), c = i % n, w = (16 + rand() * 24) * S, h = (8 + rand() * (DEM[i] < 15 ? 40 : 22)) * S;
       m4.compose(new THREE.Vector3((X(c) + (rand() - 0.5) * CELL) * S, (1.2 + DEM[i] * 1.3) * S + h / 2 + WY, (Z(r) + (rand() - 0.5) * CELL) * S), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand()), new THREE.Vector3(w, h, w)); im.setMatrixAt(k, m4); im.setColorAt(k, cc.set(pick(['#e8e2d6', '#d6cfc2', '#c9c3b8', '#b8c0c4']))); }
     im.frustumCulled = false; g.add(im); }
   g.traverse(o => { if (o.isMesh) o.userData.keep = true; });
-  TSU.g = g; })(); return TSU.busy; }
+  TSU.g = g; tsuPeople(BW); })(); return TSU.busy; }
+/* ---- 碼頭上的人：遊戲裡的 Q 版人物。釣客在欄杆邊釣（偶爾上鉤）、遊客沿著木棧道和情人橋走、攤販、情侶看夕陽、街頭藝人 ---- */
+const TSU_SAY = { fish: ['今天退潮，黑鯛比較會咬', '這邊烏魚很多，用麵包餌就好', '夕陽出來魚就開始吃了', '上禮拜有人在這釣到大海鰱！', '晚上白帶魚會游到河口'], walk: ['夕陽好美喔', '等一下去吃烤魷魚', '情人塔排隊的人好多', '要不要坐渡輪去八里？', '風好大，帽子要飛走了'],
+  vend: ['烤魷魚喔～剛烤好的！', '霜淇淋一支三十！', '魚丸湯熱熱的喔', '酸梅湯冰的喔'], cpl: ['好美……', '下次還要一起來'], busk: ['謝謝大家～', '下一首是點播的喔'] };
+function tsuPeople(BW){ const P = TSU.ppl = [], R = (a, b) => a + Math.random() * (b - a), mk = (look, name, k, o) => { const f = new Fisher({ shirt: look[0], hat: look[1], name, kind: 'npc' }); f.av.g.visible = false; P.push(Object.assign({ f, k, next: 0 }, o)); return f; };
+  const SH = ['#f17b6d', '#2f89c7', '#3fbf9d', '#ffd36a', '#9b7bff', '#f5a5d8', '#ff9f43', '#5b6b7a', '#ffffff'], HT = ['#ffd36a', '#f6f0dd', '#18334a', '#f17b6d', '#3fbf9d', '#8c5d3b'];
+  for (const a of [-0.52, -0.36, -0.18, 0.2, 0.4, 0.56]){ const lx = Math.sin(a) * 59.7, lz = TSU_R - Math.cos(a) * 59.7, [x, z] = tsuW(lx, lz), dx = -Math.sin(a), dz = Math.cos(a);
+    const f = mk([SH[Math.floor(Math.random() * SH.length)], HT[Math.floor(Math.random() * HT.length)]], ['釣客阿伯', '釣客阿勇', '釣客小陳', '釣客阿嬌', '釣客老李', '釣客阿翔'][P.length % 6], 'fish', { x, z, rot: Math.atan2(dx, dz) }); f.fishing = true; f.bobState = 'water'; f.bobPos.set(x + dx * R(8, 13), WATER_LEVEL + 0.01, z + dz * R(8, 13)); }
+  for (let i = 0; i < 6; i++) mk([SH[i % SH.length], HT[(i + 2) % HT.length]], ['遊客小美', '遊客阿哲', '遊客婷婷', '遊客大雄', '遊客阿凱', '遊客小雨'][i], 'walk', { s: R(0, 1), v: R(0.012, 0.02) * (i % 2 ? 1 : -1), r: R(55.5, 58.5), br: i >= 4 });
+  for (const [sx, sz] of TSU.stalls.filter((_, i) => i === 0 || i === 2)){ const [x, z] = tsuW(sx, sz + 0.2); mk(['#ffffff', '#c8402e'], ['烤魷魚阿姨', '魚丸湯阿伯'][P.filter(q => q.k === 'vend').length], 'vend', { x, z, rot: Math.PI }); }   /* 面向木棧道（本地往南＝世界往北，轉 180 度） */
+  { const a = 0.06; for (const d of [-0.5, 0.5]){ const lx = Math.sin(a) * 59.9 + d, lz = TSU_R - Math.cos(a) * 59.9, [x, z] = tsuW(lx, lz); mk([d < 0 ? '#f5a5d8' : '#2f89c7', '#f6f0dd'], d < 0 ? '看夕陽的小琪' : '看夕陽的阿誠', 'cpl', { x, z, rot: Math.atan2(-Math.sin(a), Math.cos(a)) }); } }
+  { const [x, z] = tsuW(-2, 21); mk(['#18334a', '#18334a'], '街頭藝人', 'busk', { x, z, rot: 0 }); const [bx, bz] = tsuW(-2.9, 21.4); colliders.push({ t: 'c', x: bx, z: bz, r: 0.4 }); }
+  TSU.BW = BW; }
+function tsuPeopleTick(dt, t){ if (!TSU.ppl) return; const here = TSU.in;
+  for (const o of TSU.ppl){ const f = o.f; if (!here){ if (f.av.g.visible){ f.av.g.visible = false; f.tag.style.display = 'none'; } continue; } f.av.g.visible = true;
+    if (o.k === 'walk'){ /* 沿著木棧道的弧來回走；有兩個會走上情人橋再走回來 */
+      o.s += o.v * dt * 3; if (o.s > 1 || o.s < 0){ o.v = -o.v; o.s = Math.max(0, Math.min(1, o.s)); }
+      let lx, lz; if (o.br && o.s < 0.35){ const u = o.s / 0.35, px = TSU_BR.x1 + 6 + (TSU_BR.x0 - TSU_BR.x1 - 6) * u; lx = px; lz = TSU_BR.z + Math.sin((TSU_BR.x0 - px) / (TSU_BR.x0 - TSU_BR.x1) * Math.PI) * 1.2; }
+      else { const u = o.br ? (o.s - 0.35) / 0.65 : o.s, a = -TSU_A + 0.02 + (TSU_A * 2 - 0.04) * u; lx = Math.sin(a) * o.r; lz = TSU_R - Math.cos(a) * o.r; }
+      const [x, z] = tsuW(lx, lz), dx = x - f.pos.x, dz = z - f.pos.z; if (Math.hypot(dx, dz) > 0.001) f.rot = lerpAngle(f.rot, Math.atan2(dx, dz), 1 - Math.exp(-8 * dt)); f.pos.x = x; f.pos.z = z; f.speed = 1.3; f.sitting = false; }
+    else { f.pos.x = o.x; f.pos.z = o.z; f.rot = o.rot; f.speed = 0;
+      if (o.k === 'fish'){ f.fishing = true; f.bobState = 'water'; if (t > o.next){ o.next = t + R2(9, 24); f.dip = 1; f.bend = 0.8; try { ripple(f.bobPos.x, f.bobPos.z); } catch(e){} if (Math.random() < 0.35 && Math.hypot(me.pos.x - f.pos.x, me.pos.z - f.pos.z) < 12) f.say('上鉤了！', '', 2.5); } f.dip *= Math.pow(0.08, dt); f.bend *= Math.pow(0.35, dt); }
+      else if (o.k === 'busk' && (!f.emote || f.emote.k !== 'dance')) try { startEmote(f, 'dance'); } catch(e){} }
+    f.baseY = groundHeight(f.pos.x, f.pos.z);
+    const dm = Math.hypot(me.pos.x - f.pos.x, me.pos.z - f.pos.z); if (dm < 5 && t > (TSU.talkAt || 0)){ TSU.talkAt = t + R2(10, 18); const L = TSU_SAY[o.k]; if (L) f.say(L[Math.floor(Math.random() * L.length)], '', 4); }
+    f.update(dt, t); if (dm < 18) f.placeTag(); else f.tag.style.display = 'none'; } }
+function R2(a, b){ return a + Math.random() * (b - a); }
 function tsuTick(dt, t){ if (!TSU.g) return; const here = tsuHere() || tsuNear(camera.position.x, camera.position.z);
   if (here !== TSU.in){ TSU.in = here; TSU.g.visible = here; camera.far = here ? 320 : 220; camera.updateProjectionMatrix(); }
-  if (!here) return;
+  tsuPeopleTick(dt, t); if (!here) return;
   waterSurface.position.x = Math.round(camera.position.x / 16) * 16; waterSurface.position.z = Math.round(camera.position.z / 16) * 16;
   const lamp = (typeof DayNight !== 'undefined' && DayNight.lamp) || 0; for (const [m, d0, n1] of TSU.glow) m.emissiveIntensity = d0 + (n1 - d0) * lamp;
   if (TSU.farM){ TSU.farM.emissive.copy(scene.fog.color).multiplyScalar(0.28); TSU.farB.emissiveIntensity = 0.32 * lamp; }
-  for (let i = 0; i < TSU.floats.length; i++) TSU.floats[i].position.y = TSU.WY + 0.02 + Math.sin(t * 2 + i) * 0.03;
-  for (const b of TSU.boats){ b.rotation.z = Math.sin(t * 0.9 + b.position.x) * 0.03; b.position.y = TSU.WY + 0.2 + Math.sin(t * 1.1 + b.position.x) * 0.08; } }
+  for (const b of TSU.boats){ b.rotation.z = Math.sin(t * 0.9 + b.position.x) * 0.03; b.position.y = TSU.WY + 0.25 + Math.sin(t * 1.1 + b.position.x) * 0.08; }
+  /* 情人橋的燈：晚上一顆一顆換顏色流過去 */
+  for (let i = 0; i < TSU.led.length; i++){ const m = TSU.led[i].material; m.emissive.setHSL((t * 0.05 + i * 0.025) % 1, 0.8, 0.6); m.emissiveIntensity = lamp * 2.2; }
+  /* 情人塔的觀景艙：上下一趟約 2 分鐘，一邊慢慢轉 */
+  if (TSU.cab){ const k = (t % 120) / 120, u = k < 0.4 ? k / 0.4 : k < 0.5 ? 1 : k < 0.9 ? 1 - (k - 0.5) / 0.4 : 0; TSU.cab.position.y = 7 + (u * u * (3 - 2 * u)) * 46; TSU.cab.rotation.y = t * 0.05; }
+  /* 渡輪：靠港 40 秒 → 開走 50 秒 → 開回來 50 秒 */
+  if (TSU.ferry){ const P = TSU.ferryP, c = t % 140, out = c < 40 ? 0 : c < 90 ? (c - 40) / 50 : 1 - (c - 90) / 50, e = out * out * (3 - 2 * out), d = 82 + e * 120;
+    TSU.ferry.position.set(P.sa * d + P.ca * 3.6, TSU.WY + 0.75 + Math.sin(t * 1.2) * 0.06, TSU_R - P.ca * d + P.sa * 3.6); TSU.ferry.rotation.y = -P.a + (c >= 90 && c < 140 && c > 0 ? Math.PI : 0); }
+  for (let i = 0; i < TSU.flags.length; i++){ const f = TSU.flags[i], p = f.geometry.attributes.position; if (!f.userData.x0) f.userData.x0 = Float32Array.from(p.array); const x0 = f.userData.x0;
+    for (let j = 0; j < p.count; j++){ const x = x0[j * 3]; p.array[j * 3 + 2] = Math.sin(t * 4 + x * 3 + i) * 0.12 * (x + 0.45); } p.needsUpdate = true; }
+  for (const k of TSU.kites){ const y = 16 + Math.sin(t * 0.5 + k.ph) * 2, x = k.x + Math.sin(t * 0.3 + k.ph) * 4 - 10, z = k.z - 18 + Math.cos(t * 0.4 + k.ph) * 2; k.k.position.set(x, y, z); k.k.rotation.y = Math.sin(t + k.ph) * 0.3; k.k.lookAt(k.x, 1, k.z);
+    const a = k.ln.geometry.attributes.position.array; a[0] = k.x; a[1] = 1.3; a[2] = k.z; a[3] = x; a[4] = y; a[5] = z; k.ln.geometry.attributes.position.needsUpdate = true; }
+  for (const b of TSU.gulls){ const u = b.userData; u.ph += dt * u.sp; b.position.set(u.c.x + Math.cos(u.ph) * u.r, u.c.y + Math.sin(u.ph * 2) * 1.5, u.c.z + Math.sin(u.ph) * u.r); b.rotation.y = -u.ph; b.children.forEach(c => { if (c.userData.s) c.rotation.z = c.userData.s * Math.sin(t * 8 + u.ph) * 0.5; }); } }
 function wildTick(dt, t){ wildHomeRest(dt); if (!Wild.built) return; wildPlaceTick(); if (onWild() || wildNear(me.pos.x, me.pos.z, 30)) wildPoolTick(dt, t); if (Wild.migMsg && onWild()){ toast(Wild.migMsg); Wild.migMsg = null; } if (wildNear(me.pos.x, me.pos.z, 30)) wildPull();
   if (frameNo % 60 === 7) wildNodeVis();
   wildSurvTick(dt); if (frameNo % 6 === 0) wildHud(); if (Wild.sleep && (!onWild() || Math.hypot(me.pos.x - Wild.sleep.c.x, me.pos.z - Wild.sleep.c.z) > 2.5)) Wild.sleep = null;
@@ -26193,6 +26293,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1045', d:'11/29', items:[['🌅','淡水漁人碼頭做得更像真的：白色的情人橋可以走過去（帆形斜塔、鋼索，晚上燈會換顏色）、港口另一邊會上下轉的情人塔、港裡滿滿的漁船和遊艇、藍白地中海風的飯店、浮動碼頭和一直來回的渡輪、攤車（烤魷魚、霜淇淋、魚丸湯、酸梅湯）、風箏和海鷗'], ['🧑‍🤝‍🧑','碼頭上多了很多人：欄杆邊一排釣客會上鉤、遊客沿著木棧道和情人橋散步、攤販、看夕陽的情侶、街頭藝人，靠近會跟你聊天']] },
   { id:'u1044', d:'11/29', items:[['🌅','第一個真實的釣魚名點「淡水漁人碼頭」：找港口的阿海「載我去」。站在木棧道欄杆邊釣，對岸的觀音山、淡水河、對岸的房子照真實的地形高度做，旁邊有情人橋、消波塊和漁船；這裡釣得到烏魚、黑鯛、七星鱸、白帶魚，運氣好有大海鰱。想回家走到「渡船頭」的牌子按「回家」']] },
   { id:'u1043', d:'11/29', items:[['⚔️','對決的時候畫面只留上面的比分：不再跳「XX 釣到…好厲害」、朋友釣到的卡片、頭上的魚名和聊天列的「你釣到了」']] },
   { id:'u1042', d:'11/29', items:[['🖤','碼頭的阿默平常也換穿他的聯名黑色長版風衣了']] },
