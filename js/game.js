@@ -6020,7 +6020,8 @@ K3.tick = f => { const a = f.av; if (!a) return; const cfg = K3.cfgOf(f);
   if (!a.k3 || a.k3.kidRef !== a.kid){ if (a.k3) K3.detach(a); K3.built++; f._lod = -1; try { K3.build(a); a.k3.cfg = cfg; a.k3.ck = K3.enc(cfg); K3.apply(a); f._k3bad = 0; } catch(e){ f._k3bad = now() + 20; K3.bad(e); try { if (a.k3) K3.detach(a); } catch(_){} a.kid.m.visible = true; if (f === me) try { toast('新人物載入失敗，先用原本的樣子'); } catch(_){} return; } }   /* v691 建不起來就不要每一格重試（會整個卡住） */
   const k = a.k3; if (k.cfg !== cfg || (f === me && k.dirty)){ k.cfg = cfg; k.dirty = false; const ck = K3.enc(cfg); if (ck !== k.ck){ k.ck = ck; K3.apply(a); f._lod = -1; } }
   if (!k.mixer && K3.asset.clipsJ) K3.mkMixer(k);
-  K3.sync(a, f); };
+  { const K = a.kid; if (f !== me && K && K._dtF !== undefined && K._dtF !== frameNo && frameNo - K._dtF < 20 && k._synced) return; }   /* v1049 作者影片：遠處的人頭一直甩 → 30 公尺外的人骨架每 0.1 秒才算一次，中間那幾格這裡又照半套的資料再擺一次姿勢，兩種姿勢輪流出現，頭就一直抖；中間那幾格不再重擺，停在上一次算好的姿勢 */
+  K3.sync(a, f); k._synced = true; };
 K3.frame = () => { if (typeof me === 'undefined' || !me) return; K3.built = 0;
   /* v718 作者：「iPhone 可以用，但小卡」→ 別人和村民同時換成新人物的人數有上限（iPhone、低畫質 3 個，其他 6 個），挑最近的；超過的拆掉，用原本的簡化版 */
   if (frameNo % 30 === 0){ const cap = 999, L = []; for (const f of CLOD.all){ if (f === me || !f.k3c || !f.av || !f.av.g.parent) continue; L.push([f.av.g.position.distanceToSquared(me.pos), f]); } L.sort((a, b) => a[0] - b[0]); K3.allow = new Set(L.slice(0, cap).map(x => x[1]));
@@ -8643,7 +8644,7 @@ function habBuild(){ Hab.built = true; if (!W2) return; const g = new THREE.Grou
         for (let j = 0; j < n; j++){ const h = (WL - b) + 0.2 + R() * 0.45, bl = new THREE.Mesh(new THREE.PlaneGeometry(0.11 + R() * 0.08, h, 1, 3), j % 2 ? bladeM : bladeM2); bl.geometry.translate(0, h / 2, 0); bl.position.set((R() - 0.5) * 0.35, 0, (R() - 0.5) * 0.35); bl.rotation.y = R() * 3.14; bl.rotation.z = (R() - 0.5) * 0.25; cl.add(bl); }
         cl.userData.ph = R() * 6; g.add(cl); Hab.weeds.push(cl); }
       if (R() < 0.7) for (let i = 0; i < 4; i++){ const a = R() * 6.283, d = R() * r * 0.8, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d; if (!W2.water(x, z)) continue; const pd = new THREE.Mesh(new THREE.CylinderGeometry(0.28 + R() * 0.18, 0.28, 0.02, 12, 1, false, 0.3, 5.9), padM); pd.position.set(x, WL + 0.01, z); pd.rotation.y = R() * 6.28; g.add(pd); } }
-    else if (k === 'rock'){ for (let i = 0; i < 5; i++){ const a = R() * 6.283, d = Math.sqrt(R()) * r * 0.7, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d; if (!W2.water(x, z)) continue;
+    else if (k === 'rock'){ const BT = ((W2.ride && W2.ride.boats) || []).concat(typeof VOY_DOCK !== 'undefined' ? [[VOY_DOCK[0], VOY_DOCK[1]]] : []); for (let i = 0; i < 5; i++){ const a = R() * 6.283, d = Math.sqrt(R()) * r * 0.7, x = cx + Math.sin(a) * d, z = cz + Math.cos(a) * d; if (!W2.water(x, z)) continue; if (BT.some(q => Math.hypot(q[0] - x, q[1] - z) < 7)) continue;   /* v1049 作者：「船旁邊的石頭阿」→ 釣點的石頭不長在停著的船旁邊 7 公尺內 */
         const b = bottom(x, z), s0 = 0.4 + R() * 0.7, top = WL + (i < 2 ? 0.15 + R() * 0.45 : -0.35 + R() * 0.3), m = new THREE.Mesh(new THREE.DodecahedronGeometry(s0, 0), i % 2 ? rockM : rockM2); m.scale.set(1 + R() * 0.5, Math.max(0.4, (top - b) / (s0 * 1.6)), 1 + R() * 0.4); m.position.set(x, b + (top - b) * 0.5, z); m.rotation.set(R(), R() * 6, R()); g.add(m); } } }
   scene.add(g); Hab.g = g; }
 function habTick(dt, t){ if (!Hab.built){ if (W2 && W2S.on) habBuild(); return; } if (!Hab.g) return; Hab.g.visible = !!(W2S.on && W2 && W2.near(me.pos.x, me.pos.z)); if (!Hab.g.visible || frameNo % 2) return;
@@ -9854,7 +9855,7 @@ function tsuBridgeY(px){ const u = Math.max(0, Math.min(1, (TSU_BR.x0 - px) / (T
 function tsuOnDock(px, pz){ const sa = Math.sin(TSU_DK.a), ca = Math.cos(TSU_DK.a), rx = px, rz = pz - TSU_R, along = rx * sa - rz * ca, side = rx * ca + rz * sa; return along >= TSU_DK.d0 && along <= TSU_DK.d1 && Math.abs(side) <= TSU_DK.w; }
 function tsuPlaza(px, pz){ return (px >= -37 && px <= 58 && pz >= 6.2 && pz <= 44) || (px >= -168 && px <= -121 && pz >= -6 && pz <= 44); }
 function tsuWalk(x, z){ const [px, pz] = tsuLocal(x, z); if (tsuPlaza(px, pz) || tsuOnBridge(px, pz) || tsuOnDock(px, pz)) return true; const b = tsuBand(px, pz); return Math.abs(b.a) <= TSU_A && b.d >= 53.5 && b.d <= 60.55 && pz <= 44; }
-function tsuH(x, z){ const [px, pz] = tsuLocal(x, z); if (tsuOnBridge(px, pz)) return tsuBridgeY(px); if (tsuOnDock(px, pz)) return TSU_G - 0.25; const b = tsuBand(px, pz); if (Math.abs(b.a) <= TSU_A + 0.02 && b.d >= 53 && b.d <= 61.2 && pz < 8) return TSU_WALK_Y; if (tsuPlaza(px, pz) || (px > -40 && px < 60 && pz >= 5 && pz <= 46)) return TSU_PLAZA_Y; return -3; }
+function tsuH(x, z){ const [px, pz] = tsuLocal(x, z); if (tsuOnBridge(px, pz)) return tsuBridgeY(px); if (tsuOnDock(px, pz)) return TSU_WALK_Y; const b = tsuBand(px, pz);   /* v1049 作者：「這裡高低不均勻…碼頭這片木板也是一樣」→ 浮動碼頭跟木棧道一樣高，走過去不會往下掉一階 */ if (Math.abs(b.a) <= TSU_A + 0.02 && b.d >= 53 && b.d <= 61.2 && pz < 8) return TSU_WALK_Y; if (tsuPlaza(px, pz) || (px > -40 && px < 60 && pz >= 5 && pz <= 46)) return TSU_PLAZA_Y; return -3; }
 function tsuWater(x, z){ const [px, pz] = tsuLocal(x, z); if ((px > -40 && px < 60 && pz >= 5) || (px >= -170 && px <= -119 && pz >= -8) || pz > 46) return false; const b = tsuBand(px, pz); if (Math.abs(b.a) <= TSU_A + 0.03 && b.d <= 60.95) return false; if (tsuOnDock(px, pz)) return false; return true; }
 function tsuHere(){ return tsuNear(me.pos.x, me.pos.z); }
 function tsuHomeSign(){ return TSU.sign && tsuHere() && Math.hypot(me.pos.x - TSU.sign.x, me.pos.z - TSU.sign.z) < 2.2; }
@@ -9878,7 +9879,7 @@ async function tsuBuild(){ if (TSU.g) return; if (TSU.busy) return TSU.busy; TSU
   /* ---- 弧形木棧道（29 段）＋欄杆＋長椅 ---- */
   const BW = []; for (let i = -14; i <= 14; i++){ const a = i * 0.045; BW.push([Math.sin(a) * TSU_R, -Math.cos(a) * TSU_R + TSU_R, a]); }
   for (const [x, z, a] of BW){ const s = new THREE.Group(); box(s, 2.75, 0.25, 7, wood, 0, 0, 2.5); for (let k = -3; k <= 3; k++) box(s, 2.76, 0.02, 0.05, wood2, 0, 0.13, 2.5 + k);
-    box(s, 0.14, 1.1, 0.14, rail, 0, 0.65, -0.95); box(s, 2.8, 0.1, 0.12, rail, 0, 1.2, -0.95); box(s, 2.8, 0.06, 0.06, rail, 0, 0.75, -0.95); box(s, 2.8, 3.2, 0.5, stone, 0, -1.8, -0.7);
+    if (Math.abs(a - TSU_DK.a) > 0.03){ box(s, 0.14, 1.1, 0.14, rail, 0, 0.65, -0.95); box(s, 2.8, 0.1, 0.12, rail, 0, 1.2, -0.95); box(s, 2.8, 0.06, 0.06, rail, 0, 0.75, -0.95); } box(s, 2.8, 3.2, 0.5, stone, 0, -1.8, -0.7);   /* v1049 作者：「還有柵欄」→ 接浮動碼頭的那一段木棧道不放欄杆，走出去不會穿過欄杆 */
     s.position.set(x, 0, z); s.rotation.y = -a; g.add(s); }
   /* 長椅：面向河口，每隔幾段一張 */
   const bench = (x, z, ry) => { const b = new THREE.Group(); box(b, 1.8, 0.08, 0.5, wood, 0, 0.45, 0); box(b, 1.8, 0.5, 0.06, wood, 0, 0.75, 0.24); for (const s of [-0.75, 0.75]) box(b, 0.08, 0.45, 0.5, Mt('#444'), s, 0.22, 0); b.position.set(x, 0.12, z); b.rotation.y = ry; g.add(b); };
@@ -9967,7 +9968,7 @@ async function tsuBuild(){ if (TSU.g) return; if (TSU.busy) return TSU.busy; TSU
   { const dk = new THREE.Group(), a = TSU_DK.a, sa = Math.sin(a), ca = Math.cos(a), L = TSU_DK.d1 - TSU_DK.d0, mid = (TSU_DK.d0 + TSU_DK.d1) / 2;
     box(dk, TSU_DK.w * 2, 0.35, L, wood, 0, 0, 0); for (const s of [-1, 1]){ box(dk, 0.08, 1, L, rail, s * TSU_DK.w, 0.55, 0); for (let k = 0; k < L; k += 2.5) box(dk, 0.08, 1, 0.08, rail, s * TSU_DK.w, 0.5, -L / 2 + k); }
     for (let k = 0; k < L; k += 3){ const f = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.6, 10), Mt('#d84a3a')); f.rotation.z = Math.PI / 2; f.position.set(0, -0.35, -L / 2 + k); dk.add(f); }
-    dk.position.set(sa * mid, -0.25 - 0.1, TSU_R - ca * mid); dk.rotation.y = -a; g.add(dk);
+    dk.position.set(sa * mid, -0.05, TSU_R - ca * mid); dk.rotation.y = -a; g.add(dk);   /* v1049 碼頭面跟木棧道面一樣高（木棧道面在 0.125） */
     const fe = new THREE.Group(); box(fe, 4.2, 1.6, 16, white, 0, 0, 0, true); box(fe, 4.25, 0.5, 16.05, Mt('#1d5fa8'), 0, -0.4, 0); box(fe, 3.6, 1.8, 9, white, 0, 1.6, -1, true);
     for (let k = 0; k < 6; k++){ box(fe, 0.06, 0.8, 1.1, glow('#ffe7b0', 0.05, 1.3, '#2a3a50'), 1.82, 1.7, -4.6 + k * 1.45); box(fe, 0.06, 0.8, 1.1, glow('#ffe7b0', 0.05, 1.3, '#2a3a50'), -1.82, 1.7, -4.6 + k * 1.45); }
     box(fe, 3.2, 0.2, 8, Mt('#1d5fa8'), 0, 2.6, -1); sign(fe, '藍色航線', '#1d5fa8', '#ffffff', 3.2, 0.6, 0, 2.2, 3.52, 0, true); cyl(fe, 0.25, 0.3, 1.5, Mt('#c8402e'), 0, 3.4, -3, 10);
@@ -26446,6 +26447,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1049', d:'11/29', items:[['👴','遠處的村民（尤其老人家）頭不會再一直抖來抖去'], ['🌅','淡水漁人碼頭：浮動碼頭跟木棧道一樣高，接口的欄杆拿掉，走過去不會往下掉、也不會穿過欄杆'], ['🪨','港口停著的船旁邊不會再冒出一塊大石頭']] },
   { id:'u1048', d:'11/29', items:[['🍢','吃東西會拿在手上吃了：碗端起來喝、壽司盤低頭吃、烤魷魚和魚酥拿著一口一口咬，熱的會冒煙。每道菜拿的樣子都不一樣，旁邊的人也看得到你在吃什麼'], ['🖐️','修好：穿連帽衣時，從某些角度看右手會像透明的']] },
   { id:'u1047', d:'11/29', items:[['🎣','釣竿平常縮短背在背上，大家都看得到你背的是哪一支；開始釣魚時手往後伸去拿、抽到前面、竿子一節一節拉長，釣完再收回背上'], ['🪑','擺釣魚裝備會先蹲下去把椅子打開、東西一樣一樣擺好再坐上去；收起來也會蹲下去收。竿子插在竿架上的時候背上是空的']] },
   { id:'u1046', d:'11/29', items:[['🍢','淡水漁人碼頭可以買東西了：攤車有只有淡水才吃得到的淡水魚丸湯、淡水阿給、酥炸魚酥（吃了有加成）；飯店一樓有釣具店、魚市場，還有「海風伴手禮」賣漁人碼頭T'], ['🎣','欄杆邊的釣客阿伯有請求：幫他釣 3 條烏魚，每天一次拿 🪙600']] },
