@@ -416,7 +416,7 @@ export function init(A){
     const house = (px, py, w, d, roof, ry, kind, ck, old) => { const [x, z] = P(px, py); if (paved(x, z, 1.2) || samp(sdLand, x, z) < 4 || hAt(x, z) < 0.2) return false; const q = Math.abs(Math.sin(ry || 0)) > 0.7;
       /* 作者 11/27：「其實原本的房子還可以」→ 民宅和店面用村子現在那一套街屋（民宅＝三層樓透天和兩層街屋輪流；商店街一樓是店面，每四間一間小木屋店） */
       let made = true; if (TWB){ const g = new THREE.Group(), sd = hN++; made = g; g.position.set(x, Math.max(0.2, hAt(x, z)), z); g.rotation.y = ry || 0; twRoot.add(g);
-        if (old && !(kind === 'shop' && (ck || sd % 4 === 1))){ OLDQ.push({ g, x, y: g.position.y, z, ry: ry || 0, w, d, shop: kind === 'shop', sd }); }
+        if (old){ OLDQ.push({ g, x, y: g.position.y, z, ry: ry || 0, w, d, shop: kind === 'shop', sd }); }
         else if (kind === 'shop' && (ck || sd % 4 === 1)){ const kk = ck || COTK[(sd >> 2) % 4]; TWB.cottage(g, { w: w - 0.4, d, front: d / 2, kind: kk }); cots.push({ k: kk, x, z, face: ry || 0, d }); }
         else { const sub = new THREE.Group(), S = 1.34; sub.scale.setScalar(S); g.add(sub); TWB.house(sub, kind === 'shop' ? { w: w / S, d: d / S, fl: 2 + (sd % 3 === 0 ? 1 : 0), front: d / 2 / S, seed: sd * 7 + 1, kind: 'shop' } : { w: w / S, d: d / S, fl: sd % 2 ? 3 : 2, front: d / 2 / S, seed: sd * 5 + 2, kind: 'home', wall: HWALL[roof] || PASTEL[sd % 5] }); } }
       else { B(parts, '#f7efe1', w, 2.9, d, x, 1.75, z, ry); const g = roofG(w + 0.5, d + 0.7, 1.7); if (ry) g.rotateY(ry); G(parts, roof, g, x, 3.2, z); }
@@ -431,7 +431,7 @@ export function init(A){
       /* v927 商店街東排那三間小木屋店，裡面擺的東西要跟招牌對得上：最北那間掛的是「阿彩畫廊」→ 擺畫（以前剛好排到理髮店的擺設，畫廊的招牌掛在理髮店上）；
          中間那間是阿萍的美髮沙龍；最靠港口那間留給阿綾的服裝店 */
       const row = Math.round((cy - 611) / 32), ck = onSt && col === 1 ? { 0: 'art', 3: 'hair', 5: 'cloth' }[row] : null;
-      const hg = house(cx, cy, wd[0], wd[1], HCOL[ci], fr, shop || onSt ? 'shop' : 'home', ck, onSt || (!shop && ((cx * 7 + cy * 13) % 5 < 2))), built = hg !== false; if (onSt && built) street.push({ col, row, x: hx, z: hz, face: fr, d: wd[1], g: hg && hg.isObject3D ? hg : null }); }
+      const hg = house(cx, cy, wd[0], wd[1], HCOL[ci], fr, shop || onSt ? 'shop' : 'home', ck, onSt), built = hg !== false; if (onSt && built) street.push({ col, row, x: hx, z: hz, face: fr, d: wd[1], g: hg && hg.isObject3D ? hg : null }); }
     /* v921 可以走進去的店（作者 11/27：「可以開始改了」→ 港口和商店街先接上）：店的裡面是村子現在那幾間（釣具店、木工坊、畫廊、寵物店、食堂、撞球館、釣蝦場、魚市場、博物館、體育場），
        新主島這邊只是多一個門：走到門口按「進去看看」，出來回到這個門。門牌用村子的直式掛牌 */
     const plate = (label, icon, x, z, face, side) => { if (!A.sign) return; const sd = side || 1.9, fx = Math.sin(face), fz = Math.cos(face), g = new THREE.Group(), sx = x + fz * sd - fx * 0.5, sz2 = z - fx * sd - fz * 0.5; g.position.set(sx, Math.max(0.2, hAt(sx, sz2)), sz2); town.add(g); A.sign(g, label, icon, 0, 0); colliders.push({ t: 'c', x: OX + sx, z: OZ + sz2, r: 0.2 }); };   /* 門口旁邊的直式掛牌 */
@@ -746,14 +746,44 @@ export function init(A){
         tickers.push((dt, tt) => { heads.forEach((h, i) => { const k = Math.max(0, Math.sin(tt * 0.5 + i * 2.1)); h.position.z = 0.1 + k * 0.07; h.rotation.y = Math.sin(tt * 0.3 + i) * 0.5; }); });
         colliders.push({ t: 'b', x: OX + tx, z: OZ + tz, hw: 0.8, hd: 0.45 }); } } { const [x, z] = P(812, 214); post('bo', x, z, 0, { shore: true }); }   /* v969 阿伯（舊島生態池的老校工）搬到村公所西邊的池子旁邊釣 */
     if (TWB) try { TWB.merge(twRoot); } catch(e){ console.warn('world2 merge', e); }   /* 幾十棟房子同一種材質的零件併成一塊，畫面負擔才不會隨房子數量增加 */
-    /* v1076 老街紅磚拱廊街屋：商店街整排＋三成左右的民宅（新舊混在一起）。模型是作者生的淡水老街店屋 A（紅磚）、B（灰白洗石子）、C（淡黃），
-       商店街三種輪流；民宅多用紅磚。蓋好以後被食堂、烏龜屋換掉門面的那間不放 */
-    if (A.loadGLB && OLDQ.length){ Promise.all(['shopA', 'shopB', 'shopC'].map(n => A.loadGLB('places/tamsui/models/' + n + '.glb?v=1067').then(r => r.scene, () => null))).then(ms => { if (!ms.some(Boolean)) return;
-      const og = new THREE.Group(); town.add(og); let k = 0;
-      for (const q of OLDQ){ if (q.g.children.length) continue; const src = q.shop ? ms[k++ % 3] : ms[q.sd % 4 === 0 ? 2 : 0]; if (!src) continue; const o = src.clone(true);
-        o.traverse(m => { if (m.isMesh){ m.castShadow = false; m.receiveShadow = true; if (m.material){ m.material.metalness = 0; m.material.roughness = 0.75; } } });
-        const b0 = new THREE.Box3().setFromObject(o), s0 = (q.w * 0.98) / Math.max(0.01, b0.max.x - b0.min.x); o.scale.setScalar(s0); o.position.set(q.x, q.y - b0.min.y * s0, q.z); o.rotation.y = q.ry; og.add(o); }
-    }).catch(e => console.warn('w2 old', e)); }
+    /* v1077 作者傳了湖口老街的照片：「商店街那個不是我想要的感覺」「就是周圍有一區的啊」→ 商店街這一區是一整排連在一起的紅磚拱廊街屋（湖口老街那樣），
+       周圍的居民區照舊是磁磚透天厝（v1076 混進去的老屋拿掉）。每一間：一樓大拱門騎樓（往裡退 1.6 公尺是店面）、二樓兩扇拱窗、白色石材腰線、頂上巴洛克山牆和小柱頭；
+       兩間之間沒有縫（寬度補滿到下一間）。食堂、烏龜屋、小木屋店維持自己的門面 */
+    if (OLDQ.length){ const og = new THREE.Group(); town.add(og);
+      const ctex = (w, h, draw, rx, ry) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || 1); t.anisotropy = 4; return t; };
+      const brickT = ctex(128, 128, (c, w, h) => { c.fillStyle = '#b4583c'; c.fillRect(0, 0, w, h); for (let r = 0; r < 16; r++) for (let k = -1; k < 5; k++){ const x = k * 32 + (r % 2) * 16, y = r * 8; c.fillStyle = ['#b9603f', '#a9503a', '#c06847', '#b05a3e'][(r * 3 + k) & 3]; c.fillRect(x + 1, y + 1, 30, 6); } }, 1 / 1.4, 1 / 1.4);
+      const BR = new THREE.MeshStandardMaterial({ map: brickT, roughness: 0.9, emissive: '#5a2a1c', emissiveIntensity: 0.18 }), ST = new THREE.MeshStandardMaterial({ color: '#efe3cc', roughness: 0.8, emissive: '#efe3cc', emissiveIntensity: 0.15 });
+      const winT = ctex(96, 160, (c, w, h) => { c.fillStyle = '#efe3cc'; c.fillRect(0, 0, w, h); c.fillStyle = '#3f2a20'; c.beginPath(); c.moveTo(14, h); c.lineTo(14, 52); c.arc(w / 2, 52, w / 2 - 14, Math.PI, 0); c.lineTo(w - 14, h); c.fill(); const g2 = c.createLinearGradient(0, 40, 0, h); g2.addColorStop(0, '#9cc0d8'); g2.addColorStop(1, '#4f6f8c'); c.fillStyle = g2; c.beginPath(); c.moveTo(20, h - 6); c.lineTo(20, 54); c.arc(w / 2, 54, w / 2 - 20, Math.PI, 0); c.lineTo(w - 20, h - 6); c.fill(); c.fillStyle = '#6b3a24'; c.fillRect(w / 2 - 2, 30, 4, h - 36); c.fillRect(20, 92, w - 40, 4); });
+      const shopT = ctex(256, 160, (c, w, h) => { c.fillStyle = '#4a2e22'; c.fillRect(0, 0, w, h); const g2 = c.createLinearGradient(0, 0, 0, h); g2.addColorStop(0, '#f7d58f'); g2.addColorStop(1, '#c98f4d'); c.fillStyle = g2; c.fillRect(14, 22, w - 28, h - 30); c.fillStyle = '#4a2e22'; for (let x = 14; x < w - 14; x += 38) c.fillRect(x, 22, 5, h - 30); c.fillRect(14, 70, w - 28, 5);
+        for (let i = 0; i < 10; i++){ c.fillStyle = ['#c8402e', '#3f8f5a', '#2f6fb3', '#e8b73a', '#f4ede0'][i % 5]; c.fillRect(24 + i * 22, 100, 16, 22); } });
+      const ornT = ctex(256, 96, (c, w, h) => { c.fillStyle = '#efe3cc'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c9b48f'; c.lineWidth = 5; c.strokeRect(10, 10, w - 20, h - 20); c.lineWidth = 4; for (const sx of [-1, 1]){ c.beginPath(); for (let k = 0; k < 3; k++) c.arc(w / 2 + sx * (40 + k * 22), h / 2, 12, 0, Math.PI * 2); c.stroke(); } c.beginPath(); c.arc(w / 2, h / 2, 22, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.moveTo(w / 2 - 14, h / 2); c.lineTo(w / 2 + 14, h / 2); c.moveTo(w / 2, h / 2 - 14); c.lineTo(w / 2, h / 2 + 14); c.stroke(); });
+      const WIN = new THREE.MeshStandardMaterial({ map: winT, roughness: 0.6, emissive: '#ffd79a', emissiveMap: winT, emissiveIntensity: 0.0 }), SHOP = new THREE.MeshStandardMaterial({ map: shopT, roughness: 0.7, emissive: '#ffffff', emissiveMap: shopT, emissiveIntensity: 0.25 }), ORN = new THREE.MeshStandardMaterial({ map: ornT, roughness: 0.8 });
+      const bay = (W, D, sd) => { const g = new THREE.Group(), H1 = 3.7, H2 = 3.2, H = H1 + H2, rec = 1.6, aw = W - 1.6, ah = H1 - 0.4;
+        const Bx = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
+        /* 正面一整片紅磚，一樓挖一個大拱門 */
+        const sh = new THREE.Shape([new THREE.Vector2(-W / 2, 0), new THREE.Vector2(W / 2, 0), new THREE.Vector2(W / 2, H), new THREE.Vector2(-W / 2, H)]), ar = new THREE.Path(); ar.moveTo(-aw / 2, 0); ar.lineTo(-aw / 2, ah - aw / 2); ar.absarc(0, ah - aw / 2, aw / 2, Math.PI, 0, true); ar.lineTo(aw / 2, 0); sh.holes.push(ar);
+        const fg = new THREE.ExtrudeGeometry(sh, { depth: 0.45, bevelEnabled: false, curveSegments: 14 }); fg.translate(0, 0, D / 2 - 0.45); const front = new THREE.Mesh(fg, BR); g.add(front);
+        Bx(W, H, D - rec - 0.45, BR, 0, H / 2, -(rec + 0.45) / 2);   /* 後面的房子（騎樓往裡退） */
+        Bx(W - 0.02, H1 - 0.05, 0.05, SHOP, 0, (H1 - 0.05) / 2, D / 2 - rec - 0.45 + 0.03);   /* 騎樓裡面的店面 */
+        Bx(W, 0.06, rec + 0.45, ST, 0, H1 - 0.03, D / 2 - (rec + 0.45) / 2);   /* 騎樓的天花板 */
+        /* 拱門的白色石框、樓層腰線 */
+        { const ag = new THREE.Mesh(new THREE.TorusGeometry(aw / 2 + 0.12, 0.12, 6, 20, Math.PI), ST); ag.position.set(0, ah - aw / 2, D / 2 + 0.02); g.add(ag); }
+        Bx(W + 0.08, 0.28, 0.6, ST, 0, H1 + 0.05, D / 2 - 0.15); Bx(W + 0.16, 0.24, 0.7, ST, 0, H + 0.12, D / 2 - 0.2);
+        for (const sx of [-1, 1]){ Bx(0.5, H1, 0.55, BR, sx * (W / 2 - 0.25), H1 / 2, D / 2 - 0.2); Bx(0.6, 0.3, 0.65, ST, sx * (W / 2 - 0.25), 0.15, D / 2 - 0.2); }
+        /* 二樓兩扇拱窗＋窗下的白色浮雕小牌 */
+        for (const sx of [-1, 1]){ const wq = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.95), WIN); wq.position.set(sx * W * 0.22, H1 + 1.55, D / 2 + 0.01); g.add(wq); Bx(1.25, 0.12, 0.25, ST, sx * W * 0.22, H1 + 0.5, D / 2 + 0.05); }
+        /* 山牆：中間一塊有花紋的白牌、上緣巴洛克弧形、兩邊小柱頭和圓球 */
+        const pk = sd % 3, ph = 1.5 + pk * 0.25, ps = new THREE.Shape(); ps.moveTo(-W / 2 + 0.3, 0); ps.lineTo(W / 2 - 0.3, 0); ps.lineTo(W / 2 - 0.3, ph * 0.55);
+        if (pk === 0){ ps.quadraticCurveTo(W / 4, ph * 0.55, W * 0.18, ph * 0.8); ps.quadraticCurveTo(0, ph * 1.15, -W * 0.18, ph * 0.8); ps.quadraticCurveTo(-W / 4, ph * 0.55, -W / 2 + 0.3, ph * 0.55); }
+        else if (pk === 1){ ps.lineTo(W * 0.25, ph * 0.55); ps.lineTo(W * 0.25, ph * 0.8); ps.absarc(0, ph * 0.8, W * 0.25, 0, Math.PI, false); ps.lineTo(-W * 0.25, ph * 0.55); ps.lineTo(-W / 2 + 0.3, ph * 0.55); }
+        else { ps.lineTo(W * 0.2, ph * 0.55); ps.quadraticCurveTo(W * 0.12, ph * 1.05, 0, ph * 1.05); ps.quadraticCurveTo(-W * 0.12, ph * 1.05, -W * 0.2, ph * 0.55); ps.lineTo(-W / 2 + 0.3, ph * 0.55); }
+        ps.closePath(); const pg = new THREE.ExtrudeGeometry(ps, { depth: 0.3, bevelEnabled: false, curveSegments: 10 }); pg.translate(0, H + 0.24, D / 2 - 0.4); g.add(new THREE.Mesh(pg, BR));
+        { const pl = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.46, ph * 0.42), ORN); pl.position.set(0, H + 0.24 + ph * 0.36, D / 2 - 0.09); g.add(pl); }
+        for (const sx of [-1, 1]){ Bx(0.42, ph * 0.75, 0.42, BR, sx * (W / 2 - 0.21), H + 0.24 + ph * 0.37, D / 2 - 0.25); const u = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), ST); u.position.set(sx * (W / 2 - 0.21), H + 0.24 + ph * 0.75 + 0.18, D / 2 - 0.25); g.add(u); }
+        Bx(W, 0.2, D - 0.6, new THREE.MeshStandardMaterial({ color: '#8a8580', roughness: 0.9 }), 0, H + 0.12, -0.3);   /* 平屋頂 */
+        return g; };
+      for (const q of OLDQ){ if (q.g.children.length) continue; const W = Math.max(q.w, 6.35), b = bay(W, q.d + 0.6, q.sd); b.position.set(q.x, q.y, q.z); b.rotation.y = q.ry; og.add(b); }
+      if (TWB && TWB.merge) try { TWB.merge(og); } catch(e){ console.warn('hk merge', e); } }
     flush(parts, town); }
   /* v968 作者 11/28：「遊樂園可以不要」→ 拿掉遊樂園，改蓋「潮汐娛樂館」：撞球館和釣蝦場搬進來（室內玩的集中在一棟），正面朝南對著大道；招牌一圈燈泡輪流亮 */
   { const [x, z] = P(1255, 296), parts = {}, gy = PAVE_Y, W = 30, D = 13, H = 7.6, fz = z + D / 2;   /* 往北放，前面留一塊廣場，不要貼著車道 */
