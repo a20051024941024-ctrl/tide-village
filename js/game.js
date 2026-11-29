@@ -15457,6 +15457,20 @@ function poolNear(){ if (Venue.poolExit && Math.hypot(me.pos.x - Venue.poolExit.
   if (T.mode === 'vs') return { id: 'pool' + T.i, label: '觀戰', mode: 'pooltable', ti: T.i, sub: `🎱 ${T.nm[0] || '玩家'} vs ${T.nm[1] || '玩家'}` };
   if (T.mode === 'solo') return { id: 'pool' + T.i, label: '對打', mode: 'pooltable', ti: T.i, sub: `🎱 跟 ${T.nm[0] || '玩家'} 打一局` };
   return { id: 'pool' + T.i, label: '打撞球', mode: 'pooltable', ti: T.i, sub: '🎱 一個人練習，有人來就能對打' }; }
+/* v1053 博物館的遊客：星星越多人越多（2～8 個），在展示缸之間走來走去，停在缸前面看、拍手、說兩句。只有你在館裡才有。 */
+const MZV_NAMES = ['遊客・小安', '遊客・阿哲', '遊客・美美', '遊客・阿豪', '遊客・小雨', '遊客・阿君', '遊客・小杰', '遊客・佳佳'];
+const MZV_SAY = ['哇，這條好大！', '原來長這樣～', '這是誰捐的啊？', '下次我也要釣到', '好漂亮的顏色', '拍一張！', '這區快集滿了耶', '小朋友快來看'];
+function mzVisitors(dt, t, im){ const L = Venue.mzVis || (Venue.mzVis = []); const tanks = Venue.mzTanks || [];
+  if (!im){ for (const v of L) if (v.f.av.g.visible){ v.f.av.g.visible = false; v.f.tag.style.display = 'none'; if (v.f.blob) v.f.blob.visible = false; } return; }
+  const stars = tanks.reduce((a, tk) => a + (tk.stars || 0), 0), want = Math.min(8, 2 + Math.floor(stars / 4)), S = MUSEUM;
+  while (L.length < want){ const i = L.length, f = new Fisher({ shirt: SHIRTS[(i * 3 + 1) % SHIRTS.length], hat: HATS[i % HATS.length], name: MZV_NAMES[i % MZV_NAMES.length], kind: 'npc' }); f.pos.set(S.x + rand(-4, 4), S.y, S.z + rand(-3, 4)); f.baseY = S.y; f.rot = rand(0, 6); L.push({ f, tk: null, until: 0 }); }
+  for (let i = 0; i < L.length; i++){ const v = L[i], f = v.f; if (i >= want){ f.av.g.visible = false; f.tag.style.display = 'none'; continue; } f.av.g.visible = true;
+    if (!v.tk || (t > v.until && !v.go)){ const c = tanks.filter(tk => (tk.stars || 0) > 0); const pool = c.length ? c : tanks; v.tk = pool[Math.floor(Math.random() * pool.length)]; v.go = true; v.ox = rand(-0.6, 0.6); }
+    const tk = v.tk; if (!tk) continue; const tx = tk.fx + v.ox * Math.cos(tk.g.rotation.y), tz = tk.fz - v.ox * Math.sin(tk.g.rotation.y), dx = tx - f.pos.x, dz = tz - f.pos.z, d = Math.hypot(dx, dz);
+    if (v.go && d > 0.2){ const k = Math.min(1, 1.0 * dt / d); f.pos.x += dx * k; f.pos.z += dz * k; f.speed = 1.0; f.rot = lerpAngle(f.rot, Math.atan2(dx, dz), 1 - Math.exp(-8 * dt)); }
+    else { if (v.go){ v.go = false; v.until = t + rand(4, 9); if (Math.random() < 0.35) startEmote(f, Math.random() < 0.5 ? 'clap' : 'wave'); if (Math.random() < 0.4 && Math.hypot(me.pos.x - f.pos.x, me.pos.z - f.pos.z) < 8) f.say(MZV_SAY[Math.floor(Math.random() * MZV_SAY.length)], '', 3); }
+      f.speed = 0; const fa = Math.atan2(tk.g.position.x - f.pos.x, tk.g.position.z - f.pos.z); f.rot = lerpAngle(f.rot, fa, 1 - Math.exp(-4 * dt)); }
+    f.baseY = S.y; f.update(dt, t); f.placeTag(); } }
 function buildMuseum(){
   const S = MUSEUM, g = new THREE.Group(); scene.add(g); Venue.museum = g; g.visible = false; const Y = S.y, H = 4.6;
   const B = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(S.x + x, y, S.z + z); o.receiveShadow = true; g.add(o); return o; };
@@ -15501,13 +15515,22 @@ function buildMuseum(){
 }
 // 牌子：區名、展出了幾種（全部的人一起捐的）
 function mzPlaques(){ for (const tk of Venue.mzTanks || []){ const sp = SPOT_BY_ID[tk.id], all = mzSlots(sp), got = all.filter(id => Museum.by.has(id)).length, k = got + '/' + all.length; if (tk.key === k) continue; tk.key = k;
-  const c = tk.cv.getContext('2d'); c.fillStyle = '#1f4f6e'; c.fillRect(0, 0, 512, 128); c.strokeStyle = '#c9a24a'; c.lineWidth = 8; c.strokeRect(4, 4, 504, 120); c.fillStyle = '#ffe9a8'; c.textAlign = 'center'; c.font = 'bold 44px sans-serif'; c.fillText(sp.label, 256, 56); c.fillStyle = '#ffffff'; c.font = 'bold 30px sans-serif'; c.fillText(`展出 ${got} / ${all.length} 種`, 256, 104); tk.tx.needsUpdate = true; } }
+  const c = tk.cv.getContext('2d'); c.fillStyle = '#1f4f6e'; c.fillRect(0, 0, 512, 128); c.strokeStyle = '#c9a24a'; c.lineWidth = 8; c.strokeRect(4, 4, 504, 120); c.fillStyle = '#ffe9a8'; c.textAlign = 'center'; c.font = 'bold 44px sans-serif'; c.fillText(sp.label, 256, 56); c.fillStyle = '#ffffff'; c.font = 'bold 30px sans-serif'; const st = mzStarOf(got, all.length); c.fillText(`展出 ${got} / ${all.length} 種`, 210, 104); c.font = 'bold 34px sans-serif'; c.fillStyle = '#ffd36a'; c.fillText('★'.repeat(st) + '☆'.repeat(3 - st), 420, 104); tk.tx.needsUpdate = true; tk.stars = st; mzUpgrade(tk, st); } }
+/* v1053 作者看了挖化石博物館的廣告：「博物館、水族館是不是也要變成這樣」→ 每個展示缸有星星（有展出 1 顆、捐到一半 2 顆、捐齊 3 顆），
+   星星越多缸越漂亮（2 顆：上面一盞投射燈打下來；3 顆：金色底座、缸邊亮亮的），整間博物館星星越多，來參觀的遊客越多。 */
+function mzStarOf(got, all){ return !got ? 0 : got >= all ? 3 : got * 2 >= all ? 2 : 1; }
+function mzUpgrade(tk, st){ if (tk.upg){ tk.g.remove(tk.upg); tk.upg = null; } if (st < 2) return; const u = new THREE.Group();
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.2, 18, 1, true), new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide })); cone.position.set(0, 3.0, 0.15); u.add(cone);
+  u.add(box([0.3, 0.12, 0.3], null, [0, 4.15, 0.15], mat('#2f3b44', 0.5)));
+  if (st >= 3){ u.add(box([2.12, 0.1, 1.06], null, [0, 0.05, 0], mat('#e0b84a', 0.3, { metalness: 0.7 }))); u.add(box([2.06, 0.05, 0.99], null, [0, 2.06, 0], mat('#e0b84a', 0.3, { metalness: 0.7, emissive: '#7a5a10', emissiveIntensity: 0.4 }))); }
+  tk.g.add(u); tk.upg = u; }
 // 缸裡的魚：每一區挑最多 4 種大家捐過的
 function mzFillTanks(){ for (const tk of Venue.mzTanks || []){ for (const f of tk.fish) tk.g.remove(f.m); tk.fish = []; const ids = mzSlots(SPOT_BY_ID[tk.id]).filter(id => Museum.by.has(id)).slice(-4);
   ids.forEach((id, i) => { try { const f = FISH_BY_ID[id], sz = (f.min + f.max) / 2, m = fishModel(f, clamp(0.16 + Math.log10(1 + sz) * 0.12, 0.14, 0.34)); m.position.set(0, 1.3 + i * 0.18, 0); tk.g.add(m); tk.fish.push({ m, ph: Math.random() * 6, sp: 0.4 + Math.random() * 0.4, y: 1.05 + (i % 4) * 0.22 }); } catch(e){} }); } }
 function updateMuseumHall(dt, t){ const im = inMuseum(); if (Venue.museum && Venue.museum.visible !== im){ Venue.museum.visible = im; if (im){ mzFillTanks(); } }
   const cur = Venue.mzCur; if (cur){ cur.av.g.visible = im; if (im){ const d = Math.hypot(me.pos.x - cur.pos.x, me.pos.z - cur.pos.z); if (d < 6) cur.rot = lerpAngle(cur.rot, Math.atan2(me.pos.x - cur.pos.x, me.pos.z - cur.pos.z), 1 - Math.exp(-3 * dt));
       if (d < 6 && t > (cur.talkAt || 0)){ cur.say(cur.lines[Math.floor(Math.random() * cur.lines.length)], '', 5); cur.talkAt = t + rand(16, 26); } cur.update(dt, t); cur.placeTag(); } else cur.tag.style.display = 'none'; }
+  try { mzVisitors(dt, t, im); } catch(e){ if (!mzVisitors.w){ mzVisitors.w = 1; console.warn('mzvis', e); } }
   if (!im) return; if (!Museum.at || Date.now() - Museum.at > 60000) loadMuseum();
   for (const tk of Venue.mzTanks || []) for (const f of tk.fish){ const a = t * f.sp + f.ph, x = Math.sin(a) * 0.72, vx = Math.cos(a); f.m.position.set(x, f.y + Math.sin(a * 1.7) * 0.05, Math.sin(a * 0.6) * 0.18); f.m.rotation.y = vx > 0 ? 0 : Math.PI; }
   if (Venue.mzWhale) Venue.mzWhale.rotation.y = Math.sin(t * 0.1) * 0.05; }
@@ -15542,6 +15565,11 @@ function renderMuseum(body){
     body.appendChild(ul); return; }
   const R0 = MZ_REGIONS();
   if (Museum.tab === 'reward'){
+    { const n = my.size, c = Math.min(600, n * 10), d = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10), done = (Cloud.lastRow && String(Cloud.lastRow.mz_day || '') === d) || LS.get('tide.mzDay', '') === d, box2 = el('div', 'card'); box2.style.margin = '0 0 10px';
+      box2.appendChild(el('p', '', `🎟️ <b>今天的門票分紅</b>：你捐過 ${n} 種魚，每種 🪙10（最多 🪙600）→ <b>🪙${c}</b>`));
+      const b = el('button', 'tbtn', done ? '今天領過了' : n < 1 ? '先捐一條魚' : `領 🪙${c}`); b.disabled = done || n < 1;
+      b.addEventListener('click', async () => { b.disabled = true; try { const { data, error } = await Cloud.sb.rpc('museum_daily'); if (error) throw error; adoptRow(data); LS.set('tide.mzDay', d); try { SFX.coin(); } catch(e){} flash(`🎟️ 門票分紅 🪙${c}`, 1.6); renderTab(); } catch(e){ toast(String((e && e.message) || '領不到')); b.disabled = false; } });
+      box2.appendChild(b); body.appendChild(box2); }
     body.appendChild(el('p', 'sub', `每一區的一般魚都捐齊了，可以領一次：金幣，加上那一區專屬的魚拓家具（擺在家裡不用錢）。變種是加分的格子，不用捐也能集滿。已經領了 ${claims.size} / ${R0.length} 區${claims.size >= R0.length ? '・🏅 博物館榮譽館長' : ''}。`));
     const ul = el('ul', 'shoplist cols');
     for (const sp of R0){ const need = mzNeed(sp), got = need.filter(id => my.has(id)).length, li = el('li', claims.has(sp.id) ? 'on' : '');
@@ -25022,6 +25050,7 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+      "🏛️ 博物館：每個展示缸有 0～3 顆星，星星越多遊客越多；捐過魚的人每天可以跟館長領門票分紅",
       "🍢 從背包吃料理，角色會拿在手上吃幾秒，別人也看得到",
       "🎣 釣竿平常背在背上，按「拋竿」會自己抽出來，不用另外拿；擺、收釣魚裝備時會蹲下去",
       "🍢 淡水漁人碼頭：攤車買淡水小吃（只有這裡有，吃了有加成），飯店一樓有釣具店、魚市場、伴手禮店；欄杆邊的釣客阿伯每天要 3 條烏魚，交給他拿 🪙600",
@@ -26489,6 +26518,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1053', d:'11/29', items:[['🏛️','海洋博物館的展示缸有星星了：有展出 1 顆、捐到一半 2 顆（上面多一盞投射燈）、捐齊 3 顆（金色底座）；星星越多，來參觀的遊客越多，會在缸前面看、拍手、聊兩句'], ['🎟️','捐過魚的人每天可以跟館長領一次門票分紅：每捐過 1 種 🪙10，最多 🪙600（館長的「收集獎勵」頁）']] },
   { id:'u1052', d:'11/29', items:[['🪨','淡水漁人碼頭的水裡也有地形了：浮標落在木棧道石墩、情人橋橋墩、浮動碼頭旁邊，黑鯛、花身鯻、金錢魚比較多；消波塊旁邊多青蟳、海鱸；出海口多烏魚、虱目魚、尖吻鱸（跟主島一樣，釣 3 次圖鑑會記「常在哪裡」）']] },
   { id:'u1051', d:'11/29', items:[['🪑','有幾個村民釣客會自己帶釣魚裝備了：老港、小溪、阿伯、阿潮走到釣點會蹲下去擺椅子、陽傘或竿架，坐著釣；有竿架的會把竿子插著、站起來走開伸懶腰或吃點東西，鈴鐺一響跑回來拉魚；要去別的地方就蹲下去收好，竿子背在背上']] },
   { id:'u1050', d:'11/29', items:[['🎣','遠處的人太遠還沒畫出來時，他的釣線和浮標也不畫，不會只剩一條線掛在空中']] },
