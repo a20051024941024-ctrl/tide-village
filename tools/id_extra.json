@@ -10138,5 +10138,7 @@
  "🚕 潮搭Go：地圖點地方或打開手機的潮搭Go，按一下就直接到；好友頁按「去找他」到朋友旁邊，按「📣 叫他來」叫朋友過來你這裡": "🚕 Tide Go: ketuk tempat di peta atau buka Tide Go di ponsel dan kamu langsung sampai; di halaman teman ketuk \"Kunjungi\" untuk ke samping teman, atau \"📣 Panggil\" untuk memanggil teman ke tempatmu",
  "走路太慢。右上角「地圖」點「港口」，按「🚕 叫車」，按了就直接到。": "Jalan kaki lambat. Ketuk \"Peta\" di kanan atas, ketuk \"Pelabuhan\", lalu \"🚕 Naik\" dan kamu langsung sampai.",
  "📣 叫他來": "📣 Panggil",
- "叫你過去": "memanggilmu ke sana"
+ "叫你過去": "memanggilmu ke sana",
+ "📣 好友頁按「去找他」直接到朋友旁邊，按「📣 叫他來」叫朋友過來你這裡": "📣 Di halaman teman ketuk \"Kunjungi\" untuk langsung ke samping teman, atau \"📣 Panggil\" untuk memanggil teman ke tempatmu",
+ "好友頁「去找他」直接到朋友旁邊，「📣 叫他來」會讓朋友那邊跳出「叫你過去」，他一按就到你旁邊（潮搭Go 照舊坐阿萬的車，車道也留著）": "Di halaman teman, \"Kunjungi\" membawamu tepat di samping temanmu, dan \"📣 Panggil\" memunculkan \"memanggilmu\" di layar mereka supaya mereka bisa datang dengan satu ketukan (Tide Go tetap naik mobil A-Wan, jalur mobil tetap ada)"
 }

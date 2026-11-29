@@ -19683,7 +19683,7 @@ function w2mCard(list){ const c = W2M.el.querySelector('.w2mcard'); SFX.click();
    不想等的人隨時可以按「直接到」（跟以前的傳送一樣快）。坐車的時候別人看到的是一台車在路上開（presence 的 cr）。
    Taxi.st：idle／come（開過來）／wait（停在上車處等你）／ride1（載你出發）／ride2（快到了）／leave（放你下車後開走） */
 var Taxi = { st: 'idle', car: null, path: null, s: 0, v: 0, t: 0, dest: null, el: null, park: null, rets: [], slot: -1 };
-function taxiOn(){ return !!(W2 && W2.ride && W2S.on && W2.near(me.pos.x, me.pos.z)); }   /* v1079 潮搭Go 按了就瞬移，不需要車道 */
+function taxiOn(){ return !!(W2 && W2.ride && W2.ride.carRuns && W2.ride.carRuns.length && W2.ride.car && W2S.on && W2.near(me.pos.x, me.pos.z)); }   /* v1080 作者：「我把瞬移改成搭車」→ 潮搭Go 還是坐車（v1079 改成瞬移是我誤會了，退回） */
 function taxiNear(x, z){ let b = null, bd = 1e9; for (const s of W2.ride.stands){ const d = Math.hypot(s.x - x, s.z - z); if (d < bd){ bd = d; b = s; } } return b; }
 const TAXI_LOOK = {};
 function taxiLookInit(){ if (TAXI_LOOK.ok) return; TAXI_LOOK.ok = 1;
@@ -19762,7 +19762,6 @@ function taxiTake(){ /* 叫一台車：先找乘車處停著的，沒有就叫�
   if (Taxi.park) for (let i = 0; i < Taxi.park.length; i++){ const pk = Taxi.park[i]; if (pk.car){ const c = pk.car; pk.car = null; c.userData.parked = 0; return { car: c, slot: i, fromSlot: true }; } }
   const o = Taxi.rets.shift(); if (o) return { car: o.car, slot: o.slot, fromSlot: false }; return null; }
 function taxiCall(dest){ if (!dest) return; try { guideMark('taxi'); } catch(e){} const tp = () => travelTo({ id: 'w2m:' + dest.name, label: dest.name, x: dest.x, z: dest.z, rot: dest.rot != null ? dest.rot : me.rot });
-  if (Taxi.st !== 'ride'){ if (mySeat && !mySeat.train) standUp(); tp(); try { SFX.click(); } catch(e){} return; }   /* v1079 作者：「瞬移其實是去任何想去的地方，像天天已經有了呼叫跟一起玩」「按了就直接瞬移了」→ 潮搭Go 按了就直接到（不用等車、不用沿路開） */
   if (!taxiOn() || myBoat || Dive.on || House.on){ tp(); return; } taxiParkInit(); if (Taxi.st === 'ride') return; if (mySeat && !mySeat.train) standUp();
   if (Math.hypot(dest.x - me.pos.x, dest.z - me.pos.z) < 45){ navTo(dest.name, dest.x, dest.z); toast('很近，走過去就到了'); return; }
   const pick = taxiNode(me.pos.x, me.pos.z), drop = taxiNode(dest.x, dest.z); if (pick < 0 || drop < 0){ tp(); return; }
@@ -21455,7 +21454,7 @@ $('#ccShow').addEventListener('click', () => { if (ccEarly()) return;   // 釣�
 const GUIDE = [   /* v1012 作者 11/28：「新手教學」→ 換新主島後重排：釣魚 → 賣魚 → 叫潮搭Go → 跟人打招呼 → 換地方釣到 4 種魚（水裡的地形） */
   { t:'釣一條魚', h:() => { const n = nearestSpot(), can = n && (n.d < 1.7 || shoreSpot()); return can ? '到了！按住右下的「拋竿」，放開就甩出去。' : (isTouch ? '用左下的搖桿，走到地上發光的地方。' : '用 WASD 走到地上發光的地方。'); }, at:() => { const n = nearestSpot(); return n && n.spot && n.d > 1.5 ? n.spot.pos : null; }, ok:() => rec.total >= 1 },
   { t:'把魚賣掉', h:() => W2S.on ? '卡片上有寫在哪裡釣到的，像「在水草邊」，記著。魚放久了不新鮮，拿去中央市場旁邊的魚市場賣掉，捨不得的先養在魚缸。' : '魚放久了不新鮮。拿去港邊的魚市場賣掉，捨不得的先養在魚缸。', at:() => { const d = W2S.on && W2 && (W2.doors || []).find(q => q.k === 'market'); return d ? new THREE.Vector3(d.x, 0, d.z) : LANDMARKS.find(l => l.id === 'shop').pos; },   /* v935 新主島：帶去新主島的魚市場門口 */ ok:() => !!LS.get('tide.guideSold', false) },
-  { t:'叫潮搭Go', h:'走路太慢。右上角「地圖」點「港口」，按「🚕 叫車」，按了就直接到。', at:() => null, ok:() => !!LS.get('tide.guideTaxi', false), mp:true },
+  { t:'叫潮搭Go', h:'走路太慢。右上角「地圖」點「港口」，按「🚕 叫車」，阿萬會開車過來載你。', at:() => null, ok:() => !!LS.get('tide.guideTaxi', false), mp:true },
   { t:'跟人打招呼', h:'港口人比較多。點聊天列旁邊的 😀，選「揮手」跟大家打招呼。別人說的話，點一下可以回表情。', at:() => null, ok:() => !!LS.get('tide.guideHi', false) },
   { t:'釣到 4 種不同的魚', h:() => `水裡的水草、礁石、棧橋的柱子底下，躲的魚都不一樣，換地方試試看。（${Math.min(4, guideKinds())}/4 種）`, at:() => { const n = nearestSpot(); return n && n.spot && n.d > 1.5 ? n.spot.pos : null; }, ok:() => guideKinds() >= 4 },
 ];
@@ -25018,7 +25017,7 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
-        "🚕 潮搭Go：地圖點地方或打開手機的潮搭Go，按一下就直接到；好友頁按「去找他」到朋友旁邊，按「📣 叫他來」叫朋友過來你這裡",
+        "📣 好友頁按「去找他」直接到朋友旁邊，按「📣 叫他來」叫朋友過來你這裡",
       "🏮 淡水老街：從情人塔那一岸往東走，先經過河邊的「金色水岸」步道（大榕樹下有長椅可以看河），走到底就是老街牌樓，老街中間的石階可以走上山坡看紅毛城",
       "🏛️ 博物館：每個展示缸有 0～3 顆星，星星越多遊客越多；捐過魚的人每天可以跟館長領門票分紅",
       "🍢 從背包吃料理，角色會拿在手上吃幾秒，別人也看得到",
@@ -26488,7 +26487,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
-  { id:'u1079', d:'11/30', items:[['📣','潮搭Go 和好友改成按了就到：地圖或手機上的潮搭Go 選好地方，按一下就瞬移過去（不用等車）；好友頁「去找他」直接到朋友旁邊，「📣 叫他來」會讓朋友那邊跳出「叫你過去」，他一按就到你旁邊。主島的車道拿掉，路都是石板大道']] },
+  { id:'u1079', d:'11/30', items:[['📣','好友頁「去找他」直接到朋友旁邊，「📣 叫他來」會讓朋友那邊跳出「叫你過去」，他一按就到你旁邊（潮搭Go 照舊坐阿萬的車，車道也留著）']] },
   { id:'u1078', d:'11/30', items:[['🚗','主島的車道整理成順順的一大圈：圓環 → 遊樂園 → 東邊沿海 → 港口（圓弧轉彎）→ 中央市場 → 圓環，沒有死路、不用調頭；東北角繞出來的鉤子、往居民區西邊的死路拿掉（改成走路的石板道）；白色路面邊線加粗']] },
   { id:'u1077', d:'11/30', items:[['🏛️','主島商店街改成湖口老街那樣：兩排一整排連在一起的紅磚拱廊街屋，一樓大拱門騎樓、二樓拱窗、頂上巴洛克山牆（食堂和烏龜屋維持原本的門面）；居民區換回原本的磁磚透天厝']] },
   { id:'u1076', d:'11/30', items:[['🧱','主島的商店街和居民區混進老街風格：商店街兩排換成紅磚、洗石子、淡黃的老街拱廊街屋（食堂、烏龜屋、小木屋店照舊），居民區大約三成換成紅磚老街屋，新舊混在一起']] },

@@ -485,7 +485,7 @@ export function init(A){
       W2X.bldg = BLDG;
       const toPx = (x, z) => [PX0 + x / S, PY0 + z / S], inPlaza = (x, z) => { const [px, py] = toPx(x, z); if (inPoly(PLAZA, px, py)) return true; for (const k in NODES){ const [nx, ny, nw, nh] = NODES[k]; if (((px - nx) / (nw / 2 + 6)) ** 2 + ((py - ny) / (nh / 2 + 6)) ** 2 < 1) return true; } return false; };
       const nearOther = (x, z, me2) => bigRoads.some((r, i) => i !== me2 && r[0].some(q => Math.hypot(q[0] - x, q[1] - z) < r[1] / 2 + 0.9));
-      const NOCAR = true;   /* v1079 作者：「這樣車道也可以不要了」（潮搭Go 改成按了就瞬移）→ 不鋪柏油、不畫車道線、不放紅綠燈和斑馬線；路照舊是石板大道 */
+      const NOCAR = false;   /* v1080 作者：「我把瞬移改成搭車」→ 車道留著（潮搭Go 坐車要用） */ //   /* v1079 作者：「這樣車道也可以不要了」（潮搭Go 改成按了就瞬移）→ 不鋪柏油、不畫車道線、不放紅綠燈和斑馬線；路照舊是石板大道 */
       const segs = bigRoads.map(([line, w, y, loop, car0]) => { const ring = car0 === 'ring', car = NOCAR ? null : car0; const L = dense(loop ? line.concat([line[0]]) : line, 0.25), cum = [0]; for (let i = 1; i < L.length; i++) cum.push(cum[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])); return { L, cum, w, y, loop, car, ring }; });
       const dirAt = (L, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
       /* 中線虛線：1.3 公尺畫、1.3 公尺空 */
