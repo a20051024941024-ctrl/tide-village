@@ -635,7 +635,7 @@ export function init(A){
         RSV.push([x, z, 3.5]); }
       W2X.stands = stands.map(s => ({ name: s.nm, x: OX + s.x, z: OZ + s.z, face: Math.atan2(s.dx, s.dz) }));
       /* 潮搭Go 的車子模型（模型另外下載，載好才能叫車） */
-      if (A.loadGLB) A.loadGLB('models/ride/tidego_car.glb').then(gl => { const src = gl.scene; src.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; if (o.material) o.material.side = THREE.FrontSide; } });
+      if (A.loadGLB) A.loadGLB('models/ride/tidego_car.glb?v=1082').then(gl => { const src = gl.scene; src.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; if (o.material){ o.material.side = THREE.DoubleSide; o.material.metalness = 0; o.material.roughness = 0.5; } } });   /* v1082 作者：「車子本身的樣子，凹凹的，貼圖也都是很多破洞，不是一體成型的」→ 模型重新減面（貼圖接縫不會拉開）、兩面都畫（Meshy 的面有些朝裡，只畫正面會破洞） */
         W2X.car = src; for (const s of stands.slice(0, 0)){   /* v962 上車處不再停車：叫車的時候車會自己開過來 */ const c = src.clone(); c.scale.setScalar(2.0); const g = new THREE.Group(); g.add(c); c.rotation.y = Math.PI / 2; c.position.y = 0.45 * 2.0; g.position.set(s.x, PAVE_Y + 0.01, s.z); g.rotation.y = Math.atan2(s.dx, s.dz); town.add(g);
           colliders.push({ t: 'c', x: OX + s.x + s.dx * 1.0, z: OZ + s.z + s.dz * 1.0, r: 0.95 }, { t: 'c', x: OX + s.x - s.dx * 1.0, z: OZ + s.z - s.dz * 1.0, r: 0.95 }); } }).catch(e => console.warn('tidego car', e));
       /* 平交道：大路跟鐵軌交叉的地方 */
