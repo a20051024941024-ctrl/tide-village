@@ -722,7 +722,7 @@
  "竹紋竿": "Bamboo-grain rod",
  "竹釣竿": "Bamboo rod",
  "笑咪咪": "Smiley",
- "等一下": "Wait a moment",
+ "等一下": "Later",
  "等等我": "Wait for me",
  "粉紅殼": "Pink shell",
  "紅圍巾": "Red scarf",
@@ -10408,5 +10408,10 @@
  "主島右下的外環路接好了：從港口往東沿著海邊到體育場那條車道整條鋪起來（以前只剩港口一小截），港口那頭也往北接到中央市場的大道，可以一路開回圓環": "The outer road at the bottom right of the main island is connected now: the lane from the harbor east along the coast to the stadium is paved all the way (only a short stub by the harbor used to show), and the harbor end now joins the Central Market avenue, so you can drive all the way back to the roundabout",
  "主島的商店街和居民區混進老街風格：商店街兩排換成紅磚、洗石子、淡黃的老街拱廊街屋（食堂、烏龜屋、小木屋店照舊），居民區大約三成換成紅磚老街屋，新舊混在一起": "The main island's shopping street and residential area now mix in old-street style: both rows of the shopping street are red-brick, terrazzo and pale-yellow arcaded old shophouses (the canteen, turtle shop and little wooden shops stay the same), and about a third of the homes are red-brick old shophouses, old and new side by side",
  "主島商店街改成湖口老街那樣：兩排一整排連在一起的紅磚拱廊街屋，一樓大拱門騎樓、二樓拱窗、頂上巴洛克山牆（食堂和烏龜屋維持原本的門面）；居民區換回原本的磁磚透天厝": "The main island's shopping street now looks like Hukou Old Street: two continuous rows of red-brick arcaded shophouses with big arches at street level, arched windows upstairs and baroque gables on top (the canteen and turtle shop keep their own fronts); the residential area is back to the original tiled townhouses",
- "主島的車道整理成順順的一大圈：圓環 → 遊樂園 → 東邊沿海 → 港口（圓弧轉彎）→ 中央市場 → 圓環，沒有死路、不用調頭；東北角繞出來的鉤子、往居民區西邊的死路拿掉（改成走路的石板道）；白色路面邊線加粗": "The main island's roads are now one smooth loop: roundabout → amusement hall → east coast → harbor (a rounded bend) → Central Market → roundabout, with no dead ends and no U-turns; the hook in the northeast corner and the dead end toward the west side of the residential area are gone (now a stone walkway); the white road edge lines are thicker"
+ "主島的車道整理成順順的一大圈：圓環 → 遊樂園 → 東邊沿海 → 港口（圓弧轉彎）→ 中央市場 → 圓環，沒有死路、不用調頭；東北角繞出來的鉤子、往居民區西邊的死路拿掉（改成走路的石板道）；白色路面邊線加粗": "The main island's roads are now one smooth loop: roundabout → amusement hall → east coast → harbor (a rounded bend) → Central Market → roundabout, with no dead ends and no U-turns; the hook in the northeast corner and the dead end toward the west side of the residential area are gone (now a stone walkway); the white road edge lines are thicker",
+ "潮搭Go 和好友改成按了就到：地圖或手機上的潮搭Go 選好地方，按一下就瞬移過去（不用等車）；好友頁「去找他」直接到朋友旁邊，「📣 叫他來」會讓朋友那邊跳出「叫你過去」，他一按就到你旁邊。主島的車道拿掉，路都是石板大道": "Tide Go and friends now take you there instantly: pick a place on the map or in the Tide Go app on your phone and you teleport there with one tap (no waiting for the car); on the friends page, \"Visit\" puts you right next to your friend, and \"📣 Call over\" pops up \"is calling you\" on their screen so they can come to you with one tap. The car lanes on the main island are gone; the roads are all stone avenues",
+ "🚕 潮搭Go：地圖點地方或打開手機的潮搭Go，按一下就直接到；好友頁按「去找他」到朋友旁邊，按「📣 叫他來」叫朋友過來你這裡": "🚕 Tide Go: tap a place on the map or open Tide Go on your phone and you go straight there; on the friends page tap \"Visit\" to go next to a friend, or \"📣 Call over\" to call a friend to you",
+ "走路太慢。右上角「地圖」點「港口」，按「🚕 叫車」，按了就直接到。": "Walking is slow. Tap \"Map\" at the top right, tap \"Harbor\", then \"🚕 Ride\" and you're there instantly.",
+ "📣 叫他來": "📣 Call over",
+ "叫你過去": "is calling you over"
 }

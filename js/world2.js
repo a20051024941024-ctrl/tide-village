@@ -485,7 +485,8 @@ export function init(A){
       W2X.bldg = BLDG;
       const toPx = (x, z) => [PX0 + x / S, PY0 + z / S], inPlaza = (x, z) => { const [px, py] = toPx(x, z); if (inPoly(PLAZA, px, py)) return true; for (const k in NODES){ const [nx, ny, nw, nh] = NODES[k]; if (((px - nx) / (nw / 2 + 6)) ** 2 + ((py - ny) / (nh / 2 + 6)) ** 2 < 1) return true; } return false; };
       const nearOther = (x, z, me2) => bigRoads.some((r, i) => i !== me2 && r[0].some(q => Math.hypot(q[0] - x, q[1] - z) < r[1] / 2 + 0.9));
-      const segs = bigRoads.map(([line, w, y, loop, car]) => { const L = dense(loop ? line.concat([line[0]]) : line, 0.25), cum = [0]; for (let i = 1; i < L.length; i++) cum.push(cum[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])); return { L, cum, w, y, loop, car }; });
+      const NOCAR = true;   /* v1079 作者：「這樣車道也可以不要了」（潮搭Go 改成按了就瞬移）→ 不鋪柏油、不畫車道線、不放紅綠燈和斑馬線；路照舊是石板大道 */
+      const segs = bigRoads.map(([line, w, y, loop, car0]) => { const ring = car0 === 'ring', car = NOCAR ? null : car0; const L = dense(loop ? line.concat([line[0]]) : line, 0.25), cum = [0]; for (let i = 1; i < L.length; i++) cum.push(cum[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1])); return { L, cum, w, y, loop, car, ring }; });
       const dirAt = (L, i) => { const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
       /* 中線虛線：1.3 公尺畫、1.3 公尺空 */
       /* v956 車道：路中間 6.2 公尺鋪柏油（雙向兩線），兩邊剩下的是人行道（原本的地磚）；黃色雙線分隔、白色邊線、路緣石。廣場和前廣場裡面不鋪（那裡是走路的） */
@@ -523,7 +524,7 @@ export function init(A){
       /* v972 潮搭Go 乘車處（作者 11/28：「做一個區域，阿萬會開過來，不要憑空出現憑空消失」「開進來開出去」，附了車站排班計程車的照片）
          圓環內側、商店街路口西邊：路邊挖一條停車灣（柏油）、上面一整片海洋藍的遮雨棚、白柱子、黃色路緣、靠廣場那邊有欄杆，中間留一個入口，掛「潮搭Go 乘車處」的牌子。
          三個停車格停著阿萬的車；叫車的時候其中一台開出去、載完人再開回來停好。 */
-      { const T = P(892, 630), C0 = P(PL[0], PL[1]); let RR = null, ti = 0, td = 1e9; for (const L of laneRuns) for (let i = 0; i < L.R.length; i++){ const d = Math.hypot(L.R[i][0] - T[0], L.R[i][1] - T[1]); if (d < td){ td = d; RR = L; ti = i; } }
+      { const T = P(892, 630), C0 = P(PL[0], PL[1]); let RR = null, ti = 0, td = 1e9; for (const L of (laneRuns.length ? laneRuns : segs.filter(q => q.ring).map(q => ({ R: q.L, yy: q.y + 0.03 })))) for (let i = 0; i < L.R.length; i++){ const d = Math.hypot(L.R[i][0] - T[0], L.R[i][1] - T[1]); if (d < td){ td = d; RR = L; ti = i; } }   /* v1079 沒有車道了：乘車處（阿萬站的地方）照樣沿著圓環的石板路蓋 */
         if (RR && ti > 40 && ti < RR.R.length - 41){ const R = RR.R, yy = RR.yy, at = k => R[Math.max(0, Math.min(R.length - 1, ti + Math.round(k)))], tan = k => { const a = at(k - 4), b = at(k + 4), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
           const c = at(0), t0 = tan(0), nIn = (() => { let nx = -t0[1], nz = t0[0]; if ((C0[0] - c[0]) * nx + (C0[1] - c[1]) * nz < 0){ nx = -nx; nz = -nz; } return [nx, nz]; })(), side = (-t0[1] * nIn[0] + t0[0] * nIn[1]) > 0 ? 1 : -1;   /* side：沿著陣列方向開、右手邊是廣場嗎（右駕靠右） */
           const NS = 34, off = (k, o) => { const q = at(k), tt = tan(k), sg2 = (-tt[1] * nIn[0] + tt[0] * nIn[1]) > 0 ? 1 : -1, nx = -tt[1] * sg2, nz = tt[0] * sg2; return [q[0] + nx * o, q[1] + nz * o]; };
