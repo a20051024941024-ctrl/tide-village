@@ -168,9 +168,37 @@ export async function build(A){
 /* ===== v1059 第 2 階段：淡水老街＋紅毛城（作者生的模型：紅毛城、老街店屋 A／B／C；Claude 縮成 3.5 萬／2.5 萬面，放在 places/tamsui/models/）=====
    位置照真的方向排：從漁人碼頭過情人橋、情人塔那一岸再往東（本地 px 往負的方向）就是老街；老街北邊的山坡上是紅毛城，走石階上去。
    真的距離有好幾公里，這裡縮成走路一兩分鐘。地面高度、能不能走在 game.js 的 tsuOld 回答（兩邊要一起改）。 */
+export const OLD_SH = -80;   /* v1065 老街整組往東移（px 變小）；game.js 的 TSU_OLD 已經是移過的數字 */
 export const OLD = { x0: -335, x1: -169, z0: -9, z1: 52, st: { z0: 19, z1: 27 }, steps: { x0: -255, x1: -245, z0: 37, z1: 52, up: 5 }, hill: { x0: -308, x1: -206, z0: 52, z1: 100 }, fort: { x: -268, z: 80, s: 7 } };
-async function oldStreet(A, g, U){ const { THREE, GLTFLoader, colliders, tsuW, TSU, tsuTex } = A, WY = TSU.WY, { Mt, box, sign, stone, tile, tile2, white, wood, glow, rand, pick } = U, O = OLD;
-  const og = new THREE.Group(); g.add(og); TSU.old = og;
+/* v1065 作者：「這樣我們有跟當地的場景很相近嗎」→ 淡水第二輪：碼頭跟老街中間加一段河岸步道（像金色水岸），走一段河邊才到老街 */
+function promenade(A, og, U, tsuW){ const { THREE, colliders } = A, { Mt, box, sign, stone, white, wood, glow, rand } = U, O = OLD, x0 = O.x1, x1 = O.x1 + 80, cx = (x0 + x1) / 2, w = x1 - x0, zm = (O.z0 + O.z1) / 2;
+  box(og, w, 1.6, O.z1 - O.z0, Mt('#86ad5e'), cx, -0.92, zm); box(og, w, 3, 1, stone, cx, -1.5, O.z0 - 0.5);   /* 草地＋河邊石牆 */
+  box(og, w, 0.06, 12.4, Mt('#b59a78'), cx, -0.09, O.z0 + 6.4);   /* 河邊的木頭步道 */
+  for (let x = x0 + 1.2; x < x1; x += 1.2) box(og, 0.05, 0.01, 12.2, Mt('#957a5a'), x, -0.05, O.z0 + 6.4);
+  box(og, w, 0.05, O.st.z1 - O.st.z0, Mt('#9c8f80'), cx, -0.085, (O.st.z0 + O.st.z1) / 2);   /* 往老街的石板路，接著老街那條 */
+  for (const [za, zb] of [[O.z0 + 12.6, O.st.z0], [O.st.z1, O.z1]]){ for (let k = 0; k < 4; k++){ const x = x0 + 10 + k * 19 + rand() * 4, z = za + 1.5 + rand() * Math.max(0.5, zb - za - 3); box(og, 3.2, 0.45, 1.4, Mt('#8a7a64'), x, 0.1, z); for (let f = 0; f < 5; f++){ const b = new THREE.Mesh(new THREE.SphereGeometry(0.3 + rand() * 0.15, 8, 6), Mt(['#ff7fa8', '#ffd25a', '#ff6a3d', '#c48cff', '#ffffff'][f])); b.position.set(x - 1.2 + f * 0.6, 0.5, z + (rand() - 0.5) * 0.6); og.add(b); } const [wx, wz] = tsuW(x, z); colliders.push({ t: 'b', x: wx, z: wz, hw: 1.7, hd: 0.8 }); } }   /* 花台 */
+  /* 河邊欄杆 */
+  for (let x = x0 + 1; x < x1; x += 3) box(og, 0.12, 1, 0.12, white, x, 0.4, O.z0 + 0.6); box(og, w - 1, 0.1, 0.12, white, cx, 0.95, O.z0 + 0.6);
+  /* 大榕樹一排，樹下放長椅看河 */
+  const bark = Mt('#6b4f36'), leafA = Mt('#3f7a3a'), leafB = Mt('#4d8a3f');
+  for (let x = x0 + 6; x < x1 - 3; x += 11){ const t = new THREE.Group(), s = 0.9 + rand() * 0.3;
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.35 * s, 0.55 * s, 3.4 * s, 9), bark); tr.position.y = 1.6 * s; t.add(tr);
+    for (let k = 0; k < 5; k++){ const a = k * 1.3 + rand(), r = k ? 1.6 * s : 0, c = new THREE.Mesh(new THREE.SphereGeometry((k ? 1.7 : 2.3) * s, 10, 8), k % 2 ? leafB : leafA); c.position.set(Math.cos(a) * r, (k ? 3.6 : 4.4) * s, Math.sin(a) * r); c.scale.y = 0.7; t.add(c); }
+    for (const dx of [-0.6, 0.1, 0.7]){ const r2 = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 2.6 * s, 4), bark); r2.position.set(dx, 2.0 * s, 0.9); t.add(r2); }   /* 榕樹的氣根 */
+    t.position.set(x, -0.1, O.z0 + 9.5); t.rotation.y = rand() * 6; og.add(t); const [wx, wz] = tsuW(x, O.z0 + 9.5); colliders.push({ t: 'c', x: wx, z: wz, r: 0.7 * s });
+    const b = new THREE.Group(); box(b, 1.8, 0.08, 0.5, wood, 0, 0.45, 0); box(b, 1.8, 0.5, 0.06, wood, 0, 0.75, 0.24); for (const q of [-0.75, 0.75]) box(b, 0.08, 0.45, 0.5, Mt('#444'), q, 0.22, 0); b.position.set(x + 5.5, -0.08, O.z0 + 3.2); og.add(b); { const [bx, bz] = tsuW(x + 5.5, O.z0 + 3.2); colliders.push({ t: 'c', x: bx, z: bz, r: 0.8 }); } }
+  /* 石板路北邊的草地：幾棵圓圓的樹 */
+  for (let k = 0; k < 7; k++){ const x = x0 + 6 + k * 11 + rand() * 4, z = O.st.z1 + 6 + rand() * (O.z1 - O.st.z1 - 10), s = 0.8 + rand() * 0.4, t = new THREE.Group();
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 2.4 * s, 8), bark); tr.position.y = 1.1 * s; t.add(tr); const c = new THREE.Mesh(new THREE.SphereGeometry(1.8 * s, 10, 8), k % 2 ? leafA : leafB); c.position.y = 3.2 * s; t.add(c);
+    t.position.set(x, -0.1, z); og.add(t); const [wx, wz] = tsuW(x, z); colliders.push({ t: 'c', x: wx, z: wz, r: 0.5 * s }); }
+  /* 路燈：河邊一排 */
+  for (let x = x0 + 4; x < x1; x += 11){ box(og, 0.12, 3.4, 0.12, Mt('#3b3b3b'), x, 1.6, O.z0 + 1.6); const l = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), glow('#ffd79a', 0.15, 2.2, '#fff6e0')); l.position.set(x, 3.4, O.z0 + 1.6); og.add(l); const [wx, wz] = tsuW(x, O.z0 + 1.6); colliders.push({ t: 'c', x: wx, z: wz, r: 0.2 }); }
+  /* 步道兩頭的牌子 */
+  for (const [x, txt, ry] of [[x1 - 3, ['金色水岸', '→ 淡水老街'], Math.PI / 2], [x0 + 3, ['金色水岸', '← 漁人碼頭'], -Math.PI / 2]]){ box(og, 0.14, 1.6, 0.14, Mt('#555'), x, 0.7, O.z0 + 13.2); sign(og, txt, '#2f5d3a', '#ffffff', 2.6, 1.1, x, 1.9, O.z0 + 13.2, ry); }
+}
+async function oldStreet(A, g, U){ const { THREE, GLTFLoader, colliders, tsuW: tsuW0, TSU, tsuTex } = A, SH = OLD_SH, tsuW = (x, z) => tsuW0(x + SH, z), WY = TSU.WY, { Mt, box, sign, stone, tile, tile2, white, wood, glow, rand, pick } = U, O = OLD;
+  const og = new THREE.Group(); og.position.x = SH; g.add(og); TSU.old = og;   /* v1065 整條老街往東搬 80 公尺，中間空出來的是河岸步道 */
+  promenade(A, og, U, tsuW);
   const cx = (O.x0 + O.x1) / 2, w = O.x1 - O.x0;
   /* 地面：跟港口那一岸接起來，河邊一道石牆 */
   box(og, w, 1.6, O.z1 - O.z0, tile, cx, -0.9, (O.z0 + O.z1) / 2); box(og, w, 3, 1, stone, cx, -1.5, O.z0 - 0.5);
