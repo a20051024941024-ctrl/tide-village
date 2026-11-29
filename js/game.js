@@ -20220,6 +20220,31 @@ function fkHeldBite(t){   /* v1019 作者：「應該是魚來了，我從附近
   fkRing(t); F.waitUntil = t + 0.3;
   if (t - F.heldRing > 15){ cancelFishing(); flash('魚吃掉餌跑了…（鈴鐺響的時候要在 15 秒內跑回來拉）', 2); } }
 /* 別人的裝備（presence 的 fk：[x, z, 方向, 地面高, 有哪些, 釣台高, 魚護裡的魚…]） */
+/* v1034 作者傳了一支「全身防護雨傘」的影片（傘邊垂下一整圈透明塑膠簾，整個人都淋不到）→「那你做做看」：
+   釣具店的工具多一把 ☂️ 全身雨傘 🪙600，買了以後下雨天出門自動撐開：深藍傘面＋一整圈透明雨簾，簾子上的水一直往下流。別人看得到（presence ub）。
+   背包裡可以關掉（不想撐的時候）。 */
+const UMB_ID = 'tool_umb', UMB_PRICE = 600;
+function umbHas(){ return (rec.owned || []).includes(UMB_ID); }
+function umbOn(){ return LS.get('tide.umbOn', true) !== false; }
+function umbRain(){ return !!(WEATHERS[Env.wx] && WEATHERS[Env.wx].rain > 0); }
+function umbMine(){ return umbHas() && umbOn() && umbRain() && !House.on && !Dive.on && !onIsle && !inIndoor() && !me.swim && !(typeof Sub !== 'undefined' && Sub.on); }
+const UMB = { tex: null };
+function umbTex(){ if (UMB.tex) return UMB.tex; const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'); x.clearRect(0, 0, 128, 256);
+  for (let i = 0; i < 46; i++){ const px = (i * 37) % 128, py = (i * 71) % 256, L = 14 + (i * 13) % 30; const g = x.createLinearGradient(0, py, 0, py + L); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.85)'); x.fillStyle = g; x.fillRect(px, py, 1.6, L); x.fillStyle = 'rgba(255,255,255,.9)'; x.beginPath(); x.arc(px + 0.8, py + L, 1.6, 0, 7); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 1.2); return (UMB.tex = t); }
+function umbBuild(kid){ const g = new THREE.Group(), H = kid ? 1.62 : 2.0, R = kid ? 0.62 : 0.7;
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(R, 24, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), new THREE.MeshStandardMaterial({ color: '#1f3550', roughness: 0.55, side: THREE.DoubleSide })); canopy.scale.y = 0.5; canopy.position.y = H - R * 0.5 * Math.cos(Math.PI * 0.42) - 0.02; g.add(canopy);
+  const rimY = canopy.position.y + R * 0.5 * Math.cos(Math.PI * 0.42), rimR = R * Math.sin(Math.PI * 0.42);
+  for (let i = 0; i < 8; i++){ const a = i / 8 * Math.PI * 2, tip = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 4), new THREE.MeshStandardMaterial({ color: '#c9d0d6', metalness: 0.5, roughness: 0.4 })); tip.position.set(Math.sin(a) * rimR, rimY, Math.cos(a) * rimR); g.add(tip); }
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.1, 8), new THREE.MeshStandardMaterial({ color: '#c9d0d6', metalness: 0.5 })); top.position.y = canopy.position.y + R * 0.5 + 0.03; g.add(top);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, H - 0.62, 6), new THREE.MeshStandardMaterial({ color: '#2a2a2e', metalness: 0.4, roughness: 0.4 })); pole.position.set(0.12, 0.62 + (H - 0.62) / 2 - 0.05, 0.1); g.add(pole);
+  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 6, 12, Math.PI), new THREE.MeshStandardMaterial({ color: '#7a4a2a', roughness: 0.6 })); hook.position.set(0.12 + 0.045, 0.58, 0.1); hook.rotation.z = Math.PI; g.add(hook);
+  const cur = new THREE.Mesh(new THREE.CylinderGeometry(rimR, rimR * 1.02, rimY - 0.02, 32, 1, true), new THREE.MeshStandardMaterial({ color: '#dff2ff', transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false })); cur.position.y = rimY / 2 + 0.01; g.add(cur);
+  const drip = new THREE.Mesh(new THREE.CylinderGeometry(rimR + 0.004, rimR * 1.02 + 0.004, rimY - 0.02, 32, 1, true), new THREE.MeshBasicMaterial({ map: umbTex(), transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })); drip.position.y = cur.position.y; g.add(drip);   /* 簾子上一直往下流的水 */
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(rimR * 1.02, 0.008, 4, 40), new THREE.MeshStandardMaterial({ color: '#dff2ff', transparent: true, opacity: 0.5 })); hem.rotation.x = Math.PI / 2; hem.position.y = 0.03; g.add(hem);
+  g.traverse(o => { if (o.isMesh){ o.castShadow = false; o.renderOrder = 3; } }); return g; }
+function umbSet(f, on){ const a = f && f.av; if (!a) return; if (on && !f.umbG){ f.umbG = umbBuild(!!a.kid); a.g.add(f.umbG); } else if (!on && f.umbG){ a.g.remove(f.umbG); f.umbG.traverse(o => { if (o.geometry) o.geometry.dispose(); }); f.umbG = null; } }
+function umbTick(dt){ if (frameNo % 6 === 0){ umbSet(me, umbMine()); for (const p of peers.values()) umbSet(p.fisher, !!p.ubOn && umbRain() && !House.on && !Dive.on); } if (UMB.tex && (me.umbG || [...peers.values()].some(p => p.fisher.umbG))) UMB.tex.offset.y = (UMB.tex.offset.y + dt * 0.9) % 1; }
 function fkPeer(p, pr){ const f = p.fisher, a = Array.isArray(pr.fk) ? pr.fk : null;
   const ok = a && a.length >= 6 && a.slice(0, 6).every(v => Number.isFinite(+v)) && Math.hypot(+a[0] - p.target.x, +a[1] - p.target.z) < 16 && (+a[4] | 0) >= 1 && (+a[4] | 0) <= 15;
   if (!ok){ if (f.fkG){ scene.remove(f.fkG); f.fkG = null; } f.heldTip = null; return; }
@@ -20260,7 +20285,15 @@ function renderFkitShop(body){ body.appendChild(el('div', 'dexhead', '🎣 釣�
       const done = () => { SFX.catch(); toast('買到了 🔭<b>望遠鏡</b>。手機或背包「🎣 釣組」都能拿出來看'); };
       if (Cloud.on){ b.disabled = true; const row = await cloudCall('buy_tool', { p_tool: SCOPE_ID }); if (row) done(); renderTab(); return; }
       rec.owned.push(SCOPE_ID); addCoins(-SCOPE_PRICE); saveRecLocal(); done(); renderTab(); });
-    li.appendChild(b); ul2.appendChild(li); body.appendChild(ul2); } }
+    li.appendChild(b); ul2.appendChild(li); body.appendChild(ul2); }
+  { body.appendChild(el('div', 'dexhead', '☂️ 全身雨傘（下雨天出門自動撐開）')); const ul3 = el('ul', 'shoplist'), own = umbHas(), li = el('li', own ? 'on' : ''); li.appendChild(el('span', 'dishic', '☂️'));
+    const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', '全身雨傘')); d.appendChild(el('div', 'meta', '傘邊垂下一整圈透明雨簾，整個人都淋不到。下雨天出門自動撐開，釣魚也撐著，大家都看得到。')); li.appendChild(d);
+    if (own){ const t = el('button', 'tbtn' + (umbOn() ? '' : ' ghost'), umbOn() ? '下雨自動撐：開' : '下雨自動撐：關'); t.addEventListener('click', () => { LS.set('tide.umbOn', !umbOn()); renderTab(); }); li.appendChild(t); }
+    else { const b = el('button', 'tbtn', `買 🪙${UMB_PRICE.toLocaleString()}`); b.addEventListener('click', async () => { if (rec.coins < UMB_PRICE){ toast(`金幣不夠，還差 🪙${(UMB_PRICE - rec.coins).toLocaleString()}`); return; }
+        const done = () => { SFX.catch(); toast('買到了 ☂️<b>全身雨傘</b>。下雨天出門會自動撐開'); };
+        if (Cloud.on){ b.disabled = true; const row = await cloudCall('buy_tool', { p_tool: UMB_ID }); if (row) done(); renderTab(); return; }
+        rec.owned.push(UMB_ID); addCoins(-UMB_PRICE); saveRecLocal(); done(); renderTab(); }); li.appendChild(b); }
+    ul3.appendChild(li); body.appendChild(ul3); } }
 function renderShop(body){
   if (shopMode === 'sell' && shopName === '魚市場・賣魚') fishHallSeg(body, 'shop');
   if (shopName === '魚市場・賣魚' && !inShopHall() && !onIsle && !House.on){ const D = shDoor('market'); if (Math.hypot(me.pos.x - D.x, me.pos.z - D.z) < 8){ const b = el('button', 'tbtn ghost', '🚪 走進去逛（冰台上今天的魚）'); b.style.cssText = 'width:100%;margin:4px 0 8px'; b.addEventListener('click', () => { closeSheet(); enterShopHall('market'); }); body.appendChild(b); } }   /* v899 門口照樣直接賣，想看再進去 */
@@ -21392,6 +21425,7 @@ function presenceObj(){
   if (typeof Sub !== 'undefined' && Sub && Sub.on && Sub.pos) o.sb = [+Sub.pos.x.toFixed(1), +Sub.pos.y.toFixed(1), +Sub.pos.z.toFixed(1), +(Sub.yaw % (Math.PI * 2)).toFixed(2)];   /* v241 一起潛：潛水艇在裂縫裡的位置 */
   if (typeof Lv !== 'undefined' && Lv.cur) o.ti = Lv.cur;   /* 稱號（每 2.5 秒算一次，見 lvTick） */
   if ((rec.rods || []).includes('king')) o.kc = 1;   /* v637 王者竿的人名字旁邊有 👑 */
+  if (me.umbG) o.ub = 1;   /* v1034 全身雨傘撐著 */
   if (FK.set) o.fk = [+FK.set.x.toFixed(2), +FK.set.z.toFixed(2), +FK.set.face.toFixed(2), +FK.set.y.toFixed(2), FK.set.mask, +(FK.set.y0 - FK.set.y).toFixed(2), +(FK.set.nz || 1.4).toFixed(2)].concat(FK.net.slice(-6));   /* v618 釣魚裝備 */
   if (F.held && me.bobState === 'water') o.f = { ph:'wait', b:[+me.bobPos.x.toFixed(2), +me.bobPos.z.toFixed(2)], h:1 };
   else if (me.fishing && me.bobState !== 'none'){ o.f = { ph: F.phase === 'bite' ? 'bite' : F.phase === 'reeling' || (BossW.rod && BossW.hold) ? 'reel' : 'wait', b:[+me.bobPos.x.toFixed(2), +me.bobPos.z.toFixed(2)] }; if (F.phase === 'reeling' && F.fish && !F.fish.rs) o.f.fi = F.fish.id; }   /* 旁邊的人看得到你在拉什麼魚 */   /* v922 修：11/4 加「正在拉什麼魚」那一行的時候沒包大括號，下面的 else 變成接在它後面——只要不是在拉魚，浮標的位置就被蓋成 { ph:'cast' }，所以別人等魚的時候看不到你的浮標和線、也看不到浮標被咬下去，要到你開始拉才突然出現 */
@@ -21459,7 +21493,7 @@ function applyPeer(pp){
   else if (pr.bt && p.fisher.boatMesh && p.fisher.boatMesh.userData.ci !== (pr.bt | 0)){ scene.remove(p.fisher.boatMesh); p.fisher.boatMesh = null; }
   if (!pr.bt && p.fisher.boatMesh){ scene.remove(p.fisher.boatMesh); p.fisher.boatMesh = null; }
   const fi = pr.f && typeof pr.f === 'object' ? pr.f : null;
-  p.fisher.fishing = !!fi && !fi.h; try { fkPeer(p, pr); } catch(e){}
+  p.fisher.fishing = !!fi && !fi.h; try { fkPeer(p, pr); } catch(e){} p.ubOn = pr.ub === 1;
   if (fi && Array.isArray(fi.b)){
     const tx = p.target.x, tz = p.target.z, nb = new THREE.Vector3(clamp(+fi.b[0]||tx, tx - 30, tx + 30), 0.12, clamp(+fi.b[1]||tz, tz - 30, tz + 30));   // 浮標一定在這個人附近（以前限制在 ±36 公尺，船划到外海時線會拉得很長）
     if (p.fisher.bobState === 'none'){ const from = new THREE.Vector3(); p.fisher.av.tip.getWorldPosition(from); p.fisher.bobPos.copy(nb); p.fisher.bobState = 'fly'; p.fisher.flying = { from, to: nb.clone(), t:0, dur:0.6, h:1.8 }; }
@@ -23807,6 +23841,7 @@ function npcAvoid(n, dt, t){ if (n.sitting || n.wHide || n.st === 'show' || n.fi
     if ((tx || tz) && t > (n.avSay || 0) && camera.position.distanceTo(n.pos) < 14){ n.avSay = t + 45; try { n.say(['我讓一下，你站這裡吧', '借過借過～這邊給你', '喔，你要站這裡啊，我挪一下'][Math.floor(Math.random() * 3)], '', 3); } catch(e){} } }
   const dx = tx - A.ox, dz = tz - A.oz, dl = Math.hypot(dx, dz), sp = (tx || tz) ? 2.2 : 1.1, st = Math.min(dl, sp * dt); if (dl > 0.01){ A.ox += dx / dl * st; A.oz += dz / dl * st; n.pos.x = A.x + A.ox; n.pos.z = A.z + A.oz; n.aspd = dl > 0.05 ? sp : 0; } else if (n.aspd && !n.avKeep) n.aspd = 0; }
 function updateNpcs(dt, t){
+  try { umbTick(dt); } catch(e){ if (!umbTick.w){ umbTick.w = 1; console.warn('umb', e); } }
   try { if (Cloud.on && !SIDE.st && frameNo % 600 === 300) sideLoad(); } catch(e){}
   try { meetTick(t); } catch(e){}
   try { rainWearTick(); } catch(e){}
@@ -24515,6 +24550,7 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+      "☂️ 全身雨傘：釣具店「🧰工具」🪙600，下雨天出門自動撐開，整個人被透明雨簾圍住淋不到雨；大家都看得到。不想撐可以在同一個地方關掉",
       "🤫 幫同一個村民（阿土伯、老王、美雲姨）完成 5 次請求，他頭上會冒「💭…」，走過去跟他說話就會開一條他的隱藏支線，做完有專屬的東西",
       "🧠 會釣魚的村民（阿潮、小溪、阿蘭、阿伯、阿穎、阿默）會自己決定要去哪：島上各個角落換著釣（海邊、碼頭、河、溪、湖、紅樹林）、洄游和流星雨跑去湊熱鬧、餓了去食堂、去廣場聊天、拿魚去交委託；大家看到的都一樣",
       "🧺 新主島在釣魚的村民（阿潮、小溪、阿伯、阿穎、阿默）一天會有幾次拿著釣到的魚，走去找村長阿土伯或老王交委託，交完再回去釣",
@@ -25975,6 +26011,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1035', d:'11/29', items:[['☂️','釣具店多一把「全身雨傘」：傘邊垂下一整圈透明雨簾，下雨天出門自動撐開，簾子上的水會一直往下流，別人也看得到']] },
   { id:'u1034', d:'11/29', items:[['🗣️','走到正在講話的村民旁邊，他講的話不會再不見'], ['🚕','坐潮搭Go 時畫面不再一頓一頓的，路上沒別的車也不再停紅燈'], ['🐠','魚缸分成「全部、🌊 我的海、⭐ 收藏」三頁，按鈕下面寫按了會怎樣']] },
   { id:'u1033', d:'11/29', items:[['🎋','「老王的竹竿」改成老式手竿的樣子：沒有捲線器、竹子比較粗、握把纏麻繩、掛一個裝餌的小葫蘆，跟一般竿子一眼就看得出不同'], ['🍲','「美雲姨的私房魚湯」有自己的碗了：學會、做好、吃的時候，角色會捧著一碗冒熱氣的魚湯']] },
   { id:'u1032', d:'11/29', items:[['👒','隱藏支線的獎勵做得更講究：「村長的老草帽」是一頂新的帽子，帽頂壓凹、帽簷邊破破的、有草梗翹出來、深紅緞帶上一個刻著浪的小木牌'], ['🎋','「老王的竹竿」換成立體的：一節一節的竹節、紅線纏起來、金黃色竹身，拉魚時一樣會彎']] },

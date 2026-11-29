@@ -10217,5 +10217,12 @@
  "魚缸還是空的，去釣魚吧！": "Your tank is empty. Go fishing!",
  "條・在你小島底下的海裡游": " fish · swimming in the sea under your island",
  "條・不會被賣掉": " fish · won't be sold",
- "魚缸裡全部": "All fish in your tank:"
+ "魚缸裡全部": "All fish in your tank:",
+ "☂️ 全身雨傘：釣具店「🧰工具」🪙600，下雨天出門自動撐開，整個人被透明雨簾圍住淋不到雨；大家都看得到。不想撐可以在同一個地方關掉": "☂️ Full-body umbrella: 🪙600 in the tackle shop's \"🧰 Tools\". It opens automatically when you go out in the rain, surrounding you with a clear rain curtain. Everyone can see it. You can turn it off in the same place",
+ "釣具店多一把「全身雨傘」：傘邊垂下一整圈透明雨簾，下雨天出門自動撐開，簾子上的水會一直往下流，別人也看得到": "The tackle shop now sells a \"Full-body Umbrella\": a clear rain curtain hangs all around the edge. It opens automatically in the rain, water keeps running down the curtain, and others can see it too",
+ "☂️ 全身雨傘（下雨天出門自動撐開）": "☂️ Full-body Umbrella (opens automatically in the rain)",
+ "全身雨傘": "Full-body Umbrella",
+ "傘邊垂下一整圈透明雨簾，整個人都淋不到。下雨天出門自動撐開，釣魚也撐著，大家都看得到。": "A clear rain curtain hangs all around the edge so you stay completely dry. Opens automatically when you go out in the rain, even while fishing, and everyone can see it.",
+ "下雨自動撐：開": "Auto-open in rain: On",
+ "下雨自動撐：關": "Auto-open in rain: Off"
 }
