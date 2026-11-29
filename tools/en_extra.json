@@ -10333,8 +10333,13 @@
  "吃東西會拿在手上吃了：碗端起來喝、壽司盤低頭吃、烤魷魚和魚酥拿著一口一口咬，熱的會冒煙。每道菜拿的樣子都不一樣，旁邊的人也看得到你在吃什麼": "Food is now held while you eat: you lift bowls to drink, lean over sushi plates, and bite grilled squid and fish crisps one mouthful at a time. Hot dishes steam. Every dish looks different in your hands, and people nearby can see what you're eating.",
  "修好：穿連帽衣時，從某些角度看右手會像透明的": "Fixed: when wearing a hoodie, your right hand could look see-through from some angles.",
  "🍢 從背包吃料理，角色會拿在手上吃幾秒，別人也看得到": "🍢 Eat a dish from your bag and your character holds it and eats for a few seconds. Others can see it too.",
+<<<<<<< Updated upstream
  "遠處的村民（尤其老人家）頭不會再一直抖來抖去": "Villagers far away (especially the elders) no longer shake their heads constantly",
  "淡水漁人碼頭：浮動碼頭跟木棧道一樣高，接口的欄杆拿掉，走過去不會往下掉、也不會穿過欄杆": "Tamsui Fisherman's Wharf: the floating dock is now level with the boardwalk and the railing at the entrance is gone, so you no longer drop down or walk through the railing",
  "港口停著的船旁邊不會再冒出一塊大石頭": "Big rocks no longer pop up right next to the boats moored in the harbor",
  "遠處的人太遠還沒畫出來時，他的釣線和浮標也不畫，不會只剩一條線掛在空中": "When someone is too far away to be drawn, their fishing line and float are hidden too, so no lines hang in the air"
 }
+=======
+ "有幾個村民釣客會自己帶釣魚裝備了：老港、小溪、阿伯、阿潮走到釣點會蹲下去擺椅子、陽傘或竿架，坐著釣；有竿架的會把竿子插著、站起來走開伸懶腰或吃點東西，鈴鐺一響跑回來拉魚；要去別的地方就蹲下去收好，竿子背在背上": "Some villager anglers now bring their own fishing gear: Old Gang, Xiaoxi, Uncle and Achao crouch to set up a chair, umbrella or rod holder at their spot and fish sitting down. Those with a rod holder leave the rod in it, wander off to stretch or grab a snack, then run back to reel in when the bell rings. When they head somewhere else they crouch to pack up and carry the rod on their back."
+}
+>>>>>>> Stashed changes

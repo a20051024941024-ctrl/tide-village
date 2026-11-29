@@ -6250,7 +6250,7 @@ function rodExt(a, e){ const H = a.hd; if (!H || !H.segs || H.ext === e) return;
 /* 背上那一點換到人物自己的座標（a.g 裡）：位置、轉向 */
 function rodBackPose(a, P, Q){ const b = rodBackAnchor(a); a.g.updateMatrixWorld(true); b.updateWorldMatrix(true, false); b.matrixWorld.decompose(P, Q, _rcS); a.g.worldToLocal(P); a.g.getWorldQuaternion(_rcQg); Q.premultiply(_rcQg.invert()); }
 function rodCarry(f, a, dt){ const K = a.kid; if (!K || !a.rod) return;
-  const want = !!(f.fishing || f.restRod || f.esc), sitNo = f.sitting && !f.restRod, can = !f.isNpc && !f.swim && !f.swimMesh && !f.ski && !f.bike && !(f === me && typeof Bike !== 'undefined' && Bike.on) && !sitNo && !f.noRodBack;
+  const want = !!(f.fishing || f.restRod || f.esc), sitNo = f.sitting && !f.restRod && !f.fishing, can = (!f.isNpc || f.rodBack) && !f.swim && !f.swimMesh && !f.ski && !f.bike && !(f === me && typeof Bike !== 'undefined' && Bike.on) && !sitNo && !f.noRodBack;
   if (f.rodK == null) f.rodK = want ? 1 : 0;
   if (!want && (f.heldTip || (f === me && typeof F !== 'undefined' && F.held))){ f.rodK = 1; a.rod.visible = false; return; }   /* 竿子插在竿架上：背上是空的，回來坐下直接拿起來 */
   if (!can){ f.rodK = want ? 1 : 0; if (!want){ a.rod.visible = false; rodExt(a, 1); } return; }
@@ -20569,10 +20569,49 @@ function fkBuild(mask, len, y0, nz){ const g = new THREE.Group(), parts = [];
 function fkPop(g, t0, out){ const ps = g.userData.parts || []; ps.forEach((p, i) => { const k = clamp((now() - t0 - i * 0.12) / 0.38, 0, 1), e = out ? 1 - k : (k < 1 ? 1 + Math.sin(k * Math.PI) * 0.18 - (1 - k) * (1 - k) * 1.0 : 1); p.scale.setScalar(Math.max(0.001, e)); }); }
 /* 找擺的位置：你站的地方往前 0.6～3.2 公尺內要有水 */
 /* v620 作者：「很奇怪」（港口潛水梯旁擺下去，按鈕變「站起來」，不能拋竿）→ 你面向的方向不行就往左右轉著找（最多 90 度），而且要椅子真的拋得出去才擺 */
-function fkWhere(){ for (const da of [0, 0.39, -0.39, 0.79, -0.79, 1.18, -1.18, 1.57, -1.57]){ const face = me.rot + da, dx = Math.sin(face), dz = Math.cos(face); let d0 = 0;
-    for (let d = 0.6; d <= 3.2; d += 0.2){ if (waterAt(me.pos.x + dx * d, me.pos.z + dz * d)){ d0 = d; break; } } if (!d0) continue;
-    if (!waterAt(me.pos.x + dx * (d0 + 1.6), me.pos.z + dz * (d0 + 1.6))) continue;
-    const sx = me.pos.x + dx * Math.max(0, d0 - 0.75), sz = me.pos.z + dz * Math.max(0, d0 - 0.75);
+/* ===== v1048 村民也會用釣魚裝備（作者：「NPC 會自己用那些裝備嗎，不然他們整天都站著釣魚而已」）=====
+   大概三分之一的村民釣客（照名字固定）自己帶裝備：走到釣點先蹲下去擺（椅子＋陽傘／竿架），坐著釣。
+   有竿架的：等魚時竿子插上去，站起來走開幾步伸懶腰、吃點東西；鈴鐺一響跑回來坐下拉魚。
+   要去別的地方（吃飯、下雨回家、退潮去撿貝殼）就蹲下去收好，竿子背在背上走。 */
+const KIT_WHO = { '老港・漁夫': 13, '小溪・村民': 9, '阿伯・老校工': 5, '阿潮・村民': 5 };   /* 誰會帶裝備：老港全套、小溪椅子＋陽傘、阿伯和阿潮椅子＋竿架 */
+function npcKitMask(n){ if (n.kitM !== undefined) return n.kitM; if (!n.av || !n.av.kid) return 0;
+  n.kitM = (!n.isNpc || n.amo || n.yin || n.shopNpc || n.tailor || n.boat) ? 0 : (KIT_WHO[n.npcName] || 0);
+  if (n.kitM) n.rodBack = true; return n.kitM; }
+const KIT_SNACK = ['ikayaki', 'tako', 'ayu', 'tsyusu', 'ebi'];
+function npcKit(n, dt, t){ const m = npcKitMask(n); if (!m) return false; const K = n.kit, st = n.st || 'wait';
+  n.kitSeen = frameNo;
+  if (!K){ if (n.speed > 0.05 || st === 'dry' || st === 'show' || n.held || n.sitting || t < (n.kitRetry || 0) || !n.av.g.visible) return false;
+    const w = fkWhere(n.pos.x, n.pos.z, n.rot, [0, 0.39, -0.39]); if (!w || Math.hypot(w.x - n.pos.x, w.z - n.pos.z) > 1.2){ n.kitRetry = t + 20; return false; }
+    const g = fkBuild(m, 2.4, 0, w.nz); g.position.set(w.x, w.y, w.z); g.rotation.y = w.face; scene.add(g); g.userData.t0 = t + 0.35; fkPop(g, g.userData.t0);
+    n.kit = { g, w, ph: 'set', t0: t, home: { x: n.pos.x, z: n.pos.z, y: n.baseY } }; n.fishing = false; n.bobState = 'none'; n.flying = null; n.st = 'kit'; n.rot = w.face; fkCrouch(n, 1.0); return true; }
+  const g = K.g; g.visible = n.av.g.visible; if (t - g.userData.t0 < 1.2) fkPop(g, g.userData.t0); fkNetAnim(g, t);
+  if (K.ph === 'set'){ n.st = 'kit'; if (t - K.t0 > 1.0){ K.ph = 'sit'; n.ppose = null; n.sitting = true; n.pos.x = K.w.x; n.pos.z = K.w.z; n.baseY = K.w.y + 0.2; n.rot = K.w.face; n.fishing = true; n.windup = 0; n.st = 'windup'; n.stT = t + 0.7; n.next = t + rand(6, 12); } return true; }
+  if (K.ph === 'sit'){ n.pos.x = K.w.x; n.pos.z = K.w.z; n.baseY = K.w.y + 0.2; n.sitting = true; n.rot = K.w.face;
+    if (st === 'dry'){ npcKitPack(n, t); return false; }
+    /* 有竿架：等魚的時候站起來走開 */
+    if ((m & 4) && st === 'wait' && n.fishing && n.bobState === 'water' && !n.held && t > (K.awayAt || (K.awayAt = t + rand(8, 18)))){
+      let ax = 0, az = 0, ok = false; for (let i = 0; i < 8 && !ok; i++){ const a = K.w.face + Math.PI + rand(-1.3, 1.3), d = rand(1.5, 2.6); ax = K.w.x + Math.sin(a) * d; az = K.w.z + Math.cos(a) * d; ok = walkable(ax, az) && !blocked(ax, az, 0.25) && Math.abs(groundHeight(ax, az) - K.w.y) < 0.4; }
+      if (ok){ K.ph = 'away'; K.ax = ax; K.az = az; K.go = 1; K.snack = Math.random() < 0.55; n.fishing = false; n.sitting = false; n.heldTip = g.userData.tip || null; if (g.userData.rod) g.userData.rod.visible = true; n.baseY = K.w.y; n.next = t + rand(10, 22); }
+      else K.awayAt = t + 10; }
+    return false; }
+  if (K.ph === 'away'){ if (g.userData.rod) g.userData.rod.visible = true; n.heldTip = g.userData.tip || null;
+    const tx = K.go === 2 ? K.w.x : K.ax, tz = K.go === 2 ? K.w.z : K.az, dx = tx - n.pos.x, dz = tz - n.pos.z, d = Math.hypot(dx, dz);
+    /* 魚咬了：鈴鐺響、跑回去 */
+    if (st === 'nib' || st === 'reel' || (st === 'wait' && t > n.next)){ if (K.go !== 2){ K.go = 2; K.ring = t; n.emote = null; if (n.held && n.held.food){ n.av.g.remove(n.held.o); n.held = null; } if (camera.position.distanceTo(n.pos) < 18) n.say(pick2(['有了有了！', '鈴鐺響了！', '來了！']), '', 2.5); } n.st = 'wait'; n.next = t + 999; }
+    if (K.ring && t - K.ring < 3) fkRingG(g, t); else if (g.userData.rod){ g.userData.rod.rotation.z *= 0.8; }
+    if (d > 0.35 && !(K.go === 2 && t - K.ring > 5)){ const sp = K.go === 2 ? 2.6 : 1.1, k = Math.min(1, sp * dt / d); n.pos.x += dx * k; n.pos.z += dz * k; n.speed = sp; n.rot = lerpAngle(n.rot, Math.atan2(dx, dz), 1 - Math.exp(-10 * dt)); n.baseY = groundHeight(n.pos.x, n.pos.z); }
+    else { n.speed = 0;
+      if (K.go === 1){ K.go = 0; n.rot = K.w.face + Math.PI * (Math.random() < 0.5 ? 0.6 : -0.6); if (K.snack) holdFood(n, KIT_SNACK[Math.floor(Math.random() * KIT_SNACK.length)], 6, 'eat'); else startEmote(n, Math.random() < 0.5 ? 'yawn' : 'wave'); }
+      else if (K.go === 2){ K.ph = 'sit'; K.ring = 0; K.awayAt = t + rand(15, 30); n.heldTip = null; if (g.userData.rod){ g.userData.rod.visible = false; g.userData.rod.rotation.z = 0; } n.sitting = true; n.baseY = K.w.y + 0.2; n.rot = K.w.face; n.fishing = true; n.next = t + rand(6, 12); n.st = 'nib'; n.nibAt = t; n.stT = t + rand(0.6, 1.2); n.dip = 0.2; n.bend = 0.05; n.amoCast = n.bobPos.clone(); } }
+    return true; }
+  return false; }
+function npcKitPack(n, t){ const K = n.kit; if (!K) return; n.kit = null; n.kitRetry = t + 30; n.heldTip = null; if (n.sitting){ n.sitting = false; n.pos.x = K.home.x; n.pos.z = K.home.z; n.baseY = K.home.y; } FK.peerOut.push({ g: K.g, t0: now() }); fkCrouch(n, 0.9); }
+/* 村民被叫去做別的事（吃飯、下雨回家、退潮撿貝殼……）：裝備收起來 */
+function npcKitGC(t){ for (const n of npcs){ if (n.kit && n.kitSeen !== frameNo) npcKitPack(n, t); } }
+function fkWhere(px, pz, rot, das){ if (px == null){ px = me.pos.x; pz = me.pos.z; rot = me.rot; } for (const da of das || [0, 0.39, -0.39, 0.79, -0.79, 1.18, -1.18, 1.57, -1.57]){ const face = rot + da, dx = Math.sin(face), dz = Math.cos(face); let d0 = 0;
+    for (let d = 0.6; d <= 3.2; d += 0.2){ if (waterAt(px + dx * d, pz + dz * d)){ d0 = d; break; } } if (!d0) continue;
+    if (!waterAt(px + dx * (d0 + 1.6), pz + dz * (d0 + 1.6))) continue;
+    const sx = px + dx * Math.max(0, d0 - 0.75), sz = pz + dz * Math.max(0, d0 - 0.75);
     if (!nookSpot({ x: sx, z: sz, face })) continue;
     let nz = 1.4; for (let k = 0.6; k <= 4; k += 0.2){ const lx = -0.8, wx = sx + dx * k + Math.cos(face) * lx, wz = sz + dz * k - Math.sin(face) * lx; if (waterAt(wx, wz) && !deckAt(wx, wz)){ nz = k + 0.25; break; } }   /* 魚護一定要泡在水裡 */
     return { x: sx, z: sz, face, y: groundHeight(sx, sz), d0, nz }; }
@@ -24321,10 +24360,12 @@ function updateNpcs(dt, t){
       if (t > n.stT){ n.windup = 0; n.castT = 0; n.wetOk = false; const from = new THREE.Vector3(); n.av.tip.getWorldPosition(from); try { const cp = castPoint(n.pos.x, n.pos.z, Math.sin(n.rot), Math.cos(n.rot), 4.5); n.bobPos.set(cp[0], 0.12, cp[1]); } catch(e){}   /* v881 作者：「阿穎看起來像在釣陸地」→ 每次甩竿重新找有水的地方（退潮時往外甩） */ n.bobState = 'fly'; n.flying = { from, to: n.bobPos.clone(), t:0, delay:0.17, dur:0.75, h:1.6 }; n.st = 'wait'; n.next = t + rand(6, 15); } }
     if (st === 'wait'){ n.dip *= Math.pow(0.08, dt); n.bend *= Math.pow(0.2, dt); if (n.fishing && n.bobState === 'water' && (frameNo + (n.npcI || 0)) % 90 === 0 && (seaDry(n.bobPos.x, n.bobPos.z) || !waterAt(n.bobPos.x, n.bobPos.z))){ n.fishing = true; n.st = 'windup'; n.windup = 0; n.stT = t + 0.7; } }   /* v881 潮水退了、浮標躺在沙上：收竿重甩 */
     if (!n.amo) try { amoFish(n, dt, t); } catch(e){}
-    try { npcAvoid(n, dt, t); } catch(e){}
-    try { meetTurn(n, dt, t); } catch(e){}
+    let kitB = false; try { kitB = npcKit(n, dt, t); } catch(e){ if (!npcKit.w){ npcKit.w = 1; console.warn('npckit', e); } }
+    if (!kitB){ try { npcAvoid(n, dt, t); } catch(e){}
+    try { meetTurn(n, dt, t); } catch(e){} }
     n.update(dt, t); n.placeTag();
   }
+  try { npcKitGC(t); } catch(e){}
   try { npcSpread(); } catch(e){}
 }
 /* v872 作者：「黃色雨衣村民卡進去了」→ 兩個村民站太近（散步走到同一個地方）就把畫出來的身體往兩邊推開一點，不會疊在一起；
@@ -26447,8 +26488,12 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+<<<<<<< Updated upstream
   { id:'u1050', d:'11/29', items:[['🎣','遠處的人太遠還沒畫出來時，他的釣線和浮標也不畫，不會只剩一條線掛在空中']] },
   { id:'u1049', d:'11/29', items:[['👴','遠處的村民（尤其老人家）頭不會再一直抖來抖去'], ['🌅','淡水漁人碼頭：浮動碼頭跟木棧道一樣高，接口的欄杆拿掉，走過去不會往下掉、也不會穿過欄杆'], ['🪨','港口停著的船旁邊不會再冒出一塊大石頭']] },
+=======
+  { id:'u1049', d:'11/29', items:[['🪑','有幾個村民釣客會自己帶釣魚裝備了：老港、小溪、阿伯、阿潮走到釣點會蹲下去擺椅子、陽傘或竿架，坐著釣；有竿架的會把竿子插著、站起來走開伸懶腰或吃點東西，鈴鐺一響跑回來拉魚；要去別的地方就蹲下去收好，竿子背在背上']] },
+>>>>>>> Stashed changes
   { id:'u1048', d:'11/29', items:[['🍢','吃東西會拿在手上吃了：碗端起來喝、壽司盤低頭吃、烤魷魚和魚酥拿著一口一口咬，熱的會冒煙。每道菜拿的樣子都不一樣，旁邊的人也看得到你在吃什麼'], ['🖐️','修好：穿連帽衣時，從某些角度看右手會像透明的']] },
   { id:'u1047', d:'11/29', items:[['🎣','釣竿平常縮短背在背上，大家都看得到你背的是哪一支；開始釣魚時手往後伸去拿、抽到前面、竿子一節一節拉長，釣完再收回背上'], ['🪑','擺釣魚裝備會先蹲下去把椅子打開、東西一樣一樣擺好再坐上去；收起來也會蹲下去收。竿子插在竿架上的時候背上是空的']] },
   { id:'u1046', d:'11/29', items:[['🍢','淡水漁人碼頭可以買東西了：攤車有只有淡水才吃得到的淡水魚丸湯、淡水阿給、酥炸魚酥（吃了有加成）；飯店一樓有釣具店、魚市場，還有「海風伴手禮」賣漁人碼頭T'], ['🎣','欄杆邊的釣客阿伯有請求：幫他釣 3 條烏魚，每天一次拿 🪙600']] },
