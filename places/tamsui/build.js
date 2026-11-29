@@ -308,7 +308,9 @@ function oldDetail(A, og, U, tsuW){ const { THREE, colliders, TSU, tsuTex, merge
     const darkG = mergeGeometries([G1(wheel(), 0, 0.22, 0.55), G1(wheel(), 0, 0.22, -0.55), G1(new THREE.BoxGeometry(0.3, 0.12, 0.62), 0, 0.64, -0.2), G1(new THREE.CylinderGeometry(0.025, 0.025, 0.62, 6).rotateZ(Math.PI / 2), 0, 1.02, 0.55), G1(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 6), 0, 0.88, 0.55)]);
     const spots = []; for (const [z, fz] of [[O.st.z0 + 0.75, 1], [O.st.z1 - 0.75, -1]]){ let x = O.x1 - 10; while (x > -290){ const run = 4 + Math.floor(rand() * 6); const x0 = x;
         for (let k = 0; k < run && x > -290; k++, x -= 0.82){ if (fz < 0 && x < -226 && x > -259) continue; spots.push([x, z, fz]); }   /* 北邊紅毛城石階的路口不要停 */
-        const [wx, wz] = tsuW((x0 + x + 0.82) / 2, z); colliders.push({ t: 'b', x: wx, z: wz, hw: Math.abs(x0 - x) / 2 + 0.2, hd: 0.65 }); x -= 2.5 + rand() * 4; } }
+        x -= 2.5 + rand() * 4; } }
+    /* v1071 作者：「卡住了」→ 以前一整段機車一個擋板，跳過的空位（紅毛城石階路口）也被擋住；改成真的有停車的那幾台連在一起才擋 */
+    for (let i = 0; i < spots.length;){ let j = i; while (j + 1 < spots.length && spots[j + 1][1] === spots[i][1] && Math.abs(spots[j][0] - spots[j + 1][0]) < 0.9) j++; const xa = spots[i][0], xb = spots[j][0], [wx, wz] = tsuW((xa + xb) / 2, spots[i][1]); colliders.push({ t: 'b', x: wx, z: wz, hw: Math.abs(xa - xb) / 2 + 0.35, hd: 0.65 }); i = j + 1; }
     const n = spots.length, bi = new THREE.InstancedMesh(bodyG, Mt('#ffffff', { roughness: 0.45 }), n), di = new THREE.InstancedMesh(darkG, Mt('#2a2a2e'), n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), cc = new THREE.Color(), one = new THREE.Vector3(1, 1, 1);
     const BC = ['#e8e4dc', '#d8402e', '#2f6fb3', '#1f1f22', '#f2c230', '#9ad0e8', '#f5a5c8', '#7a8a96', '#3f9a5a', '#ffffff'];
     spots.forEach(([x, z, fz], i) => { q.setFromEuler(e.set(0, (fz > 0 ? Math.PI : 0) + (rand() - 0.5) * 0.25, 0)); m4.compose(new THREE.Vector3(x, -0.08, z), q, one); bi.setMatrixAt(i, m4); di.setMatrixAt(i, m4); bi.setColorAt(i, cc.set(pick(BC))); });

@@ -9904,7 +9904,7 @@ function tsuTex(lines, bg, fg, w, h, font){ const cv = document.createElement('c
   const L = Array.isArray(lines) ? lines : [lines], fs = font || Math.min(h / L.length * 0.62, w / Math.max(...L.map(s => [...s].length)) * 0.92); c.font = `900 ${fs}px "Noto Sans TC",sans-serif`; L.forEach((s, i) => c.fillText(i18nT(s), w / 2, h * (i + 0.5) / L.length + 2));
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 async function tsuBuild(){ if (TSU.g) return; if (TSU.busy) return TSU.busy; TSU.busy = (async () => {
-  const m = await import('../places/tamsui/build.js?v=1070');   /* v1058 淡水的蓋法搬到 places/tamsui/build.js：進城才下載 */
+  const m = await import('../places/tamsui/build.js?v=1071');   /* v1058 淡水的蓋法搬到 places/tamsui/build.js：進城才下載 */
   const { g, BW } = await m.build({ GLTFLoader, THREE, RoundedBoxGeometry, mergeGeometries, scene, colliders, WATER_LEVEL, TSU, TSU_BR, TSU_DK, TSU_G, TSU_R, tsuW, tsuBridgeY, tsuTex, cityData, cityApplyTsu });
   TSU.g = g; tsuPeople(BW); })(); return TSU.busy; }
 /* ---- 碼頭上的人：遊戲裡的 Q 版人物。釣客在欄杆邊釣（偶爾上鉤）、遊客沿著木棧道和情人橋走、攤販、情侶看夕陽、街頭藝人 ---- */
@@ -26445,6 +26445,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1071', d:'11/30', items:[['🔧','修好：淡水老街紅毛城石階前面有一道看不見的牆擋人（機車停車區的擋板把中間沒停車的空位也擋住了）']] },
   { id:'u1070', d:'11/29', items:[['🏘️','淡水老街的店屋一棟挨一棟排滿了（以前每棟中間空一大段）：北邊 18 棟、南邊 13 棟，紅毛城石階的路口和淡水禮拜堂前面留空']] },
   { id:'u1069', d:'11/29', items:[['🛵','淡水老街熱鬧起來了：每間店多了從牆上伸出來的直招牌，騎樓前有遮雨棚、攤子和紅燈籠，路邊停滿機車，有盆栽、電線桿和電線，屋頂有鐵皮加蓋和水塔，還有 8 個人在老街上逛，會停下來看店']] },
   { id:'u1068', d:'11/29', items:[['🧱','淡水修好和加強：新蓋的房子（老街店屋、紅毛城、紅磚洋樓、小白宮、禮拜堂、車站）身上一條一條的裂縫修好了（減面的方法換掉，貼圖接縫不會再被拉開）；木棧道外面多了一整排護岸大石頭；情人橋欄杆上一整排暖黃色小燈，晚上會亮']] },
