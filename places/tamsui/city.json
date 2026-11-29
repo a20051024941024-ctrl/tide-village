@@ -1,0 +1,219 @@
+{
+ "id": "tamsui",
+ "name": "淡水漁人碼頭",
+ "short": "淡水",
+ "subtitle": "淡水河出海口的木棧道，對岸是觀音山，夕陽從海上落下（真實的釣魚名點）",
+ "area": "新北市淡水區",
+ "country": "台灣",
+ "countryCode": "TW",
+ "earth": {
+  "lat": 25.1834,
+  "lon": 121.4108
+ },
+ "origin": {
+  "x": -3000,
+  "z": 0,
+  "rot": 3.14159265
+ },
+ "note": "本地座標 px＝往西、pz＝往北（城市群組轉 180 度）",
+ "dem": {
+  "file": "places/tamsui/dem.bin",
+  "n": 151,
+  "cell": 103.74,
+  "scale": 0.032,
+  "credit": "地形資料：AWS Terrain Tiles（SRTM 等公開資料）"
+ },
+ "districts": [
+  {
+   "id": "harbor",
+   "kind": "港口區",
+   "name": "漁人碼頭",
+   "done": true
+  },
+  {
+   "id": "oldstreet",
+   "kind": "商業區",
+   "name": "淡水老街",
+   "done": false
+  },
+  {
+   "id": "hill",
+   "kind": "住宅區",
+   "name": "山坡小巷",
+   "done": false
+  },
+  {
+   "id": "fort",
+   "kind": "觀光區",
+   "name": "紅毛城一帶",
+   "done": false
+  },
+  {
+   "id": "mangrove",
+   "kind": "自然休閒區",
+   "name": "紅樹林、沙崙",
+   "done": false
+  },
+  {
+   "id": "station",
+   "kind": "交通區",
+   "name": "淡水車站",
+   "done": false
+  },
+  {
+   "id": "bali",
+   "kind": "對岸",
+   "name": "八里",
+   "done": false
+  }
+ ],
+ "spot": {
+  "id": "tamsui",
+  "label": "淡水漁人碼頭",
+  "x": -3000,
+  "z": -1.6,
+  "fish": [
+   "tilapia",
+   "mullet",
+   "blackbream",
+   "terapon",
+   "whiting",
+   "seabass",
+   "hairtail",
+   "milkfish",
+   "scat",
+   "mudcrab",
+   "mangsnapper",
+   "barramundi",
+   "amberjack",
+   "tarpon"
+  ]
+ },
+ "voyage": {
+  "lane": [
+   [
+    260,
+    -110
+   ],
+   [
+    120,
+    -90
+   ],
+   [
+    60,
+    -76
+   ],
+   [
+    30,
+    -56
+   ],
+   [
+    24,
+    -40
+   ],
+   [
+    27,
+    -19
+   ]
+  ]
+ },
+ "shops": [
+  {
+   "lx": -22,
+   "lz": 15.4,
+   "mode": "tsufood",
+   "label": "淡水小吃攤"
+  },
+  {
+   "lx": -8,
+   "lz": 17.4,
+   "mode": "tsufood",
+   "label": "淡水小吃攤"
+  },
+  {
+   "lx": 8,
+   "lz": 17.4,
+   "mode": "tsufood",
+   "label": "淡水小吃攤"
+  },
+  {
+   "lx": 24,
+   "lz": 15.4,
+   "mode": "tsufood",
+   "label": "淡水小吃攤"
+  },
+  {
+   "lx": -20,
+   "lz": 43.4,
+   "shop": "tackle"
+  },
+  {
+   "lx": 2,
+   "lz": 43.4,
+   "mode": "tsugift",
+   "label": "海風伴手禮"
+  },
+  {
+   "lx": 22,
+   "lz": 43.4,
+   "shop": "shop"
+  }
+ ],
+ "people": {
+  "fishers": [
+   "釣客阿伯",
+   "釣客阿勇",
+   "釣客小陳",
+   "釣客阿嬌",
+   "釣客老李",
+   "釣客阿翔"
+  ],
+  "walkers": [
+   "遊客小美",
+   "遊客阿哲",
+   "遊客婷婷",
+   "遊客大雄",
+   "遊客阿凱",
+   "遊客小雨"
+  ],
+  "vendors": [
+   "烤魷魚阿姨",
+   "魚丸湯阿伯"
+  ],
+  "couple": [
+   "看夕陽的小琪",
+   "看夕陽的阿誠"
+  ],
+  "busker": "街頭藝人"
+ },
+ "say": {
+  "fish": [
+   "今天退潮，黑鯛比較會咬",
+   "這邊烏魚很多，用麵包餌就好",
+   "夕陽出來魚就開始吃了",
+   "上禮拜有人在這釣到大海鰱！",
+   "晚上白帶魚會游到河口"
+  ],
+  "walk": [
+   "夕陽好美喔",
+   "等一下去吃烤魷魚",
+   "情人塔排隊的人好多",
+   "要不要坐渡輪去八里？",
+   "風好大，帽子要飛走了"
+  ],
+  "vend": [
+   "烤魷魚喔～剛烤好的！",
+   "霜淇淋一支三十！",
+   "魚丸湯熱熱的喔",
+   "酸梅湯冰的喔"
+  ],
+  "cpl": [
+   "好美……",
+   "下次還要一起來"
+  ],
+  "busk": [
+   "謝謝大家～",
+   "下一首是點播的喔"
+  ]
+ }
+}

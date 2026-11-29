@@ -9848,6 +9848,15 @@ function nearWildBoat(){ if (!onWild()) return false; return Math.hypot(me.pos.x
    本地座標（px, pz）：px＝往西、pz＝往北；群組轉 180 度擺進世界。玩家面向南（+z）看觀音山，右手邊（西）是出海口和夕陽。
    配置（照真的漁人碼頭）：弧形木棧道面向河口；東邊是漁港（滿滿的漁船、遊艇），白色的情人橋橫跨港口可以走過去；
    港口另一邊是會上下轉的情人塔；廣場後面是藍白地中海風的飯店；西邊有浮動碼頭，渡輪一直來回。 */
+/* ===== v1057 全球主城第 1 階段：一座城一包資料（places/<城市>/city.json）=====
+   作者 11/29 同意「全球主城＋淡水範本城」的規劃：每座城一個資料夾，city.json 寫城市名、國家、地球上的位置、遊戲世界的位置、區域、
+   釣點和魚、店、NPC 名字和台詞、坐船進港的航道；dem.bin 是真實地形高度。進城才下載那一座。
+   這一步先把淡水的資料搬進 city.json（畫面不變）；下一步把淡水的房子、橋、塔那些蓋法搬到自己的檔案。 */
+const CITIES = { tamsui: { url: 'places/tamsui/city.json' } };
+async function cityData(id){ const c = CITIES[id]; if (!c) return null; if (c.data) return c.data; if (c.busy) return c.busy;
+  c.busy = fetch(c.url + '?v=1057').then(r => r.ok ? r.json() : null).then(d => { c.data = d; c.busy = null; return d; }, () => { c.busy = null; return null; }); return c.busy; }
+/* 淡水：讀到的資料蓋過程式裡原本寫的（讀不到就照原本的） */
+function cityApplyTsu(C){ TSU.C = C; if (C.say) Object.assign(TSU_SAY, C.say); if (Array.isArray(C.shops) && C.shops.length) TSU_SHOPS.splice(0, TSU_SHOPS.length, ...C.shops); if (C.voyage && C.voyage.lane) SEA_LANES.tamsui = tsuVoyLane(); }
 function tsuNear(x, z){ return Math.abs(x - TSU.ox) < 210 && Math.abs(z - TSU.oz) < 150; }
 function tsuLocal(x, z){ return [-(x - TSU.ox), -(z - TSU.oz)]; }
 function tsuW(px, pz){ return [TSU.ox - px, TSU.oz - pz]; }
@@ -9867,7 +9876,8 @@ function tsuTex(lines, bg, fg, w, h, font){ const cv = document.createElement('c
   const L = Array.isArray(lines) ? lines : [lines], fs = font || Math.min(h / L.length * 0.62, w / Math.max(...L.map(s => [...s].length)) * 0.92); c.font = `900 ${fs}px "Noto Sans TC",sans-serif`; L.forEach((s, i) => c.fillText(i18nT(s), w / 2, h * (i + 0.5) / L.length + 2));
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 async function tsuBuild(){ if (TSU.g) return; if (TSU.busy) return TSU.busy; TSU.busy = (async () => {
-  const buf = await (await fetch('models/places/tamsui_dem.bin?v=1043')).arrayBuffer(), DEM = new Int16Array(buf), N = 151, CELL = 103.74;
+  const C = await cityData('tamsui'), CD = (C && C.dem) || { file: 'places/tamsui/dem.bin', n: 151, cell: 103.74, scale: 0.032 }; if (C) cityApplyTsu(C);
+  const buf = await (await fetch(CD.file + '?v=1057')).arrayBuffer(), DEM = new Int16Array(buf), N = CD.n, CELL = CD.cell;
   const g = new THREE.Group(); g.position.set(TSU.ox, TSU_G, TSU.oz); g.rotation.y = Math.PI; scene.add(g); g.visible = false;   /* 木棧道比水面高 1.36 公尺（不到要撈網的 1.6） */
   let sd = 11; const rand = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), pick = a => a[Math.floor(rand() * a.length)];
   const Mt = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85 }, o || {})), BOX = new THREE.BoxGeometry(1, 1, 1), RB = new RoundedBoxGeometry(1, 1, 1, 2, 0.12);
@@ -9983,7 +9993,7 @@ async function tsuBuild(){ if (TSU.g) return; if (TSU.busy) return TSU.busy; TSU
     const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6 })); g.add(ln); TSU.kites.push({ k, ln, x, z, ph: rand() * 6 }); }
   TSU.gulls = []; { const gm = Mt('#f4f4f4'); for (let i = 0; i < 8; i++){ const b = new THREE.Group(), body = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), gm); body.scale.set(1, 0.7, 1.8); b.add(body); for (const s of [-1, 1]){ const w = box(b, 1.1, 0.04, 0.4, gm, s * 0.6, 0, 0); w.userData.s = s; } b.userData = { r: 20 + rand() * 30, c: new THREE.Vector3((rand() - 0.5) * 80, 14 + rand() * 10, -30 - rand() * 40), sp: 0.15 + rand() * 0.2, ph: rand() * 6 }; g.add(b); TSU.gulls.push(b); } }
   /* ---- 遠方：真實高度資料做的觀音山、淡水河、對岸（縮小 0.032 倍放遠處，不吃霧，自己加一點空氣色） ---- */
-  { const S = 0.032, n = N, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), idx = [];
+  { const S = CD.scale || 0.032, n = N, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), idx = [];
     const cS = new THREE.Color('#d8c79a'), cG = new THREE.Color('#5f8a4f'), cD = new THREE.Color('#3f6640'), cT = new THREE.Color('#8fa874'), cU = new THREE.Color('#a39d92'), tmp = new THREE.Color();
     const X = c => -(c - 75) * CELL, Z = r => (75 - r) * CELL;
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){ const i = r * n + c, e = DEM[i], x = X(c), z = Z(r), d = Math.hypot(x, z);
@@ -10005,14 +10015,14 @@ async function tsuBuild(){ if (TSU.g) return; if (TSU.busy) return TSU.busy; TSU
 /* ---- 碼頭上的人：遊戲裡的 Q 版人物。釣客在欄杆邊釣（偶爾上鉤）、遊客沿著木棧道和情人橋走、攤販、情侶看夕陽、街頭藝人 ---- */
 const TSU_SAY = { fish: ['今天退潮，黑鯛比較會咬', '這邊烏魚很多，用麵包餌就好', '夕陽出來魚就開始吃了', '上禮拜有人在這釣到大海鰱！', '晚上白帶魚會游到河口'], walk: ['夕陽好美喔', '等一下去吃烤魷魚', '情人塔排隊的人好多', '要不要坐渡輪去八里？', '風好大，帽子要飛走了'],
   vend: ['烤魷魚喔～剛烤好的！', '霜淇淋一支三十！', '魚丸湯熱熱的喔', '酸梅湯冰的喔'], cpl: ['好美……', '下次還要一起來'], busk: ['謝謝大家～', '下一首是點播的喔'] };
-function tsuPeople(BW){ const P = TSU.ppl = [], R = (a, b) => a + Math.random() * (b - a), mk = (look, name, k, o) => { const f = new Fisher({ shirt: look[0], hat: look[1], name, kind: 'npc' }); f.av.g.visible = false; P.push(Object.assign({ f, k, next: 0 }, o)); return f; };
+function tsuPeople(BW){ const PN = Object.assign({ fishers: ['釣客阿伯', '釣客阿勇', '釣客小陳', '釣客阿嬌', '釣客老李', '釣客阿翔'], walkers: ['遊客小美', '遊客阿哲', '遊客婷婷', '遊客大雄', '遊客阿凱', '遊客小雨'], vendors: ['烤魷魚阿姨', '魚丸湯阿伯'], couple: ['看夕陽的小琪', '看夕陽的阿誠'], busker: '街頭藝人' }, (TSU.C && TSU.C.people) || {}), P = TSU.ppl = [], R = (a, b) => a + Math.random() * (b - a), mk = (look, name, k, o) => { const f = new Fisher({ shirt: look[0], hat: look[1], name, kind: 'npc' }); f.av.g.visible = false; P.push(Object.assign({ f, k, next: 0 }, o)); return f; };
   const SH = ['#f17b6d', '#2f89c7', '#3fbf9d', '#ffd36a', '#9b7bff', '#f5a5d8', '#ff9f43', '#5b6b7a', '#ffffff'], HT = ['#ffd36a', '#f6f0dd', '#18334a', '#f17b6d', '#3fbf9d', '#8c5d3b'];
   for (const a of [-0.52, -0.36, -0.18, 0.2, 0.4, 0.56]){ const lx = Math.sin(a) * 59.7, lz = TSU_R - Math.cos(a) * 59.7, [x, z] = tsuW(lx, lz), dx = -Math.sin(a), dz = Math.cos(a);
-    const f = mk([SH[Math.floor(Math.random() * SH.length)], HT[Math.floor(Math.random() * HT.length)]], ['釣客阿伯', '釣客阿勇', '釣客小陳', '釣客阿嬌', '釣客老李', '釣客阿翔'][P.length % 6], 'fish', { x, z, rot: Math.atan2(dx, dz) }); f.fishing = true; f.bobState = 'water'; f.bobPos.set(x + dx * R(8, 13), WATER_LEVEL + 0.01, z + dz * R(8, 13)); }
-  for (let i = 0; i < 6; i++) mk([SH[i % SH.length], HT[(i + 2) % HT.length]], ['遊客小美', '遊客阿哲', '遊客婷婷', '遊客大雄', '遊客阿凱', '遊客小雨'][i], 'walk', { s: R(0, 1), v: R(0.012, 0.02) * (i % 2 ? 1 : -1), r: R(55.5, 58.5), br: i >= 4 });
-  for (const [sx, sz] of TSU.stalls.filter((_, i) => i === 0 || i === 2)){ const [x, z] = tsuW(sx, sz + 0.2); mk(['#ffffff', '#c8402e'], ['烤魷魚阿姨', '魚丸湯阿伯'][P.filter(q => q.k === 'vend').length], 'vend', { x, z, rot: Math.PI }); }   /* 面向木棧道（本地往南＝世界往北，轉 180 度） */
-  { const a = 0.06; for (const d of [-0.5, 0.5]){ const lx = Math.sin(a) * 59.9 + d, lz = TSU_R - Math.cos(a) * 59.9, [x, z] = tsuW(lx, lz); mk([d < 0 ? '#f5a5d8' : '#2f89c7', '#f6f0dd'], d < 0 ? '看夕陽的小琪' : '看夕陽的阿誠', 'cpl', { x, z, rot: Math.atan2(-Math.sin(a), Math.cos(a)) }); } }
-  { const [x, z] = tsuW(-2, 21); mk(['#18334a', '#18334a'], '街頭藝人', 'busk', { x, z, rot: 0 }); const [bx, bz] = tsuW(-2.9, 21.4); colliders.push({ t: 'c', x: bx, z: bz, r: 0.4 }); }
+    const f = mk([SH[Math.floor(Math.random() * SH.length)], HT[Math.floor(Math.random() * HT.length)]], PN.fishers[P.length % PN.fishers.length], 'fish', { x, z, rot: Math.atan2(dx, dz) }); f.fishing = true; f.bobState = 'water'; f.bobPos.set(x + dx * R(8, 13), WATER_LEVEL + 0.01, z + dz * R(8, 13)); }
+  for (let i = 0; i < 6; i++) mk([SH[i % SH.length], HT[(i + 2) % HT.length]], PN.walkers[i % PN.walkers.length], 'walk', { s: R(0, 1), v: R(0.012, 0.02) * (i % 2 ? 1 : -1), r: R(55.5, 58.5), br: i >= 4 });
+  for (const [sx, sz] of TSU.stalls.filter((_, i) => i === 0 || i === 2)){ const [x, z] = tsuW(sx, sz + 0.2); mk(['#ffffff', '#c8402e'], PN.vendors[P.filter(q => q.k === 'vend').length % PN.vendors.length], 'vend', { x, z, rot: Math.PI }); }   /* 面向木棧道（本地往南＝世界往北，轉 180 度） */
+  { const a = 0.06; for (const d of [-0.5, 0.5]){ const lx = Math.sin(a) * 59.9 + d, lz = TSU_R - Math.cos(a) * 59.9, [x, z] = tsuW(lx, lz); mk([d < 0 ? '#f5a5d8' : '#2f89c7', '#f6f0dd'], PN.couple[d < 0 ? 0 : 1], 'cpl', { x, z, rot: Math.atan2(-Math.sin(a), Math.cos(a)) }); } }
+  { const [x, z] = tsuW(-2, 21); mk(['#18334a', '#18334a'], PN.busker, 'busk', { x, z, rot: 0 }); const [bx, bz] = tsuW(-2.9, 21.4); colliders.push({ t: 'c', x: bx, z: bz, r: 0.4 }); }
   TSU.BW = BW; }
 function tsuPeopleTick(dt, t){ if (!TSU.ppl) return; const here = TSU.in;
   for (const o of TSU.ppl){ const f = o.f; if (!here){ if (f.av.g.visible){ f.av.g.visible = false; f.tag.style.display = 'none'; } continue; } f.av.g.visible = true;
@@ -19580,7 +19590,7 @@ function w2VoyPath(lane, id){ const V = W2.posts.voy, P = [V.dock.slice(0, 2)].c
   if (d){ const m = P[P.length - 1]; if (d[1] < 0.3){ const sx = d[0] >= 0 ? 1 : -1, wx = W2.ox + sx * 245; P.push([wx, m[1] + 20]); P.push([wx + d[0] * 60, m[1] + 20 + d[1] * 140]); } else P.push([m[0] + d[0] * 150, m[1] + d[1] * 150]); }   /* v945 往海平線上那座島的方向開（往北的先繞過島的東邊或西邊），開到外海畫面一暗再接到原本的航道 */
   return { P: P.concat(id === 'tamsui' ? [] : [[56, -50]], lane), jump: P.length }; }   /* v1055 淡水：外海畫面一暗直接接到淡水河口外 */
 /* v1055 作者說好：「我們之前的渡輪那個」→ 去淡水也坐阿海的船真的開過去：開出主島港口 → 外海畫面一暗 → 從淡水河口外開進來、停在浮動碼頭；回家反過來 */
-function tsuVoyLane(){ return [[260, -110], [120, -90], [60, -76], [30, -56], [24, -40], [27, -19]].map(q => tsuW(q[0], q[1])); }
+function tsuVoyLane(){ return ((TSU.C && TSU.C.voyage && TSU.C.voyage.lane) || [[260, -110], [120, -90], [60, -76], [30, -56], [24, -40], [27, -19]]).map(q => tsuW(q[0], q[1])); }
 function tsuVoyBack(){ if (!W2S.on || !W2 || !W2.posts || !W2.posts.voy) return null; const V = W2.posts.voy, L = tsuVoyLane().reverse(), out = V.out.map(q => q.slice()).reverse(); return { P: L.concat(out, [V.dock.slice(0, 2)]), jump: L.length }; }
 function tsuSail(){ voyStart({ id:'tamsui', label:'淡水漁人碼頭', x: TSU.ox, z: TSU.oz - 1.6, rot: 0, color:'#e88a4a' }); }
 function tsuSailHome(){ const h = TRAVEL.find(t => t.id === 'harborsq'); if (!h) return; const back = tsuVoyBack(); if (!back){ travelTo(h); return; } voyStart(Object.assign({}, h, { tsuBack: true })); }
@@ -26532,6 +26542,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1057', d:'11/29', items:[['🗂️','淡水的地形、店、人、台詞、坐船的航道整理成一包資料（全球主城的第一步，以後加新城市比較快），淡水看起來跟原本一樣']] },
   { id:'u1056', d:'11/29', items:[['🎣','拉魚的時候竿子和手不再一直閃，釣線也不會變成兩條'], ['⛵','祕密窩點拿掉了：打窩沒有「提前打」，阿海的選單也沒有「你的祕密窩點」和「自己選地點」'], ['⛱️','釣魚裝備的遮陽傘撐高一點，站在旁邊頭不會穿過傘']] },
   { id:'u1055', d:'11/29', items:[['⛴️','去淡水改成真的坐阿海的船：從主島港口開出去，到外海畫面一暗，再從淡水河口外開進來，經過燈塔和消波塊，停在浮動碼頭；在淡水渡船頭按「回家」也是坐船開回主島港口（不想等可以按「跳過」）']] },
   { id:'u1054', d:'11/29', items:[['🗺️','上次在淡水下線，下次進遊戲就直接在淡水（回主島再下線，下次就在主島）']] },
