@@ -23568,9 +23568,72 @@ function w2EcoDrive(n, dt, t){ if (!n.w2on || !W2 || !W2.doors) return false; co
   n.baseY = groundHeight(n.pos.x, n.pos.z); n.pos.y = n.baseY; n.update(dt, t); n.placeTag(); return true; }
 /* v1027 作者：「NPC 們也可以自己去完成（村民的請求），不然現在看起來好冷清」→ 新主島在釣魚的村民，一天會有幾次釣到魚以後收竿、
    拿著魚走去找村長阿土伯或老王交貨：兩個人講兩句、冒金幣，再走回原本的位置繼續釣。照遊戲裡的時間排，大家看到的是同一個時候 */
+/* v1029 作者：「他們是只能在碼頭釣魚嗎，可以去島的各個角落釣嗎」「可以讓他們有自己的意識嗎」「這才是我原本想要的」
+   村民的腦袋（MIND）：會釣魚的 6 個村民（阿潮、小溪、阿蘭、阿伯、阿穎、阿默）各有個性，每過遊戲裡 2 小時自己決定接下來要幹嘛：
+   去島上各個角落釣魚（海邊、碼頭、河、溪、湖、紅樹林、自己的老位置）、魚群洄游和流星雨就跑過去湊熱鬧、肚子餓去食堂、拿魚去交委託或賣、去廣場找人聊天。
+   決定只看「遊戲時間＋活動時間＋個性」，每台手機算出來都一樣，所以大家看到的村民在同一個地方做同一件事，也不用多跟伺服器要資料。 */
+const MIND = { K: ['chao', 'xi', 'lan', 'bo', 'yin', 'amo'], BLK: 2,
+  P: { chao: { like: { sea: 4, harbor: 2, mangrove: 1, home: 3 }, crowd: 0.6, eat: [7, 12, 18], talk: 0.6, give: 0.7 },
+       xi:   { like: { river: 4, creek: 3, lake: 2, home: 3 }, crowd: 0.3, eat: [8, 12, 19], talk: 0.3, give: 0.6 },
+       lan:  { like: { mangrove: 5, lake: 1.5, river: 1.5, home: 3 }, crowd: 0.15, eat: [7, 13, 19], talk: 0.2, give: 0.4 },
+       bo:   { like: { lake: 3, creek: 3, home: 4 }, crowd: 0.2, eat: [6, 11, 17], talk: 0.7, give: 0.5, early: true },
+       yin:  { like: { harbor: 3, sea: 3, river: 1, home: 2 }, crowd: 1.2, eat: [9, 13, 20], talk: 1.4, give: 1.0 },
+       amo:  { like: { harbor: 4, sea: 3, home: 4 }, crowd: 0.35, eat: [14], talk: 0.25, give: 0.4 } },
+  WHERE: { sea: '海邊', harbor: '碼頭', river: '河邊', creek: '溪邊', lake: '湖邊', mangrove: '紅樹林', home: '老位置' },
+  SAY: { fish: { chao: ['今天去{w}碰碰運氣', '海風剛好，釣一下'], xi: ['去{w}，那邊比較安靜', '換個地方，說不定會咬'], lan: ['巡完了，順便在{w}釣一下', '紅樹林的魚今天好像很餓'], bo: ['老人家慢慢釣，不急', '去{w}坐坐'], yin: ['走走走，去{w}！', '這次一定釣到粉紅色的'], amo: ['紅鯊今天會不會來呢', '去{w}守著'] },
+    mig: ['聽說洄游來了，衝！', '魚群來了，大家都去了！'], met: ['流星雨要來了，去海邊！'], eat: ['肚子餓了，去食堂', '先吃飯，吃飽再釣'], chat: ['去廣場找人聊天', '釣累了，去廣場坐坐'], chatIn: ['今天釣得怎樣？', '剛剛那條好大喔', '欸你有看到阿默嗎', '明天要不要一起去溪邊'],
+    give: ['有人要這條魚，送過去', '委託的魚有了，走～'], night: ['晚上的魚比較大隻', '夜釣最舒服了'], bad: ['今天怎麼都不咬…換個地方', '唉，再換一個地方試試'] },
+  cache: {}, stand: {} };
+function mindH(){ return Date.now() / 1000 / (DAY_LEN / 24) + 8; }   /* 遊戲裡的總小時數 */
+function mindR(k, b, salt){ return mulberry((hash32(k) ^ Math.imul(b, 2654435761) ^ (salt || 0)) >>> 0); }
+function mindSpots(k){ const A = (W2.posts.sci && W2.posts.sci.at) || {}, L = ['home']; for (const id in MIND.P[k].like) if (id !== 'home' && A[id]) L.push(id); return L; }
+/* 決定第 b 段（每段遊戲裡 2 小時）要做什麼：{ a:'fish'|'eat'|'chat'|'give', s:釣點, why } */
+function mindPlan(k, b){ const ck = k + ':' + b; if (MIND.cache[ck]) return MIND.cache[ck]; const P = MIND.P[k], R = mindR(k, b), hs = b * MIND.BLK, hod = ((hs % 24) + 24) % 24, ms = ((hs - 8) * (DAY_LEN / 24) + 60) * 1000;
+  const O = [], add = (w, o) => { if (w > 0) O.push([w, o]); }, night = hod >= 22 || hod < 5;
+  let mig = null; try { const m = evtMig(ms); if (m.active && (W2.posts.sci.at || {})[m.spot]) mig = m.spot; } catch(e){}
+  for (const s of mindSpots(k)){ let w = P.like[s] || 1; if (night) w *= s === 'home' ? 2.2 : 0.6; if (mig === s) w += P.crowd * 9; if (hod >= 22.5 && hod < 23.5 && s === 'sea') w += P.crowd * 6; add(w, { a: 'fish', s, why: mig === s ? 'mig' : hod >= 22.5 && hod < 23.5 && s === 'sea' ? 'met' : night ? 'night' : '' }); }
+  if (!night && P.eat.some(h => Math.abs(hod - h) < 1.01)) add(6, { a: 'eat' });
+  if (!night && hod >= 8 && hod < 21) add(P.talk * 1.6, { a: 'chat' });
+  if (!night && hod >= 7 && hod < 20) add(P.give * 1.2, { a: 'give', q: (b + k.length) % 2 ? 'chief' : 'wang' });
+  if (P.early && (hod >= 21 || hod < 5)){ O.length = 0; add(1, { a: 'fish', s: 'home', why: 'night' }); }   /* 阿伯晚上就待在老位置，不亂跑 */
+  let tot = 0; for (const o of O) tot += o[0]; let r = R() * tot, pick = O[0][1]; for (const [w, o] of O){ r -= w; if (r <= 0){ pick = o; break; } }
+  if (Object.keys(MIND.cache).length > 400) MIND.cache = {}; return (MIND.cache[ck] = pick); }
+/* 每個決定要站的地方 */
+function mindStand(k, o){ const idx = MIND.K.indexOf(k), P = W2.posts[k];
+  if (o.a === 'fish'){ if (o.s === 'home') return P ? { x: P.x, z: P.z, face: P.face, fish: true } : null; const key = k + ':' + o.s; if (MIND.stand[key] !== undefined) return MIND.stand[key];
+    const A = W2.posts.sci.at[o.s], ok = (x, z) => !blocked(x, z, 0.45), G = W2.spotsAt && W2.spotsAt[o.s]; let best = null;
+    for (const sh of [(idx - 2.5) * 4.2, (idx - 2.5) * 4.2 + 7, (idx - 2.5) * 4.2 - 7, (idx - 2.5) * 4.2 + 13, (idx - 2.5) * 4.2 - 13, 19, -19]){ const tx = Math.cos(A.face), tz = -Math.sin(A.face), s = W2.shore(A.x + tx * sh, A.z + tz * sh, ok);
+      if (!s || s.id !== o.s || Math.hypot(s.x - A.x, s.z - A.z) > 30) continue; if (G && Math.hypot(s.x - G.x, s.z - G.z) < 4) continue; if (Math.hypot(s.x - A.x, s.z - A.z) < 2.2) continue; if (MIND.K.some(k2 => { const S2 = k2 !== k && MIND.stand[k2 + ':' + o.s]; return S2 && Math.hypot(S2.x - s.x, S2.z - s.z) < 3; })) continue; best = { x: s.x, z: s.z, face: s.face, fish: true }; break; }
+    return (MIND.stand[key] = best); }
+  if (o.a === 'eat'){ const D = W2.doors.find(q => q.k === 'cafe'); if (!D) return null; const fx = Math.sin(D.face), fz = Math.cos(D.face), sx = Math.cos(D.face), sz = -Math.sin(D.face), side = (idx % 2 ? 1 : -1) * (1.8 + Math.floor(idx / 2) * 0.9); return { x: D.x + fx * 2.2 + sx * side, z: D.z + fz * 2.2 + sz * side, face: D.face + Math.PI }; }
+  if (o.a === 'chat'){ const B = W2.posts.board || W2.posts.tboard; if (!B) return null; const a = idx / 6 * Math.PI * 2, cx = B.x + Math.sin(B.face) * 4.5, cz = B.z + Math.cos(B.face) * 4.5; return { x: cx + Math.cos(a) * 1.5, z: cz + Math.sin(a) * 1.5, face: Math.atan2(cx - (cx + Math.cos(a) * 1.5), cz - (cz + Math.sin(a) * 1.5)) }; }
+  if (o.a === 'give'){ const Q = questNpcs.find(q => q.who === o.q); if (!Q) return null; const f = Q.f, side = (idx % 3 - 1) * 0.85, x = f.pos.x + Math.sin(f.rot) * 1.5 + Math.cos(f.rot) * side, z = f.pos.z + Math.cos(f.rot) * 1.5 - Math.sin(f.rot) * side; return { x, z, face: Math.atan2(f.pos.x - x, f.pos.z - z), Q }; }
+  return null; }
+function mindSpot(k, b){ let o = mindPlan(k, b), S = mindStand(k, o); if (!S){ o = { a: 'fish', s: 'home', why: '' }; S = mindStand(k, o); } return [o, S]; }
+function mindDrive(n, dt, t){ if (!n.w2on || !W2 || !W2.posts || !W2.posts.sci || !W2.shore) return false; const k = n.mindK !== undefined ? n.mindK : (n.mindK = MIND.K.find(q => W2_NPC[q] && W2_NPC[q](n)) || null); if (!k) return false;
+  const H = mindH(), b = Math.floor(H / MIND.BLK), HR = DAY_LEN / 24, el = (H - b * MIND.BLK) * HR, [o, S] = mindSpot(k, b); if (!S) return false;
+  n.mindOn = true; const [, S0] = mindSpot(k, b - 1), ck = k + ':' + b;
+  if (!n.mindC || n.mindC.k !== ck){ const c = S0 && Math.hypot(S0.x - S.x, S0.z - S.z) > 1 ? w2Path(S0.x, S0.z, S.x, S.z) : null; const v = c ? Math.min(3.2, Math.max(1.45, c.len / (MIND.BLK * HR * 0.5))) : 0; n.mindC = { k: ck, c, v, said: false, arrived: false, o }; }
+  const C = n.mindC, near = camera.position.distanceTo(n.pos) < 26, nm = MIND.WHERE[o.s] || '';
+  const lineFor = () => { const L = MIND.SAY; if (o.a === 'fish'){ if (o.why === 'mig') return pick2(L.mig); if (o.why === 'met') return pick2(L.met); if (o.why === 'night') return pick2(L.night); return pick2(L.fish[k]).replace('{w}', nm); } return pick2(L[o.a] || L.chat); };
+  if (C.c && el < C.c.len / C.v){   /* 走過去（遠的話用跑的） */
+    if (!C.said){ C.said = true; n.fishing = false; n.bobState = 'none'; n.flying = null; n.st = 'wait'; n.sitting = false; n.emote = null; if (n.roam) n.roam.away = false; if (o.a === 'give'){ const pool = FISH.filter(f => f.rarity === '常見' && !BIG_FISH.has(f.id) && ['sea', 'harbor', 'river', 'lake'].includes(f.spot)), f = pool[(hash32(ck) >>> 0) % pool.length]; if (f && !n.held) try { n.holdFish(f, +(f.min + (f.max - f.min) * 0.4).toFixed(2), 1e9); n.bub.hidden = true; n.bubAt = 0; n.bubUntil = 0; n.mindF = f; } catch(e){} } else if (n.held){ n.av.g.remove(n.held.o); n.held = null; } if (near) n.say(lineFor(), '', 3.5); }
+    const [x, z, hd] = navAt(C.c, el * C.v); n.pos.x = x; n.pos.z = z; n.rot = lerpAngle(n.rot, hd, 1 - Math.exp(-8 * dt)); n.speed = C.v; try { npcMeet(n, t, true); } catch(e){}
+    if (n.av.rod && n.av.rod.visible) n.av.rod.visible = false; n.fishing = false; n.st = 'wait'; n.bend = 0; n.windup = 0; n.castT = -1; n.emote = null;
+    n.baseY = groundHeight(n.pos.x, n.pos.z); n.pos.y = n.baseY; n.update(dt, t); n.placeTag(); return true; }
+  /* 到了 */
+  if (S.fish){ if (!C.arrived || (n.st !== 'dry' && !n.tc && Math.hypot(n.pos.x - S.x, n.pos.z - S.z) > 1.2)){ C.arrived = true; if (n.held){ n.av.g.remove(n.held.o); n.held = null; } n.pos.set(S.x, groundHeight(S.x, S.z), S.z); n.baseY = n.pos.y; n.rot = S.face; n.speed = 0; if (n.av.rod) n.av.rod.visible = true; n.fishing = true; n.bobState = 'none'; n.st = 'windup'; n.windup = 0; n.stT = t + 0.6; n.wetOk = false; n.post = { x: S.x, y: n.pos.y, z: S.z, rot: S.face }; if (near && !C.said){ C.said = true; n.say(lineFor(), '', 3.5); } }
+    return false; }   /* 釣魚交給原本村民釣魚的流程 */
+  if (!C.arrived){ C.arrived = true; n.pos.set(S.x, groundHeight(S.x, S.z), S.z); n.baseY = n.pos.y; n.speed = 0;
+    if (near){ if (o.a === 'give' && S.Q){ const qn = S.Q.name.replace(/^.+ /, ''), fn = (n.mindF || {}).name || '魚'; n.say(`${qn}！你要的${fn}，我釣到了～`, '', 4); setTimeout(() => { try { S.Q.f.say(pick2(['太好了！謝謝啦 🪙', '這麼快？好樣的！', '就是這條，拿去，這是謝禮 🪙']), '', 4); FX.emit(S.Q.f.pos.x, 2, S.Q.f.pos.z, 14, '#ffd36a', 1, 2, 1); if (n.held){ n.av.g.remove(n.held.o); n.held = null; } } catch(e){} }, 1800); }
+      else if (o.a === 'chat') n.say(pick2(MIND.SAY.chatIn), '', 4); else n.say(lineFor(), '', 3.5); }
+    else if (n.held && o.a === 'give') setTimeout(() => { if (n.held){ n.av.g.remove(n.held.o); n.held = null; } }, 2000); }
+  else if (o.a === 'chat' && near && Math.random() < dt / 14) n.say(pick2(MIND.SAY.chatIn), '', 4);   /* 聊天的時候偶爾再講一句 */
+  n.rot = lerpAngle(n.rot, S.face, 1 - Math.exp(-5 * dt)); n.speed = 0; if (n.av.rod && n.av.rod.visible) n.av.rod.visible = false; n.fishing = false; n.st = 'wait'; n.bobState = 'none'; n.bend = 0; n.windup = 0; n.castT = -1;
+  try { npcMeet(n, t, false); } catch(e){} n.baseY = groundHeight(n.pos.x, n.pos.z); n.pos.y = n.baseY; n.update(dt, t); n.placeTag(); return true; }
 const W2_ERR = { who: ['chao', 'xi', 'bo', 'yin', 'amo'], at: [9.0, 12.6, 15.4, 18.2, 21.0], give: 0.28,
   say: [['{q}！你要的{f}，我釣到了～', '太好了！就是這條，謝謝啦 🪙'], ['{q}，委託的{f}送來囉！', '這麼快？好樣的！'], ['幫你釣到{f}了，{q}看看夠不夠大', '夠大夠大！拿去，這是謝禮 🪙']] };
-function w2ErrandDrive(n, dt, t){ if (!n.w2on || !W2 || !W2.posts) return false; const k = W2_ERR.who.find(q => W2_NPC[q] && W2_NPC[q](n)); if (!k) return false; const P = W2.posts[k]; if (!P) return false;
+function w2ErrandDrive(n, dt, t){ if (n.mindOn) return false; if (!n.w2on || !W2 || !W2.posts) return false; const k = W2_ERR.who.find(q => W2_NPC[q] && W2_NPC[q](n)); if (!k) return false; const P = W2.posts[k]; if (!P) return false;
   const idx = W2_ERR.who.indexOf(k), HR = DAY_LEN / 24, sec = (Date.now() / 1000) % DAY_LEN, hNow = (sec / DAY_LEN * 24 + 8) % 24;
   let st = null, a = 0, slot = -1, M = null;
   for (let i = 0; i < W2_ERR.at.length; i++){ const tq = W2_QNPC[(idx + i) % W2_QNPC.length], Q = questNpcs.find(q => q.who === tq); if (!Q) continue;
@@ -23619,7 +23682,7 @@ function rhPlan(n){ if (n.rh) return n.rh; if (frameNo < (n.rhTry || 0)) return 
   if (!pts) return null; const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const h = hash32('rh' + n.npcName); return (n.rh = { H, c: { pts, cum, len: cum[cum.length - 1] }, d1: 6 + h % 30, d2: 4 + (h >>> 8) % 25 }); }
 /* 回傳 true＝這一格由躲雨接手 */
-function rainHomeDrive(n, dt, t){ if (!RAIN_HOME[npcShort(n)] || !n.roam || !n.roam.post) return false;
+function rainHomeDrive(n, dt, t){ if (n.mindOn) return false; if (!RAIN_HOME[npcShort(n)] || !n.roam || !n.roam.post) return false;
   if (!RH.hutG) try { rhHutBuild(); } catch(e){ RH.hutG = 1; console.warn('hut', e); }
   if (RH.hutWin && npcShort(n) === '阿蘭') RH.hutWin.emissiveIntensity = n.rhSt === 'home' ? 1.2 : 0;
   const ms = Date.now(), sp = rhSpell(ms); let st = null, a = 0;
@@ -23637,7 +23700,7 @@ function rainHomeDrive(n, dt, t){ if (!RAIN_HOME[npcShort(n)] || !n.roam || !n.r
   if (st === 'back' && camera.position.distanceTo(n.pos) < 25 && !n.rhSay){ n.rhSay = 1; n.say(pick2(['雨停了，回去釣魚', '終於停了']), '', 3); } if (st === 'go') n.rhSay = 0;
   const [x, z, hd] = navAt(n.rh.c, a); n.pos.x = x; n.pos.z = z; n.baseY = groundHeight(x, z); n.pos.y = n.baseY; n.rot = lerpAngle(n.rot, hd + (st === 'back' ? Math.PI : 0), 1 - Math.exp(-8 * dt)); n.speed = 1.45;
   n.update(dt, t); n.placeTag(); return true; }
-function roamDrive(n, dt, t){ if (!n.roam){ if (n.roam === 0) return false; const kind = roamKind(n); if (!kind){ n.roam = 0; return false; }
+function roamDrive(n, dt, t){ if (n.mindOn) return false; if (!n.roam){ if (n.roam === 0) return false; const kind = roamKind(n); if (!kind){ n.roam = 0; return false; }
     n.roam = { kind, post: { x: n.pos.x, z: n.pos.z, y: n.baseY, rot: n.rot, fishing: !!n.fishing }, c: [], tries: 0, ready: false, id: 'rm:' + n.npcName, h: hash32('rm:' + n.npcName), away: false }; }
   const R = n.roam, P = R.post;
   if (!R.ready){ if (frameNo > 500 && frameNo % 4 === 0 && Math.hypot(camera.position.x - P.x, camera.position.z - P.z) < 110) roamGrow(n); return false; }   /* 等世界都蓋好（有些東西晚一點才放）再找去處 */
@@ -23682,6 +23745,7 @@ function updateNpcs(dt, t){
     if (!n.w2on && worldDrive(n, dt, t)){ worldShopLoad(n); continue; }   /* v926 搬到新主島的（w2on）：不照舊島的作息到處走、下雨不回舊島的家 */
     try { const ox = n.pos.x, oz = n.pos.z; if (w2EcoDrive(n, dt, t)){ w2RedHold(n, ox, oz); continue; } } catch(e){ if (!w2EcoDrive.w){ w2EcoDrive.w = 1; console.warn('w2eco', e); } }
     try { const ox = n.pos.x, oz = n.pos.z; if (w2MealDrive(n, dt, t)){ w2RedHold(n, ox, oz); continue; } } catch(e){ if (!w2MealDrive.w){ w2MealDrive.w = 1; console.warn('w2meal', e); } }   /* v934 新主島：去食堂吃飯 */
+    { let md = false; try { const ox = n.pos.x, oz = n.pos.z; md = mindDrive(n, dt, t); if (md) w2RedHold(n, ox, oz); } catch(e){ if (!mindDrive.w){ mindDrive.w = 1; console.warn('mind', e); } } if (md) continue; }   /* v1029 村民自己決定要去哪 */
     try { const ox = n.pos.x, oz = n.pos.z; if (w2ErrandDrive(n, dt, t)){ w2RedHold(n, ox, oz); continue; } } catch(e){ if (!w2ErrandDrive.w){ w2ErrandDrive.w = 1; console.warn('w2err', e); } }   /* v1027 拿魚去交委託 */
     try { if (rainHomeDrive(n, dt, t)) continue; } catch(e){ if (!rainHomeDrive.w){ rainHomeDrive.w = 1; console.warn('rainhome', e); } }   /* v893 下雨回家 */
     try { const ox = n.pos.x, oz = n.pos.z; if (roamDrive(n, dt, t)){ w2RedHold(n, ox, oz); continue; } } catch(e){ if (!roamDrive.w){ roamDrive.w = 1; console.warn('roam', e); } }   /* v450 其他村民也會自己走動 */
@@ -24380,6 +24444,7 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+      "🧠 會釣魚的村民（阿潮、小溪、阿蘭、阿伯、阿穎、阿默）會自己決定要去哪：島上各個角落換著釣（海邊、碼頭、河、溪、湖、紅樹林）、洄游和流星雨跑去湊熱鬧、餓了去食堂、去廣場聊天、拿魚去交委託；大家看到的都一樣",
       "🧺 新主島在釣魚的村民（阿潮、小溪、阿伯、阿穎、阿默）一天會有幾次拿著釣到的魚，走去找村長阿土伯或老王交委託，交完再回去釣",
       "📺 大電視也會播「今天的活動」和聯名活動週；輪到時站在電視下面按「今天的活動」直接看",
       "📜 每日任務（村民的請求）要走到村民旁邊跟他說話才能交；在「今天」那頁按「帶我去」會帶你走過去",
@@ -25838,6 +25903,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1030', d:'11/29', items:[['🧠','村民有自己的想法了：阿潮、小溪、阿蘭、阿伯、阿穎、阿默會自己決定去島上哪裡釣魚、什麼時候吃飯、去廣場聊天、交委託，魚群洄游和流星雨也會跑過去；每個人個性不同，阿穎愛湊熱鬧、阿默守著碼頭等紅鯊、阿蘭最常待紅樹林']] },
   { id:'u1029', d:'11/29', items:[['🪧','魚市場等店門口的直式掛牌，從背面看字不再是反的'], ['🪗','魚市場門口的風琴伯先休息，暫時不出現']] },
   { id:'u1028', d:'11/29', items:[['🧺','村民也會自己去交委託：釣到魚以後拿去給阿土伯或老王，聊兩句再回去釣'], ['📺','大電視多了「今天的活動」和聯名週（阿穎拉魚）兩段；跑馬燈少飄一點，天氣、別人來村子、別人炫耀、懸賞、傳聞這些改成只記在手機的快訊'], ['🚤','大電視「開船出海」那段短片重新拍，船頭朝前']] },
   { id:'u1027', d:'11/29', items:[['🚶','遠遠看村民走路不再是很快的小碎步，腳步跟近看一樣'], ['⛲','廣場噴水池底座的藍色小三角形、大看板底下那道亮亮的斜線拿掉了']] },
