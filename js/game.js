@@ -5571,7 +5571,7 @@ K3.npc = (nm, shirt) => { const c = K3.rand('npc:' + nm), r = K3.rand('npc2:' + 
 { const npc0 = K3.npc; K3.npc = (nm, shirt) => { const r = npc0(nm, shirt); if (/阿穎/.test(nm)){ Object.assign(r, { sex: 'b', top: 'loose', bot: 'pants', shoes: 'sneak', hat: 'none', mask: 'none', ear: 'none', hair: 'shave', eye: 'a0', brow: 'thick', mouth: 'grin', blush: 'soft', glasses: true, watch: true, old: false, cane: false }); r.c = Object.assign({}, r.c, { top: 'cying', bot: '#f8bbd0', shoes: '#ec407a', hair: '#55565e' }); } return r; }; }   /* v1038 作者說好：平常也穿聯名的粉紅寬鬆帽T */
 /* 阿默（作者的朋友）：全身黑、黑口罩永遠不拿下來、戴黑帽；之後有「帽子戴在頭上的連帽衣」再換上 */
 { const npc0 = K3.npc; K3.npc = (nm, shirt) => { const r = npc0(nm, shirt); if (/阿萬/.test(nm)){ Object.assign(r, { sex: 'b', top: 'tee', bot: 'shorts', shoes: 'sneak', hat: 'none', mask: 'none', ear: 'none', hair: 'short2', brow: 'soft', mouth: 'smile', blush: 'none', glasses: true, old: false, cane: false }); r.c = Object.assign({}, r.c, { top: '#1d1d22', bot: '#18181c', shoes: '#2f45a8', hair: '#141418' }); } return r; }; }   /* v984 阿萬（作者的老朋友）：戴眼鏡、短髮中分、比阿默高一點，照片：黑T、黑短褲、藍拖鞋、細框眼鏡、有瀏海的短髮 */
-{ const npc0 = K3.npc; K3.npc = (nm, shirt) => { const r = npc0(nm, shirt); if (/阿默/.test(nm)){ const B = '#1c1c20'; Object.assign(r, { top: K3.OPT && K3.OPT.top && K3.OPT.top.includes && K3.OPT.top.includes('hoodup') ? 'hoodup' : 'hoodie', bot: 'pants', shoes: 'sneak', hat: 'cap', mask: 'mask', ear: 'none', hair: 'short', brow: 'down', mouth: 'flat', blush: 'none' }); r.c = Object.assign({}, r.c, { top: B, bot: B, shoes: '#141416', hat: B, mask: '#141416', hair: '#141418' }); } return r; }; }
+{ const npc0 = K3.npc; K3.npc = (nm, shirt) => { const r = npc0(nm, shirt); if (/阿默/.test(nm)){ const B = '#1c1c20'; Object.assign(r, { top: 'coat', bot: 'pants', shoes: 'sneak', hat: 'cap', mask: 'mask', ear: 'none', hair: 'short', brow: 'down', mouth: 'flat', blush: 'none' }); r.c = Object.assign({}, r.c, { top: 'cmo', bot: B, shoes: '#141416', hat: B, mask: '#141416', hair: '#141418' }); } return r; }; }   /* v1042 作者：「他們平常的服裝要換」→ 阿默平常也穿聯名黑色長版風衣 */
 /* v860 第一次玩的人從免費的基本款開始（白T、短褲或長褲、運動鞋、長捲髮或刺刺短髮、原色），臉隨機配 */
 K3.free0 = r => { const P = a => a[Math.floor(Math.random() * a.length)]; return Object.assign(r, { top: 'tee', shoes: 'sneak', hair: r.hair === 'long' ? 'long' : 'short', hat: 'none', mask: 'none', ear: 'none', c: {},
   eye: P(['a0', 'b0', 'b4', 'a1', 'b1', 'b2']), brow: P(['thin', 'soft', 'thick']), mouth: P(['small', 'smile', 'grin', 'cat']), blush: P(['none', 'soft', 'line']) }); };
@@ -26072,6 +26072,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1042', d:'11/29', items:[['🖤','碼頭的阿默平常也換穿他的聯名黑色長版風衣了']] },
   { id:'u1041', d:'11/29', items:[['🖤','阿默聯名「黑影」整套換成新的黑色長版風衣：到膝蓋、立領、雙排釦、腰間綁帶，裡面和釦子是紫色。已經拿到整套的人會自動補給你，衣櫃上衣多一格「長版風衣」'], ['🧢','聯名的帽子和口罩以前有時候會變成白色或膚色，現在照設計的顏色']] },
   { id:'u1040', d:'11/29', items:[['🎣','魚跑掉的動作改順：竿子和身體從原本的姿勢自然彈回來再慢慢停，浮標照拋物線飛回來掉在水面上，不會再一下跳到直立']] },
   { id:'u1039', d:'11/29', items:[['🎣','魚跑掉的那一下有動作了：人往後仰、晃一下才站穩，竿子彈回來抖幾下，線和浮標往回飛，水面噴一個大水花、水底一道黑影游走。線被拉光仰最大力、線太鬆像沒站穩、脫鉤水花最大；旁邊的人也看得到']] },
