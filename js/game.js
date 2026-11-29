@@ -4968,7 +4968,7 @@ function rodHD(av, type, color, skin){
     handle = new THREE.Group(); handle.position.set(0.05, 0, 0.12); const arm = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.08, 0.012), dk); arm.position.y = 0.04; handle.add(arm); const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.035, 8), gold); knob.rotation.z = Math.PI / 2; knob.position.set(0.02, 0.08, 0); handle.add(knob); reelG.add(handle); }
   av.pole.visible = false; if (av.reel) av.reel.visible = false; av.rod.children.forEach(c => { if (c !== av.tip && c.isMesh && c !== av.pole && c !== av.reel) c.visible = false; });
   av.rod.add(root); if (reelG) av.rod.add(reelG); av.tip.position.set(0, -9999, 0);
-  av.hd = { root, segs, tip, reelG, handle, flex:0 }; av.tipReal = av.tip; av.tip = tip; }
+  av.hd = { root, segs, tip, reelG, handle, flex:0, sl: (L - 0.2) / N, ext: 1 }; av.tipReal = av.tip; av.tip = tip; }
 function rodHDAnim(f, dt, t){ const H = f.av.hd; if (!H) return;
   let B = (f.bend || 0) * 0.9 + Math.max(0, f.dip || 0) * 0.03;
   if (f.castT >= 0){ const k = f.castT / 0.5; B += -Math.sin(k * Math.PI * 2) * 0.12; }   /* 甩竿：竿尖慢半拍再甩出去 */
@@ -6007,7 +6007,7 @@ K3.sync = (a, f) => { const k = a.k3, K = a.kid; if (!k || !K || k.kidRef !== K)
     K3.setFace(k, ex, mine); }
   if (k.hairW && K3.asset.hair[k.hairW]){ try { const c = k.cfg || K3.cfg; K3.setHair(k, k.hairW); K3.colorHair(k); k.hatK = ''; K3.hat(k, c); if (f) f._lod = -1; } catch(e){ console.warn('hair', e); k.hairW = null; } } };
 /* v710 同步：每個人（自己、別的玩家、之後的村民）都可以是新人物。自己的設定在 K3.cfg；別人的從 presence 的 k3 來（f.k3c） */
-{ const s0 = K3.sync; K3.sync = (a, f) => { s0(a, f); if (f && f.k3old && a.k3 && a.k3.bones && !f.emote && !f.held) try { oldPose(f, a.k3.bones); } catch(e){} }; }   /* v852 老人家的姿勢蓋在新人物最後的姿勢上 */
+{ const s0 = K3.sync; K3.sync = (a, f) => { s0(a, f); if (f) try { rodDrawIK(f, a); } catch(e){} if (f && f.k3old && a.k3 && a.k3.bones && !f.emote && !f.held) try { oldPose(f, a.k3.bones); } catch(e){} }; }   /* v852 老人家的姿勢蓋在新人物最後的姿勢上 */
 K3.cfgOf = f => { if (f === me) return K3.on ? K3.cfg : null; const c = f.k3c || null; if (!c || !f.isNpc || !f.rainWear) return c;   /* v714 下雨天村民穿雨衣（顏色跟原本村民的雨衣一樣） */
   if (!f._k3r || f._k3r.src !== c){ f._k3r = Object.assign({}, c, { top: 'rain', c: Object.assign({}, c.c, { top: (f.av && f.av.rainCol) || '#f6c83b' }) }); f._k3r.src = c; } return f._k3r; };
 K3.tick = f => { const a = f.av; if (!a) return; const cfg = K3.cfgOf(f);
@@ -6239,6 +6239,35 @@ function kidJuice(f, dt, t, P){ const a = f.av, K = a.kid, B = K.B, w = K.w, ac 
 const KJ_OFF = 0;
 const _kjA = new THREE.Vector3(), _kjB = new THREE.Vector3(), _kjC = new THREE.Vector3(), _kjV = new THREE.Vector3(), _kjT = new THREE.Vector3(), _kjP = new THREE.Vector3(), _kjN = new THREE.Vector3(), _kjU = new THREE.Vector3(), _kjW = new THREE.Vector3(), _kjQ = new THREE.Quaternion(), _kjQ2 = new THREE.Quaternion(), _kjQ3 = new THREE.Quaternion();
 /* 讓骨頭在「世界座標」轉一個角度（qW），換算回骨頭自己的旋轉 */
+/* v1047 作者：「釣竿要玩家拿在手上時才可以釣魚」→ 討論後：不多按一下，改成看得到竿子。
+   平常竿子縮短背在背上（竿尾在右邊屁股後面、竿尖斜斜到左肩上）；開始釣魚：右手往後伸去拿、抽到前面、竿子一節一節拉長；
+   釣完、走開：反過來收回背上。游泳、潛水、騎車、坐車（沒拿竿子坐著）的時候不背。只有玩家（你和別人）背，村民不背。 */
+const RODC = { draw: 0.5, stow: 0.55, pos: [0.17, 0.64, -0.27], rot: [-0.14, 0.12, 0.62], short: 0.16 };
+const _rcP = new THREE.Vector3(), _rcQ = new THREE.Quaternion(), _rcQ2 = new THREE.Quaternion(), _rcQg = new THREE.Quaternion(), _rcS = new THREE.Vector3(), _rcE = new THREE.Euler(), _rcH = new THREE.Vector3(), _rcT = new THREE.Vector3(), _rcPl = new THREE.Vector3();
+function rodBackAnchor(a){ let b = a.rodBk; if (b && b.parent) return b; b = a.rodBk = new THREE.Object3D(); b.position.set(RODC.pos[0], RODC.pos[1], RODC.pos[2]); b.rotation.set(RODC.rot[0], RODC.rot[1], RODC.rot[2]); (a.torsoG || a.g).add(b); return b; }
+function rodExt(a, e){ const H = a.hd; if (!H || !H.segs || H.ext === e) return; H.ext = e; const c = RODC.short + (1 - RODC.short) * e; for (let i = 1; i < H.segs.length; i++) H.segs[i].position.y = H.sl * c; }
+/* 背上那一點換到人物自己的座標（a.g 裡）：位置、轉向 */
+function rodBackPose(a, P, Q){ const b = rodBackAnchor(a); a.g.updateMatrixWorld(true); b.updateWorldMatrix(true, false); b.matrixWorld.decompose(P, Q, _rcS); a.g.worldToLocal(P); a.g.getWorldQuaternion(_rcQg); Q.premultiply(_rcQg.invert()); }
+function rodCarry(f, a, dt){ const K = a.kid; if (!K || !a.rod) return;
+  const want = !!(f.fishing || f.restRod || f.esc), sitNo = f.sitting && !f.restRod, can = !f.isNpc && !f.swim && !f.swimMesh && !f.ski && !f.bike && !(f === me && typeof Bike !== 'undefined' && Bike.on) && !sitNo && !f.noRodBack;
+  if (f.rodK == null) f.rodK = want ? 1 : 0;
+  if (!want && (f.heldTip || (f === me && typeof F !== 'undefined' && F.held))){ f.rodK = 1; a.rod.visible = false; return; }   /* 竿子插在竿架上：背上是空的，回來坐下直接拿起來 */
+  if (!can){ f.rodK = want ? 1 : 0; if (!want){ a.rod.visible = false; rodExt(a, 1); } return; }
+  const tgt = want ? 1 : 0; f.rodK = tgt > f.rodK ? Math.min(1, f.rodK + dt / RODC.draw) : Math.max(0, f.rodK - dt / RODC.stow);
+  const k = f.rodK; a.rod.visible = true;
+  if (k >= 1){ rodExt(a, 1); return; }   /* 拿在手上：照原本的（上面已經擺在手上） */
+  rodBackPose(a, _rcP, _rcQ);
+  { const s = k <= 0.45 ? 0 : (k - 0.45) / 0.55, e = s * s * (3 - 2 * s);
+    if (e <= 0){ a.rod.position.copy(_rcP); a.rod.quaternion.copy(_rcQ); rodExt(a, 0); }
+    else { a.g.updateMatrixWorld(true); K.handR.getWorldPosition(_rcH); a.g.worldToLocal(_rcH); a.rod.position.lerpVectors(_rcP, _rcH, e); _rcQ2.setFromEuler(_rcE.set(f.fishing || f.esc ? a.rod.rotation.x : 0.95, 0, f.esc ? a.rod.rotation.z : 0)); a.rod.quaternion.slerpQuaternions(_rcQ, _rcQ2, e); rodExt(a, e); }
+    a.rod.userData.ovr = true; } }
+/* 新人物：右手真的往後伸去拿竿子（在 K3.sync 抄完骨架之後再改右手） */
+function rodDrawIK(f, a){ const k = f.rodK, B = a.k3 && a.k3.bones; if (k == null || k <= 0.001 || k >= 0.999 || !B || !B.upperarmr || !B.lowerarmr || !B.handr || !a.rod.visible) return;
+  if (f !== me && camera.position.distanceToSquared(f.pos) > 900) return;
+  a.k3.scl.updateMatrixWorld(true); B.handr.getWorldPosition(_rcH); rodBackPose(a, _rcP, _rcQ); _rcT.copy(_rcP); a.g.localToWorld(_rcT);
+  const ph = k <= 0.45 ? k / 0.45 : (k - 0.45) / 0.55, e = ph * ph * (3 - 2 * ph), w = k <= 0.45 ? e : 1 - e;
+  _rcT.lerp(_rcH, 1 - w); _rcPl.set(0.75, 0.9, -0.15); a.g.localToWorld(_rcPl); kidIK(B.upperarmr, B.lowerarmr, B.handr, _rcT, _rcPl);
+  if (k > 0.45){ B.handr.getWorldPosition(_rcH); a.g.worldToLocal(_rcH); a.rod.position.copy(_rcH); _rcQ2.setFromEuler(_rcE.set(f.fishing || f.esc ? 0.95 : 0.95, 0, 0)); a.rod.quaternion.slerpQuaternions(_rcQ, _rcQ2, e); rodExt(a, e); a.rod.userData.ovr = true; } }
 function kidRotW(bone, qW){ bone.parent.getWorldQuaternion(_kjQ2); _kjQ3.copy(_kjQ2).invert().multiply(qW).multiply(_kjQ2); bone.quaternion.premultiply(_kjQ3); bone.updateMatrixWorld(true); }
 /* 兩節骨頭的反算：up（大腿／上臂）→ lo（小腿／前臂）→ end（腳／手），讓 end 碰到 T，關節（膝蓋／手肘）朝 pole 那一邊 */
 function kidIK(up, lo, end, T, pole){
@@ -6439,6 +6468,7 @@ class Fisher {
     if (this.sitting){ T.lL = T.lR = -1.45; T.kL = T.kR = 1.9; T.fL = T.fR = -0.3; T.pit = 0; T.bob = 0; T.tw = 0; T.rol = 0; }   /* v654 作者：「玩家的腳是往後的」→ 膝蓋多彎一點、腳尖往下，小腿垂下來，從前面看不會像腳底朝前、腳往後折 */
     else if (this.air > 0.05){ T.lL = -0.55; T.lR = 0.35; T.kL = 0.9; T.kR = 0.5; T.fL = 0.2; T.fR = 0.3; T.bob = 0; T.aL = T.aR = -0.6; T.zL = -0.35; T.zR = 0.35; }
     else if (this === me && Jump.land > 0){ const k = Jump.land / 0.18; T.lL = T.lR = -0.35 * k; T.kL = T.kR = 0.75 * k; T.fL = T.fR = -0.4 * k; T.bob -= 0.08 * k; }   /* 落地：膝蓋微彎緩衝 */
+    if (a.rod.userData.ovr){ a.rod.userData.ovr = false; a.rod.rotation.set(0.95, 0, 0); }   /* v1047 上一格竿子被擺到背上：先還原，下面甩竿的姿勢才是對的 */
     a.rod.visible = this.fishing || !!this.restRod || !!this.esc;   /* v621 坐在釣魚裝備的椅子上還沒拋：竿子拿在手上（沒有竿架時） */
     if (this.fishing){
       // 甩竿動畫：蓄力時把竿子往後舉到肩膀上（windup），放開時用力往前甩（castT），竿尖甩過頭再回來
@@ -6480,6 +6510,7 @@ class Fisher {
       let kjB = 0; if (!far){ try { kjB = kidJuice(this, dt, t, P); } catch(e){ if (!KJ.err){ KJ.err = String(e && e.stack || e); console.warn('kidJuice', e); } } }   /* v449 疊一層彈性（太遠的人不算） */
       a.g.position.y = this.baseY + (this.swim ? P.bob : 0) + kjB;
       if (this.fishing || this.restRod || this.esc){ a.g.updateMatrixWorld(true); a.kid.handR.getWorldPosition(a.kid.v); a.g.worldToLocal(a.kid.v); a.rod.position.copy(a.kid.v); }
+      try { rodCarry(this, a, dt); } catch(e){ if (!rodCarry.err){ rodCarry.err = 1; console.warn('rodCarry', e); } }
     } else {
     a.legL.rotation.x = P.lL; a.legR.rotation.x = P.lR; a.legL.userData.shin.rotation.x = P.kL; a.legR.userData.shin.rotation.x = P.kR; a.legL.userData.foot.rotation.x = P.fL; a.legR.userData.foot.rotation.x = P.fR;
     a.armL.rotation.x = P.aL; a.armR.rotation.x = P.aR; a.armL.rotation.z = P.zL; a.armR.rotation.z = P.zR;
@@ -20423,7 +20454,7 @@ const FKIT = [
   { id:'tool_holder', bit:4, icon:'🎣', name:'竿架＋魚護', price:900,  need:'tool_chair', desc:'等魚的時候可以站起來走開，竿子插在竿架上；魚咬了鈴鐺會響。魚護泡在水裡，這次釣到的魚會在裡面游，大家都看得到。' },
   { id:'tool_shade',  bit:8, icon:'⛱️', name:'遮陽傘＋釣箱', price:800, need:'tool_chair', desc:'大陽傘撐在椅子旁邊；釣箱打開就能直接買魚餌，不用跑回店裡。' } ];
 const FKIT_BY = Object.fromEntries(FKIT.map(k => [k.id, k]));
-const FK = { set:null, g:null, seat:null, net:[], at:0, msgAt:0 };
+const FK = { set:null, g:null, seat:null, net:[], at:0, msgAt:0, peerOut:[] };
 function fkHas(id){ return (rec.owned || []).includes(id); }
 function fkMask(){ let m = 0; for (const k of FKIT) if (fkHas(k.id)) m |= k.bit; return m; }
 function fkBox(g, w, h, d, m, x, y, z, ry){ const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); if (ry) o.rotation.y = ry; o.castShadow = true; g.add(o); return o; }
@@ -20480,13 +20511,16 @@ function fkPlace(){ const why = fkWhy(); if (why){ toast(why); return false; } c
   const dx = Math.sin(w.face), dz = Math.cos(w.face), sl = mask & 2 ? len : 0;
   const seat = { x: w.x + dx * (sl + 0.05), z: w.z + dz * (sl + 0.05), face: w.face, y: (mask & 2 ? y0 : w.y) + 0.2, nook: true, gear: true, reach: mask & 2 ? 3.4 : 1.4, ret: [w.x - dx * 0.5, w.z - dz * 0.5] };
   FK.seat = seat; CHAIRS.push(seat); FK.set = { x: w.x, z: w.z, face: w.face, y: w.y, mask, y0, isle: !!onIsle, nz: w.nz };
-  try { SFX.door(); } catch(e){} fkPop(g, FK.at); sitDown(seat); FK.sitT = now();
+  try { SFX.door(); } catch(e){} FK.at = now() + 0.35; fkPop(g, FK.at); fkCrouch(me, 1.0); FK.sitT = now() + 1;   /* v1047 先蹲下去把椅子打開、東西一樣一樣擺出來，再坐上去 */
+  FK.sitPend = { seat, x: w.x, z: w.z, t: now() + 1 };
   setTimeout(() => toast(`裝備擺好了！${mask & 4 ? '等魚的時候可以按「跳」站起來走開，竿子會插在竿架上。' : '按「拋竿」就能坐著釣。'}`), 500);
   pushPresence(true); renderTabIf('rig2'); return true; }
 function renderTabIf(tab){ try { if (!$('#sheet').hidden && curTab === tab) renderTab(); } catch(e){} }
 function fkClear(quiet){ me.restRod = false; if (FK.seat){ if (mySeat === FK.seat) standUp(); const i = CHAIRS.indexOf(FK.seat); if (i >= 0) CHAIRS.splice(i, 1); FK.seat = null; }
   if (F.held) cancelFishing(); if (FK.g){ const g = FK.g, t0 = now(); FK.g = null; if (quiet){ scene.remove(g); } else { FK.out = { g, t0 }; } } FK.set = null; FK.netM = null; }
-function fkPack(msg){ if (!FK.set) return; fkClear(false); try { SFX.click(); } catch(e){} if (msg) toast(msg); pushPresence(true); renderTabIf('rig2'); }
+/* v1047 作者說好：擺、收釣魚裝備都要蹲下去（跟餵寵物同一個蹲下的動作）。別人擺、收的時候你也看得到他蹲下去 */
+function fkCrouch(f, dur){ if (!f || !f.av || !f.av.kid || f.fishing || f.swim || f.sitting) return; const t = now(); f.emote = null; f.ppose = { k: 'fk', W: [['pickup', 1]], hold: ['pickup', 0.55], at: t, until: t + dur }; }
+function fkPack(msg, hand){ if (!FK.set) return; const near = Math.hypot(me.pos.x - FK.set.x, me.pos.z - FK.set.z) < 4; fkClear(false); if (hand && near) fkCrouch(me, 0.9); try { SFX.click(); } catch(e){} if (msg) toast(msg); pushPresence(true); renderTabIf('rig2'); }
 /* 魚護裡的魚（自己的：釣到就加；別人的：照 presence） */
 function fkNetFish(g, ids){ const np = g && g.userData.net; if (!np) return; const key = ids.join(','); if (np.userData.key === key) return; np.userData.key = key;
   for (const o of (np.userData.fish || [])) np.remove(o); np.userData.fish = [];
@@ -20507,6 +20541,7 @@ function fkCaught(f){ if (!FK.set || !(FK.set.mask & 4) || !f) return; if (Math.
 function fkRing(t){ const g = FK.g; if (!g || !g.userData.rod) return; const k = Math.sin(t * 38) * 0.06 * (Math.sin(t * 5) > 0 ? 1 : 0.4); g.userData.rod.rotation.z = k; g.userData.rod.rotation.x = 0.6 + Math.abs(k) * 1.2; }
 function fkTick(dt){ const t = now();
   if (FK.out){ fkPop(FK.out.g, FK.out.t0, true); if (t - FK.out.t0 > 0.9){ scene.remove(FK.out.g); FK.out = null; } }
+  if (FK.sitPend && t > FK.sitPend.t){ const P = FK.sitPend; FK.sitPend = null; if (FK.seat === P.seat && !mySeat && !F.held && Math.hypot(me.pos.x - P.x, me.pos.z - P.z) < 2.5){ me.ppose = null; sitDown(P.seat); FK.sitT = t; } }
   if (!FK.set) return; const g = FK.g; if (g && t - FK.at < 1.2) fkPop(g, FK.at);
   if (g) fkNetAnim(g, t);
   if (g && g.userData.rod) g.userData.rod.visible = !!F.held;   /* v633 作者：「竿子太多反而太亂」→ 任何時候只看得到一支竿子：竿架上的只有你站起來走開時才有 */
@@ -20562,14 +20597,15 @@ function umbSet(f, on){ const a = f && f.av; if (!a) return; if (on && !f.umbG){
 function umbTick(dt){ if (UMB_OFF){ if (me.umbG) umbSet(me, false); return; } if (frameNo % 6 === 0){ umbSet(me, umbMine()); for (const p of peers.values()) umbSet(p.fisher, !!p.ubOn && umbRain() && !House.on && !Dive.on); } if (UMB.tex && (me.umbG || [...peers.values()].some(p => p.fisher.umbG))) UMB.tex.offset.y = (UMB.tex.offset.y + dt * 0.9) % 1; }
 function fkPeer(p, pr){ const f = p.fisher, a = Array.isArray(pr.fk) ? pr.fk : null;
   const ok = a && a.length >= 6 && a.slice(0, 6).every(v => Number.isFinite(+v)) && Math.hypot(+a[0] - p.target.x, +a[1] - p.target.z) < 16 && (+a[4] | 0) >= 1 && (+a[4] | 0) <= 15;
-  if (!ok){ if (f.fkG){ scene.remove(f.fkG); f.fkG = null; } f.heldTip = null; return; }
+  if (!ok){ if (f.fkG){ if (f.av && f.av.g.visible && Math.hypot(f.fkG.position.x - f.pos.x, f.fkG.position.z - f.pos.z) < 4){ FK.peerOut.push({ g: f.fkG, t0: now() }); fkCrouch(f, 0.9); } else scene.remove(f.fkG); f.fkG = null; } f.heldTip = null; return; }
   const mask = +a[4] | 0;
   const nz = Number.isFinite(+a[6]) && typeof a[6] !== 'string' ? clamp(+a[6], 0.5, 4.5) : 1.4;
-  if (!f.fkG || f.fkG.userData.mask !== mask || f.fkG.userData.y0 !== +a[5] || f.fkG.userData.nz !== nz){ if (f.fkG) scene.remove(f.fkG); f.fkG = fkBuild(mask, 2.4, clamp(+a[5], 0, 3), nz); f.fkG.userData.y0 = +a[5]; f.fkG.userData.nz = nz; scene.add(f.fkG); f.fkG.userData.t0 = now(); }
+  if (!f.fkG || f.fkG.userData.mask !== mask || f.fkG.userData.y0 !== +a[5] || f.fkG.userData.nz !== nz){ const fresh = !f.fkG; if (f.fkG) scene.remove(f.fkG); f.fkG = fkBuild(mask, 2.4, clamp(+a[5], 0, 3), nz); f.fkG.userData.y0 = +a[5]; f.fkG.userData.nz = nz; scene.add(f.fkG); f.fkG.userData.t0 = now() + (fresh ? 0.35 : 0); if (fresh){ fkPop(f.fkG, f.fkG.userData.t0); fkCrouch(f, 1.0); } }
   f.fkG.position.set(+a[0], clamp(+a[3], -2, 30), +a[1]); f.fkG.rotation.y = +a[2];
   fkNetFish(f.fkG, a.slice(6, 13).filter(id => typeof id === 'string' && FISH_BY_ID[id]));
   f.heldTip = pr.f && pr.f.h && f.fkG.userData.tip ? f.fkG.userData.tip : null; if (f.fkG.userData.rod) f.fkG.userData.rod.visible = !!f.heldTip; }
-function fkPeersTick(t){ for (const p of peers.values()){ const g = p.fisher.fkG; if (!g) continue; g.visible = !!(p.fisher.av && p.fisher.av.g.visible); if (!g.visible) continue; if (now() - (g.userData.t0 || 0) < 1.2) fkPop(g, g.userData.t0); fkNetAnim(g, t); if (p.fisher.heldTip && p.ph === 'bite') fkRingG(g, t); } }
+function fkPeersTick(t){ for (let i = FK.peerOut.length - 1; i >= 0; i--){ const o = FK.peerOut[i]; fkPop(o.g, o.t0, true); if (now() - o.t0 > 0.9){ scene.remove(o.g); FK.peerOut.splice(i, 1); } }
+  for (const p of peers.values()){ const g = p.fisher.fkG; if (!g) continue; g.visible = !!(p.fisher.av && p.fisher.av.g.visible); if (!g.visible) continue; if (now() - (g.userData.t0 || 0) < 1.2) fkPop(g, g.userData.t0); fkNetAnim(g, t); if (p.fisher.heldTip && p.ph === 'bite') fkRingG(g, t); } }
 function fkRingG(g, t){ if (!g.userData.rod) return; const k = Math.sin(t * 38) * 0.06; g.userData.rod.rotation.z = k; }
 /* 背包「🎣 釣組」 */
 function renderFkit(body){ const own = FKIT.filter(k => fkHas(k.id));
@@ -20578,7 +20614,7 @@ function renderFkit(body){ const own = FKIT.filter(k => fkHas(k.id));
   if (!own.length){ body.appendChild(el('div', 'empty', '還沒有釣魚裝備。到釣具店「🧰工具」先買一張 🪑 摺疊椅吧！')); return; }
   const ul = el('ul', 'shoplist'); for (const k of own){ const li = el('li', FK.set ? 'on' : ''); li.appendChild(el('span', 'dishic', k.icon)); const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', k.name)); d.appendChild(el('div', 'meta', k.desc)); li.appendChild(d); ul.appendChild(li); } body.appendChild(ul);
   const a = el('div', 'tacts'); a.style.marginTop = '10px';
-  if (FK.set){ const b = el('button', 'tbtn ghost', '收起來'); b.addEventListener('click', () => fkPack('🎣 裝備收回背包了')); a.appendChild(b);
+  if (FK.set){ const b = el('button', 'tbtn ghost', '收起來'); b.addEventListener('click', () => fkPack('🎣 裝備收回背包了', true)); a.appendChild(b);
     if (FK.set.mask & 8){ const bx = el('button', 'tbtn', '🧰 打開釣箱（買魚餌）'); bx.addEventListener('click', () => { if (Math.hypot(me.pos.x - FK.set.x, me.pos.z - FK.set.z) > 4){ toast('要在釣箱旁邊才能打開'); return; } shopName = '釣具店'; shopMode = 'bait'; sellConfirm = 0; openSheet('shop'); }); a.appendChild(bx); } }
   else { const why = fkWhy(), b = el('button', 'tbtn', '🎣 擺出來'); if (why) b.title = why; b.addEventListener('click', () => { if (fkPlace()) closeSheet(); }); a.appendChild(b); }
   body.appendChild(a); }
@@ -24868,6 +24904,7 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+      "🎣 釣竿平常背在背上，按「拋竿」會自己抽出來，不用另外拿；擺、收釣魚裝備時會蹲下去",
       "🍢 淡水漁人碼頭：攤車買淡水小吃（只有這裡有，吃了有加成），飯店一樓有釣具店、魚市場、伴手禮店；欄杆邊的釣客阿伯每天要 3 條烏魚，交給他拿 🪙600",
       "🌅 真實釣魚名點：找港口的阿海，選「淡水漁人碼頭」就會坐船過去。在木棧道欄杆邊拋竿，對岸是觀音山；回家走到「渡船頭」牌子按「回家」",
       "🖤 阿默聯名「黑影」的上衣是黑色長版風衣（立領、雙排釦、腰帶），拿到整套後衣櫃「上衣」會多一格「長版風衣」，也可以單穿換顏色",
@@ -26333,6 +26370,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1047', d:'11/29', items:[['🎣','釣竿平常縮短背在背上，大家都看得到你背的是哪一支；開始釣魚時手往後伸去拿、抽到前面、竿子一節一節拉長，釣完再收回背上'], ['🪑','擺釣魚裝備會先蹲下去把椅子打開、東西一樣一樣擺好再坐上去；收起來也會蹲下去收。竿子插在竿架上的時候背上是空的']] },
   { id:'u1046', d:'11/29', items:[['🍢','淡水漁人碼頭可以買東西了：攤車有只有淡水才吃得到的淡水魚丸湯、淡水阿給、酥炸魚酥（吃了有加成）；飯店一樓有釣具店、魚市場，還有「海風伴手禮」賣漁人碼頭T'], ['🎣','欄杆邊的釣客阿伯有請求：幫他釣 3 條烏魚，每天一次拿 🪙600']] },
   { id:'u1045', d:'11/29', items:[['🌅','淡水漁人碼頭做得更像真的：白色的情人橋可以走過去（帆形斜塔、鋼索，晚上燈會換顏色）、港口另一邊會上下轉的情人塔、港裡滿滿的漁船和遊艇、藍白地中海風的飯店、浮動碼頭和一直來回的渡輪、攤車（烤魷魚、霜淇淋、魚丸湯、酸梅湯）、風箏和海鷗'], ['🧑‍🤝‍🧑','碼頭上多了很多人：欄杆邊一排釣客會上鉤、遊客沿著木棧道和情人橋散步、攤販、看夕陽的情侶、街頭藝人，靠近會跟你聊天']] },
   { id:'u1044', d:'11/29', items:[['🌅','第一個真實的釣魚名點「淡水漁人碼頭」：找港口的阿海「載我去」。站在木棧道欄杆邊釣，對岸的觀音山、淡水河、對岸的房子照真實的地形高度做，旁邊有情人橋、消波塊和漁船；這裡釣得到烏魚、黑鯛、七星鱸、白帶魚，運氣好有大海鰱。想回家走到「渡船頭」的牌子按「回家」']] },
