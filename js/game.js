@@ -6528,7 +6528,7 @@ class Fisher {
     if (this.blob){ this.blob.position.set(this.pos.x, this.baseY + 0.025, this.pos.z); this.blob.visible = a.g.visible && !this.swim; }
     // bobber
     this._uf = frameNo; const fpMe = this === me && FP.act && FP.tip && !this.heldTip, showBob = !!(this.fishing || this.heldTip) && this.bobState !== 'none' && !(this === me && F.phase === 'idle') && (a.g.visible || fpMe) && (this.flying || Math.hypot(this.bobPos.x - this.pos.x, this.bobPos.z - this.pos.z) < 40);   /* v230：浮標離人超過 40 公尺一定是舊的狀態，不畫線 */   /* 人被藏起來（太遠、不同島）時，線和浮標也一起藏，不會留一條線在空中 */
-    this.bob.visible = !!showBob; this.line.visible = !!showBob;
+    { const farHid = this !== me && this._lod >= 3; this.bob.visible = !!showBob && !farHid; this.line.visible = !!showBob && !farHid; }   /* v1050 作者：「遠處這個線你可以做成，走近才畫出來啊，不要只有線」→ 太遠、人已經不畫的時候，釣線和浮標也不畫 */
     if (!showBob && this.esc && !this.fishing) escLine(this, a, t);   /* v1039 魚跑掉：線往回飛 */
     if (this === me){ const gl = !!showBob && Rig.rig === 'float' && eqGear('float') === 3 && (DayNight.lamp || 0) > 0.3;   /* v867 極品貝殼浮標：晚上會發光 */
       if (gl && !this.bobGlow){ this.bobGlow = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: '#fff3a0' })); this.bobGlow.position.y = 0.23; this.bob.add(this.bobGlow); }
@@ -26447,6 +26447,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1050', d:'11/29', items:[['🎣','遠處的人太遠還沒畫出來時，他的釣線和浮標也不畫，不會只剩一條線掛在空中']] },
   { id:'u1049', d:'11/29', items:[['👴','遠處的村民（尤其老人家）頭不會再一直抖來抖去'], ['🌅','淡水漁人碼頭：浮動碼頭跟木棧道一樣高，接口的欄杆拿掉，走過去不會往下掉、也不會穿過欄杆'], ['🪨','港口停著的船旁邊不會再冒出一塊大石頭']] },
   { id:'u1048', d:'11/29', items:[['🍢','吃東西會拿在手上吃了：碗端起來喝、壽司盤低頭吃、烤魷魚和魚酥拿著一口一口咬，熱的會冒煙。每道菜拿的樣子都不一樣，旁邊的人也看得到你在吃什麼'], ['🖐️','修好：穿連帽衣時，從某些角度看右手會像透明的']] },
   { id:'u1047', d:'11/29', items:[['🎣','釣竿平常縮短背在背上，大家都看得到你背的是哪一支；開始釣魚時手往後伸去拿、抽到前面、竿子一節一節拉長，釣完再收回背上'], ['🪑','擺釣魚裝備會先蹲下去把椅子打開、東西一樣一樣擺好再坐上去；收起來也會蹲下去收。竿子插在竿架上的時候背上是空的']] },
