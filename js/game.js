@@ -6065,7 +6065,7 @@ K3.SETS = {
 K3.SET_PRICE = 2500;
 K3.DES.top.tee.cwan = ['阿萬・夜騎T', '#16161a', '#3ff0e0', 'stripe', '#3ff0e0', 18, 3]; K3.DES.bot.shorts.cwan = ['阿萬・夜騎短褲', '#141418', '#f2f2f2', 'vstripe', '#f2f2f2', 22, 3]; K3.DES.shoes.sneak.cwan = ['夜騎藍', '#2f45a8', null, null, null, null, 3];
 K3.DES.top.hoodie.cmo = ['阿默・黑影連帽衣', '#121216', '#8a5cff', 'net', '#4a2f8a', 9, 3]; K3.DES.bot.pants.cmo = ['黑影長褲', '#101014', '#2a2a30', 'vstripe', '#5a3aa8', 18, 3]; K3.DES.shoes.sneak.cmo = ['黑影', '#141416', null, null, null, null, 3]; K3.DES.hat.cap.cmo = ['黑影帽', '#121216', null, null, null, null, 3]; K3.DES.mask.mask.cmo = ['黑影口罩', '#141416', null, null, null, null, 3];
-K3.DES.top.coat = { cmo: ['阿默・黑影長版風衣', '#17171c', '#7a55d6', null, null, null, 3, 1] };   /* v1041 作者 Meshy 生的長版風衣：立領、雙排釦、腰帶；內搭和釦子是紫色 */ K3.DES.top.loose = { cying: ['阿穎・櫻花寬鬆帽T', '#f7a8c4', '#ffffff', null, null, null, 3, 1] };   /* v1036 作者 Meshy 生的寬鬆連帽衣：粉紅、白帽繩、胸前白色浪＋小魚 */ K3.DES.top.wave.cying = ['阿穎・櫻浪外套', '#f7b6cc', '#ffffff', 'wave', '#ff86ad', 9, 3, 1];   /* v1017 最後一格 1：海浪外套本身的漸層是藍紫色，乘上粉紅會變紫 → 只拿明暗，顏色照設計的粉紅 */ K3.DES.bot.pants.cying = ['櫻浪長褲', '#f8f3f2', '#f08aa8', 'vstripe', '#f5a3bd', 16, 3]; K3.DES.shoes.sneak.cying = ['櫻粉', '#f28aac', null, null, null, null, 3]; K3.DES.hat.straw.cying = ['粉緞帶', '#f28aac', null, null, null, null, 3];
+K3.DES.top.tee.tsun = ['漁人碼頭T', '#f6f2ea', '#1d4f7a', 'wave', '#2f7ab8', 10, 4];   /* v1046 淡水漁人碼頭伴手禮店才買得到（最後一格 4＝不放在一般的衣櫃商店） */ K3.DES.top.coat = { cmo: ['阿默・黑影長版風衣', '#17171c', '#7a55d6', null, null, null, 3, 1] };   /* v1041 作者 Meshy 生的長版風衣：立領、雙排釦、腰帶；內搭和釦子是紫色 */ K3.DES.top.loose = { cying: ['阿穎・櫻花寬鬆帽T', '#f7a8c4', '#ffffff', null, null, null, 3, 1] };   /* v1036 作者 Meshy 生的寬鬆連帽衣：粉紅、白帽繩、胸前白色浪＋小魚 */ K3.DES.top.wave.cying = ['阿穎・櫻浪外套', '#f7b6cc', '#ffffff', 'wave', '#ff86ad', 9, 3, 1];   /* v1017 最後一格 1：海浪外套本身的漸層是藍紫色，乘上粉紅會變紫 → 只拿明暗，顏色照設計的粉紅 */ K3.DES.bot.pants.cying = ['櫻浪長褲', '#f8f3f2', '#f08aa8', 'vstripe', '#f5a3bd', 16, 3]; K3.DES.shoes.sneak.cying = ['櫻粉', '#f28aac', null, null, null, null, 3]; K3.DES.hat.straw.cying = ['粉緞帶', '#f28aac', null, null, null, null, 3];
 K3.setOf = c => { if (!c || !c.c) return null; for (const [k, S] of Object.entries(K3.SETS)) if (c.top === S.cfg.top && c.c.top === S.des.top && c.c.bot === S.des.bot) return k; return null; };
 K3.setOwn = k => (rec.owned || []).includes('k3s_' + k);
 K3.setApply = (x, k) => { const S = K3.SETS[k]; Object.assign(x, S.cfg); x.c = Object.assign({}, x.c || {}); for (const p of ['top', 'bot', 'shoes', 'hat', 'mask']) delete x.c[p]; Object.assign(x.c, S.des); };
@@ -9993,6 +9993,36 @@ function tsuPeopleTick(dt, t){ if (!TSU.ppl) return; const here = TSU.in;
     const dm = Math.hypot(me.pos.x - f.pos.x, me.pos.z - f.pos.z); if (dm < 5 && t > (TSU.talkAt || 0)){ TSU.talkAt = t + R2(10, 18); const L = TSU_SAY[o.k]; if (L) f.say(L[Math.floor(Math.random() * L.length)], '', 4); }
     f.update(dt, t); if (dm < 18) f.placeTag(); else f.tag.style.display = 'none'; } }
 function R2(a, b){ return a + Math.random() * (b - a); }
+
+/* ===== v1046 淡水漁人碼頭的店（作者：「每個新地點都有他們自己的特色，一樣能買東西」→ 縮小版：攤車賣淡水小吃、飯店一樓有釣具店、魚市場、伴手禮店，加上老釣客阿伯的請求）===== */
+const TSU_SHOPS = [ { lx: -22, lz: 15.4, mode: 'tsufood', label: '淡水小吃攤' }, { lx: -8, lz: 17.4, mode: 'tsufood', label: '淡水小吃攤' }, { lx: 8, lz: 17.4, mode: 'tsufood', label: '淡水小吃攤' }, { lx: 24, lz: 15.4, mode: 'tsufood', label: '淡水小吃攤' },
+  { lx: -20, lz: 43.4, shop: 'tackle' }, { lx: 2, lz: 43.4, mode: 'tsugift', label: '海風伴手禮' }, { lx: 22, lz: 43.4, shop: 'shop' } ];
+function tsuNearShop(){ if (!TSU.g || !tsuHere() || F.phase !== 'idle') return null;
+  for (const q of TSU_SHOPS){ const [x, z] = tsuW(q.lx, q.lz); if (Math.hypot(me.pos.x - x, me.pos.z - z) < 2.1) return q.shop ? SHOPS.find(s => s.id === q.shop) : { id: 'tsu_' + q.mode, label: q.label, mode: q.mode }; }
+  const ab = TSU.ppl && TSU.ppl[0]; if (ab && Math.hypot(me.pos.x - ab.f.pos.x, me.pos.z - ab.f.pos.z) < 2.2) return { id: 'tsu_q', label: '釣客阿伯', mode: 'tsuq' };
+  return null; }
+function renderTsuFood(body){ body.appendChild(el('div', 'shophead')).innerHTML = `<b>🍢 ${i18nT('淡水小吃攤')}</b><span class="coinpill">🪙 ${rec.coins.toLocaleString()}</span>`;
+  body.appendChild(el('p', 'sub', '「淡水來一趟，一定要吃這幾樣！」只有這裡買得到，吃了接下來幾竿有加成。一天最多買 6 道（跟食堂一起算）。'));
+  const ul = el('ul', 'shoplist');
+  for (const [key, rc] of Object.entries(RECIPES)){ if (rc.place !== 'tamsui') continue; const price = dishBuyPrice(key), bf = BUFFS[key], li = el('li', ''); li.appendChild(el('span', 'dishic', rc.icon));
+    const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', rc.name)); d.appendChild(el('div', 'sub2', rc.desc + (bf ? `　✨ ${bf.txt}（${bf.casts} 竿）` : ''))); li.appendChild(d);
+    const a = el('div', 'tacts'), b = el('button', 'tbtn', `🪙 ${price}`); b.disabled = rec.coins < price; b.addEventListener('click', () => buyDish(key)); a.appendChild(b); li.appendChild(a); ul.appendChild(li); }
+  body.appendChild(ul); body.appendChild(el('p', 'sub', '買了放在「背包 → 我的料理」，想吃的時候再吃。')); }
+function renderTsuGift(body){ body.appendChild(el('div', 'shophead')).innerHTML = `<b>🎁 ${i18nT('海風伴手禮')}</b><span class="coinpill">🪙 ${rec.coins.toLocaleString()}</span>`;
+  body.appendChild(el('p', 'sub', '「來淡水玩，帶一件回家吧！」這裡的東西只有淡水買得到。'));
+  const ul = el('ul', 'shoplist'), id = 'k3v_top_tee_tsun', own = K3.owns(id), pr = K3.cost ? K3.cost(id) : 800, li = el('li', own ? 'on' : ''); li.appendChild(el('span', 'dishic', '👕'));
+  const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', '漁人碼頭T')); d.appendChild(el('div', 'sub2', '米白色的 T 恤，印著藍色的浪。買了在衣櫃「上衣 → 白T」的花色裡找得到。')); li.appendChild(d);
+  const a = el('div', 'tacts'), b = el('button', 'tbtn' + (own ? ' ghost' : ''), own ? '已經有了' : `🪙 ${pr}`); b.disabled = own || rec.coins < pr;
+  b.addEventListener('click', async () => { if (!Cloud.on || !Cloud.sb){ toast('要連上網路才能買'); return; } b.disabled = true; try { const { data, error } = await Cloud.sb.rpc('k3_buy', { p_id: id }); if (error) throw error; adoptRow(data); try { SFX.coin(); } catch(e){} toast('買了 👕 <b>漁人碼頭T</b>，到衣櫃換上看看'); } catch(e){ toast(cloudErrMsg(e)); } renderTab(); });
+  a.appendChild(b); li.appendChild(a); ul.appendChild(li); body.appendChild(ul); }
+function renderTsuQuest(body){ body.appendChild(el('div', 'shophead')).innerHTML = `<b>🎣 ${i18nT('釣客阿伯')}</b><span class="coinpill">🪙 ${rec.coins.toLocaleString()}</span>`;
+  const day = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10), done = ((Cloud.lastRow && Cloud.lastRow.tsu_q_day) || LS.get('tide.tsuq', '')) === day;
+  body.appendChild(el('p', 'sub', done ? '「今天謝謝你啦！明天再來陪阿伯釣魚。」' : '「少年仔，阿伯今天手氣不好，一條烏魚都沒有。你幫我釣 3 條烏魚來，阿伯請你吃阿給，再給你一點零用錢！」'));
+  const ms = (rec.tank || []).filter(x => x.f === 'mullet' && !x.k && !(rec.show || []).includes(x.t)).sort((a, b) => a.w - b.w);
+  body.appendChild(el('p', 'sub', `你的魚缸裡有 ${ms.length} 條烏魚（不算收藏和放在我的海的）。獎勵：🪙600，每天一次。烏魚在淡水河口很好釣。`));
+  if (done) return; const b = el('button', 'tbtn', ms.length >= 3 ? '交 3 條烏魚給阿伯' : `還差 ${3 - ms.length} 條烏魚`); b.disabled = ms.length < 3;
+  b.addEventListener('click', async () => { if (!Cloud.on || !Cloud.sb){ toast('要連上網路才能交'); return; } b.disabled = true; try { const { data, error } = await Cloud.sb.rpc('tsu_quest', { p_ts: ms.slice(0, 3).map(x => x.t) }); if (error) throw error; adoptRow(data); LS.set('tide.tsuq', day); try { SFX.coin(); } catch(e){} flash('阿伯：「讚啦！」 🪙+600'); try { const ab = TSU.ppl[0].f; ab.say('讚啦！明天再來！', '', 4); } catch(e){} } catch(e){ toast(cloudErrMsg(e)); } renderTab(); });
+  body.appendChild(b); }
 function tsuTick(dt, t){ if (!TSU.g) return; const here = tsuHere() || tsuNear(camera.position.x, camera.position.z);
   if (here !== TSU.in){ TSU.in = here; TSU.g.visible = here; camera.far = here ? 320 : 220; camera.updateProjectionMatrix(); }
   tsuPeopleTick(dt, t); if (!here) return;
@@ -18299,12 +18329,19 @@ const RECIPES = {
   tilapia:{ name:'紅燒吳郭魚', icon:'🐟', fish:'tilapia',  need:1, value:30,  desc:'家常的紅燒口味，配白飯剛剛好。' },
   meisp:  { name:'美雲姨的私房魚湯', icon:'🍲', fish:'blackbream', need:2, value:520, lock:'rcp_meisp', desc:'竹莢魚熬的高湯、嘉鱲魚肉，最後放煎得脆脆的黑鯛魚皮。美雲姨媽媽的味道，只教過你。' },   /* v1031 隱藏支線：幫美雲姨找回媽媽的味道才學得到 */
   ebi:    { name:'鹽烤泰國蝦', icon:'🦐', fish:'prawn',    need:3, value:75,  desc:'釣蝦場的招牌：三隻泰國蝦撒上粗鹽，烤到紅通通、殼脆脆的。' },
+  /* v1046 淡水漁人碼頭的攤子才買得到（lock 永遠拿不到＝食堂不賣、自己不能做） */
+  tsfball:{ name:'淡水魚丸湯', icon:'🍥', fish:'mullet',   need:2, value:70,  lock:'rcp_tsu', place:'tamsui', desc:'魚漿打得 Q 彈，包著肉燥的魚丸，湯裡撒芹菜珠。淡水老街的老味道。' },
+  tsagei: { name:'淡水阿給',   icon:'🍢', fish:'*common',  need:2, value:80,  lock:'rcp_tsu', place:'tamsui', desc:'炸豆腐挖空塞冬粉，魚漿封口蒸熟，淋上甜辣醬。淡水才吃得到。' },
+  tsyusu: { name:'酥炸魚酥',   icon:'🍘', fish:'terapon',  need:2, value:60,  lock:'rcp_tsu', place:'tamsui', desc:'魚漿炸得酥酥脆脆，一包邊走邊吃，最適合在碼頭看夕陽。' },
 };
 const STAR_K = [1, 1, 1.3, 1.6];
 // 吃料理的加成：接下來幾次拋竿有效（存在這台裝置）
 const BUFFS = {
   saba:   { txt:'稀有魚 ×1.3',       casts:5,  rare:1.3 },
   meisp:  { txt:'稀有、傳說魚 ×1.3',  casts:8,  rare:1.3, legend:1.3 },
+  tsfball:{ txt:'收線快 20%、稀有魚 ×1.15', casts:6, reel:1.2, rare:1.15 },
+  tsagei: { txt:'線比較不容易斷、傳說魚 ×1.2', casts:6, tension:0.8, legend:1.2 },
+  tsyusu: { txt:'稀有魚 ×1.25', casts:6, rare:1.25 },
   tai:    { txt:'傳說魚 ×1.5',       casts:5,  legend:1.5 },
   ayu:    { txt:'線比較不容易斷',     casts:5,  tension:0.8 },
   suzuki: { txt:'收線快 20%',         casts:5,  reel:1.2 },
@@ -19705,6 +19742,7 @@ function w2SiteTick(){ try { w2FarCull(); } catch(e){ if (!W2CULL.err){ W2CULL.e
 function w2Back(){ if (inIndoor() || inHall() || inStad()) return;   /* 還在裡面（例如正在煮菜不能走）：先不動，下次真的出去再回新主島 */ const b = Venue.back; Venue.back = null; if (!b || !W2) return; const fx = Math.sin(b.face), fz = Math.cos(b.face); me.pos.x = b.x + fx * 0.5; me.pos.z = b.z + fz * 0.5; try { W2.warm(me.pos.x, me.pos.z); } catch(e){} me.baseY = groundHeight(me.pos.x, me.pos.z); Jump.gy = me.baseY; me.rot = b.face; cam.yaw = b.face + Math.PI; pushPresence(true); }
 function nearShop(){
   if (myBoat) return null;
+  { const tq = tsuNearShop(); if (tq) return tq; }   /* v1046 淡水漁人碼頭的店 */
   { const wd = w2NearDoor(); if (wd) return wd; } { const ts = w2NearStop(); if (ts) return ts; }
   if (SKI.on || SKI.lift) return null;   /* 滑雪中、坐纜車時不跳其他按鈕 */
   if (!onIsle && !House.on){ const rr = skiNear(); if (rr) return rr; }   /* v548 雪松山 */
@@ -19760,7 +19798,7 @@ function nearShop(){
   return null;
 }
 let shopMode = 'sell', sellConfirm = 0, shopName = '魚市場・賣魚';
-function openShop(sh){ ensureAudio(); if (sh.mode === 'boatshop'){ openSheet('boatshop'); return; } if (sh.mode === 'w2closed'){ toast(`「${sh.label}」晚上休息，老闆回家了。早上 6 點開門`); return; } if (sh.mode === 'turtleshop'){ Pets.lampHome = false; Pets.atShop = false; Pets.turtle = true; Pets.turtleNow = true; Pets.tab = 'mine'; openSheet('pets'); loadPets(true); return; } if (sh.mode === 'w2train'){ w2TrainBoard(sh); return; } if (/door$/.test(sh.mode)) Venue.back = sh.w2 || null; else if (/exit$/.test(sh.mode) && Venue.back) setTimeout(w2Back, 300);   /* v921 各場館的「出去」都是 260 毫秒後把人放回村子的門口；從新主島進來的再晚一點點改放回新主島的門（畫面還是黑的，看不到中間那一下） */ if (K3.on && (sh.mode === 'tailor' || sh.mode === 'salon')){ toast(sh.mode === 'tailor' ? '🚧 阿綾服裝店整修中：阿綾正在幫新人物做新衣服，做好就重新開張。現在換衣服請到「造型」' : '🚧 阿萍美髮沙龍整修中：阿萍正在幫新人物設計新髮型，做好就重新開張。現在換髮型請到「造型」'); return; }   /* v743 作者：「這兩個應該沒用了吧」「先掛整修中」→ 兩間店賣的是舊人物的東西，新人物用不到；買過的東西都還留著 */
+function openShop(sh){ ensureAudio(); if (sh.mode === 'tsufood' || sh.mode === 'tsugift' || sh.mode === 'tsuq'){ openSheet(sh.mode); return; } if (sh.mode === 'boatshop'){ openSheet('boatshop'); return; } if (sh.mode === 'w2closed'){ toast(`「${sh.label}」晚上休息，老闆回家了。早上 6 點開門`); return; } if (sh.mode === 'turtleshop'){ Pets.lampHome = false; Pets.atShop = false; Pets.turtle = true; Pets.turtleNow = true; Pets.tab = 'mine'; openSheet('pets'); loadPets(true); return; } if (sh.mode === 'w2train'){ w2TrainBoard(sh); return; } if (/door$/.test(sh.mode)) Venue.back = sh.w2 || null; else if (/exit$/.test(sh.mode) && Venue.back) setTimeout(w2Back, 300);   /* v921 各場館的「出去」都是 260 毫秒後把人放回村子的門口；從新主島進來的再晚一點點改放回新主島的門（畫面還是黑的，看不到中間那一下） */ if (K3.on && (sh.mode === 'tailor' || sh.mode === 'salon')){ toast(sh.mode === 'tailor' ? '🚧 阿綾服裝店整修中：阿綾正在幫新人物做新衣服，做好就重新開張。現在換衣服請到「造型」' : '🚧 阿萍美髮沙龍整修中：阿萍正在幫新人物設計新髮型，做好就重新開張。現在換髮型請到「造型」'); return; }   /* v743 作者：「這兩個應該沒用了吧」「先掛整修中」→ 兩間店賣的是舊人物的東西，新人物用不到；買過的東西都還留著 */
 if (sh.mode === 'bbev'){ Evt.sel = sh.evc ? 'collab' : null; openSheet('events'); return; } if (sh.mode === 'bb'){ bbOpen(); return; } if (sh.mode === 'orders'){ Ord.sure = -1; openSheet('orders'); ordLoad(); return; } if (sh.mode === 'racego'){ raceCall(sh.kind); return; } if (sh.mode === 'skicoach'){ raceCard('ski'); return; } if (sh.mode === 'skilift'){ skiLiftGo(); return; } if (sh.mode === 'bdswing'){ bdSwing(); return; } if (sh.mode === 'bdinv'){ bdInvite(); return; } if (sh.mode === 'bkshoot'){ bkPress(); return; } if (sh.mode === 'bkinv'){ bkInvite(); return; } if (sh.mode === 'fbkick'){ fbShoot(); return; } if (sh.mode === 'fbstart'){ fbStart(); return; } if (sh.mode === 'salon'){ openSheet('salon'); return; } if (sh.mode === 'board'){ openSheet('board'); loadBoard(); return; } if (sh.mode === 'tboard'){ openSheet('tboard'); loadTeamBoard(); loadTeam(); return; } if (sh.mode === 'cargo'){ openSheet('cargo'); loadCargo(); return; } if (sh.mode === 'sub'){ openSubPanel(); return; } if (sh.mode === 'craft'){ openSheet('craft'); return; } if (sh.mode === 'land'){ landBuy(sh.t); return; } if (sh.mode === 'market'){ Mkt.sell = null; openSheet('market'); loadMarket(); return; } if (sh.mode === 'cai'){ openSheet('cai'); loadCai(); return; } if (sh.mode === 'news'){ News.pick = 0; openSheet('news'); loadNews(); return; } if (sh.mode === 'sci'){ openSheet('sci'); loadSci(); return; } if (sh.mode === 'gang'){ openSheet('gang'); loadGang(); return; } if (sh.mode === 'fu'){ Fu.pick = null; openSheet('fu'); loadFu(); return; } if (sh.mode === 'mu'){ openSheet('mu'); if (!FZ.list || Date.now() - FZ.at > 5 * 60000) loadMu(); return; } if (sh.mode === 'tailor'){ shopName = '阿綾服裝店'; shopMode = 'wear'; openSheet('shop'); return; } if (sh.mode === 'shrimpdoor'){ enterShrimp(); return; } if (sh.mode === 'cafedoor'){ enterCafe(); return; } if (sh.mode === 'staddoor'){ enterStadium(); return; } if (sh.mode === 'zc'){ zcOpen(); return; } if (sh.mode === 'petdoor'){ enterPetHall(); return; } if (sh.mode === 'shdoor'){ enterShopHall(sh.hall); return; } if (sh.mode === 'shexit'){ exitShopHall(sh.hall); return; } if (sh.mode === 'petexit'){ exitPetHall(); return; } if (sh.mode === 'pooldoor'){ enterPoolHall(); return; } if (sh.mode === 'poolexit'){ exitPoolHall(); return; } if (sh.mode === 'pooltable'){ poolSit(sh.ti); return; } if (sh.mode === 'poolzhe'){ poolZheGo(); return; } if (sh.mode === 'stadexit'){ exitStadium(); return; } if (sh.mode === 'museumdoor'){ enterMuseum(); return; } if (sh.mode === 'museumexit'){ exitMuseum(); return; } if (sh.mode === 'museum'){ openMuseum(sh.region); return; } if (sh.mode === 'petshop'){ Pets.atShop = true; openSheet('pets'); loadPets(true); return; } if (sh.mode === 'cafeexit'){ exitCafe(); return; } if (sh.mode === 'shrimpexit'){ exitShrimp(); return; } if (sh.mode === 'shrimpdesk'){ openSheet('shrimp'); return; } if (sh.mode === 'ferry'){ openSheet('ferry'); return; } if (sh.mode === 'quest'){ questWho = sh.who; openSheet('quest'); loadQuests(); sideLoad(true); return; } if (sh.mode === 'cook'){ cookMode = 'make'; openSheet('cook'); return; } shopMode = sh.mode; shopName = sh.label; sellConfirm = 0; openSheet('shop'); }
 // ---- 服飾預覽：用另一個小場景把角色畫成圖片（商品小圖、試穿預覽）----
 const AvShot = { kit:null, cache:new Map() };
@@ -24503,6 +24541,7 @@ function renderTab0(){
   if (curTab === 'quest'){ renderQuests(body); return; }
   if (curTab === 'orders'){ renderOrders(body); return; }
   if (curTab === 'ferry'){ renderFerry(body); return; }
+  if (curTab === 'tsufood'){ renderTsuFood(body); return; } if (curTab === 'tsugift'){ renderTsuGift(body); return; } if (curTab === 'tsuq'){ renderTsuQuest(body); return; }
   if (curTab === 'shrimp'){ renderShrimpDesk(body); return; }
   if (curTab === 'dex'){
     const base = FISH.filter(f => !f.of), got = base.filter(f => rec.count[f.id]).length, vall = FISH.filter(f => f.of && !f.rs), vgot = vall.filter(f => rec.count[f.id]).length;   /* 變種也放進圖鑑（沒釣到是剪影）；紅鯊例外，要釣到才會出現 */
@@ -24829,6 +24868,7 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+      "🍢 淡水漁人碼頭：攤車買淡水小吃（只有這裡有，吃了有加成），飯店一樓有釣具店、魚市場、伴手禮店；欄杆邊的釣客阿伯每天要 3 條烏魚，交給他拿 🪙600",
       "🌅 真實釣魚名點：找港口的阿海，選「淡水漁人碼頭」就會坐船過去。在木棧道欄杆邊拋竿，對岸是觀音山；回家走到「渡船頭」牌子按「回家」",
       "🖤 阿默聯名「黑影」的上衣是黑色長版風衣（立領、雙排釦、腰帶），拿到整套後衣櫃「上衣」會多一格「長版風衣」，也可以單穿換顏色",
       "🎣 魚跑掉的時候（線被拉光、線太鬆、脫鉤、線斷）人會往後仰、竿子彈回來、水面噴水花、水底一道黑影游走，看動作就知道是怎麼跑的",
@@ -26293,6 +26333,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1046', d:'11/29', items:[['🍢','淡水漁人碼頭可以買東西了：攤車有只有淡水才吃得到的淡水魚丸湯、淡水阿給、酥炸魚酥（吃了有加成）；飯店一樓有釣具店、魚市場，還有「海風伴手禮」賣漁人碼頭T'], ['🎣','欄杆邊的釣客阿伯有請求：幫他釣 3 條烏魚，每天一次拿 🪙600']] },
   { id:'u1045', d:'11/29', items:[['🌅','淡水漁人碼頭做得更像真的：白色的情人橋可以走過去（帆形斜塔、鋼索，晚上燈會換顏色）、港口另一邊會上下轉的情人塔、港裡滿滿的漁船和遊艇、藍白地中海風的飯店、浮動碼頭和一直來回的渡輪、攤車（烤魷魚、霜淇淋、魚丸湯、酸梅湯）、風箏和海鷗'], ['🧑‍🤝‍🧑','碼頭上多了很多人：欄杆邊一排釣客會上鉤、遊客沿著木棧道和情人橋散步、攤販、看夕陽的情侶、街頭藝人，靠近會跟你聊天']] },
   { id:'u1044', d:'11/29', items:[['🌅','第一個真實的釣魚名點「淡水漁人碼頭」：找港口的阿海「載我去」。站在木棧道欄杆邊釣，對岸的觀音山、淡水河、對岸的房子照真實的地形高度做，旁邊有情人橋、消波塊和漁船；這裡釣得到烏魚、黑鯛、七星鱸、白帶魚，運氣好有大海鰱。想回家走到「渡船頭」的牌子按「回家」']] },
   { id:'u1043', d:'11/29', items:[['⚔️','對決的時候畫面只留上面的比分：不再跳「XX 釣到…好厲害」、朋友釣到的卡片、頭上的魚名和聊天列的「你釣到了」']] },
