@@ -63,6 +63,7 @@ export function init(A){
     /* v936 作者：「路可以參考那張圖嗎，路還有很多接不上」→ 照規劃圖加外環大路：水族館 → 居民區北邊 → 居民區西邊；港邊 → 沙灘北邊 → 體育場；體育場 ↔ 遊樂園 ↔ 村公所前廣場 */
     [[[575,462],[500,478],[420,494],[345,512],[298,548],[286,580]], 46, 'stone', 'ring2'],
     [[[1160,790],[1262,760],[1340,700],[1420,612],[1490,548],[1530,500]], 46, 'stone', 'ring2'],
+    [[[1140,622],[1146,700],[1160,790]], 46, 'stone', 'ring2'],   /* v1075 作者：主島還沒完善（待辦「右下往港口的外環路接回圓環」）→ 港口那頭往北接到中央市場的大道，再接回圓環 */
     [[[1395,402],[1360,380]], 46, 'stone', 'ring2'],   /* v967 村公所 → 遊樂園那條拿掉（跟遊樂園大道在路口擠成一個三角形） */
     [[[752,535],[700,588]], 16, 'stone'], [[[1178,520],[1205,540]], 16, 'stone'],
     /* v919 作者：「有些路都沒連過去」→ 市場接到沙灘、每個車站接到最近的廣場或巷子、建地區的巷子接到市場和體育場大道 */
@@ -491,7 +492,8 @@ export function init(A){
       segs.forEach((sg, ri) => { if (!sg.car) return; const { L, y } = sg; let runs = [], cur = null;
         const inMain = (x, z) => { const [px, py] = toPx(x, z); return inPoly(PLAZA, px, py); };
         for (let i = 0; i < L.length; i++){ const [qx, qy] = toPx(L[i][0], L[i][1]), inRing = ((qx - PL[0]) / RING[0]) ** 2 + ((qy - PL[1]) / RING[1]) ** 2 < 1, out = !inMain(L[i][0], L[i][1]) && !(NODES[sg.car] && inRing) && (sg.car === 'arc' || !inBldg(L[i][0], L[i][1]));   /* v957 前廣場裡也鋪：車子要開得過去、接得到外環；大道從圓環開始鋪（圓環裡面是走路的） */ if (out){ if (!cur) cur = []; cur.push(L[i]); } else if (cur){ runs.push(cur); cur = null; } } if (cur) runs.push(cur);
-        for (const R0 of runs){ const R = R0.slice(); while (R.length > 6 && railDist(R[R.length - 1][0], R[R.length - 1][1]) < 10.5) R.pop(); while (R.length > 6 && railDist(R[0][0], R[0][1]) < 10.5) R.shift();   /* v967 路的盡頭不要壓到鐵軌（留位置給迴車道） */
+        for (const R0 of runs){ const R = R0.slice(); { const n0 = R.length, T = R.slice(); while (T.length > 6 && railDist(T[T.length - 1][0], T[T.length - 1][1]) < 10.5 && !nearOther(T[T.length - 1][0], T[T.length - 1][1], ri)) T.pop(); while (T.length > 6 && railDist(T[0][0], T[0][1]) < 10.5 && !nearOther(T[0][0], T[0][1], ri)) T.shift();
+            if (T.length >= n0 * 0.5){ R.length = 0; R.push(...T); } else { let k = 0; while (R.length > 6 && k++ < 48 && railDist(R[R.length - 1][0], R[R.length - 1][1]) < 10.5 && !nearOther(R[R.length - 1][0], R[R.length - 1][1], ri)) R.pop(); k = 0; while (R.length > 6 && k++ < 48 && railDist(R[0][0], R[0][1]) < 10.5 && !nearOther(R[0][0], R[0][1], ri)) R.shift(); } }   /* v1075 路的盡頭照舊不壓鐵軌；可是右下往港口那條外環路整條都沿著鐵軌走（離不到 10.5 公尺），以前被一路修到只剩一小截 → 修掉超過一半時最多只修頭尾各 12 公尺；接到別條路的那一頭不修 */   /* v967 路的盡頭不要壓到鐵軌（留位置給迴車道） */
           if (R.length < 6) continue; runPend.push({ R, yy: y + 0.03, car: sg.car }); } });
       /* v1006 作者：「這個三角形還是沒修掉」「不要亂接」→ 路怎麼走不變。以前兩段路頭尾相接（娛樂館大道接往東的大道）是兩塊柏油各自畫、斜斜疊在一起，接頭外側凸出一個尖尖的黑三角形；
          頭尾離不到 3 公尺、方向差不到 60 度的兩段，柏油改成一整塊連著畫（接頭的角磨圓），就不會凸出來 */
