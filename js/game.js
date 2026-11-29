@@ -5568,7 +5568,7 @@ K3.npc = (nm, shirt) => { const c = K3.rand('npc:' + nm), r = K3.rand('npc2:' + 
     c: { hair: old ? '#bdbab4' : pick(['#2a2422', '#3a2a22', '#5a3a2a', '#1c1c22', '#6a4a30', '#8a5a3a'], 5), top: topK === 'wave' ? ap(['#2f6fc0', '#2f9a9a', '#5a6fd0', '#d06a8a'], 20) : top, bot: pick(lum > 0.55 ? darkB : lightB, 7), shoes: pick(['#2a2a2a', '#ffffff', '#5a3a2a', '#3a3a44'], 9),
       ...(hat === 'cap' ? { hat: ap(['#e0564f', '#2f6fc0', '#2b2b2e', '#f2f2ee', '#3f8f6a', '#e8c547'], 22) } : {}), ...(mask === 'mask' ? { mask: ap(['#f2f2ee', '#2b2b2e', '#8fb8e0', '#f2b8c8'], 24) } : {}), ...(eyeC ? { eye: eyeC } : {}) } }; };
 /* v862 阿穎（作者的朋友）：頭髮理光（不是光頭，貼著頭皮一層很短的髮渣：hair_shave，平頭同一個做法、厚度只有 2～4 公釐）；粉紅色帽T、粉紅褲子、粉紅鞋，戴眼鏡和手錶；身材壯壯的（Fisher 建好以後把整個人加寬一點） */
-{ const npc0 = K3.npc; K3.npc = (nm, shirt) => { const r = npc0(nm, shirt); if (/阿穎/.test(nm)){ Object.assign(r, { sex: 'b', top: 'hoodie', bot: 'pants', shoes: 'sneak', hat: 'none', mask: 'none', ear: 'none', hair: 'shave', eye: 'a0', brow: 'thick', mouth: 'grin', blush: 'soft', glasses: true, watch: true, old: false, cane: false }); r.c = Object.assign({}, r.c, { top: '#f48fb1', bot: '#f8bbd0', shoes: '#ec407a', hair: '#55565e' }); } return r; }; }
+{ const npc0 = K3.npc; K3.npc = (nm, shirt) => { const r = npc0(nm, shirt); if (/阿穎/.test(nm)){ Object.assign(r, { sex: 'b', top: 'loose', bot: 'pants', shoes: 'sneak', hat: 'none', mask: 'none', ear: 'none', hair: 'shave', eye: 'a0', brow: 'thick', mouth: 'grin', blush: 'soft', glasses: true, watch: true, old: false, cane: false }); r.c = Object.assign({}, r.c, { top: 'cying', bot: '#f8bbd0', shoes: '#ec407a', hair: '#55565e' }); } return r; }; }   /* v1038 作者說好：平常也穿聯名的粉紅寬鬆帽T */
 /* 阿默（作者的朋友）：全身黑、黑口罩永遠不拿下來、戴黑帽；之後有「帽子戴在頭上的連帽衣」再換上 */
 { const npc0 = K3.npc; K3.npc = (nm, shirt) => { const r = npc0(nm, shirt); if (/阿萬/.test(nm)){ Object.assign(r, { sex: 'b', top: 'tee', bot: 'shorts', shoes: 'sneak', hat: 'none', mask: 'none', ear: 'none', hair: 'short2', brow: 'soft', mouth: 'smile', blush: 'none', glasses: true, old: false, cane: false }); r.c = Object.assign({}, r.c, { top: '#1d1d22', bot: '#18181c', shoes: '#2f45a8', hair: '#141418' }); } return r; }; }   /* v984 阿萬（作者的老朋友）：戴眼鏡、短髮中分、比阿默高一點，照片：黑T、黑短褲、藍拖鞋、細框眼鏡、有瀏海的短髮 */
 { const npc0 = K3.npc; K3.npc = (nm, shirt) => { const r = npc0(nm, shirt); if (/阿默/.test(nm)){ const B = '#1c1c20'; Object.assign(r, { top: K3.OPT && K3.OPT.top && K3.OPT.top.includes && K3.OPT.top.includes('hoodup') ? 'hoodup' : 'hoodie', bot: 'pants', shoes: 'sneak', hat: 'cap', mask: 'mask', ear: 'none', hair: 'short', brow: 'down', mouth: 'flat', blush: 'none' }); r.c = Object.assign({}, r.c, { top: B, bot: B, shoes: '#141416', hat: B, mask: '#141416', hair: '#141418' }); } return r; }; }
@@ -5777,9 +5777,19 @@ K3.acc = (k, c) => { const C = c.c || {}, U = k.meshes.face && k.meshes.face.use
     for (const o of D.mk(m)){ o.castShadow = false; g.add(o); } hb.add(g); return g; }); };
 /* v853 手錶（程式做）：左手腕一圈黑色錶帶＋圓錶面 */
 K3.watch = (k, c) => { const on = !!c.watch; if (!!k.wtOn === on) return; k.wtOn = on; if (k.wt){ if (k.wt.parent) k.wt.parent.remove(k.wt); k.wt = null; } if (!on) return;
-  const hb = k.bones.handl || k.bones.lowerarml; if (!hb) return; const g = new THREE.Group(); g.name = 'k3_watch'; const bm = new THREE.MeshStandardMaterial({ color: '#222226', roughness: 0.5 }), fm = new THREE.MeshStandardMaterial({ color: '#f8f8f4', roughness: 0.2, metalness: 0.4 });
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.014, 6, 16), bm); band.rotation.y = Math.PI / 2; g.add(band); const face = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.012, 14), fm); face.position.set(0, 0.05, 0); g.add(face);
-  const ws = new THREE.Vector3(); hb.updateMatrixWorld(true); hb.getWorldScale(ws); g.scale.setScalar(1 / (ws.x || 1) * 0.9); hb.add(g); k.wt = g; };
+  /* v1038 作者：「手錶沒畫好吧」→ 原本掛在手掌骨頭的中心、方向亂轉，看起來像一個環漂在手旁邊。
+     改成掛在前臂、靠近手腕的地方，錶帶繞著手臂的方向，錶面朝手背外側 */
+  const la = k.bones.lowerarml, hb = k.bones.handl; if (!la || !hb) return; const g = new THREE.Group(); g.name = 'k3_watch';
+  const bm = new THREE.MeshStandardMaterial({ color: '#222226', roughness: 0.5 }), fm = new THREE.MeshStandardMaterial({ color: '#f8f8f4', roughness: 0.2, metalness: 0.4 }), rm = new THREE.MeshStandardMaterial({ color: '#b8bcc4', roughness: 0.3, metalness: 0.7 });
+  const R = K3.WT_R || 0.04, band = new THREE.Mesh(new THREE.TorusGeometry(R, 0.012, 6, 20), bm); band.scale.set(1, 0.85, 1.6); g.add(band);
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.014, 16), rm); rim.rotation.x = Math.PI / 2; rim.position.set(0, R * 0.85 + 0.008, 0); rim.rotation.set(0, 0, 0); g.add(rim);
+  const face = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.016, 16), fm); face.position.copy(rim.position); g.add(face);
+  const hand = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.018, 0.0035), bm); hand.position.set(0, R * 0.85 + 0.017, 0.006); hand.rotation.x = Math.PI / 2; g.add(hand);
+  /* 前臂座標裡：手腕在 hb.position 那頭，往回一點 */ const dir = hb.position.clone(), len = dir.length() || 1; dir.normalize();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);   /* 錶帶的洞（torus 的 z 軸）對準手臂 */
+  g.quaternion.copy(q); g.rotateZ(K3.WT_ROT != null ? K3.WT_ROT : -Math.PI / 2); g.position.copy(dir).multiplyScalar(len * (K3.WT_AT || 1.1));
+  const ws = new THREE.Vector3(); la.updateMatrixWorld(true); la.getWorldScale(ws); const m = k.root ? null : null; g.scale.setScalar(1 / (ws.x || 1) * 0.9);
+  la.add(g); k.wt = g; };
 /* v852 老花眼鏡（程式做）：兩個圓框、鼻樑、兩根鏡腳掛到耳朵；座標用模型座標（眼睛中心 x ±0.168、y 0.478、臉面 z ≈ 0.29），換到頭骨頭上 */
 K3.glasses = (k, c) => { const on = !!c.glasses; if (!!k.glsOn === on) return; k.glsOn = on;
   if (k.gls){ if (k.gls.parent) k.gls.parent.remove(k.gls); k.gls.traverse(o => { if (o.geometry) o.geometry.dispose(); }); k.gls = null; } if (!on) return;
@@ -26011,6 +26021,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1038', d:'11/29', items:[['🌸','碼頭的阿穎平常也換穿他的聯名粉紅寬鬆帽T（胸前白色浪花小魚）了'], ['⌚','阿穎的手錶重畫：戴在手腕上、錶面朝外看得到指針，不再像一個黑圈漂在手旁邊']] },
   { id:'u1037', d:'11/29', items:[['☂️','全身雨傘先收起來了，釣具店暫時不賣；買過的人 600 金幣已經退回去']] },
   { id:'u1036', d:'11/29', items:[['🌸','阿穎聯名「櫻浪」整套換成新的粉紅寬鬆帽T：袖子比較長、白色帽繩、胸前一個白色浪花加小魚。已經拿到整套的人會自動補給你，衣櫃上衣多一格「寬鬆帽T」']] },
   { id:'u1035', d:'11/29', items:[['☂️','釣具店多一把「全身雨傘」：傘邊垂下一整圈透明雨簾，下雨天出門自動撐開，簾子上的水會一直往下流，別人也看得到']] },
