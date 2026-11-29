@@ -2945,3 +2945,10 @@ body.ui3 #sheet.boxonly #tabs:not([hidden]), #sheet.boxonly #tabs{display:none!i
 .cbpt{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#7a4a5e;min-width:0}
 .cbpt b{font-size:16px;color:#c2457a}
 @keyframes cbpv{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.cbhero{position:sticky;top:0;align-self:flex-start;flex:0 0 40%;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:18px;background:radial-gradient(circle at 50% 42%,var(--g2) 0,rgba(255,255,255,0) 68%);overflow:hidden}
+.cbhero::before{content:'';position:absolute;inset:-20%;background:conic-gradient(from 0deg,transparent 0 10deg,var(--g2) 10deg 16deg,transparent 16deg 40deg);opacity:.35;animation:cbspin 18s linear infinite}
+.cbhero img{position:relative;width:100%;max-width:300px;aspect-ratio:1;object-fit:contain;animation:cbtug 1.6s ease-in-out infinite;transform-origin:50% 90%}
+.cbhero img:not([src]){visibility:hidden}
+.cbhn{position:relative;margin-top:-6px;padding:3px 12px;border-radius:999px;background:var(--g1);color:#fff;font-weight:800;font-size:14px;box-shadow:0 2px 0 rgba(0,0,0,.12)}
+@keyframes cbtug{0%,100%{transform:rotate(0)}50%{transform:rotate(-2.5deg) translateX(-3px)}}
+@keyframes cbspin{to{transform:rotate(360deg)}}

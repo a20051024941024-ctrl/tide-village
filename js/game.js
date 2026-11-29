@@ -16315,7 +16315,7 @@ function bpxRiding(){ return Bpx.st === 'ride'; }
    雙人、四人船載朋友：下一步做。 */
 const BOAT_KINDS = { solo: { name: '單人獨木舟', ic: '🛶', price: 800, seats: 1, desc: '輕巧好划，一個人慢慢划去找魚。' }, duo: { name: '雙人划艇', ic: '🚣', price: 2500, seats: 2, desc: '比較寬、比較穩，前後兩個座位，可以載一個朋友。' }, quad: { name: '四人釣魚小艇', ic: '🚤', price: 8000, seats: 4, desc: '有小船艙和遮陽棚的釣魚船，坐得下四個人，出海比較遠也不怕。' } };
 const BOAT_ORDER = ['solo', 'duo', 'quad'];
-function makeBoatMesh(kind){ if (kind === 'quad'){ const g = new THREE.Group(), m = twBoatGeo().clone(); m.scale.setScalar(0.62); m.rotation.y = Math.PI / 2; m.position.y = -0.32; g.add(m); g.userData.dyn = true; g.userData.keep = true; return g; }
+function makeBoatMesh(kind){ if (kind === 'quad'){ const g = new THREE.Group(), m = twBoatGeo().clone(); m.scale.setScalar(0.62); m.rotation.y = Math.PI;   /* v1026 作者：「船的方向錯了」→ 這艘漁船的模型是頭朝 -z，原本轉 90 度變成橫著開；轉 180 度讓船頭朝前 */ m.position.y = -0.32; g.add(m); g.userData.dyn = true; g.userData.keep = true; return g; }
   if (kind === 'duo'){ const g = makeKayakMesh(1); g.scale.set(1.35, 1.1, 1.3); return g; } return makeKayakMesh(2); }
 const OwnB = { b: null };
 function boatSel(){ const L = (rec && rec.boats) || []; let k = LS.get('tide.boatSel', null); if (!L.includes(k)) k = L.length ? L[L.length - 1] : null; return k; }
@@ -17912,7 +17912,7 @@ function todayItems(){ const L = [], ms = bossNow(), tp = new Date(ms + 8 * 3600
   const go = (id) => () => { closeSheet(); const t = TRAVEL.find(x => x.id === id); if (t) travelTo(t); };
   const ev = () => { curTab = 'events'; openSheet('events'); };
   if (Guide.i != null && Guide.i !== 'done' && GUIDE[Guide.i]) L.push({ ic:'🧭', t:'新手任務：' + GUIDE[Guide.i].t, s:(typeof GUIDE[Guide.i].h === 'function' ? GUIDE[Guide.i].h() : GUIDE[Guide.i].h), done:false });
-  if (Quests.list){ const d = Quests.list.filter(q => q.done).length; L.push({ ic:'📜', t:`每日任務 ${d}/${Quests.list.length}`, s:d >= Quests.list.length ? '今天的請求都完成了，明天半夜 12 點換新的' : Quests.list.filter(q => !q.done).map(q => (QUEST_NPC[q.who] || {}).name + '：' + (q.kind === 'dish' ? (RECIPES[q.target] || {}).name || '' : (FISH_BY_ID[q.target] || {}).name || '')).join('、'), done:d >= Quests.list.length, btn:'看任務', fn:() => { const e = document.getElementById('questList'); if (e) e.scrollIntoView({ block:'start', behavior:'smooth' }); } }); }
+  if (Quests.list){ const d = Quests.list.filter(q => q.done).length; L.push({ ic:'📜', t:`每日任務 ${d}/${Quests.list.length}`, s:d >= Quests.list.length ? '今天的請求都完成了，明天半夜 12 點換新的' : Quests.list.filter(q => !q.done).map(q => (QUEST_NPC[q.who] || {}).name + '：' + (q.kind === 'dish' ? (RECIPES[q.target] || {}).name || '' : (FISH_BY_ID[q.target] || {}).name || '')).join('、'), done:d >= Quests.list.length, btn:d >= Quests.list.length ? '' : '帶我去', fn:d >= Quests.list.length ? null : () => { const q = Quests.list.find(q => !q.done), n = q && questNpcs.find(n => n.who === q.who); if (n){ closeSheet(); navTo(n.name, n.f.pos.x, n.f.pos.z, 2.2); } } }); }   /* v1026 作者：「村民任務不要留在這裡，讓玩家過去完成」→ 不能在手機上交，按「帶我去」走到他旁邊 */
   if (Cloud.on && Ord.d && ordLeft() > 0){ const op = ordOpenN(), rd = ordReadyN(); L.push({ ic:'📋', t:`訂單板 ${4 - op}/4` + (rd ? `・${rd} 張可以交貨` : ''), s: op ? Ord.d.list.filter(o => !o.done).map(o => (ORD_WHO[o.who] || ORD_NOBODY)[2] + '：' + ordPick(o).rows.map(r => r.name.replace(/（.*$/, '')).join('、')).join('；') + `（${ordLeftTxt()}後換一批）` : `這一批都交完了，${ordLeftTxt()}後換新的`, done: !op, btn:'看訂單', fn:() => { Ord.sure = -1; curTab = 'orders'; renderTab(); } }); }
   if (typeof Story !== 'undefined' && Story.list){ const open = Story.list.filter(v => !v.asked), rd = Story.list.filter(v => v.ch < 5 && v.aff >= STORY_NEED[v.ch]); L.push({ ic:'💌', t:`村民的委託 ${5 - open.length}/5` + (rd.length ? `・📖 ${rd.length} 章故事可以讀` : ''), s:open.length ? open.map(v => `${v.name.replace('村長 ', '')}想要${v.askName}`).join('、') : '今天的委託都完成了', done:!open.length && !rd.length, btn:'看故事', fn:() => { curTab = 'story'; renderTab(); } }); }
   if (Rumor.st){ const st = Rumor.st; L.push({ ic:'🔍', t:'本週傳聞：' + rumorSpot(st) + '的大影子', s:st.caught ? '你已經釣到了 ✅' : !st.c2 ? `在${rumorSpot(st)}釣到 5 條魚找線索（${Math.min(5, st.n)}/5）` : !st.c3 ? '去港口問追紅鯊的阿默' : `線索齊了：${PER_NAME[st.per]}用${RIG_NAME[st.rig]}`, done:!!st.caught, btn:st.c2 && !st.c3 ? '去港口' : '去釣點', fn:st.c2 && !st.c3 ? go('harbor') : go(st.spot) }); }
@@ -17931,14 +17931,12 @@ function renderToday(body){ const L = todayItems(); if (!L.length) return; const
 function renderQuests(body){
   body.appendChild(el('div', 'shophead')).innerHTML = `<b>📋 今天可以做的事</b><span class="coinpill">🪙 ${rec.coins.toLocaleString()}</span>`;
   if (Cloud.on && (!Rumor.st || !Story.list)) Promise.all([Rumor.st ? 0 : rumorLoad(true), Story.list ? 0 : storyLoad(true)]).then(() => { if (curTab === 'quest' && Rumor.st && Story.list) renderTab(); });
-  renderStampPanel(body);
-  renderToday(body);
-  body.appendChild(el('div', 'dexhead', '📜 村民的請求')).id = 'questList';
+  if (!questWho){ renderStampPanel(body); renderToday(body); if (Cloud.on && !Quests.list) loadQuests(); return; }   /* 在村民旁邊打開：他的請求放最上面 */   /* v1026 作者：「第一張已經有了，留第一張就好」→ 手機裡只看上面那一張；走到村民旁邊跟他說話才會出現他的請求，在那裡交 */
+  body.appendChild(el('div', 'dexhead', '📜 ' + ((QUEST_NPC[questWho] || {}).name || '') + '的請求')).id = 'questList';
   if (!Cloud.on){ body.appendChild(el('p', 'sub', '任務要連上雲端才能接，等一下再試試看。')); return; }
   if (!Quests.list){ body.appendChild(el('p', 'sub', '讀取中…')); loadQuests(); return; }
-  body.appendChild(el('p', 'sub', '村子裡的人每天會有新的請求（台灣時間半夜 12 點換）。走到他們旁邊，或在這裡交付都可以。'));
   const ul = el('ul', 'shoplist quests');
-  for (const q of Quests.list){
+  for (const q of Quests.list.filter(q => q.who === questWho)){
     const npc = QUEST_NPC[q.who], li = el('li', (q.done ? 'on ' : '') + (questWho === q.who ? 'hl' : ''));
     li.appendChild(el('span', 'dishic', q.who === 'chief' ? '👴' : q.who === 'wang' ? '🧔' : '👩‍🍳'));
     const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', npc ? npc.name : q.who)); d.appendChild(el('div', 'qtxt', questText(q)));
@@ -17947,7 +17945,7 @@ function renderQuests(body){
     if (!q.done){ const b = el('button', 'tbtn' + (have >= q.n ? '' : ' ghost'), have >= q.n ? '交付' : `還差 ${q.n - have}`); b.disabled = have < q.n; b.addEventListener('click', () => completeQuest(q)); acts.appendChild(b); }
     li.appendChild(acts); ul.appendChild(li);
   }
-  body.appendChild(ul);
+  body.appendChild(ul); renderToday(body);
 }
 
 /* ================= COOKING：潮汐食堂（料理與壽司）================= */
@@ -22677,6 +22675,41 @@ const CB = { st: null, busy: false, at: 0, TIERS: [[20, '名牌框'], [40, '眼�
   wk(){ return Math.floor((Date.now() / 1000 - Date.parse('2026-11-29T00:00:00+08:00') / 1000) / 604800); }, set(){ const w = this.wk(); return ['ying', 'mo', 'wan'][((w % 3) + 3) % 3]; },
   name(){ return K3.SETS[this.set()].n.split('・')[0]; }, endTxt(){ const e = new Date(Date.parse('2026-11-29T00:00:00+08:00') + (this.wk() + 1) * 604800000); return `${e.getMonth() + 1}/${e.getDate()}`; } };
 async function collabLoad(){ if (!Cloud.on || !Cloud.sb || CB.busy) return; CB.busy = true; try { const { data, error } = await Cloud.sb.rpc('collab_status'); if (error) throw error; CB.st = data; CB.at = Date.now(); } catch(e){ CB.st = null; CB.err = true; } CB.busy = false; if (curTab === 'events') renderTab(); }
+/* v1026 作者：「做在這裡然後做阿穎拉魚的動作，臉微微笑很自信的表情」→ 活動頁左邊那一大塊：這週的人（阿穎／阿默／阿萬）穿著整套聯名衣服、身體往後仰、兩手握著彎成弓的竿子在拉魚，嘴巴微笑。
+   用拍造型小圖的那個小舞台拍一張（背景透明），竿子和線是拍照時臨時加的，拍完拿掉 */
+const CB_HERO = { cache: {} };
+function collabHeroShot(setK){ if (CB_HERO.cache[setK]) return CB_HERO.cache[setK]; const K = k3Kit(); if (!K) return null; const a = K.av; let B = null;
+  const nm = { ying: '阿穎', mo: '阿默', wan: '阿萬' }[setK] || '阿穎', cfg = JSON.parse(JSON.stringify(K3.npc(nm))); K3.setApply(cfg, setK); cfg.mouth = 'smile'; cfg.brow = cfg.brow || 'thick';
+  if (!K3.asset.hair[cfg.hair] && K3.OPT.hair.includes(cfg.hair)){ try { K3.setHair(a.k3, cfg.hair); } catch(e){} return null; }
+  a.k3.cfg = cfg; a.k3.ck = ''; K3.apply(a); if (!k3TexOk(a)) return null; k3KitPose(a); a.g.updateMatrixWorld(true); B = a.k3.bones; if (!B || !B.upperarmr || !B.handr || !B.handl) return null;
+  // 往後仰、腳站開、頭稍微抬（看著拉起來的魚）
+  if (B.hips) B.hips.rotation.x -= 0.16; if (B.spine) B.spine.rotation.x -= 0.2; if (B.chest) B.chest.rotation.x -= 0.1; if (B.head){ B.head.rotation.x += 0.12; B.head.rotation.y += 0.18; }
+  if (B.upperlegl) B.upperlegl.rotation.z -= 0.12; if (B.upperlegr){ B.upperlegr.rotation.z += 0.12; B.upperlegr.rotation.x -= 0.25; } if (B.lowerlegr) B.lowerlegr.rotation.x += 0.2;
+  a.g.updateMatrixWorld(true);
+  const R = new THREE.Vector3(0.08, 0.72, 0.69).normalize(), Tr = new THREE.Vector3(-0.03, 0.74, 0.3), Tl = Tr.clone().add(R.clone().multiplyScalar(0.2));   /* 竿子往前上方舉：右手握竿尾在肚子前，左手往前握竿身 */
+  try { kidIK(B.upperarmr, B.lowerarmr, B.handr, Tr, new THREE.Vector3(-0.7, 0.5, -0.1)); kidIK(B.upperarml, B.lowerarml, B.handl, Tl, new THREE.Vector3(0.7, 0.7, -0.1)); } catch(e){}
+  a.g.updateMatrixWorld(true);
+  const pr = B.handr.getWorldPosition(new THREE.Vector3()), H = 1.25, P = t => pr.clone().add(R.clone().multiplyScalar(0.95 * t)).add(new THREE.Vector3(0, -0.32 * t * t * t, 0.18 * t * t * t));   /* 越到竿尖越被魚拉彎 */
+  const tip = P(1), dir = R;
+  const tmp = new THREE.Group(), S = K3.SETS[setK], col = (S.glow && S.glow[0]) || '#ff7fb0';
+  const rod = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([P(-0.08), P(0.2), P(0.45), P(0.7), P(0.85), tip]), 32, 0.012, 6), new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0.2 })); tmp.add(rod);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.16, 8), new THREE.MeshStandardMaterial({ color: '#2b2b33', roughness: 0.8 })); grip.position.copy(pr); grip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); tmp.add(grip);
+  const lineEnd = tip.clone().add(new THREE.Vector3(0.05, -1.6, 0.9));
+  const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(tip, lineEnd), 2, 0.004, 4), new THREE.MeshBasicMaterial({ color: '#ffffff' })); tmp.add(line);
+  K.sc.add(tmp);
+  const SZ = 360, yaw = 1.2, ty = 0.86, d = 5.6, lz = 0.3; K.cam.position.set(Math.sin(yaw) * d, ty + 0.15, lz + Math.cos(yaw) * d); K.cam.lookAt(0, ty, lz);
+  if (K.rt.width !== SZ) K.rt.setSize(SZ, SZ);
+  const prevT = renderer.getRenderTarget(), prevC = renderer.getClearColor(new THREE.Color()), prevA = renderer.getClearAlpha(); renderer.setRenderTarget(K.rt); renderer.setClearColor('#000000', 0); renderer.clear(); renderer.render(K.sc, K.cam);
+  const px = new Uint8Array(SZ * SZ * 4); renderer.readRenderTargetPixels(K.rt, 0, 0, SZ, SZ, px); renderer.setRenderTarget(prevT); renderer.setClearColor(prevC, prevA);
+  K.sc.remove(tmp); tmp.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); k3KitPose(a); a.k3.ck = '';
+  const cv = document.createElement('canvas'); cv.width = cv.height = SZ; const c2 = cv.getContext('2d'), id = c2.createImageData(SZ, SZ);
+  for (let y = 0; y < SZ; y++) id.data.set(px.subarray((SZ - 1 - y) * SZ * 4, (SZ - y) * SZ * 4), y * SZ * 4);
+  for (let i = 0; i < id.data.length; i += 4){ const al = id.data[i + 3]; if (al > 0 && al < 255){ id.data[i] = Math.min(255, id.data[i] * 255 / al); id.data[i + 1] = Math.min(255, id.data[i + 1] * 255 / al); id.data[i + 2] = Math.min(255, id.data[i + 2] * 255 / al); } }
+  c2.putImageData(id, 0, 0); return (CB_HERO.cache[setK] = cv.toDataURL()); }
+function collabHero(){ const k = CB.set(), S = K3.SETS[k], box = el('div', 'cbhero'); box.style.setProperty('--g1', (S.glow && S.glow[0]) || '#ff7fb0'); box.style.setProperty('--g2', (S.glow && S.glow[1]) || '#ffd1e3');
+  const im = el('img', ''); im.alt = S.n; box.appendChild(im); box.appendChild(el('div', 'cbhn', `${S.ic} ${S.n}`));
+  const tryIt = n => { if (!im.isConnected && n < 60 && n > 2) return; let u = null; try { u = collabHeroShot(k); } catch(e){ console.warn('cbhero', e); } if (u) im.src = u; else if (n < 60) setTimeout(() => tryIt(n + 1), 250); };
+  tryIt(0); return box; }
 function collabPanel(d){ const st = CB.st, S = K3.SETS[CB.set()], box = el('div', 'cbtiers');
   if (CB.err && !st){ d.appendChild(el('p', 'sub', '活動還沒準備好（伺服器要先更新）。')); return; }
   /* v1024 作者：「你不做阿穎的裝扮誰看得到」→ 最上面放一張「你穿上整套的樣子」（正面、背面），還沒拿到也看得到 */
@@ -22705,7 +22738,7 @@ function renderEvents(body){ const ms = bossNow(), m = evtMig(ms), b = evtBounty
   L.push({ id: 'lob', tab: 'day', ic: '🦞', t: '釣蝦場放生', col: ['#1f6fb0', '#62a8e8'], chip: '每天一次', what: '每天 12～21 點之間的某個時間，釣蝦場老闆放一隻全服只有一隻的藍色龍蝦。', go: typeof SHRIMP_DOOR !== 'undefined' ? ['帶我去釣蝦場', SHRIMP_DOOR.x, SHRIMP_DOOR.z] : null });
   { const S = K3.SETS[CB.set()], st2 = CB.st, n = st2 ? st2.n : 0, all = st2 && CB.TIERS.every((_, i) => st2.claimed & (1 << (i + 1)));
     L.push({ id: 'collab', tab: 'long', ic: S.ic, t: `${CB.name()}週・聯名活動`, col: S.glow, on: true, done: !!all, chip: `到 ${CB.endTxt()}`, what: `${CB.name()}的東西只有這禮拜拿得到！隨便在哪釣都算，釣越多拿越多，下禮拜就換人了。`   /* v1024 作者：「不要太 AI 了」→ 講白話 */,
-      prog: Cloud.on ? (st2 ? `這週釣到 ${n} 條` : '讀取中…') : '要登入才能參加', panel: d => collabPanel(d) }); if (Cloud.on && !CB.st && !CB.busy) collabLoad(); }
+      prog: Cloud.on ? (st2 ? `這週釣到 ${n} 條` : '讀取中…') : '要登入才能參加', hero: () => collabHero(), panel: d => collabPanel(d) }); if (Cloud.on && !CB.st && !CB.busy) collabLoad(); }
   { const s2 = Stamp.st; L.push({ id: 'stamp', tab: 'long', ic: '📮', t: '村長的集章卡', col: ['#c0603a', '#f2a66b'], on: !!(Cloud.on && s2 && !s2.today), chip: '每天', what: '每天進來蓋一個章，漏掉一天也不會歸零。蓋滿 28 個送一套限定造型。', panel: d => renderStampPanel(d) }); }
   L.push({ id: 'quest', tab: 'long', ic: '📅', t: '每日任務', col: ['#3f8f5a', '#8fd39e'], chip: '每天換', what: '村民每天會拜託你幾件小事，做完有金幣和經驗。', open: ['打開今天的任務', 'quest'] });
   L.push({ id: 'fest', tab: 'long', ic: '🏮', t: '節慶', col: ['#b8323a', '#f07a6a'], chip: '照季節', what: '跟著季節辦的節慶，期間有限定的魚、擺設和獎勵。', open: ['打開節慶', 'fest'] });
@@ -22728,7 +22761,7 @@ function renderEvents(body){ const ms = bossNow(), m = evtMig(ms), b = evtBounty
     n.appendChild(el('div', 'evtt', e.t)); n.appendChild(el('div', 'evwhen', '🕒 ' + e.chip)); if (e.on && !e.done && e.id !== 'stamp') n.appendChild(el('span', 'evstamp', '進行中')); if (e.done) n.appendChild(el('span', 'evstamp ok', '完成'));
     if (!big) n.addEventListener('click', () => { Evt.sel = e.id; renderTab(); }); return n; };
   if (sel){ const back = el('button', 'evback', '← 回到公告欄'); back.style.marginTop = '0'; back.addEventListener('click', () => { Evt.sel = null; renderTab(); }); board.appendChild(back);
-    const n = note(sel, 0, true), side = el('div', 'evside'); { const kids = [...n.children].filter(k => !k.classList.contains('evpin') && !k.classList.contains('evphoto') && !k.classList.contains('evicon')); for (const k of kids) side.appendChild(k); n.appendChild(side); } const n0 = n; { const n = side; n.appendChild(el('p', 'evwhat', sel.what)); if (sel.prog) n.appendChild(el('p', 'evprog', sel.prog));
+    const n = note(sel, 0, true), side = el('div', 'evside'); { const kids = [...n.children].filter(k => !k.classList.contains('evpin') && !k.classList.contains('evphoto') && !k.classList.contains('evicon')); for (const k of kids) side.appendChild(k); n.appendChild(side); } if (sel.hero){ try { const ic = n.querySelector('.evicon'), h = sel.hero(); if (ic) ic.replaceWith(h); else n.insertBefore(h, side); } catch(e){} } const n0 = n; { const n = side; n.appendChild(el('p', 'evwhat', sel.what)); if (sel.prog) n.appendChild(el('p', 'evprog', sel.prog));
     if (sel.rw){ const r = el('div', 'evrw'); for (const [ic, t] of sel.rw){ const c = el('div', 'evrc'); c.appendChild(el('span', 'evri', ic)); c.appendChild(el('span', 'evrt', t)); r.appendChild(c); } n.appendChild(el('div', 'evrh', '獎勵')); n.appendChild(r); }
     { const wb = evWearBlock(sel); if (wb) n.appendChild(wb); }
     if (sel.panel){ try { sel.panel(n); } catch(e){} if (!Cloud.on && sel.id === 'stamp') n.appendChild(el('p', 'sub', '要連上線才能蓋章。')); }
@@ -23861,7 +23894,7 @@ function hideOrphanBits(){ const L = [...npcs, ...customers.map(c => c.f), ...qu
 /* ================= SHEET ================= */
 let curTab = 'dex', tankSort = 'new';
 function openSheet(tab){ if (tab === 'map' && w2MapOn()){ w2MapOpen(); return; }   /* v954 人在新主島：開新地圖 */ SFX.click(); sheetOpenedAt = performance.now(); FishCard.t = 0; FishCard.edit = false; if ($('#sheet').hidden) renderTab.last = null; curTab = tab; $('#sheet').hidden = false; uiBlocked = true; for (const k in keys) keys[k] = false; renderTab(); }
-function closeSheet(){ try { if (Isle2.boxOnly){ Isle2.boxOnly = false; Isle2.cat = 'house'; } } catch(e){} closeModelView(); { const wp = $('#wsPick'), wo = $('#wsPop'); if (wp) wp.remove(); if (wo) wo.remove(); } try { if (K3.real){ K3.tryEnd(); toast('沒買的造型換回原本的了'); } } catch(e){} if ($('#sheet').hidden) return; $('#sheet').hidden = true; Phone.via = false; uiBlocked = !$('#catchCard').hidden; canvas.focus(); }
+function closeSheet(){ try { questWho = null; } catch(e){} try { if (Isle2.boxOnly){ Isle2.boxOnly = false; Isle2.cat = 'house'; } } catch(e){} closeModelView(); { const wp = $('#wsPick'), wo = $('#wsPop'); if (wp) wp.remove(); if (wo) wo.remove(); } try { if (K3.real){ K3.tryEnd(); toast('沒買的造型換回原本的了'); } } catch(e){} if ($('#sheet').hidden) return; $('#sheet').hidden = true; Phone.via = false; uiBlocked = !$('#catchCard').hidden; canvas.focus(); }
 $$('#menu [data-tab]').forEach(b => b.addEventListener('click', () => openSheet(b.dataset.tab === 'style' ? 'closet' : b.dataset.tab)));   /* 選單的「造型」直接打開衣櫃 */
 $$('#tabs [data-tab]').forEach(b => b.addEventListener('click', () => { curTab = b.dataset.tab; renderTab(); }));
 $('#closeSheet').addEventListener('click', closeSheet);
@@ -24283,6 +24316,7 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+      "📜 每日任務（村民的請求）要走到村民旁邊跟他說話才能交；在「今天」那頁按「帶我去」會帶你走過去",
       "🌸 聯名活動週：活動頁最上面可以先看到你穿上整套衣服的樣子（正面、背面）",
       "📺 村子大看板（今天最大的魚、本週釣友隊）在新主島的大電視裡輪播，輪到它的時候站在電視下面按「村子大看板」看完整排行",
       "🪸 潛水的海底：腦珊瑚、扇狀珊瑚、鹿角珊瑚、桌形珊瑚、管狀海綿都是真的模型，粉色海葵的觸手會跟著水流擺",
@@ -25738,6 +25772,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1026', d:'11/29', items:[['🌸','聯名活動的公告左邊，換成阿穎穿整套聯名衣服、往後仰拉魚的樣子'], ['🚤','自己的漁船開起來不再橫著走，船頭朝前'], ['📜','村民的請求不能在手機上交了，要走到他旁邊跟他說話；「今天」那頁按「帶我去」帶你過去']] },
   { id:'u1025', d:'11/29', items:[['🌸','聯名活動最上面可以先看你穿上整套的樣子，正面背面都有'], ['📺','村子大看板搬進新主島的大電視裡輪播了，廣場邊那塊木頭看板拿掉；輪到大看板時站在電視下面就能點開看'], ['🪸','潛水看到的珊瑚換成真的模型：腦珊瑚、扇狀珊瑚、鹿角珊瑚、桌形珊瑚、管狀海綿；海葵的觸手會跟著水流擺']] },
   { id:'u1024', d:'11/29', items:[['🪴','水族館門口的兩個花台放回來，裡面是土和植物（以前拿掉時剩一圈石邊）'], ['🐟','釣到稀有的魚回到原本的樣子：不再慢動作、鏡頭推近、冒光，頭上也不寫 💎'], ['🌟','釣到傳說的魚不再冒金光、不再慢動作']] },
   { id:'u1023', d:'11/29', items:[['⚽','體育場拿掉以後，大看板的「隊伍足球」排行和名片上的足球、籃球、羽球戰績也一起拿掉了'], ['📦','小島的大箱子打開只顯示箱子裡的東西，不會再出現商店分類']] },
