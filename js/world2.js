@@ -635,9 +635,65 @@ export function init(A){
         RSV.push([x, z, 3.5]); }
       W2X.stands = stands.map(s => ({ name: s.nm, x: OX + s.x, z: OZ + s.z, face: Math.atan2(s.dx, s.dz) }));
       /* 潮搭Go 的車子模型（模型另外下載，載好才能叫車） */
-      if (A.loadGLB) A.loadGLB('models/ride/tidego_car.glb?v=1082').then(gl => { const src = gl.scene; src.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; if (o.material){ o.material.side = THREE.DoubleSide; o.material.metalness = 0; o.material.roughness = 0.5; } } });   /* v1082 作者：「車子本身的樣子，凹凹的，貼圖也都是很多破洞，不是一體成型的」→ 模型重新減面（貼圖接縫不會拉開）、兩面都畫（Meshy 的面有些朝裡，只畫正面會破洞） */
-        W2X.car = src; for (const s of stands.slice(0, 0)){   /* v962 上車處不再停車：叫車的時候車會自己開過來 */ const c = src.clone(); c.scale.setScalar(2.0); const g = new THREE.Group(); g.add(c); c.rotation.y = Math.PI / 2; c.position.y = 0.45 * 2.0; g.position.set(s.x, PAVE_Y + 0.01, s.z); g.rotation.y = Math.atan2(s.dx, s.dz); town.add(g);
-          colliders.push({ t: 'c', x: OX + s.x + s.dx * 1.0, z: OZ + s.z + s.dz * 1.0, r: 0.95 }, { t: 'c', x: OX + s.x - s.dx * 1.0, z: OZ + s.z - s.dz * 1.0, r: 0.95 }); } }).catch(e => console.warn('tidego car', e));
+      /* v1083 作者：「車子本身的樣子，凹凹的，貼圖也都是很多破洞，不是一體成型的」「還是一樣」→ 不用 Meshy 模型了，照作者定的設計圖用程式做一台：
+         一體成型的流線車身（上白下淺藍、中間一道浪花線）、一大片透明車窗看得到 4 個座位、深灰窗框、4 個車門、車頭白燈帶（晚上會亮）、紅尾燈、白後照鏡。
+         大小、方向跟原本的模型一樣（長 1.9；車頭朝 -x；輪子底 y=-0.45；之後放大 2 倍），叫車、坐車那些程式都不用改。 */
+      const tidegoCar = () => {
+        const inner = new THREE.Group(), cs = 18, BV = 0.07;
+        const ext = (sh, d, bv) => { const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelThickness: bv, bevelSize: bv, bevelSegments: 5, curveSegments: cs }); g.translate(0, 0, -d / 2); g.computeVertexNormals(); return g; };
+        const add = (geo, m, x = 0, y = 0, z = 0) => { const ms = new THREE.Mesh(geo, m); ms.position.set(x, y, z); inner.add(ms); return ms; };
+        /* 車身：側面的輪廓，兩個輪拱挖出來，整塊擠出來再磨圓邊，所以是一體的（擠出的圓邊會往外長 BV，輪拱先挖大一點） */
+        const WX = [-0.6, 0.6], WY = -0.27, WR = 0.18, AR = 0.21 + BV, YB = -0.33 + BV;
+        const aa = Math.asin(Math.min(1, (YB - WY) / AR)), b = new THREE.Shape();
+        b.moveTo(-0.8, YB); b.lineTo(WX[0] - AR * Math.cos(aa), YB); b.absarc(WX[0], WY, AR, Math.PI - aa, aa, true);
+        b.lineTo(WX[1] - AR * Math.cos(aa), YB); b.absarc(WX[1], WY, AR, Math.PI - aa, aa, true); b.lineTo(0.8, YB);
+        b.bezierCurveTo(0.88, YB, 0.9, -0.16, 0.88, -0.07); b.bezierCurveTo(0.86, 0.01, 0.81, 0.04, 0.72, 0.05);   // 車尾圓圓的
+        b.lineTo(-0.46, 0.05); b.bezierCurveTo(-0.66, 0.04, -0.8, 0.0, -0.86, -0.08);   // 引擎蓋往前斜下去
+        b.bezierCurveTo(-0.9, -0.16, -0.89, YB + 0.02, -0.8, YB);   // 車頭圓鼻子
+        const bodyM = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.36, metalness: 0 });
+        bodyM.onBeforeCompile = sh => { sh.vertexShader = 'varying vec3 vCp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCp = position;');
+          sh.fragmentShader = 'varying vec3 vCp;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float wv = -0.1 + 0.026 * sin(vCp.x * 9.0 + 0.6) + 0.01 * sin(vCp.x * 23.0); float e = smoothstep(wv - 0.005, wv + 0.005, vCp.y); float foam = (1.0 - smoothstep(0.004, 0.012, abs(vCp.y - wv - 0.02))) * 0.9; vec3 blue = mix(vec3(0.22, 0.55, 0.80), vec3(0.36, 0.70, 0.90), smoothstep(-0.4, wv, vCp.y)); diffuseColor.rgb = mix(blue, vec3(0.97, 0.98, 0.99), max(e, foam)); }'); };   /* 上白下淺藍，分界是一道浪，浪上面一條白白的浪花 */
+        bodyM.customProgramCacheKey = () => 'tgCar1083';
+        const body = add(ext(b, 0.72, BV), bodyM);
+        /* 車窗：圓圓的玻璃罩，半透明看得到裡面 */
+        const gs = new THREE.Shape(); gs.moveTo(-0.46, 0.04); gs.bezierCurveTo(-0.36, 0.26, -0.24, 0.4, -0.04, 0.42); gs.lineTo(0.4, 0.42); gs.bezierCurveTo(0.58, 0.41, 0.68, 0.26, 0.73, 0.04); gs.closePath();
+        const glassM = new THREE.MeshStandardMaterial({ color: '#a6dcf2', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.38, depthWrite: false });
+        const glass = add(ext(gs, 0.6, 0.06), glassM); glass.renderOrder = 2;
+        /* 車頂：白色，蓋在玻璃上 */
+        const rs = new THREE.Shape(); rs.moveTo(-0.02, 0.43); rs.bezierCurveTo(0.04, 0.445, 0.1, 0.45, 0.16, 0.45); rs.lineTo(0.38, 0.45); rs.bezierCurveTo(0.44, 0.45, 0.5, 0.44, 0.54, 0.425); rs.closePath();
+        const whiteM = new THREE.MeshStandardMaterial({ color: '#f6f8fa', roughness: 0.34 });
+        add(ext(rs, 0.56, 0.05), whiteM);
+        const frM = new THREE.MeshStandardMaterial({ color: '#3a4048', roughness: 0.6 }), B = (w, h, d, x, y, z, m) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z);
+        /* 找車身表面：從外面往裡面射一條線，碰到車身的那一點 */
+        body.updateMatrixWorld(); const rc = new THREE.Raycaster(), hit = (o, d) => { rc.set(new THREE.Vector3(...o), new THREE.Vector3(...d).normalize()); const h = rc.intersectObject(body)[0]; return h ? h.point : null; };
+        const sideZ = (x, y) => { const p = hit([x, y, 2], [0, 0, -1]); return p ? p.z : 0.43; };
+        for (const sd of [1, -1]){
+          B(0.05, 0.3, 0.03, 0.16, 0.27, sd * 0.36, frM);   // 中間柱子（前後門分開）
+          for (const dx of [-0.44, 0.16, 0.7]){ const z = sideZ(dx, -0.12); B(0.008, 0.3, 0.006, dx, -0.11, sd * (z + 0.002), frM); }   // 車門縫
+          for (const dx of [0.04, 0.6]){ const z = sideZ(dx, 0.0); B(0.07, 0.016, 0.012, dx, 0.0, sd * (z + 0.004), frM); }   // 門把
+          B(0.05, 0.05, 0.1, -0.4, 0.13, sd * 0.43, whiteM); B(0.02, 0.02, 0.07, -0.4, 0.11, sd * 0.37, frM); }   // 白色後照鏡
+        /* 車頭白燈帶（晚上會亮）、紅尾燈：貼著車身表面放 */
+        const lampM = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fff4d6', emissiveIntensity: 0.15, roughness: 0.2 });
+        { const pts = []; for (let k = 0; k <= 12; k++){ const z = -0.33 + k * 0.055, p = hit([-2, -0.06, z], [1, 0, 0]); if (p) pts.push(new THREE.Vector3(p.x - 0.006, p.y, z)); }
+          if (pts.length > 2) add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.024, 6, false), lampM); }
+        const tailM = new THREE.MeshBasicMaterial({ color: '#e0383e', toneMapped: false });
+        for (const sd of [1, -1]){ const p = hit([2, -0.07, sd * 0.3], [-1, 0, 0]); if (p) B(0.02, 0.05, 0.14, p.x + 0.004, -0.07, sd * 0.3, tailM); }
+        /* 車裡面：4 個座位、方向盤 */
+        const seatM = new THREE.MeshStandardMaterial({ color: '#56616c', roughness: 0.8 });
+        for (const sx of [-0.12, 0.4]) for (const sz of [0.17, -0.17]){ B(0.2, 0.05, 0.22, sx, 0.15, sz, seatM); B(0.05, 0.17, 0.22, sx + 0.1, 0.24, sz, seatM); }
+        { const sw = add(new THREE.TorusGeometry(0.055, 0.012, 6, 16), frM, -0.3, 0.22, 0.17); sw.rotation.y = Math.PI / 2; sw.rotation.x = 0.5; }
+        /* 輪子（輪框貼圖在 taxiCar 那邊加，會轉） */
+        const tireM = new THREE.MeshStandardMaterial({ color: '#2b2e33', roughness: 0.9 }), tg = new THREE.CylinderGeometry(WR, WR, 0.12, 24).rotateX(Math.PI / 2);
+        for (const wx of WX) for (const sd of [1, -1]) add(tg, tireM, wx, WY, sd * 0.39);
+        inner.traverse(o => { if (o.isMesh){ o.castShadow = o !== glass; o.receiveShadow = true; } });
+        /* 大小對齊原本的模型：長 1.9、輪子底在 -0.45 */
+        const bb = new THREE.Box3().setFromObject(body), s = 1.9 / (bb.max.x - bb.min.x), cx = (bb.max.x + bb.min.x) / 2, dy = -0.45 - (WY - WR) * s;
+        inner.scale.setScalar(s); inner.position.set(-cx * s, dy, 0);
+        const T = (x, y, z) => [(x - cx) * s, y * s + dy, z * s];
+        const car = new THREE.Group(); car.add(inner);
+        car.userData = { code: 1, lamp: lampM, hubs: WX.map(x => T(x, WY, 0.452)), hubR: WR * 0.62 * s, logo: [...T(-0.14, -0.08, sideZ(-0.14, -0.08) + 0.004), 0.42 * s, 0.13 * s] };
+        return car; };
+      W2X.car = tidegoCar();
       /* 平交道：大路跟鐵軌交叉的地方 */
       const xings = [], NR = railLine.length;
       const allSegs = segs.concat(ROADS.filter(r => !(r[2] === 'stone' && r[1] >= 16)).map(([pts, w2]) => ({ L: dense(curve(pts), 0.25), w: w2 * S, loop: false })));   /* 小巷子、港邊木棧道跨過鐵軌的地方也要 */

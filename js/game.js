@@ -19697,6 +19697,11 @@ function taxiLookInit(){ if (TAXI_LOOK.ok) return; TAXI_LOOK.ok = 1;
   const gv = document.createElement('canvas'); gv.width = 64; gv.height = 128; const gg = gv.getContext('2d'), gr = gg.createRadialGradient(32, 18, 2, 32, 40, 70); gr.addColorStop(0, 'rgba(255,246,210,0.85)'); gr.addColorStop(0.5, 'rgba(255,240,190,0.35)'); gr.addColorStop(1, 'rgba(255,240,190,0)'); gg.fillStyle = gr; gg.fillRect(0, 0, 64, 128); gg.globalCompositeOperation = 'destination-in'; const hz = gg.createLinearGradient(0, 0, 64, 0); hz.addColorStop(0, 'rgba(0,0,0,0)'); hz.addColorStop(0.3, 'rgba(0,0,0,1)'); hz.addColorStop(0.7, 'rgba(0,0,0,1)'); hz.addColorStop(1, 'rgba(0,0,0,0)'); gg.fillStyle = hz; gg.fillRect(0, 0, 64, 128);   /* 兩邊也淡掉，不會是一塊方方的 */
   const gt = new THREE.CanvasTexture(gv); TAXI_LOOK.beam = new THREE.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false, opacity: 0, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4 }); }
 function taxiCar(){ const src = W2 && W2.ride && W2.ride.car; if (!src) return null; taxiLookInit(); const L = TAXI_LOOK, g = new THREE.Group(), c = src.clone(); c.scale.setScalar(2.0); c.rotation.y = Math.PI / 2; c.position.y = 0.9; g.add(c);
+  if (src.userData.code){ const U = src.userData, hubs = [], hg = new THREE.CircleGeometry(U.hubR, 22);   /* v1083 程式做的車：不用換材質，只貼車門貼紙、輪框 */
+    for (const sd of [1, -1]){ const lg = new THREE.Mesh(new THREE.PlaneGeometry(U.logo[3], U.logo[4]), L.logo); lg.position.set(U.logo[0], U.logo[1], sd * U.logo[2]); if (sd < 0) lg.rotation.y = Math.PI; c.add(lg); }
+    for (const [hx, hy, hz] of U.hubs) for (const sd of [1, -1]){ const hb = new THREE.Mesh(hg, L.hub); hb.position.set(hx, hy, sd * hz); if (sd < 0) hb.rotation.y = Math.PI; hb.userData.sd = sd; c.add(hb); hubs.push(hb); }
+    const beam = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 6.5).rotateX(-Math.PI / 2), L.beam); beam.position.set(0, 0.12, 4.4); g.add(beam); L.codeLamp = U.lamp;
+    g.userData.hubs = hubs; g.userData.last = null; scene.add(g); return g; }
   /* v986 先換車身材質、再貼車門貼紙和輪框（v984 順序反了，貼紙和輪框也被換成車身材質，變成一片亂碼）。v984 作者：「車燈只是貼上去而已」「車頭那個白白的其實是車燈」→ 不再貼兩片白圓（車頭是弧形，貼的圓片會浮在車身外面）。改成模型本身車頭那條白色燈條在晚上自己發亮 */
   c.traverse(o => { if (!o.isMesh || !o.material || o.material.userData.tgLamp) return; if (!L.body){ const m = o.material.clone(); m.userData.tgLamp = 1; L.lampU = { value: 0 }; m.onBeforeCompile = sh => { sh.uniforms.uLamp = L.lampU;
       sh.vertexShader = 'varying vec3 vTgP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTgP = position;');
@@ -19707,7 +19712,7 @@ function taxiCar(){ const src = W2 && W2.ride && W2.ride.car; if (!src) return n
   const beam = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 6.5).rotateX(-Math.PI / 2), L.beam); beam.position.set(0, 0.12, 4.4); g.add(beam);   /* 車頭燈照在前面的地上（晚上才看得到） */
   g.userData.hubs = hubs; g.userData.last = null; scene.add(g); return g; }
 function taxiLookTick(g){ if (!g) return; const u = g.userData, p = g.position; if (u.last){ const d = Math.hypot(p.x - u.last.x, p.z - u.last.z); if (d > 0 && d < 5){ const a = d / 0.42; for (const hb of u.hubs) hb.rotation.z -= a * hb.userData.sd; } } u.last = { x: p.x, z: p.z };
-  if (TAXI_LOOK.beam){ const hr = DayNight && DayNight.hour != null ? DayNight.hour : 12, night = hr < 6 || hr >= 18; TAXI_LOOK.beam.opacity = night ? 0.9 : 0; TAXI_LOOK.head.color.set(night ? '#ffffff' : '#fff1c2'); if (TAXI_LOOK.lampU) TAXI_LOOK.lampU.value = night ? 1.1 : 0; } }
+  if (TAXI_LOOK.beam){ const hr = DayNight && DayNight.hour != null ? DayNight.hour : 12, night = hr < 6 || hr >= 18; TAXI_LOOK.beam.opacity = night ? 0.9 : 0; TAXI_LOOK.head.color.set(night ? '#ffffff' : '#fff1c2'); if (TAXI_LOOK.lampU) TAXI_LOOK.lampU.value = night ? 1.1 : 0; if (TAXI_LOOK.codeLamp) TAXI_LOOK.codeLamp.emissiveIntensity = night ? 2.2 : 0.15; } }
 /* v972 作者 11/28：「坐車的時候就是想要看風景，車子在路上會轉彎那些」「做一個區域，阿萬會開過來，不要憑空出現憑空消失」「開進來開出去」
    → 路網：把每一條車道每 2 公尺取一個點，接上路口，找最短的路（能不掉頭就不掉頭）。車子從圓環邊的「潮搭Go 乘車處」開出來，整趟沿著路開、會轉彎、停紅燈，
    載完人（或你不坐了）就自己開回乘車處停好。中間不會黑畫面、不會憑空出現或消失。 */
@@ -26487,6 +26492,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1083', d:'11/30', items:[['🚕','潮搭Go 的車子整台重做：車身一整塊、圓圓的，上面白色、下面淺藍，中間一道浪花線；大片透明車窗看得到裡面 4 個座位，4 個車門，晚上車頭燈帶會亮']] },
   { id:'u1082', d:'11/30', items:[['🚕','潮搭Go 的車子修好：以前車身凹凹的、貼圖有很多破洞，現在照你生的原檔重新做，車身是一整塊、平滑的']] },
   { id:'u1081', d:'11/30', items:[['🎣','修好：帶釣魚裝備的村民（阿潮、阿伯）坐著釣到一半會站起來在椅子旁邊晃、竿子跟著甩，看起來不知道在幹嘛；現在就好好坐著釣']] },
   { id:'u1079', d:'11/30', items:[['📣','好友頁「去找他」直接到朋友旁邊，「📣 叫他來」會讓朋友那邊跳出「叫你過去」，他一按就到你旁邊（潮搭Go 照舊坐阿萬的車，車道也留著）']] },
