@@ -412,10 +412,12 @@ export function init(A){
     const ROOF = ['#c0583a', '#4a6fb5', '#7a5aa0', '#d08a2a', '#3e8f86', '#e2574c', '#3c8fd8', '#4bb57b'];
     /* 民宅＝三層樓透天和兩層街屋輪流；商店街＝一樓是店面的街屋，每四間一間小木屋店。門都朝著路 */
     const PASTEL = ['#f2b6c0', '#f4d9a0', '#c7e3c0', '#f6c9a8', '#b9d9ee'], COTK = ['cloth', 'hair', 'wood', 'art'], cots = [], stands = []; let hN = 0;   /* cots：小木屋店（哪一種、在哪、門朝哪）；stands：攤子模型放在哪——村民擺攤、站崗的位置從這裡來 */
-    const house = (px, py, w, d, roof, ry, kind, ck) => { const [x, z] = P(px, py); if (paved(x, z, 1.2) || samp(sdLand, x, z) < 4 || hAt(x, z) < 0.2) return false; const q = Math.abs(Math.sin(ry || 0)) > 0.7;
+    const OLDQ = [];   /* v1076 作者：「目前的居民區跟商店街照湖口老街混用」→ 商店街和一部分民宅換成老街的紅磚拱廊街屋（淡水老街那三種模型） */
+    const house = (px, py, w, d, roof, ry, kind, ck, old) => { const [x, z] = P(px, py); if (paved(x, z, 1.2) || samp(sdLand, x, z) < 4 || hAt(x, z) < 0.2) return false; const q = Math.abs(Math.sin(ry || 0)) > 0.7;
       /* 作者 11/27：「其實原本的房子還可以」→ 民宅和店面用村子現在那一套街屋（民宅＝三層樓透天和兩層街屋輪流；商店街一樓是店面，每四間一間小木屋店） */
       let made = true; if (TWB){ const g = new THREE.Group(), sd = hN++; made = g; g.position.set(x, Math.max(0.2, hAt(x, z)), z); g.rotation.y = ry || 0; twRoot.add(g);
-        if (kind === 'shop' && (ck || sd % 4 === 1)){ const kk = ck || COTK[(sd >> 2) % 4]; TWB.cottage(g, { w: w - 0.4, d, front: d / 2, kind: kk }); cots.push({ k: kk, x, z, face: ry || 0, d }); }
+        if (old && !(kind === 'shop' && (ck || sd % 4 === 1))){ OLDQ.push({ g, x, y: g.position.y, z, ry: ry || 0, w, d, shop: kind === 'shop', sd }); }
+        else if (kind === 'shop' && (ck || sd % 4 === 1)){ const kk = ck || COTK[(sd >> 2) % 4]; TWB.cottage(g, { w: w - 0.4, d, front: d / 2, kind: kk }); cots.push({ k: kk, x, z, face: ry || 0, d }); }
         else { const sub = new THREE.Group(), S = 1.34; sub.scale.setScalar(S); g.add(sub); TWB.house(sub, kind === 'shop' ? { w: w / S, d: d / S, fl: 2 + (sd % 3 === 0 ? 1 : 0), front: d / 2 / S, seed: sd * 7 + 1, kind: 'shop' } : { w: w / S, d: d / S, fl: sd % 2 ? 3 : 2, front: d / 2 / S, seed: sd * 5 + 2, kind: 'home', wall: HWALL[roof] || PASTEL[sd % 5] }); } }
       else { B(parts, '#f7efe1', w, 2.9, d, x, 1.75, z, ry); const g = roofG(w + 0.5, d + 0.7, 1.7); if (ry) g.rotateY(ry); G(parts, roof, g, x, 3.2, z); }
       colliders.push({ t: 'b', x: OX + x, z: OZ + z, hw: (q ? d : w) / 2 + 0.1, hd: (q ? w : d) / 2 + 0.1 }); RSV.push([x, z, Math.max(w, d) * 0.75]);
@@ -429,7 +431,7 @@ export function init(A){
       /* v927 商店街東排那三間小木屋店，裡面擺的東西要跟招牌對得上：最北那間掛的是「阿彩畫廊」→ 擺畫（以前剛好排到理髮店的擺設，畫廊的招牌掛在理髮店上）；
          中間那間是阿萍的美髮沙龍；最靠港口那間留給阿綾的服裝店 */
       const row = Math.round((cy - 611) / 32), ck = onSt && col === 1 ? { 0: 'art', 3: 'hair', 5: 'cloth' }[row] : null;
-      const hg = house(cx, cy, wd[0], wd[1], HCOL[ci], fr, shop || onSt ? 'shop' : 'home', ck), built = hg !== false; if (onSt && built) street.push({ col, row, x: hx, z: hz, face: fr, d: wd[1], g: hg && hg.isObject3D ? hg : null }); }
+      const hg = house(cx, cy, wd[0], wd[1], HCOL[ci], fr, shop || onSt ? 'shop' : 'home', ck, onSt || (!shop && ((cx * 7 + cy * 13) % 5 < 2))), built = hg !== false; if (onSt && built) street.push({ col, row, x: hx, z: hz, face: fr, d: wd[1], g: hg && hg.isObject3D ? hg : null }); }
     /* v921 可以走進去的店（作者 11/27：「可以開始改了」→ 港口和商店街先接上）：店的裡面是村子現在那幾間（釣具店、木工坊、畫廊、寵物店、食堂、撞球館、釣蝦場、魚市場、博物館、體育場），
        新主島這邊只是多一個門：走到門口按「進去看看」，出來回到這個門。門牌用村子的直式掛牌 */
     const plate = (label, icon, x, z, face, side) => { if (!A.sign) return; const sd = side || 1.9, fx = Math.sin(face), fz = Math.cos(face), g = new THREE.Group(), sx = x + fz * sd - fx * 0.5, sz2 = z - fx * sd - fz * 0.5; g.position.set(sx, Math.max(0.2, hAt(sx, sz2)), sz2); town.add(g); A.sign(g, label, icon, 0, 0); colliders.push({ t: 'c', x: OX + sx, z: OZ + sz2, r: 0.2 }); };   /* 門口旁邊的直式掛牌 */
@@ -744,6 +746,14 @@ export function init(A){
         tickers.push((dt, tt) => { heads.forEach((h, i) => { const k = Math.max(0, Math.sin(tt * 0.5 + i * 2.1)); h.position.z = 0.1 + k * 0.07; h.rotation.y = Math.sin(tt * 0.3 + i) * 0.5; }); });
         colliders.push({ t: 'b', x: OX + tx, z: OZ + tz, hw: 0.8, hd: 0.45 }); } } { const [x, z] = P(812, 214); post('bo', x, z, 0, { shore: true }); }   /* v969 阿伯（舊島生態池的老校工）搬到村公所西邊的池子旁邊釣 */
     if (TWB) try { TWB.merge(twRoot); } catch(e){ console.warn('world2 merge', e); }   /* 幾十棟房子同一種材質的零件併成一塊，畫面負擔才不會隨房子數量增加 */
+    /* v1076 老街紅磚拱廊街屋：商店街整排＋三成左右的民宅（新舊混在一起）。模型是作者生的淡水老街店屋 A（紅磚）、B（灰白洗石子）、C（淡黃），
+       商店街三種輪流；民宅多用紅磚。蓋好以後被食堂、烏龜屋換掉門面的那間不放 */
+    if (A.loadGLB && OLDQ.length){ Promise.all(['shopA', 'shopB', 'shopC'].map(n => A.loadGLB('places/tamsui/models/' + n + '.glb?v=1067').then(r => r.scene, () => null))).then(ms => { if (!ms.some(Boolean)) return;
+      const og = new THREE.Group(); town.add(og); let k = 0;
+      for (const q of OLDQ){ if (q.g.children.length) continue; const src = q.shop ? ms[k++ % 3] : ms[q.sd % 4 === 0 ? 2 : 0]; if (!src) continue; const o = src.clone(true);
+        o.traverse(m => { if (m.isMesh){ m.castShadow = false; m.receiveShadow = true; if (m.material){ m.material.metalness = 0; m.material.roughness = 0.75; } } });
+        const b0 = new THREE.Box3().setFromObject(o), s0 = (q.w * 0.98) / Math.max(0.01, b0.max.x - b0.min.x); o.scale.setScalar(s0); o.position.set(q.x, q.y - b0.min.y * s0, q.z); o.rotation.y = q.ry; og.add(o); }
+    }).catch(e => console.warn('w2 old', e)); }
     flush(parts, town); }
   /* v968 作者 11/28：「遊樂園可以不要」→ 拿掉遊樂園，改蓋「潮汐娛樂館」：撞球館和釣蝦場搬進來（室內玩的集中在一棟），正面朝南對著大道；招牌一圈燈泡輪流亮 */
   { const [x, z] = P(1255, 296), parts = {}, gy = PAVE_Y, W = 30, D = 13, H = 7.6, fz = z + D / 2;   /* 往北放，前面留一塊廣場，不要貼著車道 */
