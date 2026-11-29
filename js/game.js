@@ -9921,7 +9921,7 @@ function tsuTex(lines, bg, fg, w, h, font){ const cv = document.createElement('c
   const L = Array.isArray(lines) ? lines : [lines], fs = font || Math.min(h / L.length * 0.62, w / Math.max(...L.map(s => [...s].length)) * 0.92); c.font = `900 ${fs}px "Noto Sans TC",sans-serif`; L.forEach((s, i) => c.fillText(i18nT(s), w / 2, h * (i + 0.5) / L.length + 2));
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 async function tsuBuild(){ if (TSU.g) return; if (TSU.busy) return TSU.busy; TSU.busy = (async () => {
-  const m = TSU2 ? await import('../places/tamsui/build2.js?v=1073') : await import('../places/tamsui/build.js?v=1071');   /* v1058 淡水的蓋法搬到 places/tamsui/build.js：進城才下載 */
+  const m = TSU2 ? await import('../places/tamsui/build2.js?v=1074') : await import('../places/tamsui/build.js?v=1071');   /* v1058 淡水的蓋法搬到 places/tamsui/build.js：進城才下載 */
   const { g, BW } = await m.build({ GLTFLoader, THREE, RoundedBoxGeometry, mergeGeometries, scene, colliders, WATER_LEVEL, TSU, TSU_BR, TSU_DK, TSU_G, TSU_R, TSU2_BR, twHouse, tsuW, tsuBridgeY, tsuTex, cityData, cityApplyTsu });
   TSU.g = g; tsuPeople(BW); })(); return TSU.busy; }
 /* ---- 碼頭上的人：遊戲裡的 Q 版人物。釣客在欄杆邊釣（偶爾上鉤）、遊客沿著木棧道和情人橋走、攤販、情侶看夕陽、街頭藝人 ---- */

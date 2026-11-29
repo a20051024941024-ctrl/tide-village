@@ -7,7 +7,7 @@
 export async function build(A){
   const { THREE, mergeGeometries, scene, colliders, WATER_LEVEL, TSU, TSU_G, TSU2_BR, tsuW, tsuTex, cityData, cityApplyTsu } = A;
   const C = await cityData('tamsui'), CD = (C && C.dem) || { file: 'places/tamsui/dem.bin', n: 151, cell: 103.74 }; if (C) cityApplyTsu(C);
-  const H = TSU.H = await (await fetch('places/tamsui/harbor.json?v=1073')).json();
+  const H = TSU.H = await (await fetch('places/tamsui/harbor.json?v=1074')).json();
   const buf = await (await fetch(CD.file + '?v=1057')).arrayBuffer(), DEM = new Int16Array(buf), N = CD.n, CELL = CD.cell;
   const g = new THREE.Group(); g.position.set(TSU.ox, TSU_G, TSU.oz); g.rotation.y = Math.PI; scene.add(g); g.visible = false;
   let sd = 7; const rand = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), pick = a => a[Math.floor(rand() * a.length)];
@@ -29,9 +29,18 @@ export async function build(A){
   const slab = (P, depth, top, mat) => { const geo = new THREE.ExtrudeGeometry(P.map(shapeOf), { depth, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); geo.translate(0, top - depth, 0); const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; g.add(m); return m; };
   const tileT = canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#d3cab7'; c.fillRect(0, 0, w, h); c.strokeStyle = '#bdb3a0'; c.lineWidth = 3; c.strokeRect(0, 0, w, h); c.strokeRect(w / 2, 0, 0, h); c.beginPath(); c.moveTo(0, h / 2); c.lineTo(w, h / 2); c.stroke(); for (let i = 0; i < 60; i++){ c.fillStyle = `rgba(0,0,0,${Math.random() * 0.04})`; c.fillRect(Math.random() * w, Math.random() * h, 6, 6); } }, [1 / 4, 1 / 4]);
   const quayM = Mt('#9d978b'), stoneM = Mt('#a59f94', { roughness: 0.95 });
-  const grassT = canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#93c766'; c.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++){ c.fillStyle = Math.random() < 0.5 ? 'rgba(70,130,50,.18)' : 'rgba(190,230,140,.22)'; c.fillRect(Math.random() * w, Math.random() * h, 3, 5); } }, [1 / 6, 1 / 6]);
-  slab(H.land, 4, TOP, [Mt('#ffffff', { map: grassT }), quayM]);   /* v1073 空地是草地（以前一整片灰色地磚，冷冷清清） */
-  if (H.quay) slab(H.quay, 0.05, TOP + 0.02, [Mt('#ffffff', { map: tileT }), quayM]);   /* 水邊 9 公尺寬的岸鋪地磚 */
+  /* v1074 作者：「那個路很明顯沒接好」→ 草地、水邊地磚、路全部畫在同一張地面圖上（路口、轉彎是圓的、接得起來），以前路是一段一段的長條疊在地上 */
+  { const [X0, X1, Z0, Z1] = H.bounds, K = 1.6, W = Math.round((X1 - X0) * K), Hh = Math.round((Z1 - Z0) * K), cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; const c = cv.getContext('2d');
+    const P = (x, z) => [(x - X0) * K, (Z1 - z) * K], ring = r => { r.forEach(([x, z], i) => { const [u, v] = P(x, z); i ? c.lineTo(u, v) : c.moveTo(u, v); }); c.closePath(); };
+    c.fillStyle = '#93c766'; c.fillRect(0, 0, W, Hh); for (let i = 0; i < W * Hh / 60; i++){ c.fillStyle = Math.random() < 0.5 ? 'rgba(70,130,50,.16)' : 'rgba(190,230,140,.2)'; c.fillRect(Math.random() * W, Math.random() * Hh, 2, 3); }
+    if (H.quay){ c.save(); c.beginPath(); for (const p of H.quay){ ring(p.o); for (const h of p.h) ring(h); } c.clip('evenodd'); c.fillStyle = '#d6ccb8'; c.fillRect(0, 0, W, Hh); c.strokeStyle = 'rgba(150,138,118,.55)'; c.lineWidth = 1; for (let x = 0; x < W; x += 4 * K){ c.beginPath(); c.moveTo(x, 0); c.lineTo(x, Hh); c.stroke(); } for (let y = 0; y < Hh; y += 4 * K){ c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); } c.restore(); }
+    const road = (r, w, col) => { c.strokeStyle = col; c.lineWidth = w * K; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); r.p.forEach(([x, z], i) => { const [u, v] = P(x, z); i ? c.lineTo(u, v) : c.moveTo(u, v); }); c.stroke(); };
+    const foot = H.roads.filter(r => /footway|cycleway|path|steps|pedestrian/.test(r.k)), car = H.roads.filter(r => !/footway|cycleway|path|steps|pedestrian/.test(r.k));
+    for (const r of foot) road(r, r.w + 0.6, '#bfb29c'); for (const r of foot) road(r, r.w, '#e2d6bf');
+    for (const r of car) road(r, r.w + 1.4, '#e8e2d6'); for (const r of car) road(r, r.w, '#6f7378');
+    c.setLineDash([3 * K, 3 * K]); for (const r of car) if (r.w >= 8) road(r, 0.25, '#f4f1e6'); c.setLineDash([]);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(1 / (X1 - X0), -1 / (Z1 - Z0)); t.offset.set(-X0 / (X1 - X0), -Z0 / (Z1 - Z0)); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    slab(H.land, 4, TOP, [Mt('#ffffff', { map: t }), quayM]); }
   slab(H.breakwater, 0.1, TOP + 0.04, [stoneM, quayM]);
   const plankT = canvasTex(128, 32, (c, w, h) => { c.fillStyle = '#9a7d68'; c.fillRect(0, 0, w, h); c.fillStyle = '#7d6452'; for (let x = 0; x < w; x += 16) c.fillRect(x, 0, 2, h); for (let i = 0; i < 40; i++){ c.fillStyle = `rgba(60,40,25,${Math.random() * 0.12})`; c.fillRect(Math.random() * w, Math.random() * h, 10, 2); } }, [1 / 2.6, 1 / 2.6]);
   slab(H.strip, 0.35, DECK, [Mt('#ffffff', { map: plankT }), Mt('#6e5442')]);
@@ -55,10 +64,7 @@ export async function build(A){
   const pavilion = (x, z, ry) => { const pv = new THREE.Group(), colM = Mt('#4a3426'), roofM = Mt('#59606a', { roughness: 0.7 }); for (const lx of [-2.6, 2.6]) for (const lz of [-2.6, 2.6]){ box(pv, 0.32, 3.2, 0.32, colM, lx, 1.6, lz); const c = Math.cos(ry), s = Math.sin(ry), [wx, wz] = tsuW(x + lx * c + lz * s, z - lx * s + lz * c); colliders.push({ t: 'c', x: wx, z: wz, r: 0.25 }); }
     box(pv, 6.0, 0.25, 6.0, colM, 0, 3.3, 0); const rf = new THREE.Mesh(new THREE.ConeGeometry(4.9, 1.7, 4, 1), roofM); rf.rotation.y = Math.PI / 4; rf.position.set(0, 4.25, 0); pv.add(rf); box(pv, 6.6, 0.12, 6.6, roofM, 0, 3.47, 0); pv.position.set(x, DECK, z); pv.rotation.y = ry; g.add(pv); };
   pavilion(150, -112, 0.17); pavilion(-150, -162, 0.17);
-  /* ---- 路：照真的路畫在地上（車道灰色、人行步道淺色） ---- */
-  { const ribbons = {}; for (const r of H.roads){ const k = /footway|cycleway|path|steps|pedestrian/.test(r.k) ? 'f' : 'r'; const arr = ribbons[k] || (ribbons[k] = []), w = r.w / 2, P = r.p;
-      for (let i = 0; i < P.length - 1; i++){ const [x0, z0] = P[i], [x1, z1] = P[i + 1], L = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / L * w, nz = (x1 - x0) / L * w, y = TOP + (k === 'r' ? 0.012 : 0.008); arr.push(x0 + nx, y, z0 + nz, x0 - nx, y, z0 - nz, x1 + nx, y, z1 + nz, x1 + nx, y, z1 + nz, x0 - nx, y, z0 - nz, x1 - nx, y, z1 - nz); } }
-    for (const [k, arr] of Object.entries(ribbons)){ const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); geo.computeVertexNormals(); const m = new THREE.Mesh(geo, Mt(k === 'r' ? '#6f7275' : '#c9bfae', { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 })); g.add(m); } }
+  /* 路已經畫在地面圖上（v1074） */
   /* ---- 房子：真的位置和大小，長相用主島那套 Q 版街屋（圓角、暖色牆、窗框、遮雨棚、陽台、水塔）----
      v1073 作者：「雖然風格好像偏了對不對」→ 位置照真的、長相照我們的風格。每棟照地圖切成一間一間（7～9 公尺一間，彎的房子跟著彎），
      蓋完把同一種材質的合成一塊（幾百間房子也只有幾十個要畫的東西） */
