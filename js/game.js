@@ -1597,7 +1597,7 @@ function art2Sign(g, text, icon, x, z){ if (g.userData && g.userData.noSign) ret
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; const H = Math.min(2.5, 0.42 * n + 0.14), Wd = H * cv.width / cv.height, top = 3.25, wood = new THREE.MeshStandardMaterial({ color: '#5a2c26', roughness: 0.85 });
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, top + 0.15, 8), wood); post.position.set(x, (top + 0.15) / 2, z); post.castShadow = true; post.userData.dyn = true; g.add(post);
   const arm = new THREE.Mesh(new THREE.BoxGeometry(Wd + 0.5, 0.09, 0.09), wood); arm.position.set(x - (Wd + 0.5) / 2 + 0.12, top, z); arm.userData.dyn = true; g.add(arm);
-  const pl = new THREE.Mesh(new THREE.PlaneGeometry(Wd, H), new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide })); pl.position.set(x - Wd / 2 - 0.12, top - 0.1 - H / 2, z); pl.userData.dyn = true; g.add(pl); }
+  const pm = new THREE.MeshBasicMaterial({ map: tx }); for (const ry of [0, Math.PI]){ const pl = new THREE.Mesh(new THREE.PlaneGeometry(Wd, H), pm); pl.rotation.y = ry; pl.position.set(x - Wd / 2 - 0.12, top - 0.1 - H / 2, z + (ry ? -0.004 : 0.004)); pl.userData.dyn = true; g.add(pl); } }   /* v1029 作者：「魚市場牌子反的」→ 以前一塊牌子兩面都畫，從背面看字是反的；改成正反兩塊，兩邊看都是正的字 */
 function art2House(x, z, width, rotY, opts){ const sgn = opts.sign || '', pick = /魚市場/.test(sgn) ? ['shop', 1.9] : /釣具/.test(sgn) ? ['f_fishing_cabin', 1.45] : /村長/.test(sgn) ? ['building_2', 0.95] : /服裝|美髮/.test(sgn) ? ['building_3', 1.08] :  /畫廊/.test(sgn) ? ['shop', 1.12] : /木工/.test(sgn) ? ['building_1', 0.9]
     : [['building_3', 1.02], ['building_1', 0.8], ['shop', 1.05]][Math.abs(Math.round(x * 7 + z * 3)) % 3];
   const g = new THREE.Group(); g.position.set(x, groundHeight(x, z), z); g.rotation.y = rotY || 0; g.userData.keep = true; g.userData.dyn = true; const fz = 1.25, W = width;
@@ -19310,10 +19310,10 @@ function drvTick(dt, t){ const S = taxiStand(); if (!S) return; if (!Drv.f){ try
   if (off && Math.hypot(me.pos.x - x, me.pos.z - z) < 12 && Math.random() < dt / 25) f.say(['今天潮水不錯欸', '以前都跟朋友一起釣到很晚', '你也來釣啊，旁邊有位子', '有咬！……啊跑掉了'][Math.floor(Math.random() * 4)], '', 5);
   f.pos.x = x; f.pos.z = z; f.baseY = groundHeight(x, z); f.pos.y = f.baseY; f.rot = off ? r : lerpAngle(f.rot, r, 1 - Math.exp(-6 * dt)); f.speed = 0; f.update(dt, t); f.placeTag(); }
 /* v1001 作者：「如果要放港口（那首歡樂的音樂），大家要看起來很歡樂」→ 魚市場門口一位拉手風琴的街頭樂手（風琴伯），一直搖、頭上冒音符；港口一帶的村民不時揮手、歡呼 */
-const Busk = { f: null, acc: null, t: 0, ch: 0 };
+const Busk = { f: null, acc: null, t: 0, ch: 0, off: true };   /* v1029 作者：「風琴伯先不要了」→ 先不出現（程式留著，off 改回 false 就回來） */
 /* v1002 作者：「不用莫名其妙就歡呼」→ 只有附近有人釣到稀有、傳說的魚，旁邊的村民才轉過去拍手歡呼 */
 function npcCheerAt(x, z){ try { let n0 = 0; for (const n of npcs){ if (n0 >= 4 || !n.av || !n.av.g.visible || n.emote || n.sitting || n.fishing) continue; if (Math.hypot(n.pos.x - x, n.pos.z - z) > 14) continue; n.rot = Math.atan2(x - n.pos.x, z - n.pos.z); startEmote(n, 'cheer'); n0++; } } catch(e){} }
-function buskTick(dt, t){ const d = W2.doors && W2.doors.find(q => q.k === 'market'); if (!d) return;
+function buskTick(dt, t){ if (Busk.off) return; const d = W2.doors && W2.doors.find(q => q.k === 'market'); if (!d) return;
   if (!Busk.f){ const f = new Fisher({ shirt: '#c8463a', hat: '#2b3a55', name: '風琴伯・街頭樂手', kind: 'npc' }); f.lines = ['來來來，聽一首漁港的歌！', '今天船都回來了，大家開心一下', '釣到大魚的，我幫你拉一首慶祝！', '手風琴是我阿公留下來的']; Busk.f = f;
     const acc = new THREE.Group(), red = new THREE.MeshLambertMaterial({ color: '#c8262c' }), wh = new THREE.MeshLambertMaterial({ color: '#f4efe4' }); for (const sx of [-1, 1]){ const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.26, 0.2), red); b.position.x = sx * 0.15; acc.add(b); } const bel = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.24, 0.18), wh); acc.add(bel); acc.userData.bel = bel; acc.position.set(0, 0.62, 0.24); f.av.g.add(acc); Busk.acc = acc; }
   const f = Busk.f, fx = Math.sin(d.face), fz = Math.cos(d.face), x = d.x + fx * 3.2 + fz * 3.5, z = d.z + fz * 3.2 - fx * 3.5, near = Math.hypot(me.pos.x - x, me.pos.z - z);
@@ -25838,6 +25838,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1029', d:'11/29', items:[['🪧','魚市場等店門口的直式掛牌，從背面看字不再是反的'], ['🪗','魚市場門口的風琴伯先休息，暫時不出現']] },
   { id:'u1028', d:'11/29', items:[['🧺','村民也會自己去交委託：釣到魚以後拿去給阿土伯或老王，聊兩句再回去釣'], ['📺','大電視多了「今天的活動」和聯名週（阿穎拉魚）兩段；跑馬燈少飄一點，天氣、別人來村子、別人炫耀、懸賞、傳聞這些改成只記在手機的快訊'], ['🚤','大電視「開船出海」那段短片重新拍，船頭朝前']] },
   { id:'u1027', d:'11/29', items:[['🚶','遠遠看村民走路不再是很快的小碎步，腳步跟近看一樣'], ['⛲','廣場噴水池底座的藍色小三角形、大看板底下那道亮亮的斜線拿掉了']] },
   { id:'u1026', d:'11/29', items:[['🌸','聯名活動的公告左邊，換成阿穎穿整套聯名衣服、往後仰拉魚的樣子'], ['🚤','自己的漁船開起來不再橫著走，船頭朝前'], ['📜','村民的請求不能在手機上交了，要走到他旁邊跟他說話；「今天」那頁按「帶我去」帶你過去']] },
