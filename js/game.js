@@ -6255,7 +6255,7 @@ function rodCarry(f, a, dt){ const K = a.kid; if (!K || !a.rod) return;
   if (f.rodK == null) f.rodK = want ? 1 : 0;
   if (!want && (f.heldTip || (f === me && typeof F !== 'undefined' && F.held))){ f.rodK = 1; a.rod.visible = false; return; }   /* 竿子插在竿架上：背上是空的，回來坐下直接拿起來 */
   if (!can){ f.rodK = want ? 1 : 0; if (!want){ a.rod.visible = false; rodExt(a, 1); } return; }
-  const tgt = want ? 1 : 0; f.rodK = tgt > f.rodK ? Math.min(1, f.rodK + dt / RODC.draw) : Math.max(0, f.rodK - dt / RODC.stow);
+  const tgt = want ? 1 : 0; f.rodK = tgt === 1 ? Math.min(1, f.rodK + dt / RODC.draw) : Math.max(0, f.rodK - dt / RODC.stow);   /* v1056 作者：「拿釣竿的手一直閃，竿子陷進衣服裡」「拉魚時藍色線變兩條」→ 以前已經拿在手上（1）時這行會走到「收回去」那一邊，變 0.91 → 下一格又拉回 1，竿子和手每一格在手上和半收之間跳；釣線是在竿子跳之前畫的，就看到兩條 */
   const k = f.rodK; a.rod.visible = true;
   if (k >= 1){ rodExt(a, 1); return; }   /* 拿在手上：照原本的（上面已經擺在手上） */
   rodBackPose(a, _rcP, _rcQ);
@@ -17488,6 +17488,7 @@ function renderFerryBar(){
   { const ds = boatDiveSite(); if (ds && hasDive('dive_suit')){ const dv = el('button', 'tbtn', '🤿 下潛'); dv.addEventListener('click', () => startDive(ds)); bar.appendChild(dv); } }
   const b = el('button', 'tbtn ghost', '回港口'); b.addEventListener('click', () => leaveFerry()); bar.appendChild(b);
 }
+const FERRY_SECRET = false;
 function renderFerry(body){
   body.appendChild(el('div', 'shophead')).innerHTML = `<b>🚤 ${FERRY.name}</b><span class="coinpill">🪙 ${rec.coins.toLocaleString()}</span>`;
   body.appendChild(el('p', 'sub', '「要去哪裡？我的船很快的！」到了以後可以在船上釣魚、也可以自己划，想回來按「回港口」就好。'));
@@ -17509,6 +17510,7 @@ function renderFerry(body){
       const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', S.name)); d.appendChild(el('div', 'sub2', ok ? S.desc : `要先買：${S.need.filter(id => !hasDive(id)).map(id => DIVE_BY_ID[id].name).join('、')}`)); li.appendChild(d);
       const a = el('div', 'tacts'), b = el('button', 'tbtn' + (ok ? '' : ' ghost'), '去潛水'); b.addEventListener('click', () => startDive(k)); a.appendChild(b); li.appendChild(a); ul.appendChild(li); }
     body.appendChild(ul); }
+  if (FERRY_SECRET){   /* v1056 作者：「這個不要了，秘密窩點也不要了」→ 阿海的選單拿掉「你的祕密窩點」和「自己選地點」（程式留著，FERRY_SECRET 改 true 就回來） */
   body.appendChild(el('div', 'dexhead', '🤫 你的祕密窩點'));
   const ul = el('ul', 'shoplist');
   if (!secretSpots.length) ul.appendChild(el('li', '', '還沒有祕密窩點。在水邊按「🍚 打窩」→「🤫 提前打」，就能做一個慢慢發酵的窩點（大家都看得到）。'));
@@ -17536,6 +17538,7 @@ function renderFerry(body){
   cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(), [x, z] = toW((e.clientX - r.left) / r.width * S, (e.clientY - r.top) / r.height * S), ok = waterAt(x, z) && Math.hypot(x - ISLE.x, z - ISLE.z) > 40;
     pick = [x, z, ok]; draw(pick); go.disabled = !ok; lbl.textContent = ok ? `選好了：${spotName(x, z)}（${x.toFixed(0)}, ${z.toFixed(0)}）` : '那裡不是水面，換一個地方'; });
   go.addEventListener('click', () => { if (pick && pick[2]) ferryTo(pick[0], pick[1], `自選地點（${spotName(pick[0], pick[1])}）`); });
+  }
   body.appendChild(el('p', 'sub', '🎿 阿海：「冰封群島南邊的雪松山開了滑雪場，想去的話我載你。」'));   /* v548 */
   body.appendChild(el('div', 'dexhead', '🌊 外海'));
   const u2 = el('ul', 'shoplist');
@@ -19002,8 +19005,8 @@ function renderChumPick(){
   pk.innerHTML = ''; pk.appendChild(el('b', '', '🍚 要用哪一種窩料打窩？'));
   for (const c of myChums()){ const row = el('div', 'cprow'); row.appendChild(el('span', 'cpn', `${c.name} ×${rec.bait[c.id]}`)); row.style.setProperty('--cc', c.color);
     const b = el('button', 'tbtn', '現在打'); b.title = '馬上有效、大家看得到、2～3 分鐘'; b.addEventListener('click', () => throwChum(c.id, false)); row.appendChild(b);
-    const s2 = el('button', 'tbtn ghost', '🤫 提前打'); s2.title = '提前打的窩點：10 分鐘後最強、維持 1 小時，大家都看得到'; s2.addEventListener('click', () => throwChum(c.id, true)); row.appendChild(s2); pk.appendChild(row); }
-  pk.appendChild(el('small', 'sub', '「現在打」馬上有效、大家都看得到；「提前打」的窩點會慢慢發酵，10 分鐘後最強、可以維持 1 小時（最多 3 個），大家都看得到，別人來釣效果是你的 75%。'));
+    if (FERRY_SECRET){ const s2 = el('button', 'tbtn ghost', '🤫 提前打'); s2.title = '提前打的窩點：10 分鐘後最強、維持 1 小時，大家都看得到'; s2.addEventListener('click', () => throwChum(c.id, true)); row.appendChild(s2); }   /* v1056 作者：祕密窩點「也拿掉」→ 不再有「🤫 提前打」 */ pk.appendChild(row); }
+  pk.appendChild(el('small', 'sub', FERRY_SECRET ? '「現在打」馬上有效、大家都看得到；「提前打」的窩點會慢慢發酵，10 分鐘後最強、可以維持 1 小時（最多 3 個），大家都看得到，別人來釣效果是你的 75%。' : '打下去馬上有效，大家都看得到，維持兩三分鐘。'));
   const x = el('button', 'tbtn ghost', '取消'); x.addEventListener('click', () => { pk.hidden = true; }); pk.appendChild(x);
   pk.hidden = false;
 }
@@ -20600,8 +20603,8 @@ function fkBuild(mask, len, y0, nz){ const g = new THREE.Group(), parts = [];
     for (const yy of [0.18, -0.35, -0.88]){ const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.02, 4, 18), mat('#334', 0.6)); ring.rotation.x = Math.PI / 2; ring.position.y = yy; np.add(ring); }
     g.userData.net = np; g.userData.netY = np.position.y; }
   if (mask & 8){ const p = P(); p.position.set(1.3, cy, cz - 0.75);   /* v620 傘移到旁邊後面一點、小一點：以前整個蓋在頭上，鏡頭看不到人 */   /* 遮陽傘＋釣箱 */
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.1, 6), alu); pole.position.y = 1.05; pole.rotation.z = 0.12; p.add(pole);
-    const top = new THREE.Group(); top.position.set(0.12, 2.05, 0); top.rotation.z = 0.12; top.scale.setScalar(0.78); p.add(top);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.65, 6), alu); pole.position.y = 1.32; pole.rotation.z = 0.12; p.add(pole);   /* v1056 作者：「頭會穿過去這個陽傘」→ 傘撐高 55 公分，站著的人頭也碰不到 */
+    const top = new THREE.Group(); top.position.set(0.16, 2.6, 0); top.rotation.z = 0.12; top.scale.setScalar(0.78); p.add(top);
     for (let i = 0; i < 8; i++){ const seg = new THREE.Mesh(new THREE.ConeGeometry(1.25, 0.42, 3, 1, true, i * Math.PI / 4, Math.PI / 4), mat(i % 2 ? '#f4f1e6' : '#e0564f', 0.8, { side:THREE.DoubleSide })); top.add(seg); }
     const bp = P(); bp.position.set(-0.6, cy, cz - 0.4);
     fkBox(bp, 0.42, 0.24, 0.26, mat('#3f8f5a', 0.6), 0, 0.12, 0); fkBox(bp, 0.43, 0.04, 0.27, mat('#2f7048', 0.6), 0, 0.25, 0); fkBox(bp, 0.16, 0.05, 0.03, alu, 0, 0.29, 0); g.userData.box = bp; }
@@ -26529,6 +26532,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1056', d:'11/29', items:[['🎣','拉魚的時候竿子和手不再一直閃，釣線也不會變成兩條'], ['⛵','祕密窩點拿掉了：打窩沒有「提前打」，阿海的選單也沒有「你的祕密窩點」和「自己選地點」'], ['⛱️','釣魚裝備的遮陽傘撐高一點，站在旁邊頭不會穿過傘']] },
   { id:'u1055', d:'11/29', items:[['⛴️','去淡水改成真的坐阿海的船：從主島港口開出去，到外海畫面一暗，再從淡水河口外開進來，經過燈塔和消波塊，停在浮動碼頭；在淡水渡船頭按「回家」也是坐船開回主島港口（不想等可以按「跳過」）']] },
   { id:'u1054', d:'11/29', items:[['🗺️','上次在淡水下線，下次進遊戲就直接在淡水（回主島再下線，下次就在主島）']] },
   { id:'u1053', d:'11/29', items:[['🏛️','海洋博物館的展示缸有星星了：有展出 1 顆、捐到一半 2 顆（上面多一盞投射燈）、捐齊 3 顆（金色底座）；星星越多，來參觀的遊客越多，會在缸前面看、拍手、聊兩句'], ['🎟️','捐過魚的人每天可以跟館長領一次門票分紅：每捐過 1 種 🪙10，最多 🪙600（館長的「收集獎勵」頁）']] },
