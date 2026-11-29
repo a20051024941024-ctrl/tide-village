@@ -10057,7 +10057,12 @@ function renderTsuQuest(body){ body.appendChild(el('div', 'shophead')).innerHTML
   if (done) return; const b = el('button', 'tbtn', ms.length >= 3 ? '交 3 條烏魚給阿伯' : `還差 ${3 - ms.length} 條烏魚`); b.disabled = ms.length < 3;
   b.addEventListener('click', async () => { if (!Cloud.on || !Cloud.sb){ toast('要連上網路才能交'); return; } b.disabled = true; try { const { data, error } = await Cloud.sb.rpc('tsu_quest', { p_ts: ms.slice(0, 3).map(x => x.t) }); if (error) throw error; adoptRow(data); LS.set('tide.tsuq', day); try { SFX.coin(); } catch(e){} flash('阿伯：「讚啦！」 🪙+600'); try { const ab = TSU.ppl[0].f; ab.say('讚啦！明天再來！', '', 4); } catch(e){} } catch(e){ toast(cloudErrMsg(e)); } renderTab(); });
   body.appendChild(b); }
-function tsuTick(dt, t){ if (!TSU.g) return; const here = tsuHere() || tsuNear(camera.position.x, camera.position.z);
+/* v1054 作者：「看飛到哪裡，下次就直接在那裏」→ 記住你最後在哪座城（現在只有淡水），下次進遊戲直接出現在那裡；回主島就清掉 */
+const PlaceMem = { done: false, at: 0 };
+function placeResume(){ if (PlaceMem.done) return; if (!W2 || !W2S.on || frameNo < 30) return; PlaceMem.done = true;
+  if (LS.get('tide.place', '') === 'tamsui' && !tsuHere()){ try { tsuGo(); } catch(e){} } }
+function placeMemTick(){ if (!PlaceMem.done || frameNo % 60) return; const here = tsuHere() ? 'tamsui' : ''; if (here === 'tamsui' || (!here && W2 && W2.near && W2.near(me.pos.x, me.pos.z))){ if (LS.get('tide.place', '') !== here) LS.set('tide.place', here); } }
+function tsuTick(dt, t){ try { placeResume(); placeMemTick(); } catch(e){} if (!TSU.g) return; const here = tsuHere() || tsuNear(camera.position.x, camera.position.z);
   if (here !== TSU.in){ TSU.in = here; TSU.g.visible = here; camera.far = here ? 320 : 220; camera.updateProjectionMatrix(); }
   tsuPeopleTick(dt, t); if (!here) return;
   waterSurface.position.x = Math.round(camera.position.x / 16) * 16; waterSurface.position.z = Math.round(camera.position.z / 16) * 16;
@@ -26518,6 +26523,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1054', d:'11/29', items:[['🗺️','上次在淡水下線，下次進遊戲就直接在淡水（回主島再下線，下次就在主島）']] },
   { id:'u1053', d:'11/29', items:[['🏛️','海洋博物館的展示缸有星星了：有展出 1 顆、捐到一半 2 顆（上面多一盞投射燈）、捐齊 3 顆（金色底座）；星星越多，來參觀的遊客越多，會在缸前面看、拍手、聊兩句'], ['🎟️','捐過魚的人每天可以跟館長領一次門票分紅：每捐過 1 種 🪙10，最多 🪙600（館長的「收集獎勵」頁）']] },
   { id:'u1052', d:'11/29', items:[['🪨','淡水漁人碼頭的水裡也有地形了：浮標落在木棧道石墩、情人橋橋墩、浮動碼頭旁邊，黑鯛、花身鯻、金錢魚比較多；消波塊旁邊多青蟳、海鱸；出海口多烏魚、虱目魚、尖吻鱸（跟主島一樣，釣 3 次圖鑑會記「常在哪裡」）']] },
   { id:'u1051', d:'11/29', items:[['🪑','有幾個村民釣客會自己帶釣魚裝備了：老港、小溪、阿伯、阿潮走到釣點會蹲下去擺椅子、陽傘或竿架，坐著釣；有竿架的會把竿子插著、站起來走開伸懶腰或吃點東西，鈴鐺一響跑回來拉魚；要去別的地方就蹲下去收好，竿子背在背上']] },
