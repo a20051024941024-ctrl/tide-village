@@ -257,7 +257,7 @@ async function oldStreet(A, g, U){ const { THREE, GLTFLoader, colliders, tsuW: t
   const shop = (x, z, face) => { const src = kinds[(ni + (face > 0 ? 1 : 0)) % 3]; const o = place(src, x, z, SS, face > 0 ? 0 : Math.PI); if (!o) return; const bb = o.userData.bb, fz = face > 0 ? bb.max.z : bb.min.z;
     const nm = names[ni % names.length]; ni++; sign(og, [nm], '#fbf6ea', '#5a3216', 3.4, 0.72, x, 0.5 * (bb.max.y + bb.min.y) + 0.05 * (bb.max.y - bb.min.y) - 0.2, fz + face * 0.06, face > 0 ? 0 : Math.PI);
     const back = face > 0 ? -1 : 1, dz = (bb.max.z - bb.min.z), [wx, wz] = tsuW(x, z + back * dz * 0.18); colliders.push({ t: 'c', x: wx, z: wz, r: Math.min(bb.max.x - bb.min.x, dz) * 0.42 });
-    TSU.oldShops.push({ x, z: fz + face * 1.2, name: nm }); };
+    TSU.oldShops.push({ x, z: fz + face * 1.2, name: nm, fz, face, bb }); };
   for (const x of north) shop(x, 30.5, -1); for (const x of south) shop(x, 15.5, 1);
   /* v1062 作者生的另外五個：紅磚洋樓、小白宮（山坡上，紅毛城兩邊）、淡水禮拜堂（老街東邊）、淡水車站（老街最東邊，面向老街）、水筆仔（車站南邊的河邊，紅樹林） */
   const placeW = (src, x, z, wid, ry, y) => { if (!src) return null; const b0 = new THREE.Box3().setFromObject(src), w0 = Math.max(b0.max.x - b0.min.x, 0.01); return place(src, x, z, wid / w0, ry, y); };
@@ -278,4 +278,45 @@ async function oldStreet(A, g, U){ const { THREE, GLTFLoader, colliders, tsuW: t
   sign(og, ['↑ 紅毛城'], '#2f5d3a', '#ffffff', 2.4, 0.6, S2.x1 + 1.6, 1.6, S2.z0 - 0.5, Math.PI); box(og, 0.12, 1.4, 0.12, Mt('#555'), S2.x1 + 1.6, 0.6, S2.z0 - 0.45);
   /* 路燈 */
   for (let x = O.x1 - 12; x > O.x0 + 6; x -= 14) for (const z of [O.st.z0 + 0.4, O.st.z1 - 0.4]){ box(og, 0.12, 3.4, 0.12, Mt('#3b3b3b'), x, 1.6, z); const l = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), glow('#ffd79a', 0.15, 2.2, '#fff6e0')); l.position.set(x, 3.4, z); og.add(l); }
+  oldDetail(A, og, U, tsuW);
+}
+
+/* v1069 作者：「跟現實的淡水老街有差距」「做出來還是形狀而已」→ 真的老街像，是靠房子外面那一層：伸出來的直招牌、騎樓下的攤子和遮雨棚、燈籠、停滿的機車、盆栽、電線桿電線、屋頂加蓋和水塔 */
+function oldDetail(A, og, U, tsuW){ const { THREE, colliders, TSU, tsuTex, mergeGeometries } = A, { Mt, box, glow, rand, pick } = U, O = OLD, S = TSU.oldShops || [];
+  /* 直招牌：每間店 1～2 塊，從牆上伸出來，兩面都有字 */
+  const WORDS = [['魚', '丸'], ['阿', '給'], ['鐵', '蛋'], ['茶'], ['冰'], ['蝦', '捲'], ['魚', '酥'], ['咖', '啡'], ['伴', '手', '禮'], ['古', '早', '味'], ['酸', '梅', '湯'], ['旅', '社'], ['書', '局'], ['餅'], ['豆', '花'], ['燒', '烤'], ['甜', '品'], ['麵']];
+  const COLS = [['#c8302a', '#fff3d0'], ['#1f7a4a', '#ffffff'], ['#1d4f9a', '#ffe680'], ['#f2c230', '#7a1d12'], ['#ffffff', '#c8302a'], ['#6a2a8a', '#ffffff'], ['#e8641e', '#ffffff']];
+  const texC = new Map(), tex = (w, c) => { const k = w.join('') + c[0]; if (!texC.has(k)) texC.set(k, tsuTex(w, c[0], c[1], 96, 320)); return texC.get(k); }, frameM = Mt('#3a3330');
+  const PG = new THREE.PlaneGeometry(0.56, 1.86);
+  for (const sh of S){ const bb = sh.bb, h = bb.max.y - bb.min.y, w = bb.max.x - bb.min.x, n = rand() < 0.55 ? 2 : 1;
+    for (let k = 0; k < n; k++){ const x = sh.x + (k ? -1 : 1) * w * 0.4, z = sh.fz + sh.face * 0.5, y = bb.min.y + h * (0.58 + rand() * 0.12), wd = pick(WORDS), c = pick(COLS);
+      box(og, 0.1, 2.0, 0.66, frameM, x, y, z); box(og, 0.06, 0.06, 0.5, frameM, x, y + 0.8, sh.fz + sh.face * 0.08);   /* 板子＋固定在牆上的鐵條 */
+      const m = new THREE.MeshStandardMaterial({ map: tex(wd, c), roughness: 0.6 }); for (const sd of [-1, 1]){ const pl = new THREE.Mesh(PG, m); pl.position.set(x + sd * 0.056, y, z); pl.rotation.y = sd * Math.PI / 2; og.add(pl); } } }
+  /* 騎樓前：遮雨棚（條紋顏色輪流）、攤子、紅燈籠 */
+  const AW = ['#d8402e', '#2f7fbf', '#3f9a5a', '#e8a21e'], lantM = glow('#ff5a3a', 0.25, 2.0, '#d8241a');
+  S.forEach((sh, i) => { const bb = sh.bb, w = bb.max.x - bb.min.x, f = sh.face, ay = bb.min.y + (bb.max.y - bb.min.y) * 0.4;
+    if (i % 3 !== 2){ const aw = box(og, w * 0.86, 0.08, 1.3, Mt(AW[i % AW.length], { roughness: 0.7 }), sh.x, ay, sh.fz + f * 0.62); aw.rotation.x = f * 0.28; box(og, w * 0.86, 0.22, 0.04, Mt('#ffffff'), sh.x, ay - 0.22, sh.fz + f * 1.24); }
+    if (i % 2 === 0){ const tx = sh.x + (rand() - 0.5) * w * 0.3, tz = sh.fz + f * 0.75; box(og, 1.6, 0.85, 0.7, Mt('#8a6a4a'), tx, 0.33, tz); for (let k = 0; k < 4; k++) box(og, 0.32, 0.2, 0.3, Mt(pick(['#ffd25a', '#ff7f50', '#f6efe0', '#c8402e', '#7ac06a'])), tx - 0.54 + k * 0.36, 0.86, tz + (rand() - 0.5) * 0.2);
+      const [wx, wz] = tsuW(tx, tz); colliders.push({ t: 'b', x: wx, z: wz, hw: 0.85, hd: 0.4 }); }
+    if (i % 2 === 1) for (const dx of [-0.35, 0.35]){ const l = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), lantM); l.scale.y = 1.2; l.position.set(sh.x + dx * w, ay - 0.55, sh.fz + f * 0.9); og.add(l); }
+    /* 屋頂：鐵皮加蓋或水塔，房子高高低低 */
+    const r = rand(), top = bb.max.y; if (r < 0.4){ box(og, w * 0.7, 1.5, (bb.max.z - bb.min.z) * 0.55, Mt(pick(['#b9c4cc', '#8fb0c8', '#c9c2b0'])), sh.x, top + 0.7, (bb.min.z + bb.max.z) / 2 - f * 0.3); box(og, w * 0.76, 0.1, (bb.max.z - bb.min.z) * 0.62, Mt('#7a8a96'), sh.x, top + 1.5, (bb.min.z + bb.max.z) / 2 - f * 0.3); }
+    else if (r < 0.75){ const tx = sh.x + (rand() - 0.5) * w * 0.4, tz = (bb.min.z + bb.max.z) / 2 - f * 0.6; for (const q of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) box(og, 0.06, 0.8, 0.06, Mt('#888'), tx + q[0], top + 0.35, tz + q[1]); const tk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.1, 14), Mt('#d8dcdf', { metalness: 0.4, roughness: 0.35 })); tk.position.set(tx, top + 1.3, tz); og.add(tk); } });
+  /* 機車：兩邊靠路邊一台挨一台（程式做的，沒有牌子），一種形狀、顏色每台不同 */
+  { const G1 = (g, x, y, z) => g.translate(x, y, z), wheel = () => new THREE.CylinderGeometry(0.22, 0.22, 0.12, 12).rotateZ(Math.PI / 2);
+    const bodyG = mergeGeometries([G1(new THREE.BoxGeometry(0.34, 0.32, 1.1), 0, 0.42, -0.05), G1(new THREE.BoxGeometry(0.36, 0.55, 0.16), 0, 0.72, 0.52), G1(new THREE.BoxGeometry(0.3, 0.12, 0.5), 0, 0.3, 0.2)]);
+    const darkG = mergeGeometries([G1(wheel(), 0, 0.22, 0.55), G1(wheel(), 0, 0.22, -0.55), G1(new THREE.BoxGeometry(0.3, 0.12, 0.62), 0, 0.64, -0.2), G1(new THREE.CylinderGeometry(0.025, 0.025, 0.62, 6).rotateZ(Math.PI / 2), 0, 1.02, 0.55), G1(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 6), 0, 0.88, 0.55)]);
+    const spots = []; for (const [z, fz] of [[O.st.z0 + 0.75, 1], [O.st.z1 - 0.75, -1]]){ let x = O.x1 - 10; while (x > -290){ const run = 4 + Math.floor(rand() * 6); const x0 = x;
+        for (let k = 0; k < run && x > -290; k++, x -= 0.82){ if (fz < 0 && x < -226 && x > -259) continue; spots.push([x, z, fz]); }   /* 北邊紅毛城石階的路口不要停 */
+        const [wx, wz] = tsuW((x0 + x + 0.82) / 2, z); colliders.push({ t: 'b', x: wx, z: wz, hw: Math.abs(x0 - x) / 2 + 0.2, hd: 0.65 }); x -= 2.5 + rand() * 4; } }
+    const n = spots.length, bi = new THREE.InstancedMesh(bodyG, Mt('#ffffff', { roughness: 0.45 }), n), di = new THREE.InstancedMesh(darkG, Mt('#2a2a2e'), n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), cc = new THREE.Color(), one = new THREE.Vector3(1, 1, 1);
+    const BC = ['#e8e4dc', '#d8402e', '#2f6fb3', '#1f1f22', '#f2c230', '#9ad0e8', '#f5a5c8', '#7a8a96', '#3f9a5a', '#ffffff'];
+    spots.forEach(([x, z, fz], i) => { q.setFromEuler(e.set(0, (fz > 0 ? Math.PI : 0) + (rand() - 0.5) * 0.25, 0)); m4.compose(new THREE.Vector3(x, -0.08, z), q, one); bi.setMatrixAt(i, m4); di.setMatrixAt(i, m4); bi.setColorAt(i, cc.set(pick(BC))); });
+    og.add(bi, di); }
+  /* 盆栽 */
+  for (const sh of S) if (rand() < 0.45){ const x = sh.x + (rand() < 0.5 ? -1 : 1) * (sh.bb.max.x - sh.bb.min.x) * 0.44, z = sh.fz + sh.face * 0.35, p = new THREE.Group(); box(p, 0.5, 0.45, 0.5, Mt(pick(['#b86a3c', '#3a6aa8', '#e8e4dc'])), 0, 0.12, 0); const b = new THREE.Mesh(new THREE.SphereGeometry(0.42, 9, 7), Mt(pick(['#3f8a3a', '#4d9a40', '#2f7a3a']))); b.position.y = 0.72; b.scale.y = 1.2; p.add(b); p.position.set(x, -0.1, z); og.add(p); }
+  /* 電線桿和電線：南邊路邊一排，桿子之間拉三條線 */
+  { const pts = [], pm = Mt('#8a8a86'), lines = []; for (let x = O.x1 - 20; x > -295; x -= 24){ const z = O.st.z0 + 0.25; box(og, 0.22, 8, 0.22, pm, x, 3.9, z); box(og, 1.4, 0.1, 0.1, pm, x, 7.4, z); pts.push([x, z]); const [wx, wz] = tsuW(x, z); colliders.push({ t: 'c', x: wx, z: wz, r: 0.2 }); }
+    for (let i = 0; i + 1 < pts.length; i++) for (const dx of [-0.6, 0, 0.6]){ const [a, z] = pts[i], b = pts[i + 1][0]; for (let k = 0; k < 8; k++){ const u0 = k / 8, u1 = (k + 1) / 8, sag = u => 0.5 * Math.sin(u * Math.PI); lines.push(new THREE.Vector3(a + (b - a) * u0, 7.45 - sag(u0), z + dx * 0.2), new THREE.Vector3(a + (b - a) * u1, 7.45 - sag(u1), z + dx * 0.2)); } }
+    og.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(lines), new THREE.LineBasicMaterial({ color: '#2a2a2a' }))); }
 }

@@ -9904,13 +9904,13 @@ function tsuTex(lines, bg, fg, w, h, font){ const cv = document.createElement('c
   const L = Array.isArray(lines) ? lines : [lines], fs = font || Math.min(h / L.length * 0.62, w / Math.max(...L.map(s => [...s].length)) * 0.92); c.font = `900 ${fs}px "Noto Sans TC",sans-serif`; L.forEach((s, i) => c.fillText(i18nT(s), w / 2, h * (i + 0.5) / L.length + 2));
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 async function tsuBuild(){ if (TSU.g) return; if (TSU.busy) return TSU.busy; TSU.busy = (async () => {
-  const m = await import('../places/tamsui/build.js?v=1068');   /* v1058 淡水的蓋法搬到 places/tamsui/build.js：進城才下載 */
+  const m = await import('../places/tamsui/build.js?v=1069');   /* v1058 淡水的蓋法搬到 places/tamsui/build.js：進城才下載 */
   const { g, BW } = await m.build({ GLTFLoader, THREE, RoundedBoxGeometry, mergeGeometries, scene, colliders, WATER_LEVEL, TSU, TSU_BR, TSU_DK, TSU_G, TSU_R, tsuW, tsuBridgeY, tsuTex, cityData, cityApplyTsu });
   TSU.g = g; tsuPeople(BW); })(); return TSU.busy; }
 /* ---- 碼頭上的人：遊戲裡的 Q 版人物。釣客在欄杆邊釣（偶爾上鉤）、遊客沿著木棧道和情人橋走、攤販、情侶看夕陽、街頭藝人 ---- */
-const TSU_SAY = { fish: ['今天退潮，黑鯛比較會咬', '這邊烏魚很多，用麵包餌就好', '夕陽出來魚就開始吃了', '上禮拜有人在這釣到大海鰱！', '晚上白帶魚會游到河口'], walk: ['夕陽好美喔', '等一下去吃烤魷魚', '情人塔排隊的人好多', '要不要坐渡輪去八里？', '風好大，帽子要飛走了'],
+const TSU_SAY = { ostr: ['這間魚丸聞起來好香', '要不要買鐵蛋回去？', '人好多喔', '等一下去河邊看夕陽', '阿給要趁熱吃'], fish: ['今天退潮，黑鯛比較會咬', '這邊烏魚很多，用麵包餌就好', '夕陽出來魚就開始吃了', '上禮拜有人在這釣到大海鰱！', '晚上白帶魚會游到河口'], walk: ['夕陽好美喔', '等一下去吃烤魷魚', '情人塔排隊的人好多', '要不要坐渡輪去八里？', '風好大，帽子要飛走了'],
   vend: ['烤魷魚喔～剛烤好的！', '霜淇淋一支三十！', '魚丸湯熱熱的喔', '酸梅湯冰的喔'], cpl: ['好美……', '下次還要一起來'], busk: ['謝謝大家～', '下一首是點播的喔'] };
-function tsuPeople(BW){ const PN = Object.assign({ fishers: ['釣客阿伯', '釣客阿勇', '釣客小陳', '釣客阿嬌', '釣客老李', '釣客阿翔'], walkers: ['遊客小美', '遊客阿哲', '遊客婷婷', '遊客大雄', '遊客阿凱', '遊客小雨'], vendors: ['烤魷魚阿姨', '魚丸湯阿伯'], couple: ['看夕陽的小琪', '看夕陽的阿誠'], busker: '街頭藝人' }, (TSU.C && TSU.C.people) || {}), P = TSU.ppl = [], R = (a, b) => a + Math.random() * (b - a), mk = (look, name, k, o) => { const f = new Fisher({ shirt: look[0], hat: look[1], name, kind: 'npc' }); f.av.g.visible = false; P.push(Object.assign({ f, k, next: 0 }, o)); return f; };
+function tsuPeople(BW){ const PN = Object.assign({ fishers: ['釣客阿伯', '釣客阿勇', '釣客小陳', '釣客阿嬌', '釣客老李', '釣客阿翔'], walkers: ['遊客小美', '遊客阿哲', '遊客婷婷', '遊客大雄', '遊客阿凱', '遊客小雨'], vendors: ['烤魷魚阿姨', '魚丸湯阿伯'], couple: ['看夕陽的小琪', '看夕陽的阿誠'], busker: '街頭藝人', shoppers: ['逛老街的小芸', '逛老街的阿豪', '逛老街的佳佳', '逛老街的阿宏', '逛老街的小柔', '逛老街的阿德', '逛老街的米米', '逛老街的阿財'] }, (TSU.C && TSU.C.people) || {}), P = TSU.ppl = [], R = (a, b) => a + Math.random() * (b - a), mk = (look, name, k, o) => { const f = new Fisher({ shirt: look[0], hat: look[1], name, kind: 'npc' }); f.av.g.visible = false; P.push(Object.assign({ f, k, next: 0 }, o)); return f; };
   const SH = ['#f17b6d', '#2f89c7', '#3fbf9d', '#ffd36a', '#9b7bff', '#f5a5d8', '#ff9f43', '#5b6b7a', '#ffffff'], HT = ['#ffd36a', '#f6f0dd', '#18334a', '#f17b6d', '#3fbf9d', '#8c5d3b'];
   for (const a of [-0.52, -0.36, -0.18, 0.2, 0.4, 0.56]){ const lx = Math.sin(a) * 59.7, lz = TSU_R - Math.cos(a) * 59.7, [x, z] = tsuW(lx, lz), dx = -Math.sin(a), dz = Math.cos(a);
     const f = mk([SH[Math.floor(Math.random() * SH.length)], HT[Math.floor(Math.random() * HT.length)]], PN.fishers[P.length % PN.fishers.length], 'fish', { x, z, rot: Math.atan2(dx, dz) }); f.fishing = true; f.bobState = 'water'; f.bobPos.set(x + dx * R(8, 13), WATER_LEVEL + 0.01, z + dz * R(8, 13)); }
@@ -9918,6 +9918,7 @@ function tsuPeople(BW){ const PN = Object.assign({ fishers: ['釣客阿伯', '�
   for (const [sx, sz] of TSU.stalls.filter((_, i) => i === 0 || i === 2)){ const [x, z] = tsuW(sx, sz + 0.2); mk(['#ffffff', '#c8402e'], PN.vendors[P.filter(q => q.k === 'vend').length % PN.vendors.length], 'vend', { x, z, rot: Math.PI }); }   /* 面向木棧道（本地往南＝世界往北，轉 180 度） */
   { const a = 0.06; for (const d of [-0.5, 0.5]){ const lx = Math.sin(a) * 59.9 + d, lz = TSU_R - Math.cos(a) * 59.9, [x, z] = tsuW(lx, lz); mk([d < 0 ? '#f5a5d8' : '#2f89c7', '#f6f0dd'], PN.couple[d < 0 ? 0 : 1], 'cpl', { x, z, rot: Math.atan2(-Math.sin(a), Math.cos(a)) }); } }
   { const [x, z] = tsuW(-2, 21); mk(['#18334a', '#18334a'], PN.busker, 'busk', { x, z, rot: 0 }); const [bx, bz] = tsuW(-2.9, 21.4); colliders.push({ t: 'c', x: bx, z: bz, r: 0.4 }); }
+  for (let i = 0; i < 8; i++) mk([SH[(i + 3) % SH.length], HT[(i + 1) % HT.length]], PN.shoppers[i % PN.shoppers.length], 'ostr', { s: R(0, 1), v: R(0.006, 0.01) * (i % 2 ? 1 : -1), lz: R(20.6, 25.4), stop: 0 });   /* v1069 老街上逛街的人 */
   TSU.BW = BW; }
 function tsuPeopleTick(dt, t){ if (!TSU.ppl) return; const here = TSU.in;
   for (const o of TSU.ppl){ const f = o.f; if (!here){ if (f.av.g.visible){ f.av.g.visible = false; f.tag.style.display = 'none'; } continue; } f.av.g.visible = true;
@@ -9926,6 +9927,10 @@ function tsuPeopleTick(dt, t){ if (!TSU.ppl) return; const here = TSU.in;
       let lx, lz; if (o.br && o.s < 0.35){ const u = o.s / 0.35, px = TSU_BR.x1 + 6 + (TSU_BR.x0 - TSU_BR.x1 - 6) * u; lx = px; lz = TSU_BR.z + Math.sin((TSU_BR.x0 - px) / (TSU_BR.x0 - TSU_BR.x1) * Math.PI) * 1.2; }
       else { const u = o.br ? (o.s - 0.35) / 0.65 : o.s, a = -TSU_A + 0.02 + (TSU_A * 2 - 0.04) * u; lx = Math.sin(a) * o.r; lz = TSU_R - Math.cos(a) * o.r; }
       const [x, z] = tsuW(lx, lz), dx = x - f.pos.x, dz = z - f.pos.z; if (Math.hypot(dx, dz) > 0.001) f.rot = lerpAngle(f.rot, Math.atan2(dx, dz), 1 - Math.exp(-8 * dt)); f.pos.x = x; f.pos.z = z; f.speed = 1.3; f.sitting = false; }
+    else if (o.k === 'ostr'){ /* v1069 在老街來回逛，偶爾停下來看店 */
+      if (t < o.stop){ f.speed = 0; f.rot = lerpAngle(f.rot, o.face, 1 - Math.exp(-6 * dt)); }
+      else { o.s += o.v * dt; if (o.s > 1 || o.s < 0){ o.v = -o.v; o.s = Math.max(0, Math.min(1, o.s)); } if (Math.random() < dt * 0.06){ o.stop = t + R2(3, 7); o.face = o.lz > 23 ? Math.PI : 0; }
+        const [x, z] = tsuW(-255 - 140 * o.s, o.lz + Math.sin(t * 0.3 + o.lz) * 0.4), dx = x - f.pos.x, dz = z - f.pos.z; if (Math.hypot(dx, dz) > 0.001) f.rot = lerpAngle(f.rot, Math.atan2(dx, dz), 1 - Math.exp(-6 * dt)); f.pos.x = x; f.pos.z = z; f.speed = 1.1; } f.sitting = false; }
     else { f.pos.x = o.x; f.pos.z = o.z; f.rot = o.rot; f.speed = 0;
       if (o.k === 'fish'){ f.fishing = true; f.bobState = 'water'; if (t > o.next){ o.next = t + R2(9, 24); f.dip = 1; f.bend = 0.8; try { ripple(f.bobPos.x, f.bobPos.z); } catch(e){} if (Math.random() < 0.35 && Math.hypot(me.pos.x - f.pos.x, me.pos.z - f.pos.z) < 12) f.say('上鉤了！', '', 2.5); } f.dip *= Math.pow(0.08, dt); f.bend *= Math.pow(0.35, dt); }
       else if (o.k === 'busk' && (!f.emote || f.emote.k !== 'dance')) try { startEmote(f, 'dance'); } catch(e){} }
@@ -26440,6 +26445,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1069', d:'11/29', items:[['🛵','淡水老街熱鬧起來了：每間店多了從牆上伸出來的直招牌，騎樓前有遮雨棚、攤子和紅燈籠，路邊停滿機車，有盆栽、電線桿和電線，屋頂有鐵皮加蓋和水塔，還有 8 個人在老街上逛，會停下來看店']] },
   { id:'u1068', d:'11/29', items:[['🧱','淡水修好和加強：新蓋的房子（老街店屋、紅毛城、紅磚洋樓、小白宮、禮拜堂、車站）身上一條一條的裂縫修好了（減面的方法換掉，貼圖接縫不會再被拉開）；木棧道外面多了一整排護岸大石頭；情人橋欄杆上一整排暖黃色小燈，晚上會亮']] },
   { id:'u1067', d:'11/29', items:[['🌉','淡水情人橋從西邊那頭也走得上去了（以前橋頭跟地面中間有一條縫卡住）']] },
   { id:'u1066', d:'11/29', items:[['📸','淡水漁人碼頭的木棧道照真的照片重做：灰褐色窄木板、深咖啡色直條欄杆配白色方柱、靠欄杆放的深色長椅、一整排頂上白燈罩的路燈，木棧道中間多了一座灰屋頂的涼亭']] },
