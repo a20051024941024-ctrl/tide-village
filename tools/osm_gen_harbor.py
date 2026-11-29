@@ -39,6 +39,36 @@ for w in d['ways']:
     if pg.is_empty or pg.area<12: continue
     lv=t.get('building:levels',''); lv=int(lv) if lv.isdigit() else None
     for p in polys(pg.simplify(0.4)): B.append({'p':p['o'],'lv':lv,'k':t.get('building'),'n':t.get('name'),'id':w['id']})
+# 每棟房子的方向盒（最小外接矩形）：中心、長邊長、短邊長、長邊方向角、正面朝哪邊（靠路那邊）
+from shapely.geometry import Point
+roadsL=[LineString([loc(*p) for p in w['p']]) for w in d['ways'] if w['t'].get('highway') and len(w['p'])>1]
+from shapely.strtree import STRtree
+rt=STRtree(roadsL)
+for b in B:
+    pg=Polygon(b['p']); r=pg.minimum_rotated_rectangle; c=list(r.exterior.coords)[:4]
+    e0=(c[1][0]-c[0][0],c[1][1]-c[0][1]); e1=(c[2][0]-c[1][0],c[2][1]-c[1][1]); l0=math.hypot(*e0); l1=math.hypot(*e1)
+    if l1>l0: e0,e1,l0,l1=e1,e0,l1,l0
+    ang=math.atan2(e0[1],e0[0]); cx,cz=r.centroid.x,r.centroid.y; nx,nz=-math.sin(ang),math.cos(ang)
+    best=None
+    for sgn in (1,-1):
+        q=Point(cx+nx*sgn*(l1/2+6),cz+nz*sgn*(l1/2+6)); i=rt.nearest(q); dd=roadsL[i].distance(q)
+        if best is None or dd<best[0]: best=(dd,sgn)
+    b['obb']=[round(cx,1),round(cz,1),round(l0,1),round(l1,1),round(ang,4),best[1]]
+    # 切成一間一間（沿長邊每 7～9 公尺一刀），彎的房子每一間跟著彎
+    tx,tz=math.cos(ang),math.sin(ang); n=max(1,round(l0/8)); seg=l0/n; U=[]
+    for i in range(n):
+        a0=-l0/2+i*seg-0.01; a1=a0+seg+0.02
+        sl=Polygon([(cx+tx*a0+nx*400,cz+tz*a0+nz*400),(cx+tx*a1+nx*400,cz+tz*a1+nz*400),(cx+tx*a1-nx*400,cz+tz*a1-nz*400),(cx+tx*a0-nx*400,cz+tz*a0-nz*400)])
+        pc=pg.intersection(sl)
+        for q in ([pc] if pc.geom_type=='Polygon' else [x for x in getattr(pc,'geoms',[]) if x.geom_type=='Polygon']):
+            if q.area<12: continue
+            rr=q.minimum_rotated_rectangle; cc=list(rr.exterior.coords)[:4]; f0=(cc[1][0]-cc[0][0],cc[1][1]-cc[0][1]); f1=(cc[2][0]-cc[1][0],cc[2][1]-cc[1][1])
+            # 跟切的方向比較接近的那條邊當「寬」
+            if abs(f0[0]*tx+f0[1]*tz)/max(1e-6,math.hypot(*f0)) < abs(f1[0]*tx+f1[1]*tz)/max(1e-6,math.hypot(*f1)): f0,f1=f1,f0
+            ua=math.atan2(f0[1],f0[0])
+            if f0[0]*tx+f0[1]*tz<0: ua+=math.pi
+            U.append([round(rr.centroid.x,2),round(rr.centroid.y,2),round(math.hypot(*f0),2),round(math.hypot(*f1),2),round(ua,4)])
+    b['u']=U
 out['buildings']=B
 # 路
 R=[]
@@ -57,5 +87,19 @@ out['piers']=[[list(c) for c in LineString(P(w['id'])).coords] for w in d['ways'
 out['bridge']={'a':[12.5,-106.0],'b':[-12.8,39.6],'stepsTo':[13.9,-118.4]}
 out['tower']=[-534.0,-182.5]
 out['hotel']='290473808'
+# 鋪面：沿著水邊 9 公尺寬的岸（地磚），其他空地是草地；樹：草地上離房子和路遠一點的地方
+water=sea.union(harbor)
+quay=land.intersection(water.buffer(9)).buffer(0)
+blds=unary_union([Polygon(b['p']).buffer(3) for b in B])
+rds=unary_union([LineString(r['p']).buffer(r['w']/2+3) for r in R])
+out['quay']=polys(quay.simplify(0.3))
+grass=land.difference(quay).difference(blds).difference(rds).difference(strip.buffer(2)).buffer(-1)
+import random; random.seed(3); T=[]
+minx,minz,maxx,maxz=grass.bounds
+for gx in range(int(minx),int(maxx),13):
+    for gz in range(int(minz),int(maxz),13):
+        x=gx+random.uniform(-4,4); z=gz+random.uniform(-4,4)
+        if grass.contains(Point(x,z)) and random.random()<0.55: T.append([round(x,1),round(z,1),round(random.uniform(0.8,1.3),2)])
+out['trees']=T
 json.dump(out,open(sys.argv[1],'w'),ensure_ascii=False,separators=(',',':'))
 print('land',len(out['land']),'pts',sum(len(p['o']) for p in out['land']),'holes',sum(len(p['h']) for p in out['land']),'bld',len(B),'roads',len(R),'piers',len(out['piers']))
