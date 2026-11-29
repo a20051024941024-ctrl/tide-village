@@ -4604,7 +4604,7 @@
  "退出後 1 小時內不能再加入或建立隊伍。隊長退出的話，隊長會交給最早加入的隊員。": "Setelah keluar kamu tidak bisa bergabung atau membuat regu selama 1 jam. Jika kapten keluar, anggota paling awal menjadi kapten.",
  "🧒 兒童安全模式：隊名由系統幫你取。": "🧒 Mode aman anak: nama regu dipilihkan untukmu.",
  "🏆 村子大看板": "🏆 Papan besar desa",
- "👀 看誰領先・釣友隊": "👀 Lihat siapa unggul · regu",
+ "👀 看誰領先・釣友隊": "👀 Siapa unggul · Tim",
  "🏆 大看板・釣友隊": "🏆 Papan besar · regu",
  "邀請碼複製好了": "Kode undangan disalin",
  "邀請碼是 6 個字": "Kode undangan terdiri dari 6 karakter",
@@ -9821,5 +9821,17 @@
  "🎱 撞球戰績": "🎱 Rekor Biliar",
  "水族館門口的兩個花台放回來，裡面是土和植物（以前拿掉時剩一圈石邊）": "Dua pot tanaman di depan pintu akuarium kembali, berisi tanah dan tanaman (saat dihapus dulu tersisa pinggiran batu)",
  "釣到稀有的魚回到原本的樣子：不再慢動作、鏡頭推近、冒光，頭上也不寫 💎": "Menangkap ikan langka kembali seperti dulu: tanpa gerak lambat, zoom kamera, atau cahaya, dan tanpa 💎 di atas kepala",
- "釣到傳說的魚不再冒金光、不再慢動作": "Menangkap ikan legenda tidak lagi memunculkan cahaya emas atau gerak lambat"
+ "釣到傳說的魚不再冒金光、不再慢動作": "Menangkap ikan legenda tidak lagi memunculkan cahaya emas atau gerak lambat",
+ "阿穎的東西只有這禮拜拿得到！隨便在哪釣都算，釣越多拿越多，下禮拜就換人了。": "Barang Ah-Ying cuma ada minggu ini! Ikan apa pun di mana pun dihitung — makin banyak tangkapan, makin banyak hadiahnya. Minggu depan ganti orang.",
+ "阿默的東西只有這禮拜拿得到！隨便在哪釣都算，釣越多拿越多，下禮拜就換人了。": "Barang Ah-Mo cuma ada minggu ini! Ikan apa pun di mana pun dihitung — makin banyak tangkapan, makin banyak hadiahnya. Minggu depan ganti orang.",
+ "阿萬的東西只有這禮拜拿得到！隨便在哪釣都算，釣越多拿越多，下禮拜就換人了。": "Barang Ah-Wan cuma ada minggu ini! Ikan apa pun di mana pun dihitung — makin banyak tangkapan, makin banyak hadiahnya. Minggu depan ganti orang.",
+ "拿到就是你的，活動完也不會收回。名牌框和甩竿特效點左上角等級換，眼睛去造型的臉換，釣竿去阿鐵工坊換。": "Begitu didapat, jadi milikmu selamanya. Ganti bingkai nama dan efek lempar dengan ketuk level (kiri atas), mata di Gaya → Wajah, dan joran di Bengkel Ah-Tie.",
+ "穿起來長這樣，衣服還會發光": "Begini kalau dipakai — dan bajunya bersinar",
+ "🌸 聯名活動週：活動頁最上面可以先看到你穿上整套衣服的樣子（正面、背面）": "🌸 Minggu kolaborasi: di atas halaman acara kamu bisa lihat dirimu memakai satu set lengkap (depan dan belakang)",
+ "📺 村子大看板（今天最大的魚、本週釣友隊）在新主島的大電視裡輪播，輪到它的時候站在電視下面按「村子大看板」看完整排行": "📺 Papan desa (ikan terbesar hari ini, tim mancing minggu ini) kini tayang di layar besar pulau utama. Saat muncul, berdiri di bawah layar dan ketuk \"Papan Desa\" untuk peringkat lengkap",
+ "🪸 潛水的海底：腦珊瑚、扇狀珊瑚、鹿角珊瑚、桌形珊瑚、管狀海綿都是真的模型，粉色海葵的觸手會跟著水流擺": "🪸 Di dasar laut saat menyelam: karang otak, kipas laut, karang tanduk rusa, karang meja, dan spons tabung kini model asli, dan anemon merah muda bergoyang mengikuti arus",
+ "聯名活動最上面可以先看你穿上整套的樣子，正面背面都有": "Acara kolaborasi kini menampilkan dirimu memakai satu set lengkap di bagian atas, depan dan belakang",
+ "村子大看板搬進新主島的大電視裡輪播了，廣場邊那塊木頭看板拿掉；輪到大看板時站在電視下面就能點開看": "Papan desa pindah ke layar besar di pulau utama baru; papan kayu di dekat alun-alun dihapus. Saat muncul, berdiri di bawah layar untuk membukanya",
+ "潛水看到的珊瑚換成真的模型：腦珊瑚、扇狀珊瑚、鹿角珊瑚、桌形珊瑚、管狀海綿；海葵的觸手會跟著水流擺": "Karang saat menyelam kini model asli: karang otak, kipas laut, tanduk rusa, karang meja, dan spons tabung; tentakel anemon bergoyang mengikuti arus",
+ "村子大看板：今天最大的魚、釣友隊": "Papan desa: ikan terbesar hari ini & tim mancing"
 }

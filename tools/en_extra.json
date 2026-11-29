@@ -4622,7 +4622,7 @@
  "退出後 1 小時內不能再加入或建立隊伍。隊長退出的話，隊長會交給最早加入的隊員。": "After leaving you cannot join or start a crew for 1 hour. If the captain leaves, the earliest member becomes captain.",
  "🧒 兒童安全模式：隊名由系統幫你取。": "🧒 Kid-safe mode: the crew name is chosen for you.",
  "🏆 村子大看板": "🏆 Village big board",
- "👀 看誰領先・釣友隊": "👀 See who's ahead · crews",
+ "👀 看誰領先・釣友隊": "👀 Who's ahead · Teams",
  "🏆 大看板・釣友隊": "🏆 Big board · crews",
  "邀請碼複製好了": "Invite code copied",
  "邀請碼是 6 個字": "The invite code is 6 characters",
@@ -10097,5 +10097,17 @@
  "🎱 撞球戰績": "🎱 Pool Record",
  "水族館門口的兩個花台放回來，裡面是土和植物（以前拿掉時剩一圈石邊）": "The two planters by the aquarium door are back, filled with soil and plants (removing them had left a stone rim behind)",
  "釣到稀有的魚回到原本的樣子：不再慢動作、鏡頭推近、冒光，頭上也不寫 💎": "Catching a rare fish is back to how it was: no slow motion, camera zoom or glow, and no 💎 above your head",
- "釣到傳說的魚不再冒金光、不再慢動作": "Catching a legendary fish no longer makes a golden glow or slows down time"
+ "釣到傳說的魚不再冒金光、不再慢動作": "Catching a legendary fish no longer makes a golden glow or slows down time",
+ "阿穎的東西只有這禮拜拿得到！隨便在哪釣都算，釣越多拿越多，下禮拜就換人了。": "Ah-Ying's stuff is only around this week! Any fish you catch anywhere counts — the more you catch, the more you get. Next week it's someone else.",
+ "阿默的東西只有這禮拜拿得到！隨便在哪釣都算，釣越多拿越多，下禮拜就換人了。": "Ah-Mo's stuff is only around this week! Any fish you catch anywhere counts — the more you catch, the more you get. Next week it's someone else.",
+ "阿萬的東西只有這禮拜拿得到！隨便在哪釣都算，釣越多拿越多，下禮拜就換人了。": "Ah-Wan's stuff is only around this week! Any fish you catch anywhere counts — the more you catch, the more you get. Next week it's someone else.",
+ "拿到就是你的，活動完也不會收回。名牌框和甩竿特效點左上角等級換，眼睛去造型的臉換，釣竿去阿鐵工坊換。": "Once you get it, it's yours to keep. Change the name frame and cast effect by tapping your level (top left), the eyes in Look → Face, and the rod at Ah-Tie's Workshop.",
+ "穿起來長這樣，衣服還會發光": "This is how it looks on you — and the outfit glows",
+ "🌸 聯名活動週：活動頁最上面可以先看到你穿上整套衣服的樣子（正面、背面）": "🌸 Collab week: at the top of the event page you can see yourself wearing the full outfit (front and back)",
+ "📺 村子大看板（今天最大的魚、本週釣友隊）在新主島的大電視裡輪播，輪到它的時候站在電視下面按「村子大看板」看完整排行": "📺 The village board (today's biggest fish, this week's fishing teams) now plays on the big screen on the main island. When it's on, stand under the screen and tap \"Village Board\" for the full ranking",
+ "🪸 潛水的海底：腦珊瑚、扇狀珊瑚、鹿角珊瑚、桌形珊瑚、管狀海綿都是真的模型，粉色海葵的觸手會跟著水流擺": "🪸 Under the sea while diving: brain coral, sea fans, staghorn coral, table coral and tube sponges are real models, and the pink anemones sway in the current",
+ "聯名活動最上面可以先看你穿上整套的樣子，正面背面都有": "The collab event now shows you wearing the full outfit at the top, front and back",
+ "村子大看板搬進新主島的大電視裡輪播了，廣場邊那塊木頭看板拿掉；輪到大看板時站在電視下面就能點開看": "The village board moved into the big screen on the new main island; the wooden board by the plaza is gone. When it comes up, stand under the screen to open it",
+ "潛水看到的珊瑚換成真的模型：腦珊瑚、扇狀珊瑚、鹿角珊瑚、桌形珊瑚、管狀海綿；海葵的觸手會跟著水流擺": "Corals you see while diving are now real models: brain coral, sea fans, staghorn, table coral and tube sponges; anemone tentacles sway with the current",
+ "村子大看板：今天最大的魚、釣友隊": "Village board: today's biggest fish & fishing teams"
 }

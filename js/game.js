@@ -17391,10 +17391,27 @@ function diveMerger(){
     build(group, caus){ for (const [key, gs] of parts){ const [c, r] = key.split('|'); const m = new THREE.Mesh(mergeGeometries(gs, false), caus ? diveCausMat(new THREE.MeshStandardMaterial({ color: c, roughness: +r, metalness: 0.04 })) : mat(c, +r)); gs.forEach(g => g.dispose()); group.add(m); } }   /* v468 新樣子的潛點：石頭、珊瑚、沉船上也有流動的光紋，跟海底連成一片 */
   };
 }
+/* v1024 作者用 Meshy 生的真實珊瑚（腦珊瑚、扇狀珊瑚、鹿角珊瑚）：潛水的海底原本用圓球、圓柱拼的這三種，模型下載好就換成真的。
+   先在背景下載好，潛水時一種模型只畫一次（InstancedMesh），一顆一顆換大小、方向、顏色 */
+const CMOD = { brain:{ h:0.5 }, fan:{ h:1.0 }, stag:{ h:0.8 }, table:{ h:0.6 }, anem:{ h:0.45, sway:true }, sponge:{ h:0.7 } };   /* v1024 第二批：桌形珊瑚、粉色海葵（觸手會跟著水流擺）、管狀海綿 */
+const CMOD_T = { value: 0 };
+function cmodLoad(){ for (const id in CMOD){ const R = CMOD[id]; if (R.loading) continue; R.loading = true;
+  new GLTFLoader().loadAsync('models/coral/' + id + '.glb').then(g => { let mesh = null; g.scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; }); if (!mesh) return;
+    const geo = mesh.geometry; geo.computeBoundingBox(); const bb = geo.boundingBox, h = Math.max(0.01, bb.max.y - bb.min.y);
+    geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); geo.scale(1 / h, 1 / h, 1 / h); geo.computeBoundingSphere(); geo.userData.shared = true;
+    const map = mesh.material.map; if (map){ map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; }
+    R.geo = geo; R.mat = new THREE.MeshStandardMaterial({ map, roughness:0.85, metalness:0, side:THREE.DoubleSide });
+    if (R.sway){ R.mat.onBeforeCompile = sh => { sh.uniforms.uT = CMOD_T; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float hh = clamp(transformed.y, 0.0, 1.0); hh = hh * hh; vec4 ip = vec4(0.0); \n#ifdef USE_INSTANCING\n ip = instanceMatrix[3];\n#endif\n float ph = ip.x * 0.7 + ip.z * 0.9; transformed.x += sin(uT * 1.6 + ph + transformed.y * 3.0) * 0.12 * hh; transformed.z += cos(uT * 1.3 + ph * 1.3 + transformed.y * 2.5) * 0.09 * hh; }'); }; R.mat.customProgramCacheKey = () => 'anemsway'; } }).catch(e => console.warn('coral glb ' + id, e)); } }
+setTimeout(() => { try { cmodLoad(); } catch(e){} }, 12000);   /* 開遊戲 12 秒後在背景先下載，潛水時就有了 */
+function cmodPut(L, id, x, y, z, s, c, rnd){ if (!CMOD[id].geo) return false; L.push([id, x, y - 0.03 * s, z, CMOD[id].h * s, rnd() * Math.PI * 2, c]); return true; }
+function cmodBuild(g, L){ const by = {}; for (const r of L) (by[r[0]] = by[r[0]] || []).push(r); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), W = new THREE.Color('#ffffff');
+  for (const id in by){ const R = CMOD[id], A = by[id], im = new THREE.InstancedMesh(R.geo, R.mat, A.length); im.name = 'coral_' + id;
+    A.forEach((r, i) => { e.set(0, r[5], 0); q.setFromEuler(e); v.set(r[1], r[2], r[3]); sc.setScalar(r[4]); m4.compose(v, q, sc); im.setMatrixAt(i, m4); col.copy(W).lerp(new THREE.Color(r[6]), 0.3); im.setColorAt(i, col); });
+    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere && im.computeBoundingSphere(); g.add(im); } }
 function buildDive(){
   let S = DIVE_SITES[Dive.site] || DIVE_SITES.reef; DIVE.top = S.top; Dive.crystals = [];
   const g = new THREE.Group(); g.name = 'dive'; scene.add(g); Dive.group = g;
-  const X = DIVE.x, Y = DIVE.y, Z = DIVE.z, R = DIVE.r, M = diveMerger(), rnd = mulberry(Math.floor(Date.now() / 60000));
+  const X = DIVE.x, Y = DIVE.y, Z = DIVE.z, R = DIVE.r, M = diveMerger(), rnd = mulberry(Math.floor(Date.now() / 60000)); const CL = [];   /* v1024 真實珊瑚的位置 */
   const AK = Quality.tier === 'low' ? 1.2 : 1.7; S = Object.assign({}, S, { coral: Math.round(S.coral * AK), kelp: Math.round(S.kelp * AK), rocks: Math.round(S.rocks * AK), shells: Math.round(S.shells * 1.4) });   /* 海底變大，東西也多放一點 */
   const TUNP = S.look2 && !S.big ? new THREE.CatmullRomCurve3(diveTunCtrl(S, X, Z, R)).getSpacedPoints(24) : null;   /* v469 隧道經過的地方不要放石頭、珊瑚、貝殼 */
   const onBed = () => { for (let k = 0; k < 8; k++){ const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * R * 0.92, x = X + Math.cos(a) * r, z = Z + Math.sin(a) * r; if (TUNP && k < 7 && TUNP.some(q => Math.hypot(x - q.x, z - q.z) < 5.4)) continue; if (S.garden && k < 7 && Math.abs(x - (X - 4)) < 8 && Math.abs(z - (Z + R * 0.45 - 5)) < 8) continue;   /* v374 小島海底花園：海床那一塊不要放石頭、海藻 */ return [x, diveBed(x, z), z]; } };
@@ -17418,6 +17435,7 @@ function buildDive(){
   // 珊瑚：樹枝、腦紋、扇形、管狀
   const CC = ['#ff6f61', '#ff9f43', '#f5a5d8', '#b48cff', '#ffd36a', '#ff7fa8', '#7fd6c4'];
   for (let i = 0; i < S.coral; i++){ const [x, y, z] = onBed(), c = CC[Math.floor(rnd() * CC.length)], kind = i % 4, s = 0.6 + rnd() * 0.9;
+    if ((kind === 3 && cmodPut(CL, 'sponge', x, y, z, s, c, rnd)) || (kind === 0 && cmodPut(CL, 'stag', x, y, z, s, c, rnd)) || (kind === 1 && cmodPut(CL, 'brain', x, y, z, s * 1.4, ['#c9d36a', '#9fd08a', '#e8b06a'][i % 3], rnd)) || (kind === 2 && cmodPut(CL, 'fan', x, y, z, s, c, rnd))) continue;
     if (kind === 0){ for (let k = 0; k < 6; k++){ const a = k * 1.1 + rnd(), tl = 0.4 + rnd() * 0.5; M.add(new THREE.CylinderGeometry(0.035 * s, 0.07 * s, tl * s, 5), c, x + Math.cos(a) * 0.12 * s, y + tl * s * 0.45, z + Math.sin(a) * 0.12 * s, Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5, 1, 1, 1, 0.6);
         M.add(new THREE.SphereGeometry(0.06 * s, 6, 4), c, x + Math.cos(a) * (0.12 + tl * 0.45) * s, y + tl * s * 0.9, z + Math.sin(a) * (0.12 + tl * 0.45) * s, 0, 0, 0, 1, 1, 1, 0.6); } }
     else if (kind === 1){ M.add(new THREE.SphereGeometry(0.45 * s, 12, 8), ['#c9d36a', '#9fd08a', '#e8b06a'][i % 3], x, y + 0.12 * s, z, 0, 0, 0, 1, 0.62, 1, 1); }
@@ -17427,6 +17445,7 @@ function buildDive(){
   if (S.lush){
     const PAL = ['#ff6f61', '#ff9f43', '#f5a5d8', '#b48cff', '#ffd36a', '#ff7fa8', '#7fd6c4', '#5fb6e3', '#e85d8a'];
     const coral = (x, y, z, s, type, c) => {
+      if ((type === 1 && cmodPut(CL, 'table', x, y, z, s, c, rnd)) || (type === 5 && cmodPut(CL, 'sponge', x, y, z, s, c, rnd)) || (type === 0 && cmodPut(CL, 'stag', x, y, z, s, c, rnd)) || (type === 3 && cmodPut(CL, 'fan', x, y, z, s * 1.3, c, rnd)) || (type === 4 && cmodPut(CL, 'brain', x, y, z, s * 1.3, ['#c9d36a', '#9fd08a', '#e8b06a', '#d8a8c8'][Math.floor(rnd() * 4)], rnd))) return;
       if (type === 0){ for (let k = 0; k < 5; k++){ const a = k * 1.26 + rnd(), tl = 0.45 + rnd() * 0.4, bx = x + Math.cos(a) * 0.1 * s, bz = z + Math.sin(a) * 0.1 * s;   // 鹿角
           M.add(new THREE.CylinderGeometry(0.03 * s, 0.06 * s, tl * s, 5), c, bx + Math.cos(a) * tl * 0.2 * s, y + tl * s * 0.45, bz + Math.sin(a) * tl * 0.2 * s, Math.sin(a) * 0.55, 0, Math.cos(a) * -0.55, 1, 1, 1, 0.6);
           for (const d of [-0.5, 0.5]){ const ex = bx + Math.cos(a) * tl * 0.42 * s, ez = bz + Math.sin(a) * tl * 0.42 * s; M.add(new THREE.CylinderGeometry(0.022 * s, 0.035 * s, 0.32 * s, 4), c, ex + Math.cos(a + d) * 0.08 * s, y + tl * s * 0.9 + 0.1 * s, ez + Math.sin(a + d) * 0.08 * s, Math.sin(a + d) * 0.7, 0, Math.cos(a + d) * -0.7, 1, 1, 1, 0.6);
@@ -17450,7 +17469,7 @@ function buildDive(){
     for (let i = 0; i < 70; i++){ const [x, y, z] = onBed(); coral(x, y, z, 0.6 + rnd() * 0.7, Math.floor(rnd() * 7), PAL[Math.floor(rnd() * PAL.length)]); }
   }
   // 海葵（會晃的觸手用小圓錐）
-  for (let i = 0; i < (S.cave ? 0 : S.big ? 6 : 18); i++){ const [x, y, z] = onBed(), c = ['#ff9fd0', '#ffd36a', '#a6f0d0'][i % 3]; for (let k = 0; k < 9; k++){ const a = k / 9 * Math.PI * 2; M.add(new THREE.ConeGeometry(0.035, 0.32, 4), c, x + Math.cos(a) * 0.12, y + 0.16, z + Math.sin(a) * 0.12, Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4, 1, 1, 1, 0.5); } M.add(new THREE.CylinderGeometry(0.12, 0.15, 0.12, 9), '#c0587a', x, y + 0.04, z); }
+  for (let i = 0; i < (S.cave ? 0 : S.big ? 6 : 18); i++){ const [x, y, z] = onBed(), c = ['#ff9fd0', '#ffd36a', '#a6f0d0'][i % 3]; if (cmodPut(CL, 'anem', x, y, z, 0.8 + rnd() * 0.6, i % 3 ? c : '#ffffff', rnd)) continue; for (let k = 0; k < 9; k++){ const a = k / 9 * Math.PI * 2; M.add(new THREE.ConeGeometry(0.035, 0.32, 4), c, x + Math.cos(a) * 0.12, y + 0.16, z + Math.sin(a) * 0.12, Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4, 1, 1, 1, 0.5); } M.add(new THREE.CylinderGeometry(0.12, 0.15, 0.12, 9), '#c0587a', x, y + 0.04, z); }
   // 沉船
   if (S.cave){   // 洞穴：四周的岩壁、頂上的岩石（中間有個洞透光）、會發光的水晶
     for (let i = 0; i < 48; i++){ const a = i / 48 * Math.PI * 2 + rnd() * 0.1, r = R * (0.86 + rnd() * 0.12), x = X + Math.cos(a) * r, z = Z + Math.sin(a) * r, s = 3 + rnd() * 3.5;
@@ -17506,7 +17525,7 @@ function buildDive(){
     for (let i = 0; i < 7; i++){ const [x, y, z] = onBed(); M.add(new THREE.TorusGeometry(0.38, 0.15, 8, 14), '#26282c', x, y + 0.12, z, Math.PI / 2 + (rnd() - 0.5) * 0.6, rnd() * 3, 0, 1, 1, 1, 0.95); }   // 舊輪胎
     for (let i = 0; i < 5; i++){ const [x, y, z] = onBed(); M.add(new THREE.BoxGeometry(0.5, 0.5, 0.5), '#6b4a35', x, y + 0.25, z, 0, rnd() * 3, 0.1, 1, 1, 1, 0.9); }   // 木箱
   }
-  M.build(g, S.look2 && Quality.tier !== 'low');
+  M.build(g, S.look2 && Quality.tier !== 'low'); if (CL.length) cmodBuild(g, CL);
   // 海帶（InstancedMesh，會跟著水流晃）
   { const kg = new THREE.PlaneGeometry(0.34, 3.2, 1, 6); kg.translate(0, 1.6, 0); const p = kg.attributes.position; for (let i = 0; i < p.count; i++){ const yy = p.getY(i); p.setX(i, p.getX(i) * (1 - yy / 4) + Math.sin(yy * 1.6) * 0.12); } kg.computeVertexNormals();
     const N = Math.max(1, S.kelp), im = new THREE.InstancedMesh(kg, mat('#4f9a54', 0.8, { side:THREE.DoubleSide }), N), list = [];
@@ -17570,7 +17589,7 @@ function causticTex(){ if (CAUSTIC) return CAUSTIC; const N = 128, cv = document
     const e = Math.sqrt(d2) - Math.sqrt(d1), v = Math.max(0, 1 - e / 2.2), b = Math.round(255 * Math.pow(v, 2.2)), k = (y * N + x) * 4; im.data[k] = b * 0.85; im.data[k + 1] = b; im.data[k + 2] = b; im.data[k + 3] = 255; }
   c.putImageData(im, 0, 0); CAUSTIC = new THREE.CanvasTexture(cv); CAUSTIC.wrapS = CAUSTIC.wrapT = THREE.RepeatWrapping; return CAUSTIC; }
 function mulberry(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function startDive(site, back){
+function startDive(site, back){ try { cmodLoad(); } catch(e){}
   site = DIVE_SITES[site] ? site : 'reef'; Dive.back = back || null;   /* back：從岸邊下水的話，浮上來回到這裡 */
   if (Dive.on) return; { const g = lvGate('dive'); if (g){ toast(`潛水要到 Lv.${g} 才開放，先多釣幾條魚吧`); return; } } if (tyBlock('潛水')) return; if (!hasDive('dive_suit')){ toast('要先買潛水裝備才能潛水（商店的「🤿潛水」分頁）'); return; }
   if (!diveSiteOk(site)){ toast(`${DIVE_SITES[site].name}要先買：${DIVE_SITES[site].need.filter(id => !hasDive(id)).map(id => DIVE_BY_ID[id].name).join('、')}`); return; }
@@ -17663,7 +17682,7 @@ function updateDiveSwim(dt, ix, iz, L){
   /* 游到水面附近：按著上浮一下下就上去；停在水面不動 1.5 秒也會自己浮出去 */
   if (y >= DIVE.y + DIVE.top - 1.7 && !dn && now() - Dive.startAt > 2){ Dive.surfHold = (Dive.surfHold || 0) + dt * (up ? 2.5 : 1); if (Dive.surfHold > 1.5){ Dive.surfHold = 0; endDive(); } } else Dive.surfHold = 0;
 }
-function updateDive(dt, t){
+function updateDive(dt, t){ CMOD_T.value = t || now();
   if (!Dive.on || !Dive.group) return;
   if (Dive.torch){ const fx = Dive.fp ? -Math.sin(cam.yaw) : Math.sin(me.rot), fz = Dive.fp ? -Math.cos(cam.yaw) : Math.cos(me.rot); Dive.torch.position.set(me.pos.x + fx * 0.9, me.baseY + 0.9, me.pos.z + fz * 0.9); Dive.torch.intensity = 7 + Math.sin(t * 9) * 0.25; }
   // 氧氣
@@ -18839,6 +18858,7 @@ const SHOPS = [ { id:'tackle', label:'釣具店', mode:'rod' }, { id:'shop', lab
    港邊廣場釣具店（藍色兩層樓）屋頂一面大螢幕，輪流播遊戲本身錄的短片（models/bb/*.mp4，走到廣場附近才下載）；「即將推出」用字卡。
    站在廣場噴水池旁按「大看板」可以全螢幕看。之後每做好一個新功能就錄一段加進 BB_LIST。 */
 const BB_LIST = [
+  { tb:1, ic:'🏆', t:'村子大看板：今天最大的魚、釣友隊' },   /* v1024 作者：「把大看板移到大電視裡」→ 原本廣場邊那塊木頭看板拿掉，改成大電視輪播的一段 */
   { k:'fish', ic:'🎣', t:'甩竿釣魚，跟大魚拔河' }, { k:'boat', ic:'⛵', t:'開船出海，找更大的魚' }, { k:'dive', ic:'🤿', t:'潛到海底，看珊瑚和魚群' },
   { ic:'🪓', t:'自己的小島，一格一格開地' }, { k:'house', ic:'🏠', t:'房子整棟買，越蓋越大' }, { k:'pet', ic:'🐕', t:'寵物跟著你到處走' },
   { k:'aqua', ic:'🐬', t:'五層樓的潮汐水族館' }, { k:'taxi', ic:'🚕', t:'叫潮搭Go，坐車看風景' }, { k:'turtle', ic:'🐢', t:'慢慢烏龜屋，照顧你的烏龜' }, { k:'boatshop', ic:'🛶', t:'潮汐船行，雙人四人船載朋友' },   /* v986 作者：「看板動畫要更新」→ 加新東西的短片，主島新樣子已經做好不再是「即將推出」 */
@@ -18871,7 +18891,8 @@ function bbBuild(){ if (BB.g) return; const P = window.__bbAt || BB_AT, a = P.a 
   const glow = new THREE.PointLight('#8fd3ff', 0, 14); glow.position.set(0, y0, cz + 1.8); g.add(glow); BB.glow = glow;
   g.traverse(o => { o.userData.keep = true; }); bbShow(0); }
 function bbShow(i){ BB.i = (i + BB_LIST.length) % BB_LIST.length; const it = BB_LIST[BB.i]; BB.t = 0; if (BB.capCv) bbCapDraw();
-  if (BB.card){ BB.card.dispose(); BB.card = null; } if (it.soon || !it.k || !BB.on){ BB.card = bbCardTex(it); bbMap(BB.card); return; }
+  if (BB.card){ BB.card.dispose(); BB.card = null; } if (it.tb){ teamCvInit(); try { paintTeamBoard(); } catch(e){} bbMap(Team.tex); if (BB.vid) BB.vid.pause(); return; }
+  if (it.soon || !it.k || !BB.on){ BB.card = bbCardTex(it); bbMap(BB.card); return; }
   if (!BB.blobs[it.k]){ BB.card = bbCardTex(it); bbMap(BB.card); }   /* 影片還在下載：先放這段的字卡，不會字幕跟畫面對不上 */
   bbBlob(it.k).then(u => { if (BB_LIST[BB.i] !== it) return; if (!u){ BB.card = bbCardTex(it); bbMap(BB.card); return; }
     if (!BB.vid){ const v = BB.vid = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.crossOrigin = 'anonymous'; v.addEventListener('ended', () => bbShow(BB.i + 1)); BB.tex = new THREE.VideoTexture(v); BB.tex.colorSpace = THREE.SRGBColorSpace; BB.tex.minFilter = THREE.LinearFilter; BB.tex.generateMipmaps = false; try { BB.tex.anisotropy = renderer.capabilities.getMaxAnisotropy(); } catch(e){} }
@@ -18880,7 +18901,7 @@ function bbTick(dt){ if (/nobb/.test(location.hash)) return; if (onIsle || Dive.
   const w2 = W2 && W2.bb, d = Math.hypot(me.pos.x - BB_AT.cx, me.pos.z - BB_AT.cz), d2 = w2 ? Math.hypot(me.pos.x - w2.x, me.pos.z - w2.z) : 1e9; if (d > 75 && d2 > 120){ if (BB.on && BB.vid) BB.vid.pause(); BB.on = false; return; }
   if (d <= 75 && !BB.g){ bbBuild(); if (!BB.g) return; }
   if (w2 && d2 <= 120 && !w2.live){ bbCapInit(); w2.live = true; w2.cap.material.map = BB.capTex; w2.cap.material.needsUpdate = true; BB.on = false; }   /* 第一次走近新主島的高看板：把節目接上去（下一行會從現在這一段重新播） */
-  if (!BB.on){ BB.on = true; bbShow(BB.i); } BB.t += dt; const it = BB_LIST[BB.i]; if ((it.soon || !it.k) && BB.t > 4.5) bbShow(BB.i + 1); else if (!it.soon && BB.t > 14 && (!BB.vid || BB.vid.paused)) bbShow(BB.i + 1);
+  if (!BB.on){ BB.on = true; bbShow(BB.i); } BB.t += dt; const it = BB_LIST[BB.i]; if (it.tb){ if (BB.t > 10) bbShow(BB.i + 1); } else if ((it.soon || !it.k) && BB.t > 4.5) bbShow(BB.i + 1); else if (!it.soon && BB.t > 14 && (!BB.vid || BB.vid.paused)) bbShow(BB.i + 1);
   if (BB.glow) BB.glow.intensity = DayNight.lamp ? 0.6 : 0; }
 function nearBB(){ if (onIsle || House.on || myBoat) return false; { const w = W2 && W2.bb; if (w && w.live && Math.hypot(me.pos.x - w.x, me.pos.z - w.z - 6) < 7) return true; }   /* 新主島：站在高看板下面 */ if (!BB.g) return false; const g = BB.g, fx = g.position.x + Math.sin(g.rotation.y) * 3, fz = g.position.z + Math.cos(g.rotation.y) * 3; return Math.hypot(me.pos.x - fx, me.pos.z - fz) < 2.6; }
 /* 全螢幕看大看板（左右換段） */
@@ -18941,7 +18962,7 @@ const W2_FIX = [
   { k: 'board', get: () => [BOARD.x, BOARD.z, BOARD.rot], set: (x, z, r) => { BOARD.x = x; BOARD.z = z; BOARD.rot = r; }, g: () => Board.g, build: () => buildBoard(), cols: (x, z, r) => addOBoxCol(x, z, 2.6, 0.4, r) },
   { k: 'orders', get: () => [ORDB.x, ORDB.z, ORDB.rot], set: (x, z, r) => { ORDB.x = x; ORDB.z = z; ORDB.rot = r; }, g: () => Ord.g, build: () => { if (!onIsle) ordBuild(); },
     cols: (x, z, r) => { const c = Math.cos(r), s0 = Math.sin(r); addOBoxCol(x, z, 3.2, 0.5, r); addOBoxCol(x + s0 * 0.27, z + c * 0.27, 3.0, 0.5, r); for (const [lx, lz, rr] of [[1.05, 0.62, 0.36], [-1.02, 0.64, 0.34]]) colliders.push({ t:'c', x: x + c * lx + s0 * lz, z: z - s0 * lx + c * lz, r: rr, keepWalk: true }); } },
-  { k: 'tboard', get: () => [TBOARD.x, TBOARD.z, TBOARD.rot], set: (x, z, r) => { TBOARD.x = x; TBOARD.z = z; TBOARD.rot = r; }, g: () => Team.g, build: () => { if (!CLASSIC) buildTeamBoard(); }, skip: () => CLASSIC,
+  { k: 'tboard', get: () => [TBOARD.x, TBOARD.z, TBOARD.rot], set: (x, z, r) => { TBOARD.x = x; TBOARD.z = z; TBOARD.rot = r; }, g: () => Team.g, build: () => { if (!CLASSIC && !W2S.on) buildTeamBoard(); }, skip: () => CLASSIC,
     cols: (x, z, r) => { const c = Math.cos(r), s0 = Math.sin(r); for (const sx of [-2.25, 2.25]) colliders.push({ t:'c', x: x + c * sx, z: z - s0 * sx, r: 0.22 }); } },
   { k: 'zc', get: () => ZC.at.slice(), set: (x, z, r) => { ZC.at[0] = x; ZC.at[1] = z; ZC.at[2] = r; }, g: () => ZC.g, build: () => {}, cols: (x, z, r) => addOBoxCol(x, z, 1.8, 1.25, r) },
 ];
@@ -19316,7 +19337,7 @@ function nearShop(){
   if (Math.hypot(me.pos.x - SUBDOCK.x, me.pos.z - SUBDOCK.z) < 2.4) return { id:'subdock', label:'🚢 潛水艇碼頭', mode:'sub' };
   if (!onIsle && !House.on && Math.hypot(me.pos.x - BOARD.x, me.pos.z - BOARD.z) < 2.5) return { id:'board', label:'📌 廣場留言板', mode:'board' };
   if (!onIsle && !House.on && Ord.g && Math.hypot(me.pos.x - ORDB.x, me.pos.z - ORDB.z) < 3.2){ const n = ordReadyN(); return { id:'orders', label:'📋 訂單板', sub: n ? `${n} 張可以交貨` : Ord.d && ordLeft() > 0 && ordOpenN() ? `${ordOpenN()} 張還沒交` : '', mode:'orders' }; }
-  if (nearBB()) return { id:'bb', label:'潮汐大看板', sub:'📺 全螢幕看', mode:'bb' };
+  if (nearBB()) return BB_LIST[BB.i] && BB_LIST[BB.i].tb ? { id:'tboard', label:'🏆 村子大看板', sub:'👀 看誰領先・釣友隊', mode:'tboard' } : { id:'bb', label:'潮汐大看板', sub:'📺 全螢幕看', mode:'bb' };
   if (!onIsle && !House.on && Team.g && Math.hypot(me.pos.x - TBOARD.x, me.pos.z - TBOARD.z) < 3.4) return { id:'tboard', label:'🏆 村子大看板', mode:'tboard' };
   /* v1019 作者：「跑船生意我也覺得先拿掉」→ 阿嬤不收魚了 */
   { const g = npcs.find(n => n.shopNpc === 'news'); if (g && Math.hypot(me.pos.x - g.pos.x, me.pos.z - g.pos.z) < 2.3) return { id:'news', label:'阿報・村報', mode:'news' }; }
@@ -19391,7 +19412,7 @@ function k3Kit(){ if (K3Shot.kit) return K3Shot.kit; if (!K3.asset || !KID.ok) r
   av.g.traverse(o => { if (o.isMesh) o.castShadow = false; }); av.g.rotation.y = 0;
   const cam = new THREE.PerspectiveCamera(28, 1, 0.05, 20), rt = new THREE.WebGLRenderTarget(160, 160, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace;
   return (K3Shot.kit = { sc, av, cam, rt, H: 1.7 }); }
-const K3_VIEW = { hat: [0.88, 1.15, 0.5], face: [0.83, 0.98, 0.3], ear: [0.84, 0.6, 0.85], top: [0.6, 1.05, 0.45], bot: [0.33, 1.1, 0.45], shoes: [0.06, 0.62, 0.55], full: [0.5, 2.3, 0.45] };
+const K3_VIEW = { hat: [0.88, 1.15, 0.5], face: [0.83, 0.98, 0.3], ear: [0.84, 0.6, 0.85], top: [0.6, 1.05, 0.45], bot: [0.33, 1.1, 0.45], shoes: [0.06, 0.62, 0.55], full: [0.5, 2.3, 0.45], back: [0.5, 2.3, Math.PI + 0.35] };
 function k3ShotNow(cfg, view, size){ const key = K3.enc(cfg) + '/' + view + '/' + size; if (K3Shot.cache.has(key)) return K3Shot.cache.get(key); const K = k3Kit(); if (!K) return null;
   if (!K3.asset.hair[cfg.hair] && K3.OPT.hair.includes(cfg.hair)){ try { K3.setHair(K.av.k3, cfg.hair); } catch(e){} return null; }   /* 髮型還沒下載好就等一下再拍 */
 
@@ -22312,13 +22333,16 @@ function buildTeamBoard(){ if (Team.g) return; const g = new THREE.Group(); g.po
   for (const sx of [-2.25, 2.25]){ const p0 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.3, 0.24), dark); p0.position.set(sx, 2.15, 0); p0.castShadow = true; g.add(p0); const cap = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), gold); cap.position.set(sx, 4.38, 0); g.add(cap); }
   const fr = new THREE.Mesh(new THREE.BoxGeometry(4.5, 2.75, 0.16), wood); fr.position.set(0, 2.55, 0); fr.castShadow = true; g.add(fr);
   const roof = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.14, 0.8), dark); roof.position.set(0, 4.05, 0.1); roof.rotation.x = 0.22; g.add(roof);
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 600; Team.cv = cv; Team.tex = new THREE.CanvasTexture(cv); Team.tex.colorSpace = THREE.SRGBColorSpace; Team.tex.anisotropy = 4;
+  teamCvInit();
   Team.faceM = new THREE.MeshBasicMaterial({ map: Team.tex }); const face = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 2.52), Team.faceM); face.position.set(0, 2.55, 0.09); g.add(face);
   const back = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 2.52), mat('#5e3b22', 0.9)); back.position.set(0, 2.55, -0.09); back.rotation.y = Math.PI; g.add(back);
   for (const sx of [-1.5, 1.5]){ const l = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffe9a8' })); l.position.set(sx, 3.92, 0.42); g.add(l); }
   g.userData.keep = true; scene.add(g); Team.g = g; { const c0 = Math.cos(TBOARD.rot), s0 = Math.sin(TBOARD.rot); for (const sx of [-2.25, 2.25]) colliders.push({ t: 'c', x: TBOARD.x + c0 * sx, z: TBOARD.z - s0 * sx, r: 0.22 }); }
   paintTeamBoard(); }
-function teamTick(){ if (!Team.g && typeof houseBuilder !== 'undefined' && houseBuilder && !CLASSIC) buildTeamBoard(); if (!Team.g) return; Team.g.visible = !onIsle && !House.on && !inIndoor();
+function teamCvInit(){ if (Team.cv) return; const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 600; Team.cv = cv; Team.tex = new THREE.CanvasTexture(cv); Team.tex.colorSpace = THREE.SRGBColorSpace; Team.tex.anisotropy = 4; }
+function teamTick(){ if (W2S.on){ if (Team.g){ scene.remove(Team.g); Team.g = null; }   /* v1024 新主島：看板在大電視裡輪播，廣場邊不再放木頭看板 */
+    if (Cloud.on && BB.on && Date.now() - Team.bat > 45000) loadTeamBoard(); if (Cloud.on && !Team.my && Date.now() - Team.at > 60000){ Team.at = Date.now(); loadTeam(); } return; }
+  if (!Team.g && typeof houseBuilder !== 'undefined' && houseBuilder && !CLASSIC) buildTeamBoard(); if (!Team.g) return; Team.g.visible = !onIsle && !House.on && !inIndoor();
   if (Team.faceM){ const k = Math.max(0, 1 - (now() - Team.flashT) / 2.5); Team.faceM.color.setScalar(1 + k * 0.6 * (0.5 + 0.5 * Math.sin(now() * 14))); }   /* 有人刷新今天最大的魚：看板閃一下 */
   if (Cloud.on && Team.g.visible && Date.now() - Team.bat > 45000 && Math.hypot(me.pos.x - TBOARD.x, me.pos.z - TBOARD.z) < 45) loadTeamBoard();
   if (Cloud.on && !Team.my && Date.now() - Team.at > 60000){ Team.at = Date.now(); loadTeam(); } }
@@ -22655,10 +22679,14 @@ const CB = { st: null, busy: false, at: 0, TIERS: [[20, '名牌框'], [40, '眼�
 async function collabLoad(){ if (!Cloud.on || !Cloud.sb || CB.busy) return; CB.busy = true; try { const { data, error } = await Cloud.sb.rpc('collab_status'); if (error) throw error; CB.st = data; CB.at = Date.now(); } catch(e){ CB.st = null; CB.err = true; } CB.busy = false; if (curTab === 'events') renderTab(); }
 function collabPanel(d){ const st = CB.st, S = K3.SETS[CB.set()], box = el('div', 'cbtiers');
   if (CB.err && !st){ d.appendChild(el('p', 'sub', '活動還沒準備好（伺服器要先更新）。')); return; }
+  /* v1024 作者：「你不做阿穎的裝扮誰看得到」→ 最上面放一張「你穿上整套的樣子」（正面、背面），還沒拿到也看得到 */
+  try { const base = K3.cfg || {}, cf = JSON.parse(JSON.stringify(base)); K3.setApply(cf, CB.set()); const pv = el('div', 'cbprev');
+    for (const [v, l] of [['full', '正面'], ['back', '背面']]){ const f = el('figure', ''); f.appendChild(k3ShotImg(cf, v, S.n)); f.appendChild(el('figcaption', '', l)); pv.appendChild(f); }
+    const tx = el('div', 'cbpt'); tx.appendChild(el('b', '', `${S.ic} ${S.n}`)); tx.appendChild(el('span', '', '穿起來長這樣，衣服還會發光')); pv.appendChild(tx); d.appendChild(pv); } catch(e){ console.warn('cbprev', e); }
   CB.TIERS.forEach(([need, lab], i) => { const t = i + 1, got = st && (st.claimed & (1 << t)), ok = st && st.n >= need, r = el('div', 'cbrow' + (got ? ' got' : ok ? ' ok' : ''));
     r.appendChild(el('span', 'cbn', `${need} 條`)); r.appendChild(el('span', 'cbl', `${S.ic} ${lab}`)); r.appendChild(el('span', 'cbbar')).appendChild(el('i', '')).style.width = Math.min(100, (st ? st.n : 0) / need * 100) + '%';
     const b = el('button', 'tbtn' + (got ? ' ghost' : ''), got ? '已領' : ok ? '領取' : '還沒'); b.disabled = !!got || !ok; b.addEventListener('click', async () => { b.disabled = true; try { const { data, error } = await Cloud.sb.rpc('collab_claim', { p_tier: t }); if (error) throw error; adoptRow(data); SFX.catch(); flash(`${S.ic} 拿到${CB.name()}的${lab}！`, 2.4); CB.st = null; collabLoad(); } catch(e){ toast(String((e && e.message) || '領取失敗')); b.disabled = false; } }); r.appendChild(b); box.appendChild(r); });
-  d.appendChild(box); d.appendChild(el('p', 'sub', '名牌框在左上角等級 →「名牌框」換；眼睛顏色在造型 → 臉；聯名釣竿在阿鐵工坊 → 竿子造型；甩竿特效在等級 →「甩竿特效」。拿到的東西一直是你的。')); }
+  d.appendChild(box); d.appendChild(el('p', 'sub', '拿到就是你的，活動完也不會收回。名牌框和甩竿特效點左上角等級換，眼睛去造型的臉換，釣竿去阿鐵工坊換。')); }
 function renderEvents(body){ const ms = bossNow(), m = evtMig(ms), b = evtBounty(ms), st = Evt.st, L = [];
   const fname = f => (FISH_BY_ID[f] || {}).name || '', sname = sp => (SPOT_BY_ID[sp] || {}).label || '';
   { const nx = m.active ? m : evtMig((m.st + 10800 + 60) * 1000), n = st && st.mig && st.mig.id === m.id ? st.mig.n : 0, done = !!(st && st.mig && st.mig.id === m.id && st.mig.done), sp = SPOT_BY_ID[m.spot];
@@ -22676,7 +22704,7 @@ function renderEvents(body){ const ms = bossNow(), m = evtMig(ms), b = evtBounty
   L.push({ id: 'whale', tab: 'day', ic: '🐳', t: '神秘島藍鯨', col: ['#2a5f9e', '#79b6f0'], chip: '每小時', what: '每小時浮上來一次，那一分半鐘在神秘島礁岩比較容易釣到藍鯨。坐阿海的船去神秘島。' });
   L.push({ id: 'lob', tab: 'day', ic: '🦞', t: '釣蝦場放生', col: ['#1f6fb0', '#62a8e8'], chip: '每天一次', what: '每天 12～21 點之間的某個時間，釣蝦場老闆放一隻全服只有一隻的藍色龍蝦。', go: typeof SHRIMP_DOOR !== 'undefined' ? ['帶我去釣蝦場', SHRIMP_DOOR.x, SHRIMP_DOOR.z] : null });
   { const S = K3.SETS[CB.set()], st2 = CB.st, n = st2 ? st2.n : 0, all = st2 && CB.TIERS.every((_, i) => st2.claimed & (1 << (i + 1)));
-    L.push({ id: 'collab', tab: 'long', ic: S.ic, t: `${CB.name()}週・聯名活動`, col: S.glow, on: true, done: !!all, chip: `到 ${CB.endTxt()}`, what: `這一週釣到的魚都算進度，換${CB.name()}的聯名名牌、眼睛顏色、聯名釣竿和整套衣服。阿穎週、阿默週、阿萬週輪流，每週日換。`,
+    L.push({ id: 'collab', tab: 'long', ic: S.ic, t: `${CB.name()}週・聯名活動`, col: S.glow, on: true, done: !!all, chip: `到 ${CB.endTxt()}`, what: `${CB.name()}的東西只有這禮拜拿得到！隨便在哪釣都算，釣越多拿越多，下禮拜就換人了。`   /* v1024 作者：「不要太 AI 了」→ 講白話 */,
       prog: Cloud.on ? (st2 ? `這週釣到 ${n} 條` : '讀取中…') : '要登入才能參加', panel: d => collabPanel(d) }); if (Cloud.on && !CB.st && !CB.busy) collabLoad(); }
   { const s2 = Stamp.st; L.push({ id: 'stamp', tab: 'long', ic: '📮', t: '村長的集章卡', col: ['#c0603a', '#f2a66b'], on: !!(Cloud.on && s2 && !s2.today), chip: '每天', what: '每天進來蓋一個章，漏掉一天也不會歸零。蓋滿 28 個送一套限定造型。', panel: d => renderStampPanel(d) }); }
   L.push({ id: 'quest', tab: 'long', ic: '📅', t: '每日任務', col: ['#3f8f5a', '#8fd39e'], chip: '每天換', what: '村民每天會拜託你幾件小事，做完有金幣和經驗。', open: ['打開今天的任務', 'quest'] });
@@ -24255,6 +24283,9 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+      "🌸 聯名活動週：活動頁最上面可以先看到你穿上整套衣服的樣子（正面、背面）",
+      "📺 村子大看板（今天最大的魚、本週釣友隊）在新主島的大電視裡輪播，輪到它的時候站在電視下面按「村子大看板」看完整排行",
+      "🪸 潛水的海底：腦珊瑚、扇狀珊瑚、鹿角珊瑚、桌形珊瑚、管狀海綿都是真的模型，粉色海葵的觸手會跟著水流擺",
       "📦 小島碼頭旁的大箱子：打開只看得到箱子裡的東西（收起來的家具、拆下來的方塊），要買東西去小島商店",
       "⛴️ 從外島（苔森之島、冰封群島、深海浮台、神秘島、荒島）找阿海回村子，也會坐船一路開回新主島港口，不想等可以按「跳過」",
       "🐟 真實魚：鬼頭刀、鯖魚、竹莢魚、石狗公、白帶魚、梭子魚、青甘、紅甘、鯷魚、雞魚、黑鯛、黑毛換成真的魚模型；新來 8 種：海鱸、大眼平鮋、馬加鰆、黃鰭鮪、牛尾魚、嘉鱲魚、長尾黑毛、星點笛鯛（外海和港口）","聯名活動週：阿穎週、阿默週、阿萬週輪流，每週日 00:00 換。這一週釣到的魚都算：20 條名牌框、40 條眼睛顏色、80 條聯名釣竿（甩竿有那個人顏色的光）、150 條整套聯名衣服。手機 → 活動 → 聯名活動，到了就按「領取」。", "水裡的地形：新主島的水裡有水草叢、礁石，還有棧橋的柱子底下、河流進海的河口。每個地方都有愛待在那裡的魚，浮標丟在旁邊那些魚就比較多。哪種魚在哪裡不會告訴你，要自己釣出經驗：同一種魚在同一種地方釣到 3 次，圖鑑那條魚會寫「常在：水草邊」。海面上以前的海鳥、漣漪、魚影、氣泡拿掉了。", "望遠鏡：釣具店「🧰工具」🪙1,200。買了之後打開手機點「🔭 望遠鏡」，或背包「🎣 釣組」→「拿出望遠鏡」。手指拖曳看四周，＋ 拉近。遠方偶爾會出現海豚、鯨魚、流星、燈籠船這些稀奇的東西，對準看一下就記進「📖 望遠鏡筆記」，不同時間和天氣看到的不一樣。十一種集滿拿「🔭 天空名牌」。", "釣到稀有、傳說的魚：拉出水那一下會慢動作、鏡頭推近，水面冒出一圈光（稀有藍、傳說金）。卡片上會寫「這裡大約每幾條才 1 條」，是照你現在的竿子、魚餌、時間、潮水算的。", "好友互整：走到好友旁邊（4 公尺內），點他頭上的話、或在好友分頁按他旁邊的「⋯」→「🐟 用魚拍一下」，就會甩一條魚拍他，他頭上轉星星、退一步，不會少任何東西。只有互相加好友的人能拍你，被拍了可以按「拍回去」。", "聊天：別人說的話會在頭上停久一點。點一下別人頭上的話，可以回一個表情（👍😂😮❤️👏），大家都看得到。附近有人釣到稀有的魚，畫面上會跳「👏 好厲害」，點一下就幫他拍手。", "掛著釣：甩竿後右邊的「🛋️ 掛著釣」點一下，常見的魚會自己拉上來、再自己甩竿；稀有的魚會響鈴叫你。走開就會停。掛著釣偶爾會脫鉤跑掉：沒裝鉤子大約 4 條跑 1 條，阿鐵做的鉤子越好越少跑（金鉤大約 12 條跑 1 條），釣竿磨損完會跑更多。", "聯名套裝：造型 → 衣櫃 → 上衣，最上面有阿萬、阿默、阿穎三套，整套 🪙2,500，穿整套身上會發光。", "好友語音：好友分頁 → 在線上的好友旁邊按 📞。接通後直接講就好，不想講話按「🎤 麥克風開」關掉，再按一下打開。不想被打就在好友分頁上面把「好友語音」關掉。", "甩竿特效：點左上角等級 →「甩竿特效」。升到 Lv.10、20、30、50 和釣到傳說魚都會拿到新的特效，浮標後面拖一道光，別人看得到。", "名牌框：點左上角等級 →「名牌框」。升到 Lv.10、20、30、50 和釣到傳說魚都會拿到新的框，名字外面一圈會發光，別人看得到。", "慢慢烏龜屋走進去，櫃台找龜博士做健康檢查；右邊的曬背燈台下雨天也能曬，後面水槽可以換水。家裡擺「曬背燈台」也能用燈曬。", "潮搭Go 的司機是阿萬。白天站在乘車處兩台車中間，晚上 7 點到 10 點收工去港口棧橋釣魚，有人叫車一樣會開過來。", "坐上自己的雙人划艇或四人釣魚小艇，附近 15 公尺內的人會跳出「一起上船？」，按「上船」就坐到空位，跟著你的船走。你下船時大家一起下到岸邊；坐別人船的人也可以自己按「下船」（要靠近岸邊）。", "港口西邊棧橋口的「潮汐船行」可以買船：單人獨木舟 🪙800、雙人划艇 🪙2,500、四人釣魚小艇 🪙8,000。買了的船停在西邊棧橋旁邊你自己的位子，走過去就能上船；有好幾艘可以在船行換要停哪一艘。", "跟朋友一起坐潮搭Go：你叫車的時候，附近 25 公尺內的人會跳出「一起坐？」，按「一起坐」就上同一台車（最多 3 個人）。待在車子附近，叫車的人上車時大家一起上，到了一起下車。", "附近可以坐的位子、店門、板子頭上會浮一個圓圓的小圖示，點哪個人就會自己走過去坐下、進門或打開；碰一下搖桿就停。站在旁邊時一樣可以按右下的大按鈕。", "畫廊、木工坊、寵物店、服裝店、烏龜屋晚上 10 點到早上 6 點休息（遊戲時間），老闆回家了；釣具店、魚市場、食堂、博物館照常開。", "阿潮、小溪、阿蘭靠釣魚過日子：每天上午十點、下午三點、晚上八點，會把釣到的魚走去中央市場賣掉。賣魚的錢存起來，夠了就去釣具店換新竿子、去阿綾那裡買新衣服，出門前也會買誘餌打窩。跟他們聊天，會告訴你今天賺多少、在存錢買什麼。", "一進來站在主城廣場，中間是噴水池，北邊是大看板。", "大看板輪流播村子裡的各種玩法和即將推出的新東西；走到大看板前面按「大看板」可以全螢幕看，左右滑換下一段。", "廣場北邊是村公所，東邊是中央市場（魚市場、訂單板），南邊是商店街，商店街走到底是港口。", "西邊是水族館和博物館，東北邊是潮汐娛樂館（撞球館、釣蝦場），東邊是體育場和沙灘。西北邊是森林，西邊是紅樹林，東邊的海上有珊瑚礁。", "島上有小火車，走到車站的月台就能坐。", "想去遠一點的地方：開地圖點那個地方，按「🚕 叫車」。阿萬的車平常停在圓環邊的「潮搭Go 乘車處」，叫車時從那裡沿著路開到你旁邊的路邊，站在原地等就好；人就在乘車處旁邊的話，直接走過去上車。坐車時車子整趟沿著路開、會轉彎、停紅燈，可以轉動畫面看風景；下車後阿萬會自己開回乘車處。不想等就按「⚡ 直接到」。", "大路是車道，四個大路口有紅綠燈。行人燈綠了再過馬路，村民也會等紅燈。", "找不到路就開地圖，點「找人、找店」會帶路。", "背包裡有一台腳踏車，拿出來就能騎。", "矮的東西按「跳」可以跳過去。", "村民會照自己的作息走動。老闆不在時店門口有牌子，照常可以買。", "村民在路上遇到別的村民會打招呼、停下來聊兩句。", "港口的阿默和阿穎常混在一起：阿默上岸就坐長椅一起打遊戲，出海時阿穎有時跟船一起釣，回來會比誰的魚比較大、比較稀有。"],
@@ -25707,6 +25738,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1025', d:'11/29', items:[['🌸','聯名活動最上面可以先看你穿上整套的樣子，正面背面都有'], ['📺','村子大看板搬進新主島的大電視裡輪播了，廣場邊那塊木頭看板拿掉；輪到大看板時站在電視下面就能點開看'], ['🪸','潛水看到的珊瑚換成真的模型：腦珊瑚、扇狀珊瑚、鹿角珊瑚、桌形珊瑚、管狀海綿；海葵的觸手會跟著水流擺']] },
   { id:'u1024', d:'11/29', items:[['🪴','水族館門口的兩個花台放回來，裡面是土和植物（以前拿掉時剩一圈石邊）'], ['🐟','釣到稀有的魚回到原本的樣子：不再慢動作、鏡頭推近、冒光，頭上也不寫 💎'], ['🌟','釣到傳說的魚不再冒金光、不再慢動作']] },
   { id:'u1023', d:'11/29', items:[['⚽','體育場拿掉以後，大看板的「隊伍足球」排行和名片上的足球、籃球、羽球戰績也一起拿掉了'], ['📦','小島的大箱子打開只顯示箱子裡的東西，不會再出現商店分類']] },
   { id:'u1022', d:'11/29', items:[['⛴️','從苔森之島這些外島找阿海回村子，現在也會坐船開回來，不會一下就到了'], ['🛠️','修好有時候會跳出「遊戲出錯了… isReady」的錯誤']] },
