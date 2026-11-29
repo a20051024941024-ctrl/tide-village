@@ -4918,9 +4918,8 @@ function rodSkinTex(k){ if (RSKIN_TEX[k]) return RSKIN_TEX[k]; const cv = docume
     for (let i = 0; i < 8; i++){ const y = 6 + i * 31, x = i % 2 ? 26 : 6, w = 30, h = 26; c.fillStyle = '#fffdf6'; c.fillRect(x - 3, y - 3, w + 6, h + 6); c.fillStyle = '#f3ead3'; for (let q = 0; q <= w + 6; q += 5){ c.beginPath(); c.arc(x - 3 + q, y - 3, 1.4, 0, 7); c.arc(x - 3 + q, y + h + 3, 1.4, 0, 7); c.fill(); }
       c.fillStyle = cols[i % 4]; c.fillRect(x, y, w, h); c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); if (i % 2){ c.moveTo(x + 6, y + 15); c.quadraticCurveTo(x + 15, y + 6, x + 24, y + 13); c.lineTo(x + 20, y + 18); c.closePath(); } else c.arc(x + 15, y + 13, 6, 0, 7); c.fill(); }
     c.strokeStyle = 'rgba(40,40,60,.55)'; c.lineWidth = 2; for (let j = 0; j < 3; j++){ const y0 = 60 + j * 70; c.beginPath(); for (let x = 0; x <= W; x += 4) c.lineTo(x, y0 + Math.sin(x / 6 + j) * 3); c.stroke(); c.beginPath(); c.arc(W * 0.7, y0 - 8, 9, 0, 7); c.stroke(); } }
-  else if (k === 'rs_oldwang'){ const g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#a8834a'); g.addColorStop(0.5, '#d8b878'); g.addColorStop(1, '#9a7642'); c.fillStyle = g; c.fillRect(0, 0, W, H);   /* 老王的竹竿：竹節＋紅線 */
-    for (let y = 22; y < H; y += 38){ c.fillStyle = '#7a5a2e'; c.fillRect(0, y, W, 5); c.fillStyle = 'rgba(255,240,200,.45)'; c.fillRect(0, y + 5, W, 2); }
-    for (const y0 of [60, 170]){ c.fillStyle = '#b8322a'; for (let i = 0; i < 6; i++) c.fillRect(0, y0 + i * 4, W, 2.4); } }
+  else if (k === 'rs_oldwang'){ const g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#d9b66a'); g.addColorStop(0.5, '#f6dc96'); g.addColorStop(1, '#cfa95c'); c.fillStyle = g; c.fillRect(0, 0, W, H);   /* 老王的竹竿：竹節＋紅線 */
+    for (let i = 0; i < 40; i++){ c.fillStyle = i % 2 ? 'rgba(120,85,40,.18)' : 'rgba(255,240,200,.2)'; c.fillRect((i * 13) % W, 0, 1.5, H); } }   /* 竹子的直紋；竹節、紅線是立體的（rodHD） */
   else if (k === 'rs_tidemoon'){ const g = c.createLinearGradient(0, H, 0, 0); g.addColorStop(0, '#071a33'); g.addColorStop(1, '#1d4f7a'); c.fillStyle = g; c.fillRect(0, 0, W, H);   /* 潮汐月光：深藍夜海、一層層白色潮水線、金色彎月和小星星 */
     for (let j = 0; j < 9; j++){ const y0 = 18 + j * 28; c.strokeStyle = `rgba(150,220,255,${0.35 + (j % 3) * 0.15})`; c.lineWidth = 2.5; c.beginPath(); for (let x = 0; x <= W; x += 3) c.lineTo(x, y0 + Math.sin(x / 8 + j * 1.3) * 4); c.stroke(); }
     for (let j = 0; j < 3; j++){ const cy = 40 + j * 85; c.fillStyle = '#ffd86a'; c.beginPath(); c.arc(32, cy, 11, 0, 7); c.fill(); c.fillStyle = '#0d2a4d'; c.beginPath(); c.arc(37, cy - 3, 10, 0, 7); c.fill(); }
@@ -4943,10 +4942,13 @@ function rodHD(av, type, color, skin){
     if (pole){ const nd = new THREE.Mesh(new THREE.TorusGeometry(r0 + 0.002, 0.004, 4, 10), wrap); nd.rotation.x = Math.PI / 2; nd.position.y = 0.02; pv.add(nd); }
     else if (i > 0){ const gr = new THREE.Mesh(new THREE.TorusGeometry(0.03 - i * 0.003, 0.0045, 4, 12), dk); gr.position.set(0, 0.05, r0 + 0.03 - i * 0.003); pv.add(gr); const st = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.03), dk); st.position.set(0, 0.05, r0 + 0.012); pv.add(st);
       const wr = new THREE.Mesh(new THREE.CylinderGeometry(r0 + 0.002, r0 + 0.002, 0.03, 7), wrap); wr.position.y = 0.05; pv.add(wr); }
+    if (skin === 'rs_oldwang'){ const kn = mat('#a07a3e', 0.7), red = mat('#d0352c', 0.55);   /* v1032 老王的竹竿：每一節兩個竹節（凸起的一圈），隔一節纏一段紅線 */
+      for (const fy of [0.03, 0.52]){ const k = new THREE.Mesh(new THREE.TorusGeometry(Math.max(0.007, r0 - (r0 - r1) * fy) + 0.0025, 0.0045, 5, 12), kn); k.rotation.x = Math.PI / 2; k.position.y = sl * fy; pv.add(k); }
+      if (i % 2 === 0){ const w = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(0.007, r0 - (r0 - r1) * 0.28) + 0.003, Math.max(0.007, r0 - (r0 - r1) * 0.22) + 0.003, 0.06, 9), red); w.position.y = sl * 0.25; pv.add(w); } }
     segs.push(pv); par = pv; }
   const tip = new THREE.Object3D(); tip.position.y = (L - 0.2) / N; par.add(tip);
   { const tt = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 4), wrap); tt.position.y = (L - 0.2) / N; par.add(tt); }
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.42, 9), mat(pole ? '#8a6a48' : '#c8a070', 0.85)); grip.position.y = -0.02; root.add(grip);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.42, 9), mat(skin === 'rs_oldwang' ? '#b78a58' : pole ? '#8a6a48' : '#c8a070', 0.95)); grip.position.y = -0.02; root.add(grip);
   const butt = new THREE.Mesh(new THREE.SphereGeometry(0.042, 9, 6), dk); butt.scale.y = 0.6; butt.position.y = -0.24; root.add(butt);
   if (!pole){ const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.16, 9), mat('#c8a070', 0.85)); fore.position.y = 0.36; root.add(fore); const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.1, 9), dk); seat.position.y = 0.25; root.add(seat); }
   let reelG = null, handle = null;
@@ -5539,7 +5541,7 @@ K3.ui = (f, tabHost) => { const c = K3.cfg, tab = K3.uiTab || (K3.uiTab = 'look'
       if (c.top !== 'maid') dsw('褲子設計', 'bot');
       row('鞋子', 'shoes', [['sneak', '運動鞋'], ['mary', '瑪莉珍鞋']]);
       dsw('鞋子設計', 'shoes');
-      row('帽子', 'hat', [['none', '不戴'], ['cap', '棒球帽'], ['straw', '草帽']].concat([['beanie', '龍蝦毛帽'], ['bucket', '傳說漁夫帽'], ['band', '祭典頭巾']].filter(([k]) => K3.owns(K3.idOf('hat', k)) || c.hat === k)));   /* v948 活動限定的帽子：拿到了才出現 */
+      row('帽子', 'hat', [['none', '不戴'], ['cap', '棒球帽'], ['straw', '草帽']].concat([['beanie', '龍蝦毛帽'], ['bucket', '傳說漁夫帽'], ['band', '祭典頭巾'], ['oldstraw', '村長的老草帽']].filter(([k]) => K3.owns(K3.idOf('hat', k)) || c.hat === k)));   /* v948 活動限定的帽子：拿到了才出現 */
       if (c.hat !== 'none') dsw(c.hat === 'straw' ? '緞帶' : '帽子設計', 'hat');
       row('口罩', 'mask', [['none', '不戴'], ['mask', '口罩']]);
       if (c.mask === 'mask') dsw('口罩設計', 'mask');
@@ -5791,7 +5793,7 @@ K3.glasses = (k, c) => { const on = !!c.glasses; if (!!k.glsOn === on) return; k
 /* v731 帽子：作者用 ChatGPT 生「光頭戴帽子」三視圖 → Meshy → 切出帽子（座標跟身體一樣），黏在頭的骨頭上。
    戴帽子時，被帽子蓋住的那一圈頭髮往內壓（每個方向量帽子內側多遠，頭髮超過就縮進去），露在外面的長髮、瀏海照常 */
 K3.RUNSW = 0; K3.RUNOUT = 0.15; K3.RUNTW = 0; K3.RUNEL = 0.45;   /* v738 只對厚衣服：手臂往外 0.15、手肘少彎 45%（不然手會陷進胸口）；擺幅不再放大 */
-K3.HATS = { cap: 1, straw: 1, beanie: 1, bucket: 1, band: 1 };   /* v948 beanie 毛帽、bucket 漁夫帽、band 頭巾：活動限定，完成活動才拿得到 */ K3.hatA = {}; K3.HC = new THREE.Vector3(0, 0.6, 0.02); K3.HS = 1;
+K3.HATS = { cap: 1, straw: 1, beanie: 1, bucket: 1, band: 1, oldstraw: 1 };   /* v948 beanie 毛帽、bucket 漁夫帽、band 頭巾：活動限定，完成活動才拿得到 */ K3.hatA = {}; K3.HC = new THREE.Vector3(0, 0.6, 0.02); K3.HS = 1;
 /* v734 作者：「就不能做的乾乾淨淨完完整整的嗎」→ 帽子不再用 Meshy 切下來的（邊緣是碎的、緞帶跟帽子中間有縫）。
    改成程式照頭的大小做：帽冠、帽簷、緞帶都是一整圈平滑的面，邊緣是一條乾淨的線。座標：以頭的中心為原點，做好再往後仰一點 */
 K3.hatSurf = (nu, nv, closed, fn, tilt, flip) => { const P = [], Cc = [], I = [], ca = Math.cos(tilt), sa = Math.sin(tilt), c = K3.HC, W = nu + (closed ? 0 : 1);
@@ -5811,6 +5813,16 @@ K3.hatMake = t => { const TAU = Math.PI * 2, mat = col => new THREE.MeshStandard
     add(K3.hatSurf(64, 3, true, (u, v) => { const r = R + 0.004 * Math.sin(v * Math.PI); return [Math.sin(u * TAU) * r, H0 + 0.085 * v, Math.cos(u * TAU) * r, 1 - 0.08 * Math.abs(v - 0.5)]; }, tl, false), '#e0443a', true);
     add(K3.hatSurf(10, 8, true, (u, v) => { const a = v * Math.PI, r = 0.042 * Math.sin(a) + 0.002; return [Math.sin(u * TAU) * r * 1.3, H0 + 0.043 + Math.cos(u * TAU) * r, -R - 0.03 - 0.06 * v + 0.03, 1]; }, tl, false), '#e0443a', true);
     for (const sg of [-1, 1]) add(K3.hatSurf(1, 8, false, (u, v) => [sg * (0.02 + 0.07 * v) + (u - 0.5) * 0.05, H0 + 0.03 - 0.2 * v, -R - 0.05 - 0.03 * v, 0.95], tl, sg < 0), '#e0443a', true);
+  } else if (t === 'oldstraw'){ const R = 0.392, H0 = 0.05, HC = 0.35, BR = 0.63, tl = 0.2, cr = tt => R * Math.pow(Math.cos(tt), 0.66);   /* v1032 村長的老草帽：帽冠頂有點凹、編得比較粗；寬帽簷邊緣破破的、有草梗翹出來；深紅緞帶＋前面一個小木牌 */
+    const nz = (a, b) => Math.sin(a * 12.9898 + b * 78.233) * 43758.5453 % 1;
+    add(K3.hatSurf(60, 14, true, (u, v, i, j) => { const tt = v * Math.PI / 2, r = Math.max(0.0005, cr(tt)), dent = v > 0.75 ? -0.035 * Math.sin((v - 0.75) / 0.25 * Math.PI / 2) * (0.6 + 0.4 * Math.cos(u * TAU)) : 0; return [Math.sin(u * TAU) * r, H0 + HC * Math.sin(tt) + dent, Math.cos(u * TAU) * r, (j % 2 ? 0.86 : 1.02) * ((i + j) % 4 === 0 ? 0.95 : 1)]; }, tl, false), '#d3ae6e');   /* 帽冠：頂上壓凹一點，粗草編一圈深一圈淺 */
+    add(K3.hatSurf(72, 8, true, (u, v, i, j) => { const fr = v > 0.85 ? 0.035 * Math.abs(nz(i, 1.7)) : 0, r = R + (BR - R) * v - fr; return [Math.sin(u * TAU) * r, H0 - 0.06 * v * v - (v > 0.9 ? 0.012 * Math.abs(nz(i, 3.1)) : 0), Math.cos(u * TAU) * r, (j % 2 ? 0.88 : 1.02) * (v > 0.9 ? 0.85 : 1)]; }, tl, true), '#d3ae6e');   /* 帽簷：邊緣一格一格參差不齊，比較舊、比較暗 */
+    for (let k = 0; k < 14; k++){ const a = k / 14 * TAU + nz(k, 9.1) * 0.3, L0 = 0.04 + 0.03 * Math.abs(nz(k, 4.2)), w = 0.006;   /* 翹出來的草梗 */
+      add(K3.hatSurf(1, 3, false, (u, v) => { const r = BR - 0.03 + L0 * v, side = (u - 0.5) * w * 2; return [Math.sin(a) * r + Math.cos(a) * side, H0 - 0.055 - 0.02 * v, Math.cos(a) * r - Math.sin(a) * side, 0.82]; }, tl, false), '#c49a58'); }
+    add(K3.hatSurf(60, 3, true, (u, v) => { const tt = Math.asin((0.012 + 0.095 * v) / HC), r = cr(tt) + 0.008; return [Math.sin(u * TAU) * r, H0 + 0.012 + 0.095 * v, Math.cos(u * TAU) * r, 1 - 0.12 * Math.abs(v - 0.5)]; }, tl, false), '#7a2a1e', true);   /* 深紅緞帶（可以換色） */
+    { const tt = Math.asin(0.06 / HC), r = cr(tt) + 0.016;   /* 緞帶正前面一個圓圓的小木牌，中間刻一個浪 */
+      add(K3.hatSurf(20, 3, true, (u, v) => { const rr = 0.045 * (v < 0.67 ? 1 : (1 - v) * 3); return [Math.sin(u * TAU) * rr * 1.2, H0 + 0.062 + Math.cos(u * TAU) * rr * 1.2, r + 0.012 * Math.min(1, v * 1.5), 1.05]; }, tl, false), '#b98a50');
+      add(K3.hatSurf(12, 2, false, (u, v) => [(u - 0.5) * 0.07, H0 + 0.062 + 0.011 * Math.sin(u * TAU * 1.5) + (v - 0.5) * 0.01, r + 0.0135, 0.6], tl, false), '#4a2e14'); }
   } else if (t === 'straw'){ const R = 0.392, H0 = 0.05, HC = 0.37, BR = 0.6, tl = 0.24, cr = tt => R * Math.pow(Math.cos(tt), 0.7);
     add(K3.hatSurf(56, 14, true, (u, v, i, j) => { const tt = v * Math.PI / 2, r = Math.max(0.0005, cr(tt)); return [Math.sin(u * TAU) * r, H0 + HC * Math.sin(tt), Math.cos(u * TAU) * r, j % 2 ? 0.93 : 1.04]; }, tl, false), '#e2c184');   /* 帽冠：一圈一圈深淺交錯，像草編 */
     add(K3.hatSurf(56, 7, true, (u, v, i, j) => { const r = R + (BR - R) * v; return [Math.sin(u * TAU) * r, H0 - 0.05 * v * v, Math.cos(u * TAU) * r, j % 2 ? 0.94 : 1.04]; }, tl, true), '#e2c184');   /* 帽簷 */
@@ -5997,7 +6009,7 @@ K3.frame = () => { if (typeof me === 'undefined' || !me) return; K3.built = 0;
     for (const [, f] of L.slice(cap)) if (f.av.k3){ K3.detach(f.av); f._lod = -1; } }
   for (const f of CLOD.all){ if (f === me || ((f.k3c || (f.av && f.av.k3)) && (!K3.allow || K3.allow.has(f)))) K3.tick(f); } K3.diag(); };
 /* 傳給別人的一小段：[臉, 髮型, 上衣, 褲子, 鞋子, 髮色, 上衣色, 褲子色, 鞋子色]；收到的時候每一格都檢查，不認得的就用預設 */
-K3.OPT = { sex: ['g', 'b'], hair: ['long', 'short', 'short2', 'pony', 'twin', 'bob', 'lowpony', 'bun', 'buzz', 'bowl', 'mid', 'curly', 'braid', 'straight', 'shave'], top: ['tee', 'hoodie', 'maid', 'rain', 'vest', 'wave'], bot: ['shorts', 'pants'], shoes: ['sneak', 'mary'], mask: ['none', 'mask'], ear: ['none', 'pearl', 'star', 'hoop', 'drop'], hat: ['none', 'cap', 'straw', 'beanie', 'bucket', 'band'], eye: ['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'b0', 'b1', 'b2', 'b3', 'b4', 'b5'], brow: ['thin', 'soft', 'thick', 'up', 'down'], mouth: ['small', 'smile', 'grin', 'cat', 'flat', 'pout', 'tooth'], blush: ['none', 'soft', 'line'] };
+K3.OPT = { sex: ['g', 'b'], hair: ['long', 'short', 'short2', 'pony', 'twin', 'bob', 'lowpony', 'bun', 'buzz', 'bowl', 'mid', 'curly', 'braid', 'straight', 'shave'], top: ['tee', 'hoodie', 'maid', 'rain', 'vest', 'wave'], bot: ['shorts', 'pants'], shoes: ['sneak', 'mary'], mask: ['none', 'mask'], ear: ['none', 'pearl', 'star', 'hoop', 'drop'], hat: ['none', 'cap', 'straw', 'beanie', 'bucket', 'band', 'oldstraw'], eye: ['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'b0', 'b1', 'b2', 'b3', 'b4', 'b5'], brow: ['thin', 'soft', 'thick', 'up', 'down'], mouth: ['small', 'smile', 'grin', 'cat', 'flat', 'pout', 'tooth'], blush: ['none', 'soft', 'line'] };
 K3.enc = c => [/^b/.test(c.eye || '') ? 'g' : 'b', c.hair, c.top, c.bot, c.shoes, (c.c || {}).hair || '', (c.c || {}).top || '', (c.c || {}).bot || '', (c.c || {}).shoes || '', c.mask || 'none', c.ear || 'none', (c.c || {}).mask || '', (c.c || {}).ear || '', c.hat || 'none', (c.c || {}).hat || '', c.eye || '', c.brow || '', c.mouth || '', c.blush || '', (c.c || {}).eye || ''].join('|');   /* v741 再多五格：眼睛、眉毛、嘴巴、腮紅、眼睛顏色。第一格（以前的男女臉）留給舊版看：有睫毛的眼睛送 g、沒有的送 b */ //   /* v729 後面多四格：口罩、耳環、口罩顏色、耳環顏色（舊版只讀前九格，不會壞） */
 K3.dec = s => { if (typeof s !== 'string' || s.length > 220) return null; const p = s.split('|'), O = K3.OPT, ok = (k, v) => O[k].includes(v) ? v : K3.DEF[k], hx = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : undefined;
   const c = { sex: ok('sex', p[0]), hair: ok('hair', p[1]), top: ok('top', p[2]), bot: ok('bot', p[3]), shoes: ok('shoes', p[4]), c: {} };
@@ -6035,7 +6047,7 @@ K3.SETS = {
 K3.SET_PRICE = 2500;
 K3.DES.top.tee.cwan = ['阿萬・夜騎T', '#16161a', '#3ff0e0', 'stripe', '#3ff0e0', 18, 3]; K3.DES.bot.shorts.cwan = ['阿萬・夜騎短褲', '#141418', '#f2f2f2', 'vstripe', '#f2f2f2', 22, 3]; K3.DES.shoes.sneak.cwan = ['夜騎藍', '#2f45a8', null, null, null, null, 3];
 K3.DES.top.hoodie.cmo = ['阿默・黑影連帽衣', '#121216', '#8a5cff', 'net', '#4a2f8a', 9, 3]; K3.DES.bot.pants.cmo = ['黑影長褲', '#101014', '#2a2a30', 'vstripe', '#5a3aa8', 18, 3]; K3.DES.shoes.sneak.cmo = ['黑影', '#141416', null, null, null, null, 3]; K3.DES.hat.cap.cmo = ['黑影帽', '#121216', null, null, null, null, 3]; K3.DES.mask.mask.cmo = ['黑影口罩', '#141416', null, null, null, null, 3];
-K3.DES.hat.straw.echief = ['村長的老草帽', '#7a2a1e', null, null, null, null, 4];   /* v1031 隱藏支線：阿土伯當村長那年大家送的草帽，深紅緞帶 */ K3.DES.top.wave.cying = ['阿穎・櫻浪外套', '#f7b6cc', '#ffffff', 'wave', '#ff86ad', 9, 3, 1];   /* v1017 最後一格 1：海浪外套本身的漸層是藍紫色，乘上粉紅會變紫 → 只拿明暗，顏色照設計的粉紅 */ K3.DES.bot.pants.cying = ['櫻浪長褲', '#f8f3f2', '#f08aa8', 'vstripe', '#f5a3bd', 16, 3]; K3.DES.shoes.sneak.cying = ['櫻粉', '#f28aac', null, null, null, null, 3]; K3.DES.hat.straw.cying = ['粉緞帶', '#f28aac', null, null, null, null, 3];
+K3.DES.top.wave.cying = ['阿穎・櫻浪外套', '#f7b6cc', '#ffffff', 'wave', '#ff86ad', 9, 3, 1];   /* v1017 最後一格 1：海浪外套本身的漸層是藍紫色，乘上粉紅會變紫 → 只拿明暗，顏色照設計的粉紅 */ K3.DES.bot.pants.cying = ['櫻浪長褲', '#f8f3f2', '#f08aa8', 'vstripe', '#f5a3bd', 16, 3]; K3.DES.shoes.sneak.cying = ['櫻粉', '#f28aac', null, null, null, null, 3]; K3.DES.hat.straw.cying = ['粉緞帶', '#f28aac', null, null, null, null, 3];
 K3.setOf = c => { if (!c || !c.c) return null; for (const [k, S] of Object.entries(K3.SETS)) if (c.top === S.cfg.top && c.c.top === S.des.top && c.c.bot === S.des.bot) return k; return null; };
 K3.setOwn = k => (rec.owned || []).includes('k3s_' + k);
 K3.setApply = (x, k) => { const S = K3.SETS[k]; Object.assign(x, S.cfg); x.c = Object.assign({}, x.c || {}); for (const p of ['top', 'bot', 'shoes', 'hat', 'mask']) delete x.c[p]; Object.assign(x.c, S.des); };
@@ -25945,6 +25957,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1032', d:'11/29', items:[['👒','隱藏支線的獎勵做得更講究：「村長的老草帽」是一頂新的帽子，帽頂壓凹、帽簷邊破破的、有草梗翹出來、深紅緞帶上一個刻著浪的小木牌'], ['🎋','「老王的竹竿」換成立體的：一節一節的竹節、紅線纏起來、金黃色竹身，拉魚時一樣會彎']] },
   { id:'u1031', d:'11/29', items:[['🤫','村民的隱藏支線：幫同一個村民完成 5 次請求，他會偷偷跟你說心事（頭上冒「💭…」）。老王、美雲姨、阿土伯各 3 段，做完拿老王的竹竿、美雲姨的私房魚湯、村長的老草帽'], ['🍱','食堂改成會自己想事情的村民去吃，中午 12 點、晚上 6 點大家一起圍在食堂門口邊吃邊聊；顧店的老闆不再跑去食堂']] },
   { id:'u1030', d:'11/29', items:[['🧠','村民有自己的想法了：阿潮、小溪、阿蘭、阿伯、阿穎、阿默會自己決定去島上哪裡釣魚、什麼時候吃飯、去廣場聊天、交委託，魚群洄游和流星雨也會跑過去；每個人個性不同，阿穎愛湊熱鬧、阿默守著碼頭等紅鯊、阿蘭最常待紅樹林']] },
   { id:'u1029', d:'11/29', items:[['🪧','魚市場等店門口的直式掛牌，從背面看字不再是反的'], ['🪗','魚市場門口的風琴伯先休息，暫時不出現']] },
