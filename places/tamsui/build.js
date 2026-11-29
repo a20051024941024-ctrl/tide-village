@@ -13,6 +13,7 @@ export async function build(A){
   const GL = TSU.glow = []; const glow = (c, d0, n1, base) => { const m = new THREE.MeshStandardMaterial({ color: base || '#222', emissive: c, emissiveIntensity: n1, roughness: 0.6 }); GL.push([m, d0, n1]); return m; };
   const sign = (p, txt, bg, fg, w, h, x, y, z, ry, lit) => { const t = tsuTex(txt, bg, fg, 512, Math.round(512 * h / w)), m = lit ? new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: 0.1, roughness: 0.6 }) : new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 });
     if (lit) GL.push([m, 0.1, 0.9]); const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); s.position.set(x, y, z); s.rotation.y = ry || 0; p.add(s); return s; };
+  const noFog = gr => { const keep = new Set(GL.map(q => q[0])), done = new Map(); gr.traverse(o => { const m = o.material; if (!m || keep.has(m) || (TSU.led && TSU.led.includes(o))) return; if (!done.has(m)){ const c = m.clone(); c.fog = false; done.set(m, c); } o.material = done.get(m); }); };   /* v1060 不吃霧（照燈的材質不動，晚上才會亮） */
   const WY = TSU.WY = WATER_LEVEL - TSU_G;   /* 群組裡的水面高度 */
   const wood = Mt('#a5704a'), wood2 = Mt('#7f5536'), rail = Mt('#efe9dc', { roughness: 0.5 }), stone = Mt('#a49d92'), tile = Mt('#c9b79c'), tile2 = Mt('#b49f83'), white = Mt('#f6f4ef', { roughness: 0.45 }), blue = Mt('#2f6fb3', { roughness: 0.5 });
   /* ---- 弧形木棧道（29 段）＋欄杆＋長椅 ---- */
@@ -50,8 +51,15 @@ export async function build(A){
   { const bg = new THREE.Group(), wh = Mt('#f8f8f6', { roughness: 0.35 }), B = TSU_BR, L = B.x0 - B.x1, pts = [];
     for (let i = 0; i <= 40; i++){ const u = i / 40, px = B.x0 - L * u; pts.push(new THREE.Vector3(px, tsuBridgeY(px) - TSU_G - 0.12, B.z + Math.sin(u * Math.PI) * 1.2)); }
     const cur = new THREE.CatmullRomCurve3(pts);
-    const deck = new THREE.Mesh(new THREE.TubeGeometry(cur, 80, 1, 8, false), wh); deck.scale.set(1, 1, 1); bg.add(deck);
-    const walk = new THREE.Mesh(new THREE.TubeGeometry(cur, 80, 0.98, 4, false), Mt('#b98a5e')); walk.position.y = 0.42; walk.scale.set(1, 0.08, 1); bg.add(walk);
+    /* v1060 作者：「那你這些沒打算改嗎」（走在橋上像走在一根圓管上）→ 改成平的橋面：上面木頭步道、兩邊白色橋身，人踩的高度不變 */
+    { const sp = cur.getSpacedPoints(80), W = 1.62, top = 0.12, P = [], Wp = [], I = [], Iw = [];
+      for (let i = 0; i < sp.length; i++){ const a = sp[Math.max(0, i - 1)], b = sp[Math.min(sp.length - 1, i + 1)], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, p = sp[i];
+        for (const [s, y] of [[-1, top - 0.02], [1, top - 0.02], [1, -0.75], [-1, -0.75]]) P.push(p.x + nx * W * s, p.y + y, p.z + nz * W * s);
+        for (const s of [-1, 1]) Wp.push(p.x + nx * (W - 0.12) * s, p.y + top, p.z + nz * (W - 0.12) * s); }
+      for (let i = 0; i < sp.length - 1; i++){ const o = i * 4, n = o + 4; for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0]]) I.push(o + a, n + a, o + b, o + b, n + a, n + b); const w = i * 2, wn = w + 2; Iw.push(w, wn, w + 1, w + 1, wn, wn + 1); }
+      const gd = new THREE.BufferGeometry(); gd.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gd.setIndex(I); gd.computeVertexNormals(); const dm = Mt('#f8f8f6', { roughness: 0.35, side: THREE.DoubleSide }); bg.add(new THREE.Mesh(gd, dm));
+      const gw = new THREE.BufferGeometry(); gw.setAttribute('position', new THREE.Float32BufferAttribute(Wp, 3)); gw.setIndex(Iw); gw.computeVertexNormals(); bg.add(new THREE.Mesh(gw, Mt('#b98a5e', { side: THREE.DoubleSide })));
+      for (let i = 2; i < sp.length - 1; i += 3){ const p = sp[i]; box(bg, 0.06, 0.012, 3.0, Mt('#8e6646'), p.x, p.y + top + 0.006, p.z); } }
     for (const s of [-1, 1]){ const rp = pts.map(p => new THREE.Vector3(p.x, p.y + 1.15, p.z + s * 1.45)); const r = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rp), 80, 0.06, 5, false), rail); bg.add(r);
       for (let i = 0; i <= 40; i += 2){ const p = rp[i]; box(bg, 0.06, 1.1, 0.06, rail, p.x, p.y - 0.55, p.z); } }
     const LED = TSU.led = []; for (let i = 0; i <= 40; i++){ const p = pts[i]; const l = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 4), new THREE.MeshStandardMaterial({ color: '#222', emissive: '#ffffff', emissiveIntensity: 0 })); l.position.set(p.x, p.y - 0.85, p.z + (i % 2 ? 1.05 : -1.05)); bg.add(l); LED.push(l); }
@@ -60,17 +68,23 @@ export async function build(A){
     const base = new THREE.Vector3(B.x1 - 4, WY + 1.2, B.z - 6), top = new THREE.Vector3(B.x1 + 16, 36, B.z + 4), mh = base.distanceTo(top);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.5, mh, 12), wh); mast.position.copy(base).lerp(top, 0.5); mast.lookAt(top); mast.rotateX(Math.PI / 2); bg.add(mast);
     const ml = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 8), glow('#ff3b2f', 0.3, 2.4, '#fff')); ml.position.copy(top); bg.add(ml);
-    const cm = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9 }), cp = [];
-    for (let i = 2; i <= 40; i += 2){ const p = pts[i]; const k = 0.25 + 0.72 * (i / 40); const q = base.clone().lerp(top, k); cp.push(new THREE.Vector3(p.x, p.y - 0.3, p.z), q); }
-    bg.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(cp), cm)); g.add(bg); }
+    const cm = new THREE.LineBasicMaterial({ color: '#f2f2f2', transparent: true, opacity: 0.55 }), cp = [];
+    for (let i = 4; i <= 40; i += 4){ const p = pts[i]; const k = 0.25 + 0.72 * (i / 40);   /* v1060 纜線少一半（從橋上看不會整片天空都是線） */ const q = base.clone().lerp(top, k); cp.push(new THREE.Vector3(p.x, p.y + 1.2, p.z + 1.5), q); }
+    bg.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(cp), cm)); noFog(bg); g.add(bg); }   /* v1060 橋和帆形塔不吃霧：遠遠看不會變一片淡白 */
   /* ---- 漁港：漁船、遊艇（桅桿）、浮筒 ---- */
   const boats = TSU.boats = [];
+  /* v1060 作者截圖：船是方塊疊的 → 船身改成有尖船頭、圓圓的（擠出來的形狀＋圓角），船艙有一圈窗戶，桅杆變細變淺 */
+  const hullGeo = (w, l, h) => { const sh = new THREE.Shape(); sh.moveTo(-w / 2, -l / 2); sh.lineTo(w / 2, -l / 2); sh.lineTo(w / 2, l * 0.18); sh.quadraticCurveTo(w / 2, l * 0.42, 0, l / 2); sh.quadraticCurveTo(-w / 2, l * 0.42, -w / 2, l * 0.18); sh.closePath();
+    const gg = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: true, bevelThickness: 0.18, bevelSize: 0.18, bevelSegments: 2, curveSegments: 8 }); gg.rotateX(-Math.PI / 2); gg.translate(0, -h / 2, 0); return gg; };
+  const HG = hullGeo(2.8, 8.6, 1.1), HGy = hullGeo(2.4, 7.8, 0.9), glass = Mt('#2b4258', { roughness: 0.15, metalness: 0.2 }), mastM = Mt('#d9d9d4', { roughness: 0.5 });
   const boat = (x, z, ry, yacht) => { const b = new THREE.Group();
-    if (yacht){ box(b, 2.6, 1, 8, white, 0, 0, 0, true); box(b, 2.62, 0.18, 8.02, blue, 0, 0.35, 0); box(b, 1.8, 0.9, 2.6, white, 0, 0.9, 0.4, true); box(b, 1.6, 0.35, 2.3, Mt('#1d2a38', { roughness: 0.2 }), 0, 1.05, 0.4);
-      cyl(b, 0.07, 0.09, 11, Mt('#d8d8d8'), 0, 6, -0.6, 6); const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 4.5, 8), Mt('#e8e8e0')); sl.rotation.x = Math.PI / 2; sl.position.set(0, 1.8, -2.6); b.add(sl); }
-    else { const c = pick(['#e9edf0', '#2a62b8', '#c8402e', '#f2c230', '#3f9a5a']); box(b, 3, 1.2, 9, Mt(c, { roughness: 0.5 }), 0, 0, 0, true); box(b, 3.05, 0.3, 9.05, white, 0, 0.55, 0); box(b, 2, 1.8, 2.6, white, 0, 1.5, -1.4, true); box(b, 1.9, 0.5, 2.5, Mt('#1d2a38', { roughness: 0.2 }), 0, 1.9, -1.4);
-      cyl(b, 0.07, 0.07, 3.8, Mt('#555'), 0, 2.6, 1.6, 6); for (let k = 0; k < 4; k++){ const l = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), glow('#fff2b0', 0.1, 2.2, '#fff')); l.position.set(0, 3.2 - k * 0.6, 1.6 + 0.3); b.add(l); }
-      const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.45), new THREE.MeshStandardMaterial({ color: pick(['#e8473a', '#ffd25a', '#2f89c7']), side: THREE.DoubleSide })); fl.position.set(0.36, 4.3, 1.6); b.add(fl); }
+    if (yacht){ const h = new THREE.Mesh(HGy, white); b.add(h); box(b, 2.5, 0.16, 6.4, blue, 0, 0.28, -0.4); box(b, 1.7, 0.75, 2.8, white, 0, 0.85, -0.3, true); box(b, 1.72, 0.3, 2.5, glass, 0, 0.95, -0.3); box(b, 1.5, 0.06, 1.6, Mt('#b98a5e'), 0, 0.5, -2.8);
+      cyl(b, 0.045, 0.06, 10, mastM, 0, 5.8, 0.4, 6); const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 3.8, 8), Mt('#ecece4')); sl.rotation.x = Math.PI / 2; sl.position.set(0, 1.7, -1.6); b.add(sl); }
+    else { const c = pick(['#e9edf0', '#2a62b8', '#c8402e', '#f2c230', '#3f9a5a']); const h = new THREE.Mesh(HG, Mt(c, { roughness: 0.5 })); b.add(h); box(b, 2.95, 0.22, 7.2, white, 0, 0.62, -0.5);
+      box(b, 2.0, 1.7, 2.4, white, 0, 1.45, -1.8, true); box(b, 2.04, 0.45, 2.1, glass, 0, 1.75, -1.8); box(b, 2.2, 0.16, 2.6, Mt(c, { roughness: 0.5 }), 0, 2.36, -1.8);
+      cyl(b, 0.05, 0.06, 3.6, mastM, 0, 2.5, 1.2, 6); for (let k = 0; k < 4; k++){ const l = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 4), glow('#fff2b0', 0.1, 2.2, '#fff')); l.position.set(0, 3.0 - k * 0.55, 1.45); b.add(l); }
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.45), new THREE.MeshStandardMaterial({ color: pick(['#e8473a', '#ffd25a', '#2f89c7']), side: THREE.DoubleSide })); fl.position.set(0.36, 4.1, 1.2); b.add(fl);
+      for (const sx of [-1.3, 1.3]) box(b, 0.12, 0.5, 0.5, Mt('#f6f0e0'), sx, 0.5, 2.2); }
     b.position.set(x, WY + 0.25, z); b.rotation.y = ry; g.add(b); boats.push(b); };
   for (let i = 0; i < 7; i++) boat(-50 - i * 9.5, 27 + (i % 2) * 3, Math.PI / 2 + (rand() - 0.5) * 0.1, i % 3 === 1);
   for (let i = 0; i < 8; i++) boat(-48 - i * 9, -6 - (i % 2) * 4, Math.PI / 2 + (rand() - 0.5) * 0.15, i % 2 === 0);
@@ -93,7 +107,7 @@ export async function build(A){
     const cab = new THREE.Group(); cab.add(new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.6, 3.4, 28, 1, true), new THREE.MeshStandardMaterial({ color: '#6fb6e8', roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.7, side: THREE.DoubleSide })));
     for (const y of [-1.8, 1.8]){ const r = new THREE.Mesh(new THREE.CylinderGeometry(5.9, 5.9, 0.4, 28), white); r.position.y = y; cab.add(r); }
     const cl = glow('#fff1cf', 0, 1.4, '#ffffff'); for (let k = 0; k < 12; k++){ const a = k / 12 * Math.PI * 2, l = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.18), cl); l.position.set(Math.cos(a) * 5.9, -1.5, Math.sin(a) * 5.9); cab.add(l); }
-    cab.position.y = 8; tw.add(cab); TSU.cab = cab; tw.position.set(-148, -0.1, 30); g.add(tw); }
+    cab.position.y = 8; tw.add(cab); TSU.cab = cab; tw.position.set(-148, -0.1, 30); noFog(tw); g.add(tw); }   /* v1060 情人塔不吃霧（以前遠遠看是一片淡白、像透明的） */
   /* ---- 地中海風的飯店（白牆、藍屋頂、拱門），一樓是商店街 ---- */
   { const ht = new THREE.Group(), W2 = 74, D = 16, FL = 4, FH = 3.6;
     box(ht, W2, FL * FH, D, white, 0, FL * FH / 2, 0);
@@ -102,7 +116,12 @@ export async function build(A){
       box(ht, 2.6, 2.4, 0.1, glow('#ffd79a', 0.15, 1.0, '#6a8aa8'), x, 1.6, -D / 2 + 0.1); }
     for (const [x, w] of [[-26, 14], [0, 18], [26, 14]]){ const roof = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, D - 2, 18, 1, false, 0, Math.PI), blue); roof.rotation.z = Math.PI / 2; roof.rotation.y = Math.PI / 2; roof.scale.y = 0.35; roof.position.set(x, FL * FH, 0); ht.add(roof); }
     sign(ht, ['海風飯店', '咖啡・冰淇淋・伴手禮'], '#ffffff', '#1d4f7a', 9, 1.6, 0, FL * FH - 1.2, -D / 2 - 0.12, Math.PI, true);
+    /* v1060 牆面加層次：每層一條白色腰線、窗間的壁柱，兩側也有窗 */
+    for (let f = 1; f <= FL; f++) box(ht, W2 + 0.6, 0.35, D + 0.6, Mt('#e9e3d6', { roughness: 0.5 }), 0, f * FH - 0.1, 0);
+    for (let k = 0; k <= 16; k++) box(ht, 0.5, FL * FH - FH, 0.3, Mt('#efe9dc', { roughness: 0.5 }), -W2 / 2 + 0.3 + k * 4.6, FH + (FL * FH - FH) / 2, -D / 2 - 0.15);
+    for (const sx of [-1, 1]) for (let f = 1; f < FL; f++) for (let k = 0; k < 3; k++){ box(ht, 0.2, 1.8, 2.2, glow('#ffe2b0', 0, 0.75, '#3a5a78'), sx * (W2 / 2 + 0.05), f * FH + 1.6, -D / 2 + 3.5 + k * 4.5); box(ht, 0.5, 0.18, 2.6, white, sx * (W2 / 2 + 0.25), f * FH + 0.6, -D / 2 + 3.5 + k * 4.5); }
     ht.position.set(8, -0.1, 54); ht.rotation.y = 0; g.add(ht); }
+  box(g, 95, 0.2, 4, tile, 10.5, -0.2, 45.5);   /* v1060 廣場一直鋪到飯店門口（以前中間隔一條水） */
   /* ---- 浮動碼頭和渡輪（一直來回） ---- */
   { const dk = new THREE.Group(), a = TSU_DK.a, sa = Math.sin(a), ca = Math.cos(a), L = TSU_DK.d1 - TSU_DK.d0, mid = (TSU_DK.d0 + TSU_DK.d1) / 2;
     box(dk, TSU_DK.w * 2, 0.35, L, wood, 0, 0, 0); for (const s of [-1, 1]){ box(dk, 0.08, 1, L, rail, s * TSU_DK.w, 0.55, 0); for (let k = 0; k < L; k += 2.5) box(dk, 0.08, 1, 0.08, rail, s * TSU_DK.w, 0.5, -L / 2 + k); }

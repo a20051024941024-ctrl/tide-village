@@ -9902,7 +9902,7 @@ function tsuTex(lines, bg, fg, w, h, font){ const cv = document.createElement('c
   const L = Array.isArray(lines) ? lines : [lines], fs = font || Math.min(h / L.length * 0.62, w / Math.max(...L.map(s => [...s].length)) * 0.92); c.font = `900 ${fs}px "Noto Sans TC",sans-serif`; L.forEach((s, i) => c.fillText(i18nT(s), w / 2, h * (i + 0.5) / L.length + 2));
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 async function tsuBuild(){ if (TSU.g) return; if (TSU.busy) return TSU.busy; TSU.busy = (async () => {
-  const m = await import('../places/tamsui/build.js?v=1059');   /* v1058 淡水的蓋法搬到 places/tamsui/build.js：進城才下載 */
+  const m = await import('../places/tamsui/build.js?v=1060');   /* v1058 淡水的蓋法搬到 places/tamsui/build.js：進城才下載 */
   const { g, BW } = await m.build({ GLTFLoader, THREE, RoundedBoxGeometry, mergeGeometries, scene, colliders, WATER_LEVEL, TSU, TSU_BR, TSU_DK, TSU_G, TSU_R, tsuW, tsuBridgeY, tsuTex, cityData, cityApplyTsu });
   TSU.g = g; tsuPeople(BW); })(); return TSU.busy; }
 /* ---- 碼頭上的人：遊戲裡的 Q 版人物。釣客在欄杆邊釣（偶爾上鉤）、遊客沿著木棧道和情人橋走、攤販、情侶看夕陽、街頭藝人 ---- */
@@ -26438,6 +26438,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1061', d:'11/29', items:[['🌉','淡水修正：情人橋改成平的木頭橋面（以前像走在圓管上），纜線少一半；港裡的漁船和遊艇改成有尖船頭、船艙有窗戶，桅杆變細；廣場一直鋪到海風飯店門口（中間不再隔一條水），飯店牆面多了腰線、壁柱和側面的窗；情人塔遠遠看不會變成一片淡白']] },
   { id:'u1060', d:'11/29', items:[['🌅','淡水：弧形木棧道兩頭彎上來的地方，腳不會再陷進木板'], ['⛴️','坐阿海的船去淡水，船從消波塊堆外面繞進河口，不會在消波塊中間開'], ['🪁','淡水天上沒人拉的風箏先拿掉'], ['🗺️','在淡水打開地圖，看到的是淡水的地圖（攤位、店、阿海的船、你在哪裡），也可以直接坐船回主島']] },
   { id:'u1059', d:'11/29', items:[['🏮','淡水多了老街和紅毛城：從情人塔那一岸往東走，穿過「淡水老街」牌樓，兩邊是紅磚、洗石子、淡黃色的老店屋（有騎樓可以走進去）；老街中間有石階走上山坡，上面就是紅磚的紅毛城']] },
   { id:'u1058', d:'11/29', items:[['🗂️','淡水的房子、情人橋、情人塔這些蓋法也搬到淡水自己的資料夾：沒去淡水的人不用下載，遊戲打開快一點；淡水看起來一樣']] },
