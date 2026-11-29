@@ -87,9 +87,11 @@ export async function build(A){
       for (const sx of [-1.3, 1.3]) box(b, 0.12, 0.5, 0.5, Mt('#f6f0e0'), sx, 0.5, 2.2); }
     b.position.set(x, WY + 0.25, z); b.rotation.y = ry; g.add(b); boats.push(b); };
   for (let i = 0; i < 7; i++) boat(-50 - i * 9.5, 27 + (i % 2) * 3, Math.PI / 2 + (rand() - 0.5) * 0.1, i % 3 === 1);
-  for (let i = 0; i < 8; i++) boat(-48 - i * 9, -6 - (i % 2) * 4, Math.PI / 2 + (rand() - 0.5) * 0.15, i % 2 === 0);
-  for (let i = 0; i < 6; i++) boat(-60 - i * 10, -26, Math.PI / 2, false);
-  box(g, 80, 0.5, 1.6, wood, -82, WY + 0.3, 22); box(g, 80, 0.5, 1.6, wood, -82, WY + 0.3, 1.5); box(g, 80, 0.5, 1.6, wood, -82, WY + 0.3, -19);   /* 港內的浮動棧橋 */
+  /* v1064 作者：船看起來擋在木棧道前面 → 照真的：船都停在情人橋圍起來的漁港裡（橋的北邊），木棧道前面是開闊的河口 */
+  for (let i = 0; i < 8; i++) boat(-50 - i * 9, 18.5 + (i % 2) * 0.6, Math.PI / 2 + (rand() - 0.5) * 0.1, i % 2 === 0);
+  for (let i = 0; i < 8; i++) boat(-50 - i * 9, 27.5, -Math.PI / 2 + (rand() - 0.5) * 0.1, i % 3 === 0);
+  for (let i = 0; i < 7; i++) boat(-55 - i * 9.5, 38.5, Math.PI / 2, i % 2 === 1);
+  box(g, 76, 0.5, 1.6, wood, -82, WY + 0.3, 23); box(g, 76, 0.5, 1.6, wood, -82, WY + 0.3, 34);   /* 港內的浮動棧橋 */
   /* 港口兩邊的岸：東邊是情人塔那一邊 */
   box(g, 50, 1.6, 56, tile, -144, -0.9, 19); box(g, 50, 3, 1, stone, -144, -1.5, -9.5);
   /* 消波塊、防波堤、紅白小燈塔（西邊出海口） */
@@ -141,9 +143,9 @@ export async function build(A){
   /* ---- 遠方：真實高度資料做的觀音山、淡水河、對岸（縮小 0.032 倍放遠處，不吃霧，自己加一點空氣色） ---- */
   { const S = CD.scale || 0.032, n = N, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), idx = [];
     const cS = new THREE.Color('#d8c79a'), cG = new THREE.Color('#5f8a4f'), cD = new THREE.Color('#3f6640'), cT = new THREE.Color('#8fa874'), cU = new THREE.Color('#a39d92'), tmp = new THREE.Color();
-    const X = c => -(c - 75) * CELL, Z = r => (75 - r) * CELL, OLDCUT = (x, z) => x < -4600 && x > -11500 && z > -700 && z < 3800;   /* v1059 老街那一塊（往東）也拿掉遠方縮小的地，不然會疊在老街上 */
+    const X = c => -(c - 75) * CELL, Z = r => (75 - r) * CELL, OLDCUT = () => false;   /* v1059 老街那一塊（往東）也拿掉遠方縮小的地，不然會疊在老街上 */
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){ const i = r * n + c, e = DEM[i], x = X(c), z = Z(r), d = Math.hypot(x, z);
-      const y = e <= 0 || d < 950 || (z > -700 && d < 6500) || OLDCUT(x, z) ? -60 : 1.2 + e * 1.3;   /* 碼頭這一岸（北邊）近的地拿掉：近的地方是手做的港口、飯店，遠方縮小的地會疊在港口裡 */ pos[i * 3] = x * S; pos[i * 3 + 1] = y * S; pos[i * 3 + 2] = z * S;
+      const y = e <= 0 || d < 450 || (z > -700 && d < 2350) ? -60 : 1.2 + e * 1.3;   /* v1064 作者：「看不出來是什麼東西，距離比例不對」→ 遠景放大成 0.18 倍（對岸八里約 200 公尺外、觀音山約 1 公里外），碼頭這一岸近的地（含老街那一段）挖掉 */   /* 碼頭這一岸（北邊）近的地拿掉：近的地方是手做的港口、飯店，遠方縮小的地會疊在港口裡 */ pos[i * 3] = x * S; pos[i * 3 + 1] = y * S; pos[i * 3 + 2] = z * S;
       const sl = Math.abs(DEM[Math.min(n * n - 1, i + 1)] - DEM[Math.max(0, i - 1)]) + Math.abs(DEM[Math.min(n * n - 1, i + n)] - DEM[Math.max(0, i - n)]);
       if (e <= 3) tmp.copy(cS); else if (e < 40 && sl < 12) tmp.copy(cU).lerp(cG, 0.3); else tmp.copy(cG).lerp(cD, Math.min(1, sl / 90)).lerp(cT, Math.min(1, Math.max(0, (e - 250) / 350)));
       col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b; }
@@ -151,11 +153,13 @@ export async function build(A){
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const bm = TSU.farM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, fog: false, emissive: '#000000' }), far = new THREE.Mesh(geo, bm); far.position.y = WY; far.frustumCulled = false; far.renderOrder = -2; g.add(far);
     const hm = TSU.farB = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, fog: false, emissive: '#ffcf8a', emissiveIntensity: 0 }), cand = [];
-    for (let r = 2; r < n - 2; r++) for (let c = 2; c < n - 2; c++){ const i = r * n + c, e = DEM[i]; if (e < 4 || e > 45) continue; const sl = Math.abs(DEM[i + 1] - DEM[i - 1]) + Math.abs(DEM[i + n] - DEM[i - n]); if (sl > 16) continue; const d = Math.hypot(X(c), Z(r)); if (d < 1100 || d > 7000 || (Z(r) > -700 && d < 6500) || OLDCUT(X(c), Z(r))) continue; cand.push(i); }
+    for (let r = 2; r < n - 2; r++) for (let c = 2; c < n - 2; c++){ const i = r * n + c, e = DEM[i]; if (e < 4 || e > 45) continue; const sl = Math.abs(DEM[i + 1] - DEM[i - 1]) + Math.abs(DEM[i + n] - DEM[i - n]); if (sl > 16) continue; const d = Math.hypot(X(c), Z(r)); if (d < 900 || d > 7000 || (Z(r) > -700 && d < 2350)) continue; cand.push(i); }
     const K = Math.min(1400, cand.length * 3), im = new THREE.InstancedMesh(BOX, hm, K), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), cc = new THREE.Color();
     for (let k = 0; k < K; k++){ const i = cand[Math.floor(rand() * cand.length)], r = Math.floor(i / n), c = i % n, w = (16 + rand() * 24) * S, h = (8 + rand() * (DEM[i] < 15 ? 40 : 22)) * S;
       m4.compose(new THREE.Vector3((X(c) + (rand() - 0.5) * CELL) * S, (1.2 + DEM[i] * 1.3) * S + h / 2 + WY, (Z(r) + (rand() - 0.5) * CELL) * S), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand()), new THREE.Vector3(w, h, w)); im.setMatrixAt(k, m4); im.setColorAt(k, cc.set(pick(['#e8e2d6', '#d6cfc2', '#c9c3b8', '#b8c0c4']))); }
-    im.frustumCulled = false; g.add(im); }
+    im.frustumCulled = false; g.add(im);
+    /* v1064 遠方的水：近的水面只跟著鏡頭 400 公尺，遠景放大以後外面要有一大片水接著 */
+    const fw = new THREE.Mesh(new THREE.CircleGeometry(2600, 48), TSU.farW = new THREE.MeshStandardMaterial({ color: '#3b6d93', roughness: 0.35, metalness: 0.1, fog: false })); fw.rotation.x = -Math.PI / 2; fw.position.y = WY - 0.06; fw.renderOrder = -3; g.add(fw); }
   try { await oldStreet(A, g, { Mt, box, sign, stone, tile, tile2, white, wood, glow, rand, pick }); } catch(e){ console.warn('tsu old street', e); }
   g.traverse(o => { if (o.isMesh) o.userData.keep = true; });
   return { g, BW };
