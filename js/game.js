@@ -5536,7 +5536,7 @@ K3.ui = (f, tabHost) => { const c = K3.cfg, tab = K3.uiTab || (K3.uiTab = 'look'
       row('嘴巴', 'mouth', [['small', '小嘴'], ['smile', '微笑'], ['grin', '露齒笑'], ['cat', '貓嘴'], ['flat', '一字嘴'], ['pout', '嘟嘴'], ['tooth', '小虎牙']]);
       row('腮紅', 'blush', [['none', '沒有'], ['soft', '淡淡的'], ['line', '斜線']]);
       row('髮型', 'hair', [['long', '長捲髮'], ['short', '刺刺短髮'], ['short2', '清爽短髮'], ['pony', '側馬尾'], ['twin', '雙馬尾'], ['bob', '鮑伯短髮'], ['lowpony', '小馬尾'], ['bun', '包包頭'], ['buzz', '平頭'], ['bowl', '西瓜頭'], ['mid', '中分短髮'], ['curly', '捲捲短髮'], ['braid', '雙麻花辮'], ['straight', '長直髮'], ['shave', '理光頭']]);
-      row('上衣', 'top', [['tee', '白T'], ['hoodie', '連帽衣'], ['maid', '女僕裝'], ['rain', '雨衣'], ['vest', '釣魚背心'], ['wave', '海浪外套']].concat(K3.owns(K3.idOf('top', 'loose')) || c.top === 'loose' ? [['loose', '寬鬆帽T']] : []));   /* v1036 寬鬆帽T：阿穎聯名才拿得到 */
+      row('上衣', 'top', [['tee', '白T'], ['hoodie', '連帽衣'], ['maid', '女僕裝'], ['rain', '雨衣'], ['vest', '釣魚背心'], ['wave', '海浪外套']].concat(K3.owns(K3.idOf('top', 'loose')) || c.top === 'loose' ? [['loose', '寬鬆帽T']] : []).concat(K3.owns(K3.idOf('top', 'coat')) || c.top === 'coat' ? [['coat', '長版風衣']] : []));   /* v1036 寬鬆帽T：阿穎聯名才拿得到 */
       dsw('上衣設計', 'top');
       row('褲子', 'bot', [['shorts', '短褲'], ['pants', '長褲']], c.top === 'maid');
       if (c.top !== 'maid') dsw('褲子設計', 'bot');
@@ -5765,7 +5765,7 @@ K3.EAR = { pearl: { col: '#f4efe6', mk: m => { const o = new THREE.Mesh(new THRE
   hoop: { col: '#e8c25a', mk: m => { const o = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0045, 6, 20), m); o.rotation.y = Math.PI / 2; o.position.y = -0.028; return [o]; } },
   drop: { col: '#6fc3e8', mk: m => { const pts = []; for (let i = 0; i <= 10; i++){ const t = i / 10, r = Math.sin(Math.PI * t) * (0.6 - 0.4 * t) * 0.03 + 0.0005; pts.push(new THREE.Vector2(r, -t * 0.05)); } const o = new THREE.Mesh(new THREE.LatheGeometry(pts, 12), m); o.position.y = -0.016; const l = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.018, 5), new THREE.MeshStandardMaterial({ color: '#d8dde3', metalness: 0.7, roughness: 0.3 })); l.position.y = -0.009; return [o, l]; } } };
 K3.acc = (k, c) => { const C = c.c || {}, U = k.meshes.face && k.meshes.face.userData.U;
-  if (U){ U.uAccOn.value = c.mask === 'mask' ? 1 : 0; U.uAccC.value.set(C.mask || '#ffffff'); }
+  if (U){ U.uAccOn.value = c.mask === 'mask' ? 1 : 0; { const v = C.mask, d = v && K3.DES.mask && K3.DES.mask[c.mask] && K3.DES.mask[c.mask][v]; U.uAccC.value.set(d ? d[1] : v && /^#/.test(v) ? v : '#ffffff'); } }   /* v1041 聯名口罩存的是設計名字（cmo）→ 查設計的顏色 */
   K3.glasses(k, c); K3.watch(k, c);
   const key = c.ear + '|' + (C.ear || ''); if (k.earK === key) return; k.earK = key;
   if (k.ears){ for (const e of k.ears){ if (e.parent) e.parent.remove(e); e.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } k.ears = null; }
@@ -5852,9 +5852,9 @@ K3.hatLoad = t => { let B = K3.hatA[t]; if (B) return B; B = K3.hatA[t] = { part
   { let pm = 1e9; for (let i = 0; i < 4 * 48; i++) pm = Math.min(pm, R[i]); if (pm < 1e8) for (let i = 0; i < 4 * 48; i++) if (R[i] > 1e8) R[i] = pm; }
   B.edge = new Int8Array(48); for (let ph = 0; ph < 48; ph++){ let e = -1; for (let th = 0; th < 24; th++) if (R[th * 48 + ph] < 1e8) e = th; B.edge[ph] = e; }
   return B; };
-K3.hat = (k, c) => { const t = K3.HATS[c.hat] ? c.hat : 'none', C = c.c || {};
+K3.hat = (k, c) => { const t = K3.HATS[c.hat] ? c.hat : 'none', C = c.c || {}; const hcol = () => { const v = C.hat, d = v && K3.DES.hat && K3.DES.hat[t] && K3.DES.hat[t][v]; return d ? d[1] : v && /^#/.test(v) ? v : null; };   /* v1041 聯名帽子存的是設計名字（cmo），以前直接當顏色 → 變白色 */
   const A = t === 'none' ? null : K3.hatLoad(t, () => { k.hatK = ''; K3.hat(k, k.cfg || c); });
-  const tint = () => { if (A && k.hatMs) for (const [m, pt] of k.hatMs) if (pt.tint) m.material.color.copy(C.hat ? new THREE.Color(C.hat) : pt.base); }; tint();
+  const tint = () => { if (A && k.hatMs) for (const [m, pt] of k.hatMs) if (pt.tint) m.material.color.copy(hcol() ? new THREE.Color(hcol()) : pt.base); }; tint();
   const key = (A ? t : 'none') + '|' + k.hairT + '|' + (k.hair ? k.hair.sm.uuid : ''); if (k.hatK === key) return; k.hatK = key;
   if (k.hatG){ if (k.hatG.parent) k.hatG.parent.remove(k.hatG); k.hatG = null; k.hatMs = null; }
   if (k.hair && k.hair.geo0){ k.hair.sm.geometry.dispose(); k.hair.sm.geometry = k.hair.geo0; k.hair.geo0 = null; }
@@ -5906,27 +5906,27 @@ K3.apply = a => { const k = a.k3, c = (k && k.cfg) || K3.cfg, M = k.meshes, DS =
   else { v[c.shoes === 'mary' ? 'shoes2' : 'shoes'] = 1; v.skinlow = 1; if (c.top === 'maid') v.sockslo = 1; }
   if (!M.skinlow) v.skin = 1;
   /* v726 分開接：這套上衣、這件褲子各有一整塊（連手臂、手、腿一起，同一個模型生的，沒有接縫）。有的話就用整塊的 */
-  { const TN = { tee: 'Ttee', vest: 'Tvest', hoodie: 'Thoodie', wave: 'Twave', loose: 'Tloose' }[c.top], BN = { shorts: 'Bshorts', pants: 'Bpants' }[c.bot];
+  { const TN = { tee: 'Ttee', vest: 'Tvest', hoodie: 'Thoodie', wave: 'Twave', loose: 'Tloose', coat: 'Tcoat' }[c.top], BN = { shorts: 'Bshorts', pants: 'Bpants' }[c.bot];
     k.region = !!(TN && BN && M[TN + '_skin'] && M[BN + '_skin'] && M.headskin && c.top !== 'maid');
     if (k.region){ for (const n in v) if (!/^(face|facefill|skinlow|shoes|shoes2|mjskin|mjshoe|msskin|mssock|msshoe)$/.test(n)) delete v[n];
       Object.assign(v, { headskin: 1, neck: 1, [TN + '_skin']: 1, [TN + '_cloth']: 1, [TN + '_etc']: 1, [BN + '_skin']: 1, [BN + '_cloth']: 1, [BN + '_etc']: 1 }); } }
   for (const n in M) M[n].visible = !!v[n]; k.op = false;
   const set = (n, col) => { const b = col ? new THREE.Color(col) : k.base[n]; if (M[n] && b) M[n].material.color.copy(b); };
-  for (const n of ['shirt', 'hoodie', 'dress', 'raincoat', 'vest', 'Ttee_cloth', 'Tvest_cloth', 'Thoodie_cloth', 'Twave_cloth', 'Tloose_cloth']) set(n, C.top); for (const n of ['Bshorts_cloth', 'Bpants_cloth']) set(n, C.bot); if (c.top === 'vest'){ set('shirt', null); set('shirtv', null); if (M.shirtvb && M.vest) M.shirtvb.material.color.copy(M.vest.material.color); }   /* v724 背心裡面白T的身體跟背心同色 */ for (const n of ['pants', 'pants2']) set(n, C.bot); for (const n of ['shoes', 'shoes2', 'mjshoe', 'msshoe']) set(n, C.shoes);
+  for (const n of ['shirt', 'hoodie', 'dress', 'raincoat', 'vest', 'Ttee_cloth', 'Tvest_cloth', 'Thoodie_cloth', 'Twave_cloth', 'Tloose_cloth', 'Tcoat_cloth']) set(n, C.top); for (const n of ['Bshorts_cloth', 'Bpants_cloth']) set(n, C.bot); if (c.top === 'vest'){ set('shirt', null); set('shirtv', null); if (M.shirtvb && M.vest) M.shirtvb.material.color.copy(M.vest.material.color); }   /* v724 背心裡面白T的身體跟背心同色 */ for (const n of ['pants', 'pants2']) set(n, C.bot); for (const n of ['shoes', 'shoes2', 'mjshoe', 'msshoe']) set(n, C.shoes);
   if (c.top === 'maid') set('pants', '#1b1b20');
   /* v874 設計款：邊條顏色＋圖案 */
-  { const dt = DS.top, db = DS.bot, TN = { tee: 'Ttee', vest: 'Tvest', hoodie: 'Thoodie', wave: 'Twave', loose: 'Tloose' }[c.top], BN = { shorts: 'Bshorts', pants: 'Bpants' }[c.bot];
-    for (const n of ['Ttee_etc', 'Tvest_etc', 'Thoodie_etc', 'Twave_etc', 'Tloose_etc', 'buttons', 'apron']) set(n, null); for (const n of ['Bshorts_etc', 'Bpants_etc']) set(n, null);
+  { const dt = DS.top, db = DS.bot, TN = { tee: 'Ttee', vest: 'Tvest', hoodie: 'Thoodie', wave: 'Twave', loose: 'Tloose', coat: 'Tcoat' }[c.top], BN = { shorts: 'Bshorts', pants: 'Bpants' }[c.bot];
+    for (const n of ['Ttee_etc', 'Tvest_etc', 'Thoodie_etc', 'Twave_etc', 'Tloose_etc', 'Tcoat_etc', 'buttons', 'apron']) set(n, null); for (const n of ['Bshorts_etc', 'Bpants_etc']) set(n, null);
     if (dt && dt[2]){ if (TN) set(TN + '_etc', dt[2]); if (c.top === 'rain') set('buttons', dt[2]); }
     if (db && db[2] && BN) set(BN + '_etc', db[2]);
-    for (const n of ['Ttee_cloth', 'Tvest_cloth', 'Thoodie_cloth', 'Twave_cloth', 'Tloose_cloth', 'raincoat', 'dress', 'hoodie', 'vest', 'shirt']) K3.pat(M[n], dt); for (const n of ['Bshorts_cloth', 'Bpants_cloth', 'pants', 'pants2']) K3.pat(M[n], c.top === 'maid' ? null : db); }
+    for (const n of ['Ttee_cloth', 'Tvest_cloth', 'Thoodie_cloth', 'Twave_cloth', 'Tloose_cloth', 'Tcoat_cloth', 'raincoat', 'dress', 'hoodie', 'vest', 'shirt']) K3.pat(M[n], dt); for (const n of ['Bshorts_cloth', 'Bpants_cloth', 'pants', 'pants2']) K3.pat(M[n], c.top === 'maid' ? null : db); }
   for (const sn of ['shirt', 'shirtin']){ const sm = M[sn]; if (!sm) continue; if (!C.top && !k.base[{ hoodie: 'hoodie', maid: 'dress', rain: 'raincoat' }[c.top] || 'shirt']) continue;   /* 沒有預設顏色的零件就不換（不然整個新人物會壞掉） */ if (c.top === 'hoodie') sm.material.color.copy(C.top ? new THREE.Color(C.top) : k.base.hoodie); else if (c.top === 'maid') sm.material.color.copy(C.top ? new THREE.Color(C.top) : k.base.dress); else if (c.top === 'rain' && k.base.raincoat) sm.material.color.copy(C.top ? new THREE.Color(C.top) : k.base.raincoat); }
   K3.armX(k, c.top === 'maid' ? 0 : c.top === 'rain' ? 0.2 : c.bot === 'pants' ? 0.25 : 0.42);
   try { K3.acc(k, c); } catch(e){}
   { const o = { vest: 0.16, rain: 0.12, hoodie: 0.07, wave: 0.07, maid: 0.06 }[c.top] || 0; k.XO = null; k.XR = null; if (o){ k.XO = {}; for (const [s, sg] of [['l', 1], ['r', -1]]){ const Wq = k.W['upperarm' + s].q; k.XO[s] = Wq.clone().invert().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), o * sg)).multiply(Wq); } } }
   K3.setHair(k, c.hair); K3.colorHair(k); try { K3.hat(k, c); } catch(e){ console.warn('hat', e); }
   /* v734 作者：「脖子空了，而且也接不好」→ 連帽衣的領口很寬，裡面只有一根細細的脖子，從旁邊看領口裡是空的。補一塊跟衣服同色的「領口內襯」（半顆扁球，黏在胸口的骨頭上），領口裡面就是實的 */
-  try { const need = k.region && (c.top === 'hoodie' || c.top === 'loose'), fm = M.face, cb = k.bones.chest; if (need && !k.plug && fm && cb){ const sk = fm.skeleton, bi = sk.boneInverses[sk.bones.indexOf(cb)]; if (bi){ const geo = new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2); geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(0, 0.0, 0.02), new THREE.Quaternion(), new THREE.Vector3(0.21, 0.172, 0.125)));
+  try { const need = k.region && (c.top === 'hoodie' || c.top === 'loose' || c.top === 'coat'), fm = M.face, cb = k.bones.chest; if (need && !k.plug && fm && cb){ const sk = fm.skeleton, bi = sk.boneInverses[sk.bones.indexOf(cb)]; if (bi){ const geo = new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2); geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(0, 0.0, 0.02), new THREE.Quaternion(), new THREE.Vector3(0.21, 0.172, 0.125)));
         const g = new THREE.Group(); g.name = 'k3_plug'; new THREE.Matrix4().copy(bi).multiply(fm.bindMatrix).decompose(g.position, g.quaternion, g.scale); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.9 })); m.castShadow = false; g.add(m); cb.add(g); k.plug = m; } }
     if (k.plug){ k.plug.visible = !!need; if (need && M.Thoodie_cloth) k.plug.material.color.copy(M.Thoodie_cloth.material.color).multiplyScalar(0.8); } } catch(e){}
   /* v875 作者：「你還是會分一半啊」→ 海浪外套的下襬是往外張的，裡面沒有身體，從前面看下襬跟褲頭之間是一條空的縫（看得到後面）。
@@ -6022,7 +6022,7 @@ K3.frame = () => { if (typeof me === 'undefined' || !me) return; K3.built = 0;
     for (const [, f] of L.slice(cap)) if (f.av.k3){ K3.detach(f.av); f._lod = -1; } }
   for (const f of CLOD.all){ if (f === me || ((f.k3c || (f.av && f.av.k3)) && (!K3.allow || K3.allow.has(f)))) K3.tick(f); } K3.diag(); };
 /* 傳給別人的一小段：[臉, 髮型, 上衣, 褲子, 鞋子, 髮色, 上衣色, 褲子色, 鞋子色]；收到的時候每一格都檢查，不認得的就用預設 */
-K3.OPT = { sex: ['g', 'b'], hair: ['long', 'short', 'short2', 'pony', 'twin', 'bob', 'lowpony', 'bun', 'buzz', 'bowl', 'mid', 'curly', 'braid', 'straight', 'shave'], top: ['tee', 'hoodie', 'maid', 'rain', 'vest', 'wave', 'loose'], bot: ['shorts', 'pants'], shoes: ['sneak', 'mary'], mask: ['none', 'mask'], ear: ['none', 'pearl', 'star', 'hoop', 'drop'], hat: ['none', 'cap', 'straw', 'beanie', 'bucket', 'band', 'oldstraw'], eye: ['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'b0', 'b1', 'b2', 'b3', 'b4', 'b5'], brow: ['thin', 'soft', 'thick', 'up', 'down'], mouth: ['small', 'smile', 'grin', 'cat', 'flat', 'pout', 'tooth'], blush: ['none', 'soft', 'line'] };
+K3.OPT = { sex: ['g', 'b'], hair: ['long', 'short', 'short2', 'pony', 'twin', 'bob', 'lowpony', 'bun', 'buzz', 'bowl', 'mid', 'curly', 'braid', 'straight', 'shave'], top: ['tee', 'hoodie', 'maid', 'rain', 'vest', 'wave', 'loose', 'coat'], bot: ['shorts', 'pants'], shoes: ['sneak', 'mary'], mask: ['none', 'mask'], ear: ['none', 'pearl', 'star', 'hoop', 'drop'], hat: ['none', 'cap', 'straw', 'beanie', 'bucket', 'band', 'oldstraw'], eye: ['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'b0', 'b1', 'b2', 'b3', 'b4', 'b5'], brow: ['thin', 'soft', 'thick', 'up', 'down'], mouth: ['small', 'smile', 'grin', 'cat', 'flat', 'pout', 'tooth'], blush: ['none', 'soft', 'line'] };
 K3.enc = c => [/^b/.test(c.eye || '') ? 'g' : 'b', c.hair, c.top, c.bot, c.shoes, (c.c || {}).hair || '', (c.c || {}).top || '', (c.c || {}).bot || '', (c.c || {}).shoes || '', c.mask || 'none', c.ear || 'none', (c.c || {}).mask || '', (c.c || {}).ear || '', c.hat || 'none', (c.c || {}).hat || '', c.eye || '', c.brow || '', c.mouth || '', c.blush || '', (c.c || {}).eye || ''].join('|');   /* v741 再多五格：眼睛、眉毛、嘴巴、腮紅、眼睛顏色。第一格（以前的男女臉）留給舊版看：有睫毛的眼睛送 g、沒有的送 b */ //   /* v729 後面多四格：口罩、耳環、口罩顏色、耳環顏色（舊版只讀前九格，不會壞） */
 K3.dec = s => { if (typeof s !== 'string' || s.length > 220) return null; const p = s.split('|'), O = K3.OPT, ok = (k, v) => O[k].includes(v) ? v : K3.DEF[k], hx = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : undefined;
   const c = { sex: ok('sex', p[0]), hair: ok('hair', p[1]), top: ok('top', p[2]), bot: ok('bot', p[3]), shoes: ok('shoes', p[4]), c: {} };
@@ -6055,12 +6055,12 @@ K3.DES = {
 /* v995 聯名套裝（作者：「還是要做整套衣服的，炫炮的」）：阿萬、阿默、阿穎三套，只能整套買（伺服器 263 k3_set_buy），最後一格 3＝聯名款。穿整套身上會有光 */
 K3.SETS = {
   wan: { n: '阿萬・夜騎', ic: '🚕', d: '黑T 配會反光的青色條紋、黑短褲白邊、藍鞋。晚上開車送貨的帥氣樣子。', glow: ['#3ff0e0', '#9ffcf2'], cfg: { top: 'tee', bot: 'shorts', shoes: 'sneak', hat: 'none', mask: 'none' }, des: { top: 'cwan', bot: 'cwan', shoes: 'cwan' } },
-  mo: { n: '阿默・黑影', ic: '🖤', d: '全黑連帽衣上有紫色的網紋、黑帽黑口罩黑鞋。安靜、神祕，走過去會留下一縷紫光。', glow: ['#8a5cff', '#c7a8ff'], cfg: { top: 'hoodie', bot: 'pants', shoes: 'sneak', hat: 'cap', mask: 'mask' }, des: { top: 'cmo', bot: 'cmo', shoes: 'cmo', hat: 'cmo', mask: 'cmo' } },
+  mo: { n: '阿默・黑影', ic: '🖤', d: '全黑長版風衣（立領、雙排釦、腰帶，裡面紫色）、黑帽黑口罩黑鞋。安靜、神祕，走過去會留下一縷紫光。', glow: ['#8a5cff', '#c7a8ff'], cfg: { top: 'coat', bot: 'pants', shoes: 'sneak', hat: 'cap', mask: 'mask' }, des: { top: 'cmo', bot: 'cmo', shoes: 'cmo', hat: 'cmo', mask: 'cmo' } },
   ying: { n: '阿穎・櫻浪', ic: '🌸', d: '粉紅寬鬆帽T（胸前白色浪花小魚）、白長褲粉條紋、粉紅鞋、粉緞帶草帽。阿穎最愛的粉紅色，全身粉色的光。', glow: ['#ff7fb0', '#ffd1e3'],   /* v1016 作者：「阿穎喜歡的明明是粉紅色」 */ cfg: { top: 'loose', bot: 'pants', shoes: 'sneak', hat: 'straw', mask: 'none' }, des: { top: 'cying', bot: 'cying', shoes: 'cying', hat: 'cying' } } };
 K3.SET_PRICE = 2500;
 K3.DES.top.tee.cwan = ['阿萬・夜騎T', '#16161a', '#3ff0e0', 'stripe', '#3ff0e0', 18, 3]; K3.DES.bot.shorts.cwan = ['阿萬・夜騎短褲', '#141418', '#f2f2f2', 'vstripe', '#f2f2f2', 22, 3]; K3.DES.shoes.sneak.cwan = ['夜騎藍', '#2f45a8', null, null, null, null, 3];
 K3.DES.top.hoodie.cmo = ['阿默・黑影連帽衣', '#121216', '#8a5cff', 'net', '#4a2f8a', 9, 3]; K3.DES.bot.pants.cmo = ['黑影長褲', '#101014', '#2a2a30', 'vstripe', '#5a3aa8', 18, 3]; K3.DES.shoes.sneak.cmo = ['黑影', '#141416', null, null, null, null, 3]; K3.DES.hat.cap.cmo = ['黑影帽', '#121216', null, null, null, null, 3]; K3.DES.mask.mask.cmo = ['黑影口罩', '#141416', null, null, null, null, 3];
-K3.DES.top.loose = { cying: ['阿穎・櫻花寬鬆帽T', '#f7a8c4', '#ffffff', null, null, null, 3, 1] };   /* v1036 作者 Meshy 生的寬鬆連帽衣：粉紅、白帽繩、胸前白色浪＋小魚 */ K3.DES.top.wave.cying = ['阿穎・櫻浪外套', '#f7b6cc', '#ffffff', 'wave', '#ff86ad', 9, 3, 1];   /* v1017 最後一格 1：海浪外套本身的漸層是藍紫色，乘上粉紅會變紫 → 只拿明暗，顏色照設計的粉紅 */ K3.DES.bot.pants.cying = ['櫻浪長褲', '#f8f3f2', '#f08aa8', 'vstripe', '#f5a3bd', 16, 3]; K3.DES.shoes.sneak.cying = ['櫻粉', '#f28aac', null, null, null, null, 3]; K3.DES.hat.straw.cying = ['粉緞帶', '#f28aac', null, null, null, null, 3];
+K3.DES.top.coat = { cmo: ['阿默・黑影長版風衣', '#17171c', '#7a55d6', null, null, null, 3, 1] };   /* v1041 作者 Meshy 生的長版風衣：立領、雙排釦、腰帶；內搭和釦子是紫色 */ K3.DES.top.loose = { cying: ['阿穎・櫻花寬鬆帽T', '#f7a8c4', '#ffffff', null, null, null, 3, 1] };   /* v1036 作者 Meshy 生的寬鬆連帽衣：粉紅、白帽繩、胸前白色浪＋小魚 */ K3.DES.top.wave.cying = ['阿穎・櫻浪外套', '#f7b6cc', '#ffffff', 'wave', '#ff86ad', 9, 3, 1];   /* v1017 最後一格 1：海浪外套本身的漸層是藍紫色，乘上粉紅會變紫 → 只拿明暗，顏色照設計的粉紅 */ K3.DES.bot.pants.cying = ['櫻浪長褲', '#f8f3f2', '#f08aa8', 'vstripe', '#f5a3bd', 16, 3]; K3.DES.shoes.sneak.cying = ['櫻粉', '#f28aac', null, null, null, null, 3]; K3.DES.hat.straw.cying = ['粉緞帶', '#f28aac', null, null, null, null, 3];
 K3.setOf = c => { if (!c || !c.c) return null; for (const [k, S] of Object.entries(K3.SETS)) if (c.top === S.cfg.top && c.c.top === S.des.top && c.c.bot === S.des.bot) return k; return null; };
 K3.setOwn = k => (rec.owned || []).includes('k3s_' + k);
 K3.setApply = (x, k) => { const S = K3.SETS[k]; Object.assign(x, S.cfg); x.c = Object.assign({}, x.c || {}); for (const p of ['top', 'bot', 'shoes', 'hat', 'mask']) delete x.c[p]; Object.assign(x.c, S.des); };
@@ -15078,7 +15078,7 @@ function fpRodLook(){ const m = FP.blk; if (!m) return; const r = RODS.find(x =>
 function fpLook(){ if (!FP.skin || !me || !me.av) return; const a = me.av, k = a.k3;
   try { if (K3.on && k && k.meshes){ const M = k.meshes, c = k.cfg || K3.cfg, sk = (M.headskin || M.skin || M.Ttee_skin).material.color;
       FP.skin.color.copy(sk); FP.skinD.color.copy(sk).multiplyScalar(0.82);
-      const sl = c.top === 'hoodie' ? (M.Thoodie_cloth || M.hoodie) : c.top === 'loose' ? M.Tloose_cloth : c.top === 'wave' ? M.Twave_cloth : c.top === 'rain' ? M.raincoat : null;
+      const sl = c.top === 'hoodie' ? (M.Thoodie_cloth || M.hoodie) : c.top === 'loose' ? M.Tloose_cloth : c.top === 'coat' ? M.Tcoat_cloth : c.top === 'wave' ? M.Twave_cloth : c.top === 'rain' ? M.raincoat : null;
       FP.sleeve.color.copy(sl ? sl.material.color : sk); FP.lookKey = K3.enc(c); return; }
     FP.skin.color.copy(a.skinM.color); FP.skinD.color.copy(a.skinM.color).multiplyScalar(0.82); FP.sleeve.color.copy(a.shirtM.color); FP.lookKey = 'old'; } catch(e){} }
 function fpStart(){ try { fpRodLook(); } catch(e){} if (LS.get('tide.fpTold', 0) !== 1){ LS.set('tide.fpTold', 1); try { toast('釣魚現在會自動換成第一人稱。不習慣的話：設定 → 🎣 釣魚視角 → 背後', 6000); } catch(e){} } fpBuild(); FP.act = true; FP.inT = 0; FP.stay = true; FP.g.visible = true; FP.rodY = 0; fpLook();
@@ -24609,6 +24609,7 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+      "🖤 阿默聯名「黑影」的上衣是黑色長版風衣（立領、雙排釦、腰帶），拿到整套後衣櫃「上衣」會多一格「長版風衣」，也可以單穿換顏色",
       "🎣 魚跑掉的時候（線被拉光、線太鬆、脫鉤、線斷）人會往後仰、竿子彈回來、水面噴水花、水底一道黑影游走，看動作就知道是怎麼跑的",
       "🌸 阿穎聯名「櫻浪」的上衣是寬鬆帽T（胸前白色浪花小魚），拿到整套後衣櫃「上衣」會多一格「寬鬆帽T」，也可以單穿",
       "🤫 幫同一個村民（阿土伯、老王、美雲姨）完成 5 次請求，他頭上會冒「💭…」，走過去跟他說話就會開一條他的隱藏支線，做完有專屬的東西",
@@ -26071,6 +26072,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1041', d:'11/29', items:[['🖤','阿默聯名「黑影」整套換成新的黑色長版風衣：到膝蓋、立領、雙排釦、腰間綁帶，裡面和釦子是紫色。已經拿到整套的人會自動補給你，衣櫃上衣多一格「長版風衣」'], ['🧢','聯名的帽子和口罩以前有時候會變成白色或膚色，現在照設計的顏色']] },
   { id:'u1040', d:'11/29', items:[['🎣','魚跑掉的動作改順：竿子和身體從原本的姿勢自然彈回來再慢慢停，浮標照拋物線飛回來掉在水面上，不會再一下跳到直立']] },
   { id:'u1039', d:'11/29', items:[['🎣','魚跑掉的那一下有動作了：人往後仰、晃一下才站穩，竿子彈回來抖幾下，線和浮標往回飛，水面噴一個大水花、水底一道黑影游走。線被拉光仰最大力、線太鬆像沒站穩、脫鉤水花最大；旁邊的人也看得到']] },
   { id:'u1038', d:'11/29', items:[['🌸','碼頭的阿穎平常也換穿他的聯名粉紅寬鬆帽T（胸前白色浪花小魚）了'], ['⌚','阿穎的手錶重畫：戴在手腕上、錶面朝外看得到指針，不再像一個黑圈漂在手旁邊']] },
