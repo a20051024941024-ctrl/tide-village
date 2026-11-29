@@ -20585,7 +20585,7 @@ function npcKit(n, dt, t){ const m = npcKitMask(n); if (!m) return false; const 
   if (K.ph === 'sit'){ n.pos.x = K.w.x; n.pos.z = K.w.z; n.baseY = K.w.y + 0.2; n.sitting = true; n.rot = K.w.face;
     if (st === 'dry'){ npcKitPack(n, t); return false; }
     /* 有竿架：等魚的時候站起來走開 */
-    if ((m & 4) && st === 'wait' && n.fishing && n.bobState === 'water' && !n.held && t > (K.awayAt || (K.awayAt = t + rand(8, 18)))){
+    if (false && (m & 4) && st === 'wait' && n.fishing && n.bobState === 'water' && !n.held && t > (K.awayAt || (K.awayAt = t + rand(8, 18)))){   /* v1081 作者影片：「他一直不知道在幹嘛」→ 坐著釣到一半站起來在椅子旁邊晃、竿子跟著甩，看起來很怪；先拿掉，帶裝備的村民就坐著釣 */
       let ax = 0, az = 0, ok = false; for (let i = 0; i < 8 && !ok; i++){ const a = K.w.face + Math.PI + rand(-1.3, 1.3), d = rand(1.5, 2.6); ax = K.w.x + Math.sin(a) * d; az = K.w.z + Math.cos(a) * d; ok = walkable(ax, az) && !blocked(ax, az, 0.25) && Math.abs(groundHeight(ax, az) - K.w.y) < 0.4; }
       if (ok){ K.ph = 'away'; K.ax = ax; K.az = az; K.go = 1; K.snack = Math.random() < 0.55; n.fishing = false; n.sitting = false; n.heldTip = g.userData.tip || null; if (g.userData.rod) g.userData.rod.visible = true; n.baseY = K.w.y; n.next = t + rand(10, 22); }
       else K.awayAt = t + 10; }
@@ -26487,6 +26487,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1081', d:'11/30', items:[['🎣','修好：帶釣魚裝備的村民（阿潮、阿伯）坐著釣到一半會站起來在椅子旁邊晃、竿子跟著甩，看起來不知道在幹嘛；現在就好好坐著釣']] },
   { id:'u1079', d:'11/30', items:[['📣','好友頁「去找他」直接到朋友旁邊，「📣 叫他來」會讓朋友那邊跳出「叫你過去」，他一按就到你旁邊（潮搭Go 照舊坐阿萬的車，車道也留著）']] },
   { id:'u1078', d:'11/30', items:[['🚗','主島的車道整理成順順的一大圈：圓環 → 遊樂園 → 東邊沿海 → 港口（圓弧轉彎）→ 中央市場 → 圓環，沒有死路、不用調頭；東北角繞出來的鉤子、往居民區西邊的死路拿掉（改成走路的石板道）；白色路面邊線加粗']] },
   { id:'u1077', d:'11/30', items:[['🏛️','主島商店街改成湖口老街那樣：兩排一整排連在一起的紅磚拱廊街屋，一樓大拱門騎樓、二樓拱窗、頂上巴洛克山牆（食堂和烏龜屋維持原本的門面）；居民區換回原本的磁磚透天厝']] },
