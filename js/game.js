@@ -20223,7 +20223,7 @@ function fkHeldBite(t){   /* v1019 作者：「應該是魚來了，我從附近
 /* v1034 作者傳了一支「全身防護雨傘」的影片（傘邊垂下一整圈透明塑膠簾，整個人都淋不到）→「那你做做看」：
    釣具店的工具多一把 ☂️ 全身雨傘 🪙600，買了以後下雨天出門自動撐開：深藍傘面＋一整圈透明雨簾，簾子上的水一直往下流。別人看得到（presence ub）。
    背包裡可以關掉（不想撐的時候）。 */
-const UMB_ID = 'tool_umb', UMB_PRICE = 600;
+const UMB_ID = 'tool_umb', UMB_PRICE = 600, UMB_OFF = true;   /* v1037 作者：「好奇怪的感覺先不要」→ 先收起來（程式留著），買過的退錢（SQL 274） */
 function umbHas(){ return (rec.owned || []).includes(UMB_ID); }
 function umbOn(){ return LS.get('tide.umbOn', true) !== false; }
 function umbRain(){ return !!(WEATHERS[Env.wx] && WEATHERS[Env.wx].rain > 0); }
@@ -20244,7 +20244,7 @@ function umbBuild(kid){ const g = new THREE.Group(), H = kid ? 1.62 : 2.0, R = k
   const hem = new THREE.Mesh(new THREE.TorusGeometry(rimR * 1.02, 0.008, 4, 40), new THREE.MeshStandardMaterial({ color: '#dff2ff', transparent: true, opacity: 0.5 })); hem.rotation.x = Math.PI / 2; hem.position.y = 0.03; g.add(hem);
   g.traverse(o => { if (o.isMesh){ o.castShadow = false; o.renderOrder = 3; } }); return g; }
 function umbSet(f, on){ const a = f && f.av; if (!a) return; if (on && !f.umbG){ f.umbG = umbBuild(!!a.kid); a.g.add(f.umbG); } else if (!on && f.umbG){ a.g.remove(f.umbG); f.umbG.traverse(o => { if (o.geometry) o.geometry.dispose(); }); f.umbG = null; } }
-function umbTick(dt){ if (frameNo % 6 === 0){ umbSet(me, umbMine()); for (const p of peers.values()) umbSet(p.fisher, !!p.ubOn && umbRain() && !House.on && !Dive.on); } if (UMB.tex && (me.umbG || [...peers.values()].some(p => p.fisher.umbG))) UMB.tex.offset.y = (UMB.tex.offset.y + dt * 0.9) % 1; }
+function umbTick(dt){ if (UMB_OFF){ if (me.umbG) umbSet(me, false); return; } if (frameNo % 6 === 0){ umbSet(me, umbMine()); for (const p of peers.values()) umbSet(p.fisher, !!p.ubOn && umbRain() && !House.on && !Dive.on); } if (UMB.tex && (me.umbG || [...peers.values()].some(p => p.fisher.umbG))) UMB.tex.offset.y = (UMB.tex.offset.y + dt * 0.9) % 1; }
 function fkPeer(p, pr){ const f = p.fisher, a = Array.isArray(pr.fk) ? pr.fk : null;
   const ok = a && a.length >= 6 && a.slice(0, 6).every(v => Number.isFinite(+v)) && Math.hypot(+a[0] - p.target.x, +a[1] - p.target.z) < 16 && (+a[4] | 0) >= 1 && (+a[4] | 0) <= 15;
   if (!ok){ if (f.fkG){ scene.remove(f.fkG); f.fkG = null; } f.heldTip = null; return; }
@@ -20286,7 +20286,7 @@ function renderFkitShop(body){ body.appendChild(el('div', 'dexhead', '🎣 釣�
       if (Cloud.on){ b.disabled = true; const row = await cloudCall('buy_tool', { p_tool: SCOPE_ID }); if (row) done(); renderTab(); return; }
       rec.owned.push(SCOPE_ID); addCoins(-SCOPE_PRICE); saveRecLocal(); done(); renderTab(); });
     li.appendChild(b); ul2.appendChild(li); body.appendChild(ul2); }
-  { body.appendChild(el('div', 'dexhead', '☂️ 全身雨傘（下雨天出門自動撐開）')); const ul3 = el('ul', 'shoplist'), own = umbHas(), li = el('li', own ? 'on' : ''); li.appendChild(el('span', 'dishic', '☂️'));
+  if (!UMB_OFF) { body.appendChild(el('div', 'dexhead', '☂️ 全身雨傘（下雨天出門自動撐開）')); const ul3 = el('ul', 'shoplist'), own = umbHas(), li = el('li', own ? 'on' : ''); li.appendChild(el('span', 'dishic', '☂️'));
     const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', '全身雨傘')); d.appendChild(el('div', 'meta', '傘邊垂下一整圈透明雨簾，整個人都淋不到。下雨天出門自動撐開，釣魚也撐著，大家都看得到。')); li.appendChild(d);
     if (own){ const t = el('button', 'tbtn' + (umbOn() ? '' : ' ghost'), umbOn() ? '下雨自動撐：開' : '下雨自動撐：關'); t.addEventListener('click', () => { LS.set('tide.umbOn', !umbOn()); renderTab(); }); li.appendChild(t); }
     else { const b = el('button', 'tbtn', `買 🪙${UMB_PRICE.toLocaleString()}`); b.addEventListener('click', async () => { if (rec.coins < UMB_PRICE){ toast(`金幣不夠，還差 🪙${(UMB_PRICE - rec.coins).toLocaleString()}`); return; }
@@ -24551,7 +24551,6 @@ function renderTab0(){
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
       "🌸 阿穎聯名「櫻浪」的上衣是寬鬆帽T（胸前白色浪花小魚），拿到整套後衣櫃「上衣」會多一格「寬鬆帽T」，也可以單穿",
-      "☂️ 全身雨傘：釣具店「🧰工具」🪙600，下雨天出門自動撐開，整個人被透明雨簾圍住淋不到雨；大家都看得到。不想撐可以在同一個地方關掉",
       "🤫 幫同一個村民（阿土伯、老王、美雲姨）完成 5 次請求，他頭上會冒「💭…」，走過去跟他說話就會開一條他的隱藏支線，做完有專屬的東西",
       "🧠 會釣魚的村民（阿潮、小溪、阿蘭、阿伯、阿穎、阿默）會自己決定要去哪：島上各個角落換著釣（海邊、碼頭、河、溪、湖、紅樹林）、洄游和流星雨跑去湊熱鬧、餓了去食堂、去廣場聊天、拿魚去交委託；大家看到的都一樣",
       "🧺 新主島在釣魚的村民（阿潮、小溪、阿伯、阿穎、阿默）一天會有幾次拿著釣到的魚，走去找村長阿土伯或老王交委託，交完再回去釣",
@@ -26012,6 +26011,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1037', d:'11/29', items:[['☂️','全身雨傘先收起來了，釣具店暫時不賣；買過的人 600 金幣已經退回去']] },
   { id:'u1036', d:'11/29', items:[['🌸','阿穎聯名「櫻浪」整套換成新的粉紅寬鬆帽T：袖子比較長、白色帽繩、胸前一個白色浪花加小魚。已經拿到整套的人會自動補給你，衣櫃上衣多一格「寬鬆帽T」']] },
   { id:'u1035', d:'11/29', items:[['☂️','釣具店多一把「全身雨傘」：傘邊垂下一整圈透明雨簾，下雨天出門自動撐開，簾子上的水會一直往下流，別人也看得到']] },
   { id:'u1034', d:'11/29', items:[['🗣️','走到正在講話的村民旁邊，他講的話不會再不見'], ['🚕','坐潮搭Go 時畫面不再一頓一頓的，路上沒別的車也不再停紅燈'], ['🐠','魚缸分成「全部、🌊 我的海、⭐ 收藏」三頁，按鈕下面寫按了會怎樣']] },
