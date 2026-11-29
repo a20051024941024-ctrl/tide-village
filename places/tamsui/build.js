@@ -164,8 +164,8 @@ export async function build(A){
 /* ===== v1059 第 2 階段：淡水老街＋紅毛城（作者生的模型：紅毛城、老街店屋 A／B／C；Claude 縮成 3.5 萬／2.5 萬面，放在 places/tamsui/models/）=====
    位置照真的方向排：從漁人碼頭過情人橋、情人塔那一岸再往東（本地 px 往負的方向）就是老街；老街北邊的山坡上是紅毛城，走石階上去。
    真的距離有好幾公里，這裡縮成走路一兩分鐘。地面高度、能不能走在 game.js 的 tsuOld 回答（兩邊要一起改）。 */
-export const OLD = { x0: -335, x1: -169, z0: -9, z1: 52, st: { z0: 19, z1: 27 }, steps: { x0: -255, x1: -245, z0: 37, z1: 52, up: 5 }, hill: { x0: -282, x1: -218, z0: 52, z1: 100 }, fort: { x: -250, z: 78, s: 7 } };
-async function oldStreet(A, g, U){ const { THREE, GLTFLoader, colliders, tsuW, TSU, tsuTex } = A, { Mt, box, sign, stone, tile, tile2, white, wood, glow, rand, pick } = U, O = OLD;
+export const OLD = { x0: -335, x1: -169, z0: -9, z1: 52, st: { z0: 19, z1: 27 }, steps: { x0: -255, x1: -245, z0: 37, z1: 52, up: 5 }, hill: { x0: -308, x1: -206, z0: 52, z1: 100 }, fort: { x: -268, z: 80, s: 7 } };
+async function oldStreet(A, g, U){ const { THREE, GLTFLoader, colliders, tsuW, TSU, tsuTex } = A, WY = TSU.WY, { Mt, box, sign, stone, tile, tile2, white, wood, glow, rand, pick } = U, O = OLD;
   const og = new THREE.Group(); g.add(og); TSU.old = og;
   const cx = (O.x0 + O.x1) / 2, w = O.x1 - O.x0;
   /* 地面：跟港口那一岸接起來，河邊一道石牆 */
@@ -181,10 +181,10 @@ async function oldStreet(A, g, U){ const { THREE, GLTFLoader, colliders, tsuW, T
   { const n = 12, run = (S2.z1 - S2.z0) / n; for (let i = 0; i < n; i++){ const y = -0.1 + S2.up * (i + 1) / n; box(og, S2.x1 - S2.x0, y + 0.1, run, i % 2 ? Mt('#b9ab97') : Mt('#c8bba6'), (S2.x0 + S2.x1) / 2, y / 2 - 0.05, S2.z0 + run * (i + 0.5)); }
     for (const sx of [S2.x0 - 0.3, S2.x1 + 0.3]){ box(og, 0.4, 1, S2.z1 - S2.z0, white, sx, S2.up / 2 + 0.4, (S2.z0 + S2.z1) / 2).rotation.x = -Math.atan2(S2.up, S2.z1 - S2.z0); } }
   /* 山坡上的步道到紅毛城 */
-  box(og, 10, 0.06, 26, Mt('#c8bba6'), O.fort.x, top + 0.02, H.z0 + 13);
+  box(og, 10, 0.06, 12, Mt('#c8bba6'), -250, top + 0.02, H.z0 + 6); box(og, 80, 0.06, 6, Mt('#c8bba6'), -255, top + 0.02, H.z0 + 14);   /* v1062 山坡上一條橫的步道，接紅毛城、紅磚洋樓、小白宮 */
   /* 模型 */
   const L = new GLTFLoader(), get = f => L.loadAsync('places/tamsui/models/' + f + '?v=1059').then(r => r.scene, e => { console.warn('tsu model', f, e); return null; });
-  const [fort, sA, sB, sC] = await Promise.all(['fort.glb', 'shopA.glb', 'shopB.glb', 'shopC.glb'].map(get));
+  const [fort, sA, sB, sC, villa, church, whitehouse, station, mangrove] = await Promise.all(['fort.glb', 'shopA.glb', 'shopB.glb', 'shopC.glb', 'villa.glb', 'church.glb', 'whitehouse.glb', 'station.glb', 'mangrove.glb'].map(get));
   const prep = o => { o.traverse(m => { if (m.isMesh){ m.castShadow = false; m.receiveShadow = true; if (m.material){ m.material.metalness = 0; m.material.roughness = 0.75; } } }); return o; };
   const place = (src, x, z, s, ry, y) => { if (!src) return null; const o = prep(src.clone()); o.scale.setScalar(s); const bb = new THREE.Box3().setFromObject(o); o.position.set(x, (y == null ? -0.1 : y) - bb.min.y, z); o.rotation.y = ry; o.updateMatrixWorld(true); o.userData.bb = new THREE.Box3().setFromObject(o); og.add(o); return o; };   /* bb：還沒放進群組前算，才是老街自己的座標 */
   /* 紅毛城：面向南邊的老街 */
@@ -200,6 +200,18 @@ async function oldStreet(A, g, U){ const { THREE, GLTFLoader, colliders, tsuW, T
     const back = face > 0 ? -1 : 1, dz = (bb.max.z - bb.min.z), [wx, wz] = tsuW(x, z + back * dz * 0.18); colliders.push({ t: 'c', x: wx, z: wz, r: Math.min(bb.max.x - bb.min.x, dz) * 0.42 });
     TSU.oldShops.push({ x, z: fz + face * 1.2, name: nm }); };
   for (const x of north) shop(x, 30.5, -1); for (const x of south) shop(x, 15.5, 1);
+  /* v1062 作者生的另外五個：紅磚洋樓、小白宮（山坡上，紅毛城兩邊）、淡水禮拜堂（老街東邊）、淡水車站（老街最東邊，面向老街）、水筆仔（車站南邊的河邊，紅樹林） */
+  const placeW = (src, x, z, wid, ry, y) => { if (!src) return null; const b0 = new THREE.Box3().setFromObject(src), w0 = Math.max(b0.max.x - b0.min.x, 0.01); return place(src, x, z, wid / w0, ry, y); };
+  const ring = (o, k) => { if (!o) return; const bb = o.userData.bb, cx2 = (bb.min.x + bb.max.x) / 2, cz2 = (bb.min.z + bb.max.z) / 2, hx = (bb.max.x - bb.min.x) / 2, hz = (bb.max.z - bb.min.z) / 2;
+    for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++){ const [wx, wz] = tsuW(cx2 + i * hx / (k + 0.5), cz2 + j * hz / (k + 0.5)); colliders.push({ t: 'c', x: wx, z: wz, r: Math.min(hx, hz) / (k + 0.6) }); } };
+  const vl = placeW(villa, -228, 77, 19, Math.PI, top); ring(vl, 1);
+  const wh2 = placeW(whitehouse, -292, 76, 17, Math.PI, top); ring(wh2, 1); if (wh2) sign(og, ['小白宮'], '#ffffff', '#2f4a66', 2.2, 0.6, -292, top + 0.9, wh2.userData.bb.min.z - 3.2, Math.PI);
+  if (wh2) box(og, 0.1, 1.2, 0.1, Mt('#666'), -292, top + 0.4, wh2.userData.bb.min.z - 3.15);
+  const ch = placeW(church, -250, 6.5, 10, 0); ring(ch, 1);
+  const stn = placeW(station, -318, 23, 22, Math.PI / 2); ring(stn, 1); if (stn){ const bb = stn.userData.bb; sign(og, ['淡水車站'], '#fbf6ea', '#3a2a1a', 9.5, 1.3, bb.max.x + 0.25, bb.min.y + 0.47 * (bb.max.y - bb.min.y), 23, Math.PI / 2); }
+  box(og, 24, 0.05, 30, Mt('#b8aa96'), -309, -0.07, 21);   /* 車站前的廣場 */
+  if (mangrove){ for (let i = 0; i < 9; i++){ const x = -300 - i * 3.6 + (rand() - 0.5) * 1.5, z = -13 - (i % 3) * 3.2 - rand() * 1.5; placeW(mangrove, x, z, 3.2 + rand() * 1.2, rand() * 6, WY - 0.3); } }
+  for (let x = -334; x < -296; x += 2.6) box(og, 0.12, 0.9, 0.12, Mt('#8e6646'), x, WY + 0.6, -10.6);
   /* 老街入口的牌樓 */
   { const ax = O.x1 - 4, az = (O.st.z0 + O.st.z1) / 2, red = Mt('#b8432f'); for (const dz of [-4.6, 4.6]){ box(og, 0.6, 5.2, 0.6, red, ax, 2.5, az + dz); const [wx, wz] = tsuW(ax, az + dz); colliders.push({ t: 'c', x: wx, z: wz, r: 0.45 }); }
     box(og, 0.8, 0.6, 10.6, red, ax, 5.2, az); box(og, 1.2, 0.5, 11.6, Mt('#3d3a36'), ax, 5.7, az); sign(og, ['淡水老街'], '#b8432f', '#fff3d0', 4.6, 1.1, ax - 0.42, 4.25, az, -Math.PI / 2); sign(og, ['淡水老街'], '#b8432f', '#fff3d0', 4.6, 1.1, ax + 0.42, 4.25, az, Math.PI / 2); }
