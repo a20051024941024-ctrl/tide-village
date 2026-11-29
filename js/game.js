@@ -5930,7 +5930,9 @@ K3.detach = a => { const k = a.k3; if (!k) return; try { if (k.scl.parent) k.scl
 const _k3a = new THREE.Vector3(), _k3b = new THREE.Vector3(), _k3c = new THREE.Vector3();
 /* v1027 作者：「遠遠看 NPC 的時候他們的腳是很快的小碎步」→ 30 公尺外的人骨架動畫每 0.1 秒才算一次（K.dt0 變成 0.1），但新人物的動作每一格都用 K.dt0 往前播，
    一秒多播了好幾倍，走路變很快的小碎步。改成骨架算一次，新人物才往前播一次 */
-K3.fdt = (k, K) => { if (!K || K._dtUsed === K._dtId) return 0; K._dtUsed = K._dtId; return Math.min(0.15, K.dt0 || 0.016); };   /* 每次骨架動畫算一次（kidAnimate），新人物就照那次經過的時間播一次；中間沒算的那幾格不再重播 */
+K3.fdt = (k, K) => { const nw = performance.now(), rd = Math.min(0.05, Math.max(0, (nw - (k._fdT || nw - 16)) / 1000)); k._fdT = nw;   /* 每次骨架動畫算一次（kidAnimate），新人物就照那次經過的時間播一次；中間沒算的那幾格不再重播 */
+  if (!K || K._dtId === undefined || frameNo - (K._dtF || 0) > 20) return rd;   /* v1034 作者：「看到村長在遠處瘋狂甩頭」→ 有些人（新主島的村長）骨架動畫不跑 kidAnimate，以前這裡就一直回 0、動作停住，頭的轉向一直累加；這種人改用真正經過的時間 */
+  if (K._dtUsed === K._dtId) return 0; K._dtUsed = K._dtId; return Math.min(0.15, K.dt0 || 0.016); };
 K3.sync = (a, f) => { const k = a.k3, K = a.kid; if (!k || !K || k.kidRef !== K) return; const GB = K.B, B = k.bones;
   /* v695 作者：「不能真的有現實的跑步動作嗎」→ 站著、走路、跑步、快跑改用 Meshy 的真人動捕動作（models/kid3/clips.json，已經換算到新人物的骨架上）。
      新人物自己有一個動畫播放器；原本角色站／走／跑的比重是多少，就用多少比重蓋上真人動作。釣魚、坐下、表情動作、騎車、滑雪、拿東西還是照抄原本的。 */
@@ -6273,7 +6275,7 @@ function kidAnimate(f, dt, t){
     else K.casting = false; }
   if (ac.jump_land && W.jump_land && (K.w.jump_land || 0) < 0.1){ ac.jump_land.reset(); }
   { const H = f.ppose && f.ppose.hold, c = H && ac[H[0]]; if (c){ c.paused = true; c.time = Math.min(H[1], (now() - f.ppose.at) * 1.1); K.ppHeld = c; } else if (K.ppHeld){ K.ppHeld.paused = false; K.ppHeld = null; } }   /* 蹲下去停在那一格 */
-  K.mixer.update(dt); K.dt0 = dt; K._dtId = (K._dtId || 0) + 1; kidPostPose(f, K, dt); if (f.sportFx || f.bkArm || f.ski) sportPose(f, K); kidLift(K); K.ikAt = -1; if (a.k3) try { K3.sync(a, f); } catch(e){ K3.bad(e); }   /* v463 骨架動畫一跑，握槳的姿勢就要重做 */
+  K.mixer.update(dt); K.dt0 = dt; K._dtId = (K._dtId || 0) + 1; K._dtF = frameNo; kidPostPose(f, K, dt); if (f.sportFx || f.bkArm || f.ski) sportPose(f, K); kidLift(K); K.ikAt = -1; if (a.k3) try { K3.sync(a, f); } catch(e){ K3.bad(e); }   /* v463 骨架動畫一跑，握槳的姿勢就要重做 */
   if (a.capeP && a.capeP.parent){ const B = K.B, u = K.v.set(0, 1, 0).applyQuaternion(B.chest.quaternion).applyQuaternion(B.spine.quaternion).applyQuaternion(B.hips.quaternion).applyQuaternion(B.root.quaternion), lean = Math.atan2(u.z, u.y), tgt = 0.12 - lean * 0.9 + Math.min(0.55, v * 0.09) + Math.sin(t * 6 + a.blinkAt) * 0.03 * Math.min(1, v); a.capeP.rotation.x += (tgt - a.capeP.rotation.x) * Math.min(1, dt * 8); }
 }
 const CLOD = { all: new Set(), L: 6 };   /* v289 角色遠近（clodTick） */
@@ -6532,7 +6534,7 @@ class Fisher {
     /* v195：村民的名字跟別的名字牌疊到就先不顯示（玩家自己和其他玩家的名字一直顯示） */
     if (this.tag.style.display === 'none' || !this._tw || (frameNo + (this._ofs || 0)) % 120 === 0){ this.tag.style.display = ''; this._tw = this.tag.offsetWidth || 60; this._th = this.tag.offsetHeight || 22; }
     const r = [sx - this._tw / 2, sy - this._th, sx + this._tw / 2, sy];
-    if (this.isNpc && TagR.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])){ this.tag.style.display = 'none'; return; }
+    if (this.isNpc && !(this.bub && !this.bub.hidden && this.bubUntil > now()) && TagR.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])){ this.tag.style.display = 'none'; return; }   /* v1034 作者：「NPC 講話時我靠近對話框就消失了」→ 村民的名字牌碰到你的名字牌就會先藏起來，連講到一半的話一起不見；正在講話的村民不藏 */
     TagR.push(r);
     this.tag.style.display = '';
     this.tag.style.transform = `translate(${sx}px,${sy}px) translate(-50%,-100%)`;
@@ -7646,7 +7648,7 @@ function camFadeUnder(o){ const g = o.geometry; if (!g) return false; if (!g.bou
 function camFadeTick(target){ const T = now(), C = CamFade;
   const ends = C.ends || (C.ends = [0, 1, 2, 3, 4].map(() => new THREE.Vector3())), cr = (C.cr || (C.cr = new THREE.Vector3())).setFromMatrixColumn(camera.matrixWorld, 0), cu = (C.cu || (C.cu = new THREE.Vector3())).setFromMatrixColumn(camera.matrixWorld, 1);
   ends[0].copy(camera.position); ends[1].copy(camera.position).addScaledVector(cr, 0.4); ends[2].copy(camera.position).addScaledVector(cr, -0.4); ends[3].copy(camera.position).addScaledVector(cu, 0.3); ends[4].copy(camera.position).addScaledVector(cu, -0.3);   /* v899 鏡頭旁邊 0.4 公尺的柱子也會擋到半個畫面：多打四條到鏡頭四周 */
-  if (frameNo % 5 === 0 && !Dive.on && !House.on && !inIndoor() && !FP.act){ for (const [hy, E] of [[0.2, ends[0]], [-0.75, ends[0]], [0.2, ends[1]], [0.2, ends[2]], [0.2, ends[3]], [-0.3, ends[4]]]){ const from = new THREE.Vector3(target.x, target.y + hy, target.z), dir = E.clone().sub(from), L = dir.length();   /* 頭和身體各打一條（樹幹擋到身體也算） */
+  if (frameNo % 5 === 0 && !Dive.on && !House.on && !inIndoor() && !FP.act && Taxi.st !== 'ride'){   /* v1034 作者：「沒車子還是一頓一頓的」→ 坐車時人一直快速移動，每隔一下就要把整個場景找一遍附近擋鏡頭的東西、再打 6 條線，量到一次最久 85ms（畫面卡一下）；坐車時不做 */ for (const [hy, E] of [[0.2, ends[0]], [-0.75, ends[0]], [0.2, ends[1]], [0.2, ends[2]], [0.2, ends[3]], [-0.3, ends[4]]]){ const from = new THREE.Vector3(target.x, target.y + hy, target.z), dir = E.clone().sub(from), L = dir.length();   /* 頭和身體各打一條（樹幹擋到身體也算） */
     if (L > 1.5){ dir.divideScalar(L); C.ray.set(from, dir); C.ray.far = L + 0.45; C.ray.camera = camera; const hits = C.ray.intersectObjects(camFadeCand(), false);   /* v899 作者截圖：鏡頭貼著燈柱、招牌時一整條深綠色擋住畫面。以前線只打到鏡頭前 0.2 公尺，貼在鏡頭上的東西打不到；現在打到鏡頭後面一點 */
       for (const h of hits){ const o = h.object;
         if (o.isInstancedMesh && h.instanceId != null){ if (!o.visible || o.count < 1) continue; const key = o.uuid + ':' + h.instanceId; let e = C.cur.get(key);   /* 村裡的樹是一大批一起畫的（InstancedMesh）：把擋到的那一棵拿出來單獨畫成半透明，原本那一格先縮成 0 */
@@ -18702,9 +18704,11 @@ function gpyFish0(x){ const base = FISH_BY_ID[x.f], g = base && isGuppy(x.f) ? g
    網址加 #look=tank 才會開，其他人完全不變。想法：整個畫面只做一件事——看魚。左邊是一個真的水族箱（魚在裡面游，點魚就選牠），
    右邊只有這條魚的名字和四顆圓按鈕，下面一排圓圓的魚；說明全部收進「？」，繁殖和配種缸變成兩塊木牌。 */
 const TK2_ON = !/look=oldtank/.test(location.hash);   /* v753 作者看過樣本說「對」→ 開給大家；網址加 #look=oldtank 可以看舊的 */
-const Tank2 = { sel: 0, view: null, pos: new Map(), raf: 0 };
+const Tank2 = { sel: 0, view: null, pos: new Map(), raf: 0, grp: 'all' };   /* v1034 grp：上面三個分頁（全部／我的海／收藏） */
 const TK2_RING = { '常見': '#a9c4cf', '稀有': '#4aa3ff', '傳說': '#f0a23a' };
-function tk2List(){ let list = rec.tank.slice(); if (tankSort === 'fav') list = list.filter(x => x.k); if (tankSort === 'big') list.sort((a, b) => b.w - a.w); else if (tankSort === 'rare') list.sort((a, b) => RARITY_ORDER[FISH_BY_ID[b.f].rarity] - RARITY_ORDER[FISH_BY_ID[a.f].rarity] || b.w - a.w); return list; }
+/* v1034 作者：「魚缸其實做的很難讓人看懂，一下魚缸一下我的海一下收藏」→ 魚缸裡的魚分成三個分頁：全部、🌊 我的海（在小島底下的海裡游的）、⭐ 收藏（不會被賣的），
+   水族箱上面的牌子寫這一頁是什麼；四顆按鈕下面多一行小字說按了會怎樣 */
+function tk2List(){ let list = rec.tank.slice(); if (tankSort === 'fav'){ tankSort = 'new'; Tank2.grp = 'fav'; } if (Tank2.grp === 'fav') list = list.filter(x => x.k); else if (Tank2.grp === 'sea'){ const sh = new Set(shownFish().map(x => x.t)); list = list.filter(x => sh.has(x.t)); } if (tankSort === 'big') list.sort((a, b) => b.w - a.w); else if (tankSort === 'rare') list.sort((a, b) => RARITY_ORDER[FISH_BY_ID[b.f].rarity] - RARITY_ORDER[FISH_BY_ID[a.f].rarity] || b.w - a.w); return list; }
 function renderTank2(body){ const T = Tank2;
   if (T.view === 'lab'){ renderLab2(body); return; }
   if (T.view){ const toLab = T.view === 'labhelp', back = el('button', 'tk2-back', toLab ? '← 回配種缸' : '← 回魚缸'); back.addEventListener('click', () => { T.view = toLab ? 'lab' : null; Lab.pick = null; renderTab(); }); body.appendChild(back);
@@ -18722,7 +18726,7 @@ function renderTank2(body){ const T = Tank2;
   swim.forEach((x, i) => { const f = FISH_BY_ID[x.f], big = clamp(0.75 + Math.log10(Math.max(0.05, x.w) + 1) * 0.55, 0.7, 1.45), cv = fishCanvas(gpyFish(x), true, 78, 50); cv.className = 'tk2-fish' + (x === cur ? ' sel' : ''); cv.title = fishNameOf(x);
     let P = T.pos.get(x.t); if (!P){ P = { x: 0.1 + Math.random() * 0.8, y: 0.12 + Math.random() * 0.62, v: (0.018 + Math.random() * 0.03) * (Math.random() < 0.5 ? -1 : 1), ph: Math.random() * 6.28 }; T.pos.set(x.t, P); }
     cv.addEventListener('click', () => pick(x.t)); water.appendChild(cv); fishEls.push({ cv, P, big }); });
-  { const plate = el('div', 'tk2-plate'); plate.innerHTML = `<b>${rec.tank.length}</b> 條魚${shown.size ? `・<b>${shown.size}</b> 條在我的海` : ''}`; aq.appendChild(plate); }
+  { const plate = el('div', 'tk2-plate'), G = T.grp; plate.innerHTML = G === 'sea' ? `🌊 我的海 <b>${shown.size}</b> / ${mySeaCap()} 條・在你小島底下的海裡游` : G === 'fav' ? `⭐ 收藏 <b>${list.length}</b> 條・不會被賣掉` : `魚缸裡全部 <b>${rec.tank.length}</b> 條魚`; aq.appendChild(plate); }
   cancelAnimationFrame(T.raf); let last = performance.now(); const tick = now => { if (!wrap.isConnected) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; const W = water.clientWidth, H = water.clientHeight;
     for (const o of fishEls){ const P = o.P; P.x += P.v * dt; if (P.x > 0.93){ P.x = 0.93; P.v = -Math.abs(P.v); } else if (P.x < 0.07){ P.x = 0.07; P.v = Math.abs(P.v); } const y = P.y + Math.sin(now / 1000 * 0.7 + P.ph) * 0.03;
       o.cv.style.transform = `translate(${(P.x * W - 39).toFixed(1)}px, ${(y * H - 25).toFixed(1)}px) scale(${(P.v > 0 ? 1 : -1) * o.big}, ${o.big})`; } T.raf = requestAnimationFrame(tick); }; T.raf = requestAnimationFrame(tick);
@@ -18731,17 +18735,19 @@ function renderTank2(body){ const T = Tank2;
     hd.appendChild(el('div', 'tk2-meta', `${cur.n ? fishNameOf(cur) + '・' : ''}${cur.w.toFixed(2)} kg・${f.rarity}${f.of ? '・變種' : ''}`));
     const tags = [cur.k ? '⭐ 收藏' : '', shown.has(cur.t) ? '🌊 在我的海' : '', gnIsFry(cur) ? '🐣 魚苗・明天長大' : '', ...gnChips(cur), cur.g && FISH_BY_ID[cur.g] ? `帶著${FISH_BY_ID[cur.g].name}的基因` : ''].filter(Boolean);
     if (tags.length){ const tg = el('div', 'tk2-tags'); tags.slice(0, 5).forEach(t => tg.appendChild(el('span', '', t))); hd.appendChild(tg); } side.appendChild(hd);
-    const acts = el('div', 'tk2-acts'), act = (ic, lab, on, fn, dis) => { const b = el('button', 'tk2-act' + (on ? ' on' : '')); b.append(el('i', '', ic), el('span', '', lab)); if (dis) b.disabled = true; b.addEventListener('click', () => fn(b)); acts.appendChild(b); return b; };
-    act(cur.k ? '⭐' : '☆', cur.k ? '收藏中' : '收藏', cur.k, () => { if (setFav(cur, !cur.k)){ toast(cur.k ? `⭐ 收藏了${esc(f.name)}，不會被賣掉` : `取消收藏${esc(f.name)}`); renderTab(); } });
-    act('🌊', shown.has(cur.t) ? '拿出來' : '我的海', shown.has(cur.t), () => { if (!rec.show) rec.show = []; const i = rec.show.indexOf(cur.t); if (i >= 0) rec.show.splice(i, 1); else { if (mySeaFull()) return; rec.show.push(cur.t); } saveRecLocal(); buildTank(); renderTab(); cloudCall('set_show', { p_show: rec.show.slice() }); MySea.key = ''; });
+    const acts = el('div', 'tk2-acts'), act = (ic, lab, on, fn, dis, sub) => { const b = el('button', 'tk2-act' + (on ? ' on' : '')); b.append(el('i', '', ic), el('span', '', lab)); if (sub) b.appendChild(el('small', '', sub)); if (dis) b.disabled = true; b.addEventListener('click', () => fn(b)); acts.appendChild(b); return b; };
+    act(cur.k ? '⭐' : '☆', cur.k ? '收藏中' : '收藏', cur.k, () => { if (setFav(cur, !cur.k)){ toast(cur.k ? `⭐ 收藏了${esc(f.name)}，不會被賣掉` : `取消收藏${esc(f.name)}`); renderTab(); } }, false, cur.k ? '點一下取消' : '不會被賣');
+    act('🌊', shown.has(cur.t) ? '拿出來' : '我的海', shown.has(cur.t), () => { if (!rec.show) rec.show = []; const i = rec.show.indexOf(cur.t); if (i >= 0) rec.show.splice(i, 1); else { if (mySeaFull()) return; rec.show.push(cur.t); } saveRecLocal(); buildTank(); renderTab(); cloudCall('set_show', { p_show: rec.show.slice() }); MySea.key = ''; }, false, shown.has(cur.t) ? '點一下拿出來' : '在小島海裡游');
     act('💙', `放流 +${lovePts(f, cur.w)}`, false, b => { if (b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.classList.add('sure'); b.querySelector('span').textContent = '確定？'; setTimeout(() => { if (b.isConnected){ b.dataset.sure = ''; b.classList.remove('sure'); b.querySelector('span').textContent = `放流 +${lovePts(f, cur.w)}`; } }, 2500); return; }
-      seaMemAdd(seaMemHere(), 3, 'release'); const p = releaseLocal(cur); T.pos.delete(cur.t); renderTab(); toast(`${esc(f.name)} 游回大海了 💙 愛海點數 +${p}`); cloudCall('release_fish', { p_ts: cur.t }); }, !!cur.k);
-    act('📖', '卡片', false, () => { FishCard.t = cur.t; FishCard.edit = false; renderTab(); }); side.appendChild(acts); }
+      seaMemAdd(seaMemHere(), 3, 'release'); const p = releaseLocal(cur); T.pos.delete(cur.t); renderTab(); toast(`${esc(f.name)} 游回大海了 💙 愛海點數 +${p}`); cloudCall('release_fish', { p_ts: cur.t }); }, !!cur.k, cur.k ? '收藏的不能放' : '放回大海');
+    act('📖', '卡片', false, () => { FishCard.t = cur.t; FishCard.edit = false; renderTab(); }, false, '取名・看資料'); side.appendChild(acts); }
   /* 一排圓圓的魚 */
-  const sortRow = el('div', 'tk2-sort'); [['new', '最新'], ['big', '最重'], ['rare', '稀有'], ['fav', '⭐']].forEach(([k, l]) => { const b = el('button', (tankSort || 'new') === k ? 'on' : '', l); b.addEventListener('click', () => { tankSort = k; renderTab(); }); sortRow.appendChild(b); }); side.appendChild(sortRow);
+  { const grp = el('div', 'tk2-grp'), nFav = rec.tank.filter(x => x.k).length; [['all', '全部', rec.tank.length], ['sea', '🌊 我的海', `${shown.size}/${mySeaCap()}`], ['fav', '⭐ 收藏', nFav]].forEach(([k, l, n]) => { const b = el('button', T.grp === k ? 'on' : ''); b.append(el('span', '', l), el('b', '', String(n))); b.addEventListener('click', () => { T.grp = k; renderTab(); }); grp.appendChild(b); });
+    { const SO = [['new', '最新'], ['big', '最重'], ['rare', '稀有']], i = Math.max(0, SO.findIndex(q => q[0] === (tankSort || 'new'))), sb = el('button', 'tk2-so', '↕ ' + SO[i][1]); sb.title = '換排序：最新、最重、稀有'; sb.addEventListener('click', () => { tankSort = SO[(i + 1) % 3][0]; renderTab(); }); grp.appendChild(sb); }   /* 排序縮成一顆小按鈕，點一下換：最新 → 最重 → 稀有 */
+    side.appendChild(grp); }
   const grid = el('div', 'tk2-grid'); list.forEach(x => { const f = FISH_BY_ID[x.f], b = el('button', 'tk2-tok' + (cur && x.t === cur.t ? ' sel' : '')); b.style.setProperty('--ring', TK2_RING[f.rarity] || '#b58be0'); b.appendChild(fishCanvas(gpyFish(x), true, 44, 28));
     const mk = x.k ? '⭐' : shown.has(x.t) ? '🌊' : gnIsFry(x) ? '🐣' : x.gn ? '🧬' : ''; if (mk) b.appendChild(el('i', '', mk)); b.addEventListener('click', () => pick(x.t)); grid.appendChild(b); });
-  if (!list.length) grid.appendChild(el('p', 'tk2-none', '還沒有收藏的魚。')); side.appendChild(grid);
+  if (!list.length) grid.appendChild(el('p', 'tk2-none', T.grp === 'sea' ? '還沒有魚在我的海。在「全部」選一條魚，按「🌊 我的海」，牠就會在你小島底下的海裡游。' : T.grp === 'fav' ? '還沒有收藏的魚。在「全部」選一條魚，按「⭐ 收藏」，牠就不會被賣掉。' : '魚缸還是空的，去釣魚吧！')); side.appendChild(grid);
   requestAnimationFrame(() => { const s = grid.querySelector('.sel'); if (s && s.scrollIntoView) try { s.scrollIntoView({ block: 'nearest' }); } catch(e){} });
   /* 木牌 */
   const signs = el('div', 'tk2-signs'), sign = (ic, lab, sub, v) => { const b = el('button', 'tk2-sign'); b.append(el('i', '', ic), el('b', '', lab)); if (sub) b.appendChild(el('small', '', sub)); b.addEventListener('click', () => { T.view = v; renderTab(); }); signs.appendChild(b); };
@@ -19394,7 +19400,9 @@ function taxiTick(dt){ if (!W2) return; try { if (W2S.on) drvTick(dt, now()); el
     else if (Taxi.t > 90){ toast('阿萬等太久先回乘車處了，要坐再叫一次'); taxiEnd(true); } }
   else if (Taxi.st === 'ride'){ if (drive(11)) taxiGetOff(); } }   /* v986 作者：坐車「一頓一頓的」→ 以前坐車時每 20 格就把車子附近還沒蓋的地一次全部蓋好（一次好幾塊，那一格就卡一下）；鏡頭跟著車，新主島本來就每格蓋一塊，夠用了 */
 /* v963 紅綠燈：車子開到路口前面，燈不是綠的就停在停止線前（大道上往圓環開看大道的燈；圓環上快到路口看圓環的燈） */
-function taxiRed(car){ const LT = W2 && W2.ride && W2.ride.lights, c = car || Taxi.car; if (!LT || !c || !LT.list.length) return 99; const P = LT.phase(Date.now()), hx = Math.sin(c.rotation.y), hz = Math.cos(c.rotation.y); let lim = 99;
+/* v1034 作者：「沒車子…旁邊紅燈也沒什麼事啊」→ 路上沒有別的車，紅燈停下來只是一直減速再加速；先不停紅燈（紅綠燈照樣會變） */
+const TAXI_STOP_RED = false;
+function taxiRed(car){ if (!TAXI_STOP_RED) return 99; const LT = W2 && W2.ride && W2.ride.lights, c = car || Taxi.car; if (!LT || !c || !LT.list.length) return 99; const P = LT.phase(Date.now()), hx = Math.sin(c.rotation.y), hz = Math.cos(c.rotation.y); let lim = 99;
   for (const J of LT.list){ const rx = c.position.x - J.x, rz = c.position.z - J.z, d = Math.hypot(rx, rz); if (d > 22) continue; const along = rx * J.dx + rz * J.dz, lat = Math.abs(rx * -J.dz + rz * J.dx), hd = hx * J.dx + hz * J.dz;
     if (lat < 3.4 && hd < -0.6 && along > LT.stop - 0.5){ if (P.ave !== 'g'){ const gap = along - LT.stop - 2.2; if (gap > -1.5) lim = Math.min(lim, Math.sqrt(2 * 3.2 * Math.max(0, gap))); } }   /* 大道上，往圓環開 */
     else if (Math.abs(hd) < 0.5 && P.ring !== 'g'){ const toJ = -(rx * hx + rz * hz); if (toJ > 0 && d > 6.5 && d < 18){ lim = Math.min(lim, Math.sqrt(2 * 3.2 * Math.max(0, d - 8.5))); } } }   /* 圓環上，快到路口 */
@@ -25967,6 +25975,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1034', d:'11/29', items:[['🗣️','走到正在講話的村民旁邊，他講的話不會再不見'], ['🚕','坐潮搭Go 時畫面不再一頓一頓的，路上沒別的車也不再停紅燈'], ['🐠','魚缸分成「全部、🌊 我的海、⭐ 收藏」三頁，按鈕下面寫按了會怎樣']] },
   { id:'u1033', d:'11/29', items:[['🎋','「老王的竹竿」改成老式手竿的樣子：沒有捲線器、竹子比較粗、握把纏麻繩、掛一個裝餌的小葫蘆，跟一般竿子一眼就看得出不同'], ['🍲','「美雲姨的私房魚湯」有自己的碗了：學會、做好、吃的時候，角色會捧著一碗冒熱氣的魚湯']] },
   { id:'u1032', d:'11/29', items:[['👒','隱藏支線的獎勵做得更講究：「村長的老草帽」是一頂新的帽子，帽頂壓凹、帽簷邊破破的、有草梗翹出來、深紅緞帶上一個刻著浪的小木牌'], ['🎋','「老王的竹竿」換成立體的：一節一節的竹節、紅線纏起來、金黃色竹身，拉魚時一樣會彎']] },
   { id:'u1031', d:'11/29', items:[['🤫','村民的隱藏支線：幫同一個村民完成 5 次請求，他會偷偷跟你說心事（頭上冒「💭…」）。老王、美雲姨、阿土伯各 3 段，做完拿老王的竹竿、美雲姨的私房魚湯、村長的老草帽'], ['🍱','食堂改成會自己想事情的村民去吃，中午 12 點、晚上 6 點大家一起圍在食堂門口邊吃邊聊；顧店的老闆不再跑去食堂']] },
