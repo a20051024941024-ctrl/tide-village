@@ -6367,7 +6367,7 @@ class Fisher {
     const sc = fishShowScale(w), o = new THREE.Group(), m = fishModel(f, sc);   /* v258 手上的魚照實際重量決定大小（跟從水裡飛上來的那條一樣大），大魚不會一到手上就變小 */
     const y = (a.kid ? 0.8 : 0.98) + Math.max(0, sc - 0.9) * 0.12; o.position.set(0, y, (a.kid ? 0.42 : 0.48) + Math.max(0, sc - 0.6) * 0.12); o.add(m); a.g.add(o);
     this.held = { o, y, z: o.position.z, until: now() + (secs || 6) }; try { fishAct(m, 'hand'); } catch(e){}   /* v448 捧在手上的魚偶爾會猛甩幾下 */
-    this.say(`${f.rarity === '傳說' ? '🌟 傳說・' : f.rarity === '稀有' ? '💎 稀有・' : ''}${f.name} ${fmtKg(w)}`, 'emote', secs || 6);   /* v1006 頭上寫出稀有度，旁邊的人一看就知道 */
+    this.say(`${f.rarity === '傳說' ? '🌟 傳說・' : ''}${f.name} ${fmtKg(w)}`, 'emote', secs || 6);   /* v1006 頭上寫出稀有度，旁邊的人一看就知道 */
   }
   dispose(){ if (this.carMesh){ scene.remove(this.carMesh); this.carMesh = null; } if (this.fkG){ scene.remove(this.fkG); this.fkG = null; } if (this.pet){ petFree(this.pet); this.pet = null; } KID.wait.delete(this); if (this.hookM){ scene.remove(this.hookM); this.hookM = null; } if (this.boatMesh) scene.remove(this.boatMesh); scene.remove(this.av.g, this.bob, this.line); if (this.blob) scene.remove(this.blob); this.tag.remove(); }
   update(dt, t){ if (this === me){ if (KJ.muF === frameNo) KJ.muN = (KJ.muN || 1) + 1; else { KJ.meUpd = KJ.muN || 1; KJ.muN = 1; KJ.muF = frameNo; } }
@@ -8534,13 +8534,15 @@ const jumpers = [];
    稀有、傳說的魚拉出水：畫面慢動作一下、鏡頭往人和魚推近，落地的地方冒出一圈稀有度顏色的光（稀有藍、傳說金），稀有魚還有一道藍色光柱，配一串亮亮的音。
    卡片上多一行「這裡大約每幾條才 1 條」，頭上寫「💎 稀有・魚名 重量」。常見的魚照舊，不打斷節奏。 */
 const CatchMo = { t0: 0, dur: 1, min: 1, at: null, fp: false }, RarFx = [];
-function catchMoStart(f, at, fp){ if (CLASSIC) return; const leg = f.rarity === '傳說', rare = f.rarity === '稀有'; if (!leg && !rare) return;
-  Object.assign(CatchMo, { t0: now(), dur: leg ? 1.5 : 0.9, min: leg ? 0.3 : 0.42, at: at.clone(), fp: !!fp });
+function catchMoStart(f, at, fp){ if (CLASSIC) return; const leg = f.rarity === '傳說', rare = false; if (!leg) return;   /* v1024 作者：「原本的稀有感覺比較好，把鑽石圖案移除，跟光移除還有釣到魚的動作移除」→ 稀有魚不再慢動作、鏡頭推近、光圈光柱；傳說照舊 */
+  Object.assign(CatchMo, { t0: now(), dur: leg ? 1.5 : 0.9, min: 1,   /* v1024 作者：「慢動作拿掉」→ 時間不再變慢（鏡頭推近照舊） */ at: at.clone(), fp: !!fp });
+  if (0){   /* v1024 作者：「金光拿掉」→ 傳說魚的金色光圈、亮點不放了（慢動作、鏡頭推近、音效照舊） */
   const col = leg ? '#ffd36a' : '#6fc8ff', g = new THREE.Group(); g.position.set(at.x, WATER_LEVEL + 0.06, at.z);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.75, 40), new THREE.MeshBasicMaterial({ color: leg ? '#ffb31f' : '#4fb8ff', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; g.add(ring);
   let col2 = null; if (rare){ col2 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 7, 16, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); col2.position.y = 3.5; g.add(col2); }
   g.traverse(o => { o.userData.dyn = true; o.renderOrder = 5; }); scene.add(g); RarFx.push({ g, ring, col: col2, t: 0, end: leg ? 2.6 : 2.0 });
   try { FX.emit(at.x, 0.6, at.z, leg ? 40 : 24, col, 2.2, 4, 1.2); } catch(e){}
+  }
   const n = leg ? [1047, 1319, 1568, 2093, 2637] : [988, 1319, 1760]; n.forEach((h, i) => setTimeout(() => { try { tone(h, 0.5, 'sine', 0.05); tone(h * 2, 0.25, 'triangle', 0.015); } catch(e){} }, 60 + i * 85)); }
 function catchMoK(){ const e = now() - CatchMo.t0, d = CatchMo.dur, m = CatchMo.min; if (e > d + 0.45){ CatchMo.t0 = 0; return 1; } if (e < 0.12) return 1 - (1 - m) * (e / 0.12); if (e < d) return m; return m + (1 - m) * ((e - d) / 0.45); }
 function catchMoCam(){ if (!CatchMo.at || FP.act || uiBlocked && !$('#catchCard').hidden) return; const k = (1 - catchMoK()) / (1 - CatchMo.min || 1), c = camera.position;
@@ -25705,6 +25707,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1024', d:'11/29', items:[['🪴','水族館門口的兩個花台放回來，裡面是土和植物（以前拿掉時剩一圈石邊）'], ['🐟','釣到稀有的魚回到原本的樣子：不再慢動作、鏡頭推近、冒光，頭上也不寫 💎'], ['🌟','釣到傳說的魚不再冒金光、不再慢動作']] },
   { id:'u1023', d:'11/29', items:[['⚽','體育場拿掉以後，大看板的「隊伍足球」排行和名片上的足球、籃球、羽球戰績也一起拿掉了'], ['📦','小島的大箱子打開只顯示箱子裡的東西，不會再出現商店分類']] },
   { id:'u1022', d:'11/29', items:[['⛴️','從苔森之島這些外島找阿海回村子，現在也會坐船開回來，不會一下就到了'], ['🛠️','修好有時候會跳出「遊戲出錯了… isReady」的錯誤']] },
   { id:'u1021', d:'11/29', items:[['🐟','鬼頭刀和 11 種海魚（鯖魚、竹莢魚、石狗公、白帶魚、梭子魚、青甘、紅甘、鯷魚、雞魚、黑鯛、黑毛）換成真的魚模型，鱗片、鰭都看得清楚'], ['🆕','新來 8 種魚：港口有海鱸、馬加鰆、黃鰭鮪、長尾黑毛；外海有大眼平鮋（晚上）、牛尾魚、嘉鱲魚、星點笛鯛'], ['🪨','新魚也有喜歡的地方：大眼平鮋和星點笛鯛在礁石邊、長尾黑毛在棧橋柱子底下、海鱸在河口和棧橋、牛尾魚在河口']] },
