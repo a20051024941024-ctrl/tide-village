@@ -557,6 +557,8 @@ const WILD_POI = (() => { const a = 1.75, R = wildEdge(Math.cos(a), Math.sin(a))
 function greenWater(x, z){ const h = greenH(x, z); return h !== null && h < WATER_LEVEL - 0.12; }
 function mystH(x, z){ const d = Math.hypot(x - MYST.x, z - MYST.z); if (d > MYST.r + 2.2) return null; const k = Math.max(0, 1 - d / (MYST.r * 0.5)), bump = Math.pow(k, 1.3) * 5 - (d < 1.6 ? (1.6 - d) * 0.9 : 0); return d <= MYST.r ? MYST.y + bump : MYST.y - (d - MYST.r) / 2.2 * 0.6; }   /* 中間一座小火山（頂上有火山口） */
 function frostHole(x, z, r){ for (const h of FROST.holes) if (Math.hypot(x - h[0], z - h[1]) < (r || 0.45)) return h; return null; }
+const TSU = { ox: -3000, oz: 0, g: null, in: false, glow: [], floats: [], boats: [] };
+const TSU_G = 1.35, TSU_WALK_Y = TSU_G + 0.125, TSU_PLAZA_Y = TSU_G - 0.1, TSU_R = 60, TSU_A = 0.65;   /* v1043 淡水漁人碼頭放在世界的哪裡（離所有島都很遠） */
 const SPOTS = [
   { id:'river',  label:'月灣河岸', short:'河岸',   subtitle:'木橋下的河灣，河魚最多',         pos:V3(-20.4, -17.6), color:PALETTE.river, dir:V2(0.25, -1),  fish:['perch','crucian','catfish','koi','tilapia','eel','snakehead','zacco','acro','pseudorasbora','koi_sanke','koi_showa','koi_ogon','catfish_albino','tilapia_red','grasscarp','yellowcheek','pleco','pleco_albino','clarias','clarias_albino','giantsnake','giantsnake_red','alligatorgar'] },
   { id:'lake',   label:'鏡湖',     short:'湖邊',   subtitle:'平靜如鏡的湖，錦鯉偶爾會浮上來', pos:V3(-21.8, -2),    color:'#62c9e0',     dir:V2(-1, 0.05),  fish:['crucian','perch','koi','carp','bass','goldfish','sturgeon','arowana','bighead','koi_sanke','koi_showa','koi_ogon','goldfish_ranchu','goldfish_telescope','goldfish_pearl','carp_mirror','arowana_red','koi_red','koi_fuku','softshell'], legendBoost:1.4 },
@@ -575,6 +577,7 @@ const SPOTS = [
   { id:'reef', label:'珊瑚礁岸', short:'珊瑚礁', subtitle:'本島西邊走長橋過去的珊瑚礁島，站在礁岩上用磯釣竿最好', pos:V3(-9.0, 87.5), color:'#2fb0a8', dir:V2(-1, 0.1), late:true, fish:['rabbitfish','girella','blackgirella','lethrinus','amberjack','parrot','butterfly','sergeant','lionfish','octopus','trevally','grouper','groupie','rabbitfish_gold','girella_gold','blackgirella_albino','lethrinus_red','amberjack_gold','snowmoray','snowmoray_gold','nurseshark','nurseshark_xanthic','napoleon'] },
   { id:'weir', label:'雙心石滬', short:'石滬', subtitle:'珊瑚礁島東邊用咾咕石疊成的愛心石滬，退潮時魚被困在裡面、咬得特別快', pos:V3(11.0, 82.0), color:'#e86a8a', dir:V2(1, 0), late:true, fish:['rabbitfish','sergeant','butterfly','girella','octopus','puffer','rabbitfish_gold','girella_gold','napoleon'] },
   { id:'moss', label:'苔森溪澗', short:'苔森', subtitle:'苔森之島長滿青苔的溪流和湖，有很多島上才有的魚', pos:V3(GREEN.x + GREEN.lake[0], GREEN.z + GREEN.lake[1] + GREEN.lake[2] + 1.2), color:'#4e9a52', dir:V2(0, -1), late:true, fish:['sicyo','eleotris','kuhlia','mokuzu','marmorata','sicyo_blue','eleotris_albino','kuhlia_gold','mokuzu_blue','marmorata_gold','ayu','kuhua','eel'] },
+  { id:'tamsui', label:'淡水漁人碼頭', short:'淡水', subtitle:'淡水河出海口的木棧道，對岸是觀音山，夕陽從海上落下（真實的釣魚名點）', pos:V3(TSU.ox, TSU.oz - 1.6), color:'#e88a4a', dir:V2(0, 1), late:true, fish:['tilapia','mullet','blackbream','terapon','whiting','seabass','hairtail','milkfish','scat','mudcrab','mangsnapper','barramundi','amberjack','tarpon'] },
   { id:'creek',  label:'螢光溪間', short:'溪間',   subtitle:'森林深處的秘密水潭',             pos:V3(20.8, 27.4),   color:PALETTE.creek, dir:V2(1, 0.05),   fish:['kuhua','goby','trout','lantern','shrimp','medaka','candidia','guppy','trout_golden','creekcrab','guppy_albino'], legendBoost:1.8 },
 ];
 const SPOT_BY_ID = Object.fromEntries(SPOTS.map(s => [s.id, s]));
@@ -641,7 +644,7 @@ const TRAVEL = [
   ...(BLI.off ? [] : [{ id:'lots', label:'建地島', x:BLI.bx, z:BLI.z - BLI.half + 4.5, rot:0, color:'#c9a46a' }]),
   { id:'plaza', label:'潮汐廣場', x:4, z:9.6, rot:Math.PI, color:PALETTE.gold },
   { id:'harborsq', label:'港邊廣場', x:HARBOR_SQ[0], z:HARBOR_SQ[1] + 4, rot:Math.PI, color:'#cfc6b4' },
-  ...SPOTS.filter(s => s.id !== 'isle' && !s.hidden).map(s => s.id === 'shrimp' ? { id:s.id, label:'釣蝦場門口', x:-1, z:-6.4, rot:Math.PI, color:s.color } : ({ id:s.id, label:s.label, x:s.pos.x, z:s.pos.z, rot:Math.atan2(s.dir.x, s.dir.y), color:s.color })),   /* 釣蝦場在村子裡，傳送到門口（SHRIMP_DOOR 往外 2.6） */
+  ...SPOTS.filter(s => s.id !== 'isle' && s.id !== 'tamsui' && !s.hidden).map(s => s.id === 'shrimp' ? { id:s.id, label:'釣蝦場門口', x:-1, z:-6.4, rot:Math.PI, color:s.color } : ({ id:s.id, label:s.label, x:s.pos.x, z:s.pos.z, rot:Math.atan2(s.dir.x, s.dir.y), color:s.color })),   /* 釣蝦場在村子裡，傳送到門口（SHRIMP_DOOR 往外 2.6） */
   { id:'hill', label:'居民區', x:-47, z:12.4, rot:0, color:'#a6d37d' },
   { id:'lighthouse', label:'晴潮燈塔', x:LIGHTHOUSE[0] - 2.4, z:LIGHTHOUSE[1] + 3.2, rot:2.6, color:'#ffe5a4' },
   { id:'frostdock', label:'冰封群島碼頭', x:-141.2, z:-10, rot:-Math.PI / 2, color:'#bfe6f5' },
@@ -2387,7 +2390,7 @@ function buildTrees(trees, PX, PZ){
 }
 
 // 這一點是不是可以下竿的水面（不是碼頭、也不是小島的陸地）
-function waterAt(px, pz){ if (W2 && W2.near(px, pz)) return W2.water(px, pz);   /* v922 新主島可以釣魚：以前這裡用舊島的地形算，整座新主島都被當成外海（站在廣場上也會跳「拋竿」） */ if (blOn(px, pz, 0.2)) return false;   /* v853 建地島上不是水 */ if (inShrimpHall(px, pz, 5)) return inShrimpPool(px, pz); if (greenNear(px, pz, 10)) return greenWater(px, pz) && !deckAt(px, pz); if (wildNear(px, pz, 10)) return wildWater(px, pz) && !deckAt(px, pz); if (Math.hypot(px - FROST.x, pz - FROST.z) < FROST.r + 1.2) return !!frostHole(px, pz, 0.5); { const sh = mtnH(px, pz); if (sh !== null && sh > -0.12) return false; } if (Math.hypot(px - MYST.x, pz - MYST.z) < MYST.r + 0.6) return false; if (nearReef(px, pz) && reefE(px, pz) > -0.3) return false; { const e = mangE(px, pz); if (e > 0 || (e > -4.6 && mudOut())) return false; } const i = terrainInfo(px, pz); return i.water && i.h < -0.15 && !deckAt(px, pz) && isleH(px, pz) === null; }
+function waterAt(px, pz){ if (tsuNear(px, pz)) return tsuWater(px, pz); if (W2 && W2.near(px, pz)) return W2.water(px, pz);   /* v922 新主島可以釣魚：以前這裡用舊島的地形算，整座新主島都被當成外海（站在廣場上也會跳「拋竿」） */ if (blOn(px, pz, 0.2)) return false;   /* v853 建地島上不是水 */ if (inShrimpHall(px, pz, 5)) return inShrimpPool(px, pz); if (greenNear(px, pz, 10)) return greenWater(px, pz) && !deckAt(px, pz); if (wildNear(px, pz, 10)) return wildWater(px, pz) && !deckAt(px, pz); if (Math.hypot(px - FROST.x, pz - FROST.z) < FROST.r + 1.2) return !!frostHole(px, pz, 0.5); { const sh = mtnH(px, pz); if (sh !== null && sh > -0.12) return false; } if (Math.hypot(px - MYST.x, pz - MYST.z) < MYST.r + 0.6) return false; if (nearReef(px, pz) && reefE(px, pz) > -0.3) return false; { const e = mangE(px, pz); if (e > 0 || (e > -4.6 && mudOut())) return false; } const i = terrainInfo(px, pz); return i.water && i.h < -0.15 && !deckAt(px, pz) && isleH(px, pz) === null; }
 function castBlocked(x, z, px, pz){
   const L = Math.hypot(px - x, pz - z); if (L < 2.2) return false;
   let wet = !!deckAt(x, z); for (let d = 0.8; d < L - 0.4; d += 0.3){ const k = d / L, qx = x + (px - x) * k, qz = z + (pz - z) * k; if (deckAt(qx, qz)) continue; if (waterAt(qx, qz) || groundHeight(qx, qz) <= WATER_LEVEL + 0.02){ wet = true; continue; } if (wet) return true; }   /* 先經過水、後面又碰到陸地＝線拉過對岸或小島（站在岸上往水裡拋是可以的） */
@@ -3408,8 +3411,8 @@ function inWater(x, z){ if (!CLASSIC) return !isLand(x, z); for (const w of wate
 function deckAt(x, z){ for (const d of decks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1) return d; return null; }
 function isleH(x, z){ if (Math.abs(x - GARDEN.x) <= GARDEN.hx && Math.abs(z - GARDEN.z) <= GARDEN.hz) return ISLE.y; const dx = x - ISLE.x, dz = z - ISLE.z; if (Math.abs(dx) > ISL2.R + 4 || Math.abs(dz) > ISL2.R + 4) return null; const d = isl2In(dx, dz); if (d < -2.5) return null; return d >= 2 ? ISLE.y : ISLE.y - (2 - d) / 4.5 * 0.62; }   /* v873 自然形狀的小島 */
 function frostH(x, z){ const d = Math.hypot(x - FROST.x, z - FROST.z); if (d > FROST.r + 2.2) return null; if (Math.hypot(x - FROST.lake.x, z - FROST.lake.z) < FROST.lake.r) return FROST.lake.y; return d <= FROST.r ? FROST.y : FROST.y - (d - FROST.r) / 2.2 * 0.3; }
-function groundHeight(x, z){ const d = deckAt(x, z); if (d) return d.y; if (W2 && W2.near(x, z)){ const wh = W2.h(x, z); return wh < 0 && W2.dry(x, z) ? wh : Math.max(0, wh); }   /* v922 新主島退潮露出來的濕沙：站在真正的沙面上（比水面低一點），跟舊島一樣 */ { const bh = blH(x, z); if (bh !== null) return bh; } if (greenNear(x, z, 10)){ const gh = greenH(x, z); if (gh !== null) return Math.max(0, gh); } if (wildNear(x, z, 10)){ const wh = wildH(x, z); if (wh !== null) return Math.max(0, wh); } const ih = isleH(x, z); if (ih !== null) return Math.max(0, ih); { const fh = frostH(x, z), sh = mtnH(x, z); if (sh !== null) return Math.max(0, fh !== null ? Math.max(fh, sh) : sh); if (fh !== null) return Math.max(0, fh); } { const mh = mystH(x, z); if (mh !== null) return Math.max(0, mh); } if (MANG && Math.abs(x - MANG.x) < 20 && Math.abs(z - MANG.z) < 20){ const mh = mangH(x, z); if (mh !== null) return mh; } if (nearReef(x, z)){ const rh = reefH(x, z); if (rh !== null) return rh; } { const th = terrainH(x, z); return th < 0 && seaDry(x, z) ? th : Math.max(0, th); } }
-function walkable(x, z){ if (deckAt(x, z)) return true; if (W2 && W2.near(x, z)) return W2.walk(x, z); if (blOn(x, z, 0.3)) return true; if (Math.abs(x - GARDEN.x) <= GARDEN.hx - 0.15 && Math.abs(z - GARDEN.z) <= GARDEN.hz - 0.3) return true; if (greenNear(x, z, 4)) return !greenWater(x, z); if (wildNear(x, z, 4)) return !wildWater(x, z); if (Math.abs(x - ISLE.x) < ISL2.R + 2 && Math.abs(z - ISLE.z) < ISL2.R + 2 && isl2In(x - ISLE.x, z - ISLE.z) > -1.4) return isl2Walk(x, z); if (mtnOn(x, z, 0)) return true; if (Math.hypot(x - FROST.x, z - FROST.z) < FROST.r + 1.6) return !frostHole(x, z, 0.4); if (Math.hypot(x - MYST.x, z - MYST.z) < MYST.r + 1.2) return true; if (MANG && Math.abs(x - MANG.x) < 20 && Math.abs(z - MANG.z) < 20 && mangWalk(x, z)) return true; if (nearReef(x, z) && reefE(x, z) > -0.45) return true; return Math.abs(x) < MAP_HALF && Math.abs(z) < MAP_HALF && (isLand(x, z) || seaDry(x, z))   /* v562 作者：乾潮露出來的沙灘「走不過去」→ 退潮時水退掉的濕沙可以走上去；漲回來會被推回岸上（5505 那段） */; }
+function groundHeight(x, z){ const d = deckAt(x, z); if (d) return d.y; if (tsuNear(x, z)) return tsuH(x, z); if (W2 && W2.near(x, z)){ const wh = W2.h(x, z); return wh < 0 && W2.dry(x, z) ? wh : Math.max(0, wh); }   /* v922 新主島退潮露出來的濕沙：站在真正的沙面上（比水面低一點），跟舊島一樣 */ { const bh = blH(x, z); if (bh !== null) return bh; } if (greenNear(x, z, 10)){ const gh = greenH(x, z); if (gh !== null) return Math.max(0, gh); } if (wildNear(x, z, 10)){ const wh = wildH(x, z); if (wh !== null) return Math.max(0, wh); } const ih = isleH(x, z); if (ih !== null) return Math.max(0, ih); { const fh = frostH(x, z), sh = mtnH(x, z); if (sh !== null) return Math.max(0, fh !== null ? Math.max(fh, sh) : sh); if (fh !== null) return Math.max(0, fh); } { const mh = mystH(x, z); if (mh !== null) return Math.max(0, mh); } if (MANG && Math.abs(x - MANG.x) < 20 && Math.abs(z - MANG.z) < 20){ const mh = mangH(x, z); if (mh !== null) return mh; } if (nearReef(x, z)){ const rh = reefH(x, z); if (rh !== null) return rh; } { const th = terrainH(x, z); return th < 0 && seaDry(x, z) ? th : Math.max(0, th); } }
+function walkable(x, z){ if (deckAt(x, z)) return true; if (tsuNear(x, z)) return tsuWalk(x, z); if (W2 && W2.near(x, z)) return W2.walk(x, z); if (blOn(x, z, 0.3)) return true; if (Math.abs(x - GARDEN.x) <= GARDEN.hx - 0.15 && Math.abs(z - GARDEN.z) <= GARDEN.hz - 0.3) return true; if (greenNear(x, z, 4)) return !greenWater(x, z); if (wildNear(x, z, 4)) return !wildWater(x, z); if (Math.abs(x - ISLE.x) < ISL2.R + 2 && Math.abs(z - ISLE.z) < ISL2.R + 2 && isl2In(x - ISLE.x, z - ISLE.z) > -1.4) return isl2Walk(x, z); if (mtnOn(x, z, 0)) return true; if (Math.hypot(x - FROST.x, z - FROST.z) < FROST.r + 1.6) return !frostHole(x, z, 0.4); if (Math.hypot(x - MYST.x, z - MYST.z) < MYST.r + 1.2) return true; if (MANG && Math.abs(x - MANG.x) < 20 && Math.abs(z - MANG.z) < 20 && mangWalk(x, z)) return true; if (nearReef(x, z) && reefE(x, z) > -0.45) return true; return Math.abs(x) < MAP_HALF && Math.abs(z) < MAP_HALF && (isLand(x, z) || seaDry(x, z))   /* v562 作者：乾潮露出來的沙灘「走不過去」→ 退潮時水退掉的濕沙可以走上去；漲回來會被推回岸上（5505 那段） */; }
 /* ===== v644 作者：「擋路的小東西直接移掉吧」=====
    村子蓋好以後掃一遍：小的、會擋人的東西（燈柱、木桶、柱子、小招牌、盆栽…）如果站在路或廣場上，而且四周都是空地（站在路中間，不是靠牆、靠水邊），
    就整個拿掉（碰撞和樣子都拿掉）。靠牆、靠水邊的照留。人物、寵物不會被拿掉。之後作者可以用「擺設村子」自己調 */
@@ -6986,7 +6989,7 @@ $('#photoView').addEventListener('click', e => { if (e.target.id === 'photoView'
 const boats = BOAT_DOCKS.map((d, i) => { const m = makeKayakMesh(i); m.position.set(d.x, WATER_LEVEL, d.z); m.rotation.y = d.rot; scene.add(m); return { dock: d, m }; });
 let myBoat = null;
 function nearBoat(){ for (const b of boats){ if (b === myBoat || !b.m.visible) continue; if (Math.hypot(me.pos.x - b.m.position.x, me.pos.z - b.m.position.z) < 3.4) return b; } return null; }
-function boatWater(x, z){ if (W2 && W2TXT_ON && W2.near(x, z)){ const h = W2.h(x, z); if (!(h < -0.3) || !W2.water(x, z)) return false; for (let k = 0; k < 8; k++){ const q = k * Math.PI / 4, hx = W2.h(x + Math.cos(q) * 0.8, z + Math.sin(q) * 0.8); if (hx > 0.3) return false; } return true; }   /* v946 新主島：水夠深、不靠棧橋和岸邊就能划（出了新主島附近就到邊了） */
+function boatWater(x, z){ if (tsuNear(x, z)) return false; if (W2 && W2TXT_ON && W2.near(x, z)){ const h = W2.h(x, z); if (!(h < -0.3) || !W2.water(x, z)) return false; for (let k = 0; k < 8; k++){ const q = k * Math.PI / 4, hx = W2.h(x + Math.cos(q) * 0.8, z + Math.sin(q) * 0.8); if (hx > 0.3) return false; } return true; }   /* v946 新主島：水夠深、不靠棧橋和岸邊就能划（出了新主島附近就到邊了） */
   if (Math.abs(x) > 192 || Math.abs(z) > 192) return false; if (seaBlock(x, z)) return false;   /* v579 海上的岩石、沙洲、箱網會擋船 */   /* v258 小船可以一路划到冰封群島、深海浮台、神秘島、苔森之島（以前只能在本島附近 85 公尺內） */
   if (Math.hypot(x - ISLE.x, z - ISLE.z) < ISL2.R + 16) return false;   /* 大家的小島是另外進去的，船不能划過去 */
   if (greenNear(x, z, 6)){ const lx = x - GREEN.x, lz = z - GREEN.z; return Math.hypot(lx, lz) > greenEdge(lx, lz) + 1.2; }
@@ -7259,6 +7262,7 @@ function renderMap(body){
 
 // 岸邊釣魚：不在發光圈裡也可以，只要面前（或旁邊）幾公尺內有水
 function waterSpotId(x, z){
+  if (tsuNear(x, z)) return 'tamsui';   /* v1043 淡水漁人碼頭 */
   if (W2 && W2.near(x, z)) return W2.spot(x, z);   /* v922 新主島：湖、森林的溪、河、紅樹林、岸邊、外海 */
   if (inShrimpHall(x, z, 5)) return 'shrimp';
   if (Math.hypot(x - ISLE.x, z - ISLE.z) < 55) return 'isle';
@@ -7827,6 +7831,7 @@ function actionDown(){
     { const h = blHere(); if (h){ act.classList.remove('down'); blOpen(h.i); return; } }   /* v852 建地島：站在一格建地上 */
     if (Wild.place){ act.classList.remove('down'); wildPlaceConfirm(); return; }   /* v600 放營火、遮雨棚、小木屋 */
     { const wn = nearWildNode(); if (wn){ act.classList.remove('down'); wildGather(wn); return; } }   /* v590 漂流島：撿材料 */
+    if (tsuHomeSign()){ act.classList.remove('down'); travelTo(TRAVEL.find(t => t.id === 'harborsq')); return; }   /* v1043 淡水渡船頭：坐船回家 */
     if (nearWildBoat()){ act.classList.remove('down'); Wild.trip = null; travelTo(TRAVEL.find(t => t.id === 'harborsq')); return; }   /* v592 漂流島碼頭：坐船回村子 */
     { const wb = !Wild.busy && nearWildBed(); if (wb && (Wild.sleep || !nearWildFire())){ act.classList.remove('down'); wildSleepToggle(wb); return; } }   /* v592 小木屋：睡覺 */
     { const wf = !Wild.busy && !Wild.build && nearWildFire(); if (wf && wildRawFood()){ act.classList.remove('down'); wildCook(wf); return; } }   /* v592 營火：烤魚 */
@@ -8378,6 +8383,7 @@ function updateFishing(dt, t){
     if (Wild.place){ label = '放這裡'; sub = Wild.place.why ? `🚧 ${Wild.place.why}` : `${Wild.place.R.ic} 綠圈可以放`; cls = Wild.place.why ? '' : 'shop'; }
     else if (crN){ label = '抓！'; sub = crN.kind === 'crab' ? '🦀 招潮蟹' : '🐟 彈塗魚'; cls = 'bite'; }
     else if (wbtN){ label = '回村子'; sub = '🚤 坐船回潮汐釣魚村'; cls = 'shop'; }
+    else if (tsuHomeSign()){ label = '回家'; sub = '⛴️ 坐船回潮汐釣魚村'; cls = 'shop'; }
     else if (wbdN || Wild.sleep){ label = Wild.sleep ? '起床' : '睡覺'; sub = Wild.sleep ? '😴 體力回復中' : '🛏️ 小木屋的床'; cls = 'shop'; }
     else if (wfN && wildRawFood()){ const k = wildRawFood(); label = '烤'; sub = `🔥 ${WILD_ITEMS[k].n} ×${wildSt().bag[k]}`; cls = 'shop'; }
     else if (wfN){ const lt = Math.max(0, (wfN.fuel || 0) - Date.now()); label = '加木頭'; sub = lt > 0 ? `🔥 還能燒 ${Math.ceil(lt / 60000)} 分鐘・🪵 ${wildSt().bag.wood | 0}` : `🔥 火熄了・🪵 ${wildSt().bag.wood | 0}`; cls = 'shop'; }
@@ -9797,6 +9803,115 @@ function wildHud(){ let h = $('#wildHud'); const on = onWild() && !Wild.down && 
   const why = Wild.sleep ? '😴 睡覺中' : (Wild.why || []).length ? '⚠️ ' + Wild.why.join('、') + '：體力在掉' : S.hun < 25 ? '🍗 肚子餓了，找東西吃' : ''; const w = h.querySelector('.wh-w'); if (w.textContent !== why) w.textContent = why; }
 function wildHomeRest(dt){ if (typeof House === 'undefined' || !House.on || !mySeat || !mySeat.bed){ Wild.homeT = 0; return; } Wild.homeT = (Wild.homeT || 0) + dt; if (Wild.homeT > 5 && !wildSt().rested){ wildSt().rested = true; wildSave(); toast('睡飽了：下一趟去漂流島，體力上限 120'); } }
 function nearWildBoat(){ if (!onWild()) return false; return Math.hypot(me.pos.x - (WILD.x - WILD_RE - 6.5), me.pos.z - WILD.z) < 1.8; }
+/* ===== v1043 真實釣魚名點第一個：淡水漁人碼頭 =====
+   作者 11/29：「還原真實的釣魚名點」「然後是當地的真實地形吧」「你先加一個」。
+   放在離所有島都很遠的海上（TSU.ox, TSU.oz），坐阿海的船去。站的地方（木棧道、後面的廣場）是手做的；
+   遠方的觀音山、淡水河、對岸的房子是照真實的高度資料（AWS Terrain Tiles，SRTM 等公開資料，每格約 104 公尺）縮小放在遠處，
+   從碼頭看過去山的大小、方向跟真的一樣（縮小 0.032 倍、也放近 0.032 倍，看起來角度一樣）。
+   方向：玩家面向南（+z）看觀音山，右手邊（西）是出海口，夕陽從那邊下去。
+   本地座標（px, pz）：px＝往西、pz＝往北（跟做預覽那頁一樣），群組轉 180 度擺進世界。 */
+function tsuNear(x, z){ return Math.abs(x - TSU.ox) < 130 && Math.abs(z - TSU.oz) < 130; }
+function tsuLocal(x, z){ return [-(x - TSU.ox), -(z - TSU.oz)]; }
+function tsuBand(px, pz){ const dx = px, dz = pz - TSU_R, d = Math.hypot(dx, dz), a = Math.atan2(dx, -dz); return { d, a }; }
+function tsuWalk(x, z){ const [px, pz] = tsuLocal(x, z); if (Math.abs(px) < 58 && pz >= 6.2 && pz <= 44) return true; const b = tsuBand(px, pz); return Math.abs(b.a) <= TSU_A && b.d >= 53.5 && b.d <= 60.55 && pz <= 44; }
+function tsuH(x, z){ const [px, pz] = tsuLocal(x, z); const b = tsuBand(px, pz); if (Math.abs(b.a) <= TSU_A + 0.02 && b.d >= 53 && b.d <= 61.2 && pz < 8) return TSU_WALK_Y; if (Math.abs(px) < 60 && pz >= 5 && pz <= 46) return TSU_PLAZA_Y; return -3; }
+function tsuWater(x, z){ const [px, pz] = tsuLocal(x, z); if (Math.abs(px) < 60 && pz >= 5) return false; const b = tsuBand(px, pz); if (Math.abs(b.a) <= TSU_A + 0.03 && b.d <= 60.95) return false; if (px < -45 && px > -135 && pz < -18 && pz > -32) return false; return true; }   /* 漁船停的地方也不算 */
+function tsuHere(){ return tsuNear(me.pos.x, me.pos.z); }
+function tsuHomeSign(){ return TSU.sign && tsuHere() && Math.hypot(me.pos.x - TSU.sign.x, me.pos.z - TSU.sign.z) < 2.2; }
+function tsuGo(){ const go = () => { travelTo({ id:'tamsui', label:'淡水漁人碼頭', x: TSU.ox, z: TSU.oz - 1.6, rot: 0, color:'#e88a4a' }); setTimeout(() => { if (tsuHere()) cam.pitch = Math.min(cam.pitch, 0.16); }, 400); };   /* 鏡頭放低一點，一到就看得到對岸的觀音山 */
+  if (TSU.g){ go(); return; } toast('出發去淡水…'); tsuBuild().then(go, e => { console.warn('tsu', e); toast('淡水那邊現在去不了，等一下再試'); }); }
+async function tsuBuild(){ if (TSU.g) return; if (TSU.busy) return TSU.busy; TSU.busy = (async () => {
+  const buf = await (await fetch('models/places/tamsui_dem.bin?v=1043')).arrayBuffer(), DEM = new Int16Array(buf), N = 151, CELL = 103.74;
+  const g = new THREE.Group(); g.position.set(TSU.ox, TSU_G, TSU.oz); g.rotation.y = Math.PI; scene.add(g); g.visible = false;   /* 木棧道比水面高 1.36 公尺（不到要撈網的 1.6） */
+  let sd = 11; const rand = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), pick = a => a[Math.floor(rand() * a.length)];
+  const Mt = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85 }, o || {})), BOX = new THREE.BoxGeometry(1, 1, 1);
+  const box = (p, w, h, d, m, x, y, z) => { const o = new THREE.Mesh(BOX, m); o.scale.set(w, h, d); o.position.set(x, y, z); o.castShadow = false; o.receiveShadow = true; p.add(o); return o; };
+  const GL = TSU.glow = []; const glow = (c, d0, n1) => { const m = new THREE.MeshStandardMaterial({ color: '#222', emissive: c, emissiveIntensity: n1, roughness: 0.6 }); GL.push([m, d0, n1]); return m; };
+  const WY = TSU.WY = WATER_LEVEL - TSU_G;   /* 群組裡的水面高度 */
+  /* 木棧道：沿著一個半徑 60 公尺的弧，29 段 */
+  const wood = Mt('#a5704a'), wood2 = Mt('#7f5536'), rail = Mt('#efe9dc'), stone = Mt('#a49d92'), BW = [];
+  for (let i = -14; i <= 14; i++){ const a = i * 0.045; BW.push([Math.sin(a) * TSU_R, -Math.cos(a) * TSU_R + TSU_R, a]); }
+  for (const [x, z, a] of BW){ const s = new THREE.Group(); box(s, 2.75, 0.25, 7, wood, 0, 0, 2.5); for (let k = -3; k <= 3; k++) box(s, 2.76, 0.02, 0.06, wood2, 0, 0.13, 2.5 + k);
+    box(s, 0.14, 1.1, 0.14, rail, 0, 0.65, -0.95); box(s, 2.8, 0.1, 0.1, rail, 0, 1.2, -0.95); box(s, 2.8, 0.07, 0.07, rail, 0, 0.75, -0.95); box(s, 2.8, 3.2, 0.5, stone, 0, -1.8, -0.7);
+    s.position.set(x, 0, z); s.rotation.y = -a; g.add(s); }
+  box(g, 120, 0.2, 40, Mt('#b9a68c'), 0, -0.2, 26);
+  for (let i = 0; i < 12; i++) box(g, 0.08, 0.01, 40, Mt('#a89276'), -55 + i * 10, -0.09, 26);
+  /* 路燈 */
+  const lampM = glow('#ffe2a8', 0, 2.4), post = Mt('#3a3f45');
+  for (const i of [-13, -9, -5, 5, 9, 13]){ const [x, z, a] = BW[i + 14]; const p = new THREE.Group(); box(p, 0.12, 4.2, 0.12, post, 0, 2.1, 0); box(p, 0.6, 0.08, 0.08, post, 0, 4.2, -0.25);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), lampM); b.position.set(0, 4.05, -0.5); p.add(b); p.position.set(x, 0, z + 4.8); p.rotation.y = -a; g.add(p); colliders.push({ t: 'c', x: TSU.ox - x, z: TSU.oz - (z + 4.8), r: 0.25 }); }
+  /* 情人橋：白色彎橋、一根斜塔、鋼索 */
+  { const bg = new THREE.Group(), wh = Mt('#f4f4f2', { roughness: 0.4 }), pts = [];
+    for (let i = 0; i <= 24; i++){ const u = i / 24, a = -1.05 + u * 2.1; pts.push(new THREE.Vector3(Math.sin(a) * 48, 2.6 + Math.sin(u * Math.PI) * 3, -Math.cos(a) * 48 + 48)); }
+    const deck = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 1.1, 6, false), wh); deck.scale.y = 0.45; bg.add(deck);
+    const bl = glow('#fff3d6', 0, 1.8); for (let i = 1; i < 24; i += 2){ const p = pts[i], l = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 4), bl); l.position.set(p.x, p.y * 0.45 + 0.9, p.z); bg.add(l); }
+    for (const i of [4, 20]){ const p = pts[i]; box(bg, 1, p.y * 0.45 - WY + 1, 1, Mt('#d8d8d6'), p.x, (p.y * 0.45 + WY) / 2, p.z); }
+    const top = new THREE.Vector3(-6, 30, 26), base = pts[12].clone(); base.y *= 0.45;
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.1, base.distanceTo(top), 10), wh); mast.position.copy(base).lerp(top, 0.5); mast.lookAt(top); mast.rotateX(Math.PI / 2); bg.add(mast);
+    const ml = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), glow('#ffffff', 0.3, 2.6)); ml.position.copy(top); bg.add(ml);
+    const cm = new THREE.LineBasicMaterial({ color: '#ffffff' }); for (let i = 2; i <= 22; i += 2){ if (i === 12) continue; const p = pts[i].clone(); p.y *= 0.45; bg.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, base.clone().lerp(top, 0.45 + Math.abs(i - 12) / 12 * 0.5)]), cm)); }
+    bg.position.set(-62, 0, -48); g.add(bg); }
+  /* 漁船、消波塊、防波堤、小燈塔 */
+  const boats = TSU.boats = [];
+  for (let i = 0; i < 7; i++){ const b = new THREE.Group(), c = Mt(pick(['#e9edf0', '#2a62b8', '#c8402e', '#f2c230']), { roughness: 0.5 }), w = Mt('#f6f6f4');
+    box(b, 3, 1.2, 9, c, 0, 0, 0); box(b, 3.05, 0.3, 9.05, w, 0, 0.55, 0); box(b, 2, 1.8, 2.6, w, 0, 1.5, -1.4); box(b, 0.12, 3.8, 0.12, Mt('#555'), 0, 2.6, 1.6);
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 4), glow('#fff2b0', 0.2, 2)); fl.position.set(0, 4.3, 1.6); b.add(fl);
+    b.position.set(-105 + i * 6.2 + (rand() - 0.5), WY + 0.2, -25 + (rand() - 0.5) * 6); b.rotation.y = 0.1 + (rand() - 0.5) * 0.2; g.add(b); boats.push(b); }
+  { const leg = new THREE.CylinderGeometry(0.35, 0.6, 1.6, 7); leg.translate(0, 0.8, 0); const parts = [[0, 1, 0], [0.94, -0.33, 0], [-0.47, -0.33, 0.82], [-0.47, -0.33, -0.82]].map(d => { const m = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...d))); return leg.clone().applyMatrix4(m); });
+    const tg = mergeGeometries(parts), tm = Mt('#b9b4aa'), n = 90, im = new THREE.InstancedMesh(tg, tm, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (let i = 0; i < n; i++){ q.setFromEuler(e.set(rand() * 6, rand() * 6, rand() * 6)); m4.compose(new THREE.Vector3(38 + rand() * 70, WY + rand() * 1.4 - 0.4 + (i % 3) * 0.4, -10 - rand() * 22 - i * 0.35), q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, m4); }
+    g.add(im); }
+  box(g, 80, 2.2, 6, Mt('#9b968c'), 72, WY + 0.6, -34);
+  { const lh = new THREE.Group(), l = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 8, 14), Mt('#e9e7e1')); l.position.y = 4; lh.add(l); const r = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 1.6, 14), Mt('#c8402e')); r.position.y = 6.5; lh.add(r);
+    const t = new THREE.Mesh(new THREE.SphereGeometry(0.8, 10, 8), glow('#fff2c0', 0.5, 3)); t.position.y = 8.6; lh.add(t); lh.position.set(110, WY + 1.7, -34); g.add(lh); }
+  /* 後面的房子 */
+  for (let i = 0; i < 12; i++){ const h = 6 + rand() * 14, w = 8 + rand() * 7, x = -62 + i * 11.5; box(g, w, h, 8, Mt(pick(['#e6dccb', '#d1c5b3', '#c9b7a0', '#b8c4c4'])), x, h / 2, 50 + rand() * 6);
+    if (rand() < 0.7) box(g, w * 0.6, h * 0.5, 0.2, glow(pick(['#ffd79a', '#ffe9c6']), 0, 0.8), x, h * 0.55, 45.9); }
+  /* 渡船頭：坐船回家的牌子 */
+  { const sx = 12, sz = 3.6, p = new THREE.Group(); box(p, 0.12, 2.2, 0.12, Mt('#444'), 0, 1.1, 0);
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160; const c = cv.getContext('2d'); c.fillStyle = '#1c3f7a'; c.fillRect(0, 0, 512, 160); c.strokeStyle = '#fff'; c.lineWidth = 8; c.strokeRect(8, 8, 496, 144); c.fillStyle = '#fff'; c.font = '900 64px "Noto Sans TC",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(i18nT('⛴️ 渡船頭・回家'), 256, 84);
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.8), new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide })); sg.position.set(0, 2.2, 0); p.add(sg);
+    p.position.set(sx, 0, sz); p.rotation.y = Math.PI; g.add(p); TSU.sign = { x: TSU.ox - sx, z: TSU.oz - sz }; colliders.push({ t: 'c', x: TSU.sign.x, z: TSU.sign.z, r: 0.2 }); }
+  /* 一起釣魚的人（不會動，竿子線浮標都有） */
+  { const SK = ['#f2d2b6', '#e3b896', '#c99a74'], CL = ['#c8102e', '#2a62b8', '#f2f2f2', '#1d1d1d', '#f4b400', '#7bc4a4', '#e78fb3'], rodM = Mt('#262626'), lineM = new THREE.LineBasicMaterial({ color: '#eeeeee', transparent: true, opacity: 0.55 });
+    TSU.floats = [];
+    for (let i = -13; i <= 13; i += 2){ if (Math.abs(i) <= 3) continue; if (rand() < 0.25) continue; const [x, z, a] = BW[i + 14], p = new THREE.Group();
+      const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.62, 4, 8), Mt(pick(CL))); b.position.y = 0.88; p.add(b); const h = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), Mt(pick(SK))); h.position.y = 1.56; p.add(h);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 12), Mt(pick(['#f4b400', '#2a62b8', '#fff', '#c8402e']))); cap.position.y = 1.78; p.add(cap);
+      p.position.set(x + Math.sin(a) * 0.5, 0.12, z + 1.1); p.rotation.y = Math.PI - a; g.add(p); colliders.push({ t: 'c', x: TSU.ox - p.position.x, z: TSU.oz - p.position.z, r: 0.35 });
+      const hand = new THREE.Vector3(x, 1.35, z + 0.6), dir = new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)), tip = hand.clone().addScaledVector(dir, 3.2); tip.y += 2.6;
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.04, 4.2, 6), rodM); rod.position.copy(hand).lerp(tip, 0.5); rod.lookAt(tip); rod.rotateX(Math.PI / 2); g.add(rod);
+      const fx = x + Math.sin(a) * (10 + rand() * 8), fz = z - Math.cos(a) * (10 + rand() * 8), pts = []; for (let k = 0; k <= 10; k++){ const u = k / 10; pts.push(new THREE.Vector3(tip.x + (fx - tip.x) * u, tip.y + (WY - tip.y) * u - Math.sin(u * Math.PI) * 0.6, tip.z + (fz - tip.z) * u)); }
+      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineM)); const fl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), Mt('#ff4020')); fl.position.set(fx, WY, fz); g.add(fl); TSU.floats.push(fl); } }
+  /* 遠方：照真實高度資料做的觀音山、淡水河、對岸，縮小 0.032 倍放在遠處（不吃霧，自己加一層淡淡的空氣色） */
+  { const S = 0.032, n = N, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), idx = [];
+    const cS = new THREE.Color('#d8c79a'), cG = new THREE.Color('#5f8a4f'), cD = new THREE.Color('#3f6640'), cT = new THREE.Color('#8fa874'), cU = new THREE.Color('#a39d92'), tmp = new THREE.Color();
+    const X = c => -(c - 75) * CELL, Z = r => (75 - r) * CELL;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++){ const i = r * n + c, e = DEM[i], x = X(c), z = Z(r), d = Math.hypot(x, z);
+      const y = e <= 0 || d < 950 ? -60 : 1.2 + e * 1.3; pos[i * 3] = x * S; pos[i * 3 + 1] = y * S; pos[i * 3 + 2] = z * S;
+      const sl = Math.abs(DEM[Math.min(n * n - 1, i + 1)] - DEM[Math.max(0, i - 1)]) + Math.abs(DEM[Math.min(n * n - 1, i + n)] - DEM[Math.max(0, i - n)]);
+      if (e <= 3) tmp.copy(cS); else if (e < 40 && sl < 12) tmp.copy(cU).lerp(cG, 0.3); else tmp.copy(cG).lerp(cD, Math.min(1, sl / 90)).lerp(cT, Math.min(1, Math.max(0, (e - 250) / 350)));
+      col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b; }
+    for (let r = 0; r < n - 1; r++) for (let c = 0; c < n - 1; c++){ const a = r * n + c, b = a + 1, d = a + n, e2 = d + 1; idx.push(a, d, b, b, d, e2); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    const bm = TSU.farM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, fog: false, emissive: '#000000' }), far = new THREE.Mesh(geo, bm); far.position.y = WY; far.frustumCulled = false; far.renderOrder = -2; g.add(far);
+    /* 平地上的房子，晚上窗戶微亮 */
+    const hm = TSU.farB = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, fog: false, emissive: '#ffcf8a', emissiveIntensity: 0 }), cand = [];
+    for (let r = 2; r < n - 2; r++) for (let c = 2; c < n - 2; c++){ const i = r * n + c, e = DEM[i]; if (e < 4 || e > 45) continue; const sl = Math.abs(DEM[i + 1] - DEM[i - 1]) + Math.abs(DEM[i + n] - DEM[i - n]); if (sl > 16) continue; const d = Math.hypot(X(c), Z(r)); if (d < 1100 || d > 7000) continue; cand.push(i); }
+    const K = Math.min(1400, cand.length * 3), im = new THREE.InstancedMesh(BOX, hm, K), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), cc = new THREE.Color();
+    for (let k = 0; k < K; k++){ const i = cand[Math.floor(rand() * cand.length)], r = Math.floor(i / n), c = i % n, w = (16 + rand() * 24) * S, h = (8 + rand() * (DEM[i] < 15 ? 40 : 22)) * S;
+      m4.compose(new THREE.Vector3((X(c) + (rand() - 0.5) * CELL) * S, (1.2 + DEM[i] * 1.3) * S + h / 2 + WY, (Z(r) + (rand() - 0.5) * CELL) * S), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand()), new THREE.Vector3(w, h, w)); im.setMatrixAt(k, m4); im.setColorAt(k, cc.set(pick(['#e8e2d6', '#d6cfc2', '#c9c3b8', '#b8c0c4']))); }
+    im.frustumCulled = false; g.add(im); }
+  g.traverse(o => { if (o.isMesh) o.userData.keep = true; });
+  TSU.g = g; })(); return TSU.busy; }
+function tsuTick(dt, t){ if (!TSU.g) return; const here = tsuHere() || tsuNear(camera.position.x, camera.position.z);
+  if (here !== TSU.in){ TSU.in = here; TSU.g.visible = here; camera.far = here ? 320 : 220; camera.updateProjectionMatrix(); }
+  if (!here) return;
+  waterSurface.position.x = Math.round(camera.position.x / 16) * 16; waterSurface.position.z = Math.round(camera.position.z / 16) * 16;
+  const lamp = (typeof DayNight !== 'undefined' && DayNight.lamp) || 0; for (const [m, d0, n1] of TSU.glow) m.emissiveIntensity = d0 + (n1 - d0) * lamp;
+  if (TSU.farM){ TSU.farM.emissive.copy(scene.fog.color).multiplyScalar(0.28); TSU.farB.emissiveIntensity = 0.32 * lamp; }
+  for (let i = 0; i < TSU.floats.length; i++) TSU.floats[i].position.y = TSU.WY + 0.02 + Math.sin(t * 2 + i) * 0.03;
+  for (const b of TSU.boats){ b.rotation.z = Math.sin(t * 0.9 + b.position.x) * 0.03; b.position.y = TSU.WY + 0.2 + Math.sin(t * 1.1 + b.position.x) * 0.08; } }
 function wildTick(dt, t){ wildHomeRest(dt); if (!Wild.built) return; wildPlaceTick(); if (onWild() || wildNear(me.pos.x, me.pos.z, 30)) wildPoolTick(dt, t); if (Wild.migMsg && onWild()){ toast(Wild.migMsg); Wild.migMsg = null; } if (wildNear(me.pos.x, me.pos.z, 30)) wildPull();
   if (frameNo % 60 === 7) wildNodeVis();
   wildSurvTick(dt); if (frameNo % 6 === 0) wildHud(); if (Wild.sleep && (!onWild() || Math.hypot(me.pos.x - Wild.sleep.c.x, me.pos.z - Wild.sleep.c.z) > 2.5)) Wild.sleep = null;
@@ -17142,7 +17257,7 @@ let ferryNpc = null; const Ferry = { on:false };
 function updateFerry(dt, t){
   if (!ferryNpc && houseBuilder){ const [x, z] = freeSpot(FERRY.at[0], FERRY.at[1]), f = new Fisher({ shirt:'#2f89c7', hat:'#f6f0dd', name:FERRY.name, kind:'npc' }); f.pos.set(x, 0, z); f.baseY = groundHeight(x, z); f.rot = Math.PI / 2; f.setGear({ hat:'hat_pirate', top:'top_stripe', shoes:'shoes_rain' }); f.nm.classList.add('quest'); ferryNpc = { f, name:FERRY.name }; f.say('🚤', 'emote', 99999); }
   if (ferryNpc){ const d = Math.hypot(me.pos.x - ferryNpc.f.pos.x, me.pos.z - ferryNpc.f.pos.z); if (d < 40){ ferryNpc.f.av.g.visible = !onIsle && !House.on; ferryNpc.f.update(0.016, now()); ferryNpc.f.placeTag(); } else ferryNpc.f.tag.style.display = 'none'; }
-  if (frameNo % 30 === 0) try { boardTick(); evtTick(t); } catch(e){} try { teamTick(); } catch(e){} try { ordTick(dt, t); } catch(e){} if (W2){ try { W2.tick(dt, t); } catch(e){ if (!W2.err){ W2.err = 1; console.warn('w2', e); } } w2SiteTick(); try { taxiTick(dt); } catch(e){ if (!Taxi.err){ Taxi.err = 1; console.warn('taxi', e); } taxiEnd(true); } try { w2CritTick(dt, t); } catch(e){ if (!W2C.err){ W2C.err = 1; console.warn('w2crit', e); } } } else if (MAP2 && !W2ing && frameNo % 30 === 0 && houseBuilder && !onIsle) w2Boot();
+  if (frameNo % 30 === 0) try { boardTick(); evtTick(t); } catch(e){} try { teamTick(); } catch(e){} try { ordTick(dt, t); } catch(e){} try { tsuTick(dt, t); } catch(e){ if (!tsuTick.w){ tsuTick.w = 1; console.warn('tsu', e); } } if (W2){ try { W2.tick(dt, t); } catch(e){ if (!W2.err){ W2.err = 1; console.warn('w2', e); } } w2SiteTick(); try { taxiTick(dt); } catch(e){ if (!Taxi.err){ Taxi.err = 1; console.warn('taxi', e); } taxiEnd(true); } try { w2CritTick(dt, t); } catch(e){ if (!W2C.err){ W2C.err = 1; console.warn('w2crit', e); } } } else if (MAP2 && !W2ing && frameNo % 30 === 0 && houseBuilder && !onIsle) w2Boot();
   if (frameNo % 30 === 0) try { sbTick(); } catch(e){ console.warn('sb', e); SB.state = 'off'; }
   if (frameNo % 15 === 7) try { clodTick(); } catch(e){}
   if (frameNo % 60 === 31) try { shadowTrim(); } catch(e){}
@@ -17188,6 +17303,9 @@ function renderFerry(body){
     if (W2S.on){ for (const [id, ic, nm, ds] of [['greendock', '🧺', '苔森之島・阿嬤', '阿嬤搬到苔森之島了，就在碼頭上岸的地方曬太陽']]){ const li = el('li'); li.appendChild(el('span', 'dishic', ic)); const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', nm)); d.appendChild(el('div', 'sub2', ds)); li.appendChild(d);
         const a = el('div', 'tacts'), b = el('button', 'tbtn', '載我去'); b.addEventListener('click', () => { closeSheet(); if (id === 'harborsq') W2S.home = false; const tp = TRAVEL.find(t => t.id === id); if (tp) travelTo(tp); }); a.appendChild(b); li.appendChild(a); ul.appendChild(li); } }   /* v933 新主島預覽：阿海也載你去阿嬤那裡、回舊村子 */
     body.appendChild(ul); }
+  { body.appendChild(el('div', 'dexhead', '🗺️ 真實的釣魚名點')); const ul = el('ul', 'shoplist'), li = el('li'); li.appendChild(el('span', 'dishic', '🌅'));   /* v1043 第一個：淡水漁人碼頭 */
+    const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', '淡水漁人碼頭')); d.appendChild(el('div', 'sub2', '淡水河出海口的木棧道，對岸是觀音山，夕陽從海上落下。地形照真實的高度做；烏魚、黑鯛、七星鱸、白帶魚，運氣好有大海鰱')); li.appendChild(d);
+    const a = el('div', 'tacts'), b = el('button', 'tbtn', '載我去'); b.addEventListener('click', () => { closeSheet(); tsuGo(); }); a.appendChild(b); li.appendChild(a); ul.appendChild(li); body.appendChild(ul); }
   { body.appendChild(el('div', 'dexhead', `🤿 潛水（進階）${hasDive('dive_suit') ? `・氧氣 ${diveO2()} 秒` : ''}`)); const ul = el('ul', 'shoplist');
     for (const [k, S] of Object.entries(DIVE_SITES)){ if (S.boat) continue; const ok = diveSiteOk(k), li = el('li', ok ? '' : 'lock'); li.appendChild(el('span', 'dishic', S.icon));
       const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', S.name)); d.appendChild(el('div', 'sub2', ok ? S.desc : `要先買：${S.need.filter(id => !hasDive(id)).map(id => DIVE_BY_ID[id].name).join('、')}`)); li.appendChild(d);
@@ -24611,6 +24729,7 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+      "🌅 真實釣魚名點：找港口的阿海，選「淡水漁人碼頭」就會坐船過去。在木棧道欄杆邊拋竿，對岸是觀音山；回家走到「渡船頭」牌子按「回家」",
       "🖤 阿默聯名「黑影」的上衣是黑色長版風衣（立領、雙排釦、腰帶），拿到整套後衣櫃「上衣」會多一格「長版風衣」，也可以單穿換顏色",
       "🎣 魚跑掉的時候（線被拉光、線太鬆、脫鉤、線斷）人會往後仰、竿子彈回來、水面噴水花、水底一道黑影游走，看動作就知道是怎麼跑的",
       "🌸 阿穎聯名「櫻浪」的上衣是寬鬆帽T（胸前白色浪花小魚），拿到整套後衣櫃「上衣」會多一格「寬鬆帽T」，也可以單穿",
@@ -26074,6 +26193,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1044', d:'11/29', items:[['🌅','第一個真實的釣魚名點「淡水漁人碼頭」：找港口的阿海「載我去」。站在木棧道欄杆邊釣，對岸的觀音山、淡水河、對岸的房子照真實的地形高度做，旁邊有情人橋、消波塊和漁船；這裡釣得到烏魚、黑鯛、七星鱸、白帶魚，運氣好有大海鰱。想回家走到「渡船頭」的牌子按「回家」']] },
   { id:'u1043', d:'11/29', items:[['⚔️','對決的時候畫面只留上面的比分：不再跳「XX 釣到…好厲害」、朋友釣到的卡片、頭上的魚名和聊天列的「你釣到了」']] },
   { id:'u1042', d:'11/29', items:[['🖤','碼頭的阿默平常也換穿他的聯名黑色長版風衣了']] },
   { id:'u1041', d:'11/29', items:[['🖤','阿默聯名「黑影」整套換成新的黑色長版風衣：到膝蓋、立領、雙排釦、腰間綁帶，裡面和釦子是紫色。已經拿到整套的人會自動補給你，衣櫃上衣多一格「長版風衣」'], ['🧢','聯名的帽子和口罩以前有時候會變成白色或膚色，現在照設計的顏色']] },

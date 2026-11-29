@@ -84,7 +84,7 @@
  "哪裡": "Where",
  "嗯嗯": "Mm-hm",
  "嘿！": "Hey!",
- "回家": "Go home",
+ "回家": "Home",
  "回港": "Back to harbor",
  "回訪": "Visit back",
  "圓尾": "Round tail",
@@ -10243,5 +10243,16 @@
  "阿默・黑影長版風衣": "Ah-Mo · Shadow long trench coat",
  "全黑長版風衣（立領、雙排釦、腰帶，裡面紫色）、黑帽黑口罩黑鞋。安靜、神祕，走過去會留下一縷紫光。": "An all-black long trench coat (stand-up collar, double-breasted, belted, purple inside), black cap, black mask and black shoes. Quiet and mysterious, leaving a wisp of purple light where he walks.",
  "碼頭的阿默平常也換穿他的聯名黑色長版風衣了": "Ah-Mo at the pier now wears his collab black long trench coat every day.",
- "對決的時候畫面只留上面的比分：不再跳「XX 釣到…好厲害」、朋友釣到的卡片、頭上的魚名和聊天列的「你釣到了」": "During a duel the screen only shows the score at the top: no more \"X caught… nice!\", friend catch cards, fish names over heads, or \"You caught\" in the chat bar"
+ "對決的時候畫面只留上面的比分：不再跳「XX 釣到…好厲害」、朋友釣到的卡片、頭上的魚名和聊天列的「你釣到了」": "During a duel the screen only shows the score at the top: no more \"X caught… nice!\", friend catch cards, fish names over heads, or \"You caught\" in the chat bar",
+ "第一個真實的釣魚名點「淡水漁人碼頭」：找港口的阿海「載我去」。站在木棧道欄杆邊釣，對岸的觀音山、淡水河、對岸的房子照真實的地形高度做，旁邊有情人橋、消波塊和漁船；這裡釣得到烏魚、黑鯛、七星鱸、白帶魚，運氣好有大海鰱。想回家走到「渡船頭」的牌子按「回家」": "The first real fishing spot, Tamsui Fisherman's Wharf: ask Ah-Hai at the harbor to take you there. Fish from the boardwalk railing. Guanyin Mountain, the Tamsui River and the town across the water are built from real terrain heights, with Lover's Bridge, tetrapods and fishing boats nearby. You can catch mullet, black sea bream, spotted sea bass and largehead hairtail, and with luck a tarpon. To go home, walk to the \"Ferry Pier\" sign and tap \"Home\".",
+ "🌅 真實釣魚名點：找港口的阿海，選「淡水漁人碼頭」就會坐船過去。在木棧道欄杆邊拋竿，對岸是觀音山；回家走到「渡船頭」牌子按「回家」": "🌅 Real fishing spots: ask Ah-Hai at the harbor and pick \"Tamsui Fisherman's Wharf\" to sail there. Cast from the boardwalk railing with Guanyin Mountain across the river. To go home, walk to the \"Ferry Pier\" sign and tap \"Home\".",
+ "淡水漁人碼頭": "Tamsui Fisherman's Wharf",
+ "🗺️ 真實的釣魚名點": "🗺️ Real fishing spots",
+ "淡水河出海口的木棧道，對岸是觀音山，夕陽從海上落下。地形照真實的高度做；烏魚、黑鯛、七星鱸、白帶魚，運氣好有大海鰱": "A boardwalk at the mouth of the Tamsui River, with Guanyin Mountain across the water and the sun setting over the sea. The terrain uses real heights. Mullet, black sea bream, spotted sea bass and largehead hairtail, and with luck a tarpon.",
+ "淡水河出海口的木棧道，對岸是觀音山，夕陽從海上落下（真實的釣魚名點）": "A boardwalk at the mouth of the Tamsui River, with Guanyin Mountain across the water and the sun setting over the sea (a real fishing spot).",
+ "淡水": "Tamsui",
+ "⛴️ 渡船頭・回家": "⛴️ Ferry Pier · Home",
+ "⛴️ 坐船回潮汐釣魚村": "⛴️ Take the boat back to Tide Village",
+ "出發去淡水…": "Heading to Tamsui…",
+ "淡水那邊現在去不了，等一下再試": "Can't get to Tamsui right now. Try again in a moment."
 }
