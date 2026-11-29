@@ -6265,7 +6265,7 @@ function kidAnimate(f, dt, t){
   else if (f.skiFall && K.acts.playdead) W.playdead = 1;
   else if (f.ski) W.idle = 1;   /* v548 滑雪：站姿由 sportPose 壓成蹲低 */
   else if (f.air > 0.05) W.jump_air = 1;
-  else if (f.fishing){ if ((f.windup || 0) > 0.02 || f.castT >= 0) W.fish_cast = 1; else if ((f.bend || 0) > 0.45) W.fish_fight = 1; else if ((f.bend || 0) > 0.05) W.fish_reel = 1; else W.fish_idle = 1; }
+  else if (f.fishing || f.esc){ if (f.esc && !f.fishing) W[(f.bend || 0) > 0.3 ? 'fish_fight' : 'fish_reel'] = 1; else if ((f.windup || 0) > 0.02 || f.castT >= 0) W.fish_cast = 1; else if ((f.bend || 0) > 0.45) W.fish_fight = 1; else if ((f.bend || 0) > 0.05) W.fish_reel = 1; else W.fish_idle = 1; }
   else if (f.ppose && kidPPoseOn(f)){ for (const [nm, w] of f.ppose.W) if (K.acts[nm]) W[nm] = w; }   /* v359 跟寵物玩的時候人也會動（蹲下餵、伸手摸、坐地上陪牠） */
   else if (f.emote && kidEmoteOn(f, t)){ W[EMOTE_DEF[f.emote.k].anim] = 1; }
   else { const wk = smooth01((v - 0.2) / 0.8) * (1 - smooth01((v - 2.4) / 1.2)), rn = smooth01((v - 2.4) / 1.2) * (1 - smooth01((v - 4.3) / 0.6)), sp = smooth01((v - 4.3) / 0.6);   /* 走 3.8 用跑步動作、推到底 5.0 用衝刺動作 */
@@ -6434,7 +6434,7 @@ class Fisher {
     if (this.sitting){ T.lL = T.lR = -1.45; T.kL = T.kR = 1.9; T.fL = T.fR = -0.3; T.pit = 0; T.bob = 0; T.tw = 0; T.rol = 0; }   /* v654 作者：「玩家的腳是往後的」→ 膝蓋多彎一點、腳尖往下，小腿垂下來，從前面看不會像腳底朝前、腳往後折 */
     else if (this.air > 0.05){ T.lL = -0.55; T.lR = 0.35; T.kL = 0.9; T.kR = 0.5; T.fL = 0.2; T.fR = 0.3; T.bob = 0; T.aL = T.aR = -0.6; T.zL = -0.35; T.zR = 0.35; }
     else if (this === me && Jump.land > 0){ const k = Jump.land / 0.18; T.lL = T.lR = -0.35 * k; T.kL = T.kR = 0.75 * k; T.fL = T.fR = -0.4 * k; T.bob -= 0.08 * k; }   /* 落地：膝蓋微彎緩衝 */
-    a.rod.visible = this.fishing || !!this.restRod;   /* v621 坐在釣魚裝備的椅子上還沒拋：竿子拿在手上（沒有竿架時） */
+    a.rod.visible = this.fishing || !!this.restRod || !!this.esc;   /* v621 坐在釣魚裝備的椅子上還沒拋：竿子拿在手上（沒有竿架時） */
     if (this.fishing){
       // 甩竿動畫：蓄力時把竿子往後舉到肩膀上（windup），放開時用力往前甩（castT），竿尖甩過頭再回來
       const CS0 = CAST_STYLE[this.rodType || 'cast'] || CAST_STYLE.cast, pw = this.castPow == null ? 0.7 : this.castPow, CS = { w: CS0.w * 1.35, f: CS0.f * (0.7 + 0.9 * pw), raise: CS0.raise };   /* v660 作者：「甩竿的幅度不夠大」→ 往後舉更多；往前甩多大看出多少力 */
@@ -6451,7 +6451,7 @@ class Fisher {
       else if (!this.castSnap && this.castT < 0 && !(this.windup > 0)){ const ph = t * 1.4 + (this.blinkPh || 0), jig = Math.pow(Math.max(0, Math.sin(ph)), 12); T.aR -= jig * 0.38; T.aL -= jig * 0.18; this._jig = jig; } else this._jig = 0;
       a.rod.rotation.x = 0.95 - this.bend * 0.45 + Math.sin(t*9) * this.bend * 0.04 - back * 1.25 + fwd * 0.7 - tg * 0.55 + yk * 0.35 - (this._jig || 0) * 0.3 + (tg > 0.3 ? Math.sin(t * 23) * 0.025 * tg : 0); if (a.hd) rodHDAnim(this, dt, t);
       this.castSnap = this.castT >= 0 || (this.windup || 0) > 0;
-    } else this.castSnap = false;
+    } else { this.castSnap = false; if (this.esc) escPose(this, a, T, dt, t); }
     if (this.held){
       const h = this.held;
       if (now() > h.until || this.fishing){ a.g.remove(h.o); this.held = null; }
@@ -6474,7 +6474,7 @@ class Fisher {
       a.g.rotation.order = 'YXZ'; a.g.rotation.y = this.rot; a.g.rotation.x = this.swim ? P.pit : P.pit * 0.35; a.g.rotation.z = P.rol * 0.8 + (this.bikeLean || 0);
       let kjB = 0; if (!far){ try { kjB = kidJuice(this, dt, t, P); } catch(e){ if (!KJ.err){ KJ.err = String(e && e.stack || e); console.warn('kidJuice', e); } } }   /* v449 疊一層彈性（太遠的人不算） */
       a.g.position.y = this.baseY + (this.swim ? P.bob : 0) + kjB;
-      if (this.fishing || this.restRod){ a.g.updateMatrixWorld(true); a.kid.handR.getWorldPosition(a.kid.v); a.g.worldToLocal(a.kid.v); a.rod.position.copy(a.kid.v); }
+      if (this.fishing || this.restRod || this.esc){ a.g.updateMatrixWorld(true); a.kid.handR.getWorldPosition(a.kid.v); a.g.worldToLocal(a.kid.v); a.rod.position.copy(a.kid.v); }
     } else {
     a.legL.rotation.x = P.lL; a.legR.rotation.x = P.lR; a.legL.userData.shin.rotation.x = P.kL; a.legR.userData.shin.rotation.x = P.kR; a.legL.userData.foot.rotation.x = P.fL; a.legR.userData.foot.rotation.x = P.fR;
     a.armL.rotation.x = P.aL; a.armR.rotation.x = P.aR; a.armL.rotation.z = P.zL; a.armR.rotation.z = P.zR;
@@ -6491,6 +6491,7 @@ class Fisher {
     // bobber
     this._uf = frameNo; const fpMe = this === me && FP.act && FP.tip && !this.heldTip, showBob = !!(this.fishing || this.heldTip) && this.bobState !== 'none' && !(this === me && F.phase === 'idle') && (a.g.visible || fpMe) && (this.flying || Math.hypot(this.bobPos.x - this.pos.x, this.bobPos.z - this.pos.z) < 40);   /* v230：浮標離人超過 40 公尺一定是舊的狀態，不畫線 */   /* 人被藏起來（太遠、不同島）時，線和浮標也一起藏，不會留一條線在空中 */
     this.bob.visible = !!showBob; this.line.visible = !!showBob;
+    if (!showBob && this.esc && !this.fishing) escLine(this, a, t);   /* v1039 魚跑掉：線往回飛 */
     if (this === me){ const gl = !!showBob && Rig.rig === 'float' && eqGear('float') === 3 && (DayNight.lamp || 0) > 0.3;   /* v867 極品貝殼浮標：晚上會發光 */
       if (gl && !this.bobGlow){ this.bobGlow = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: '#fff3a0' })); this.bobGlow.position.y = 0.23; this.bob.add(this.bobGlow); }
       if (this.bobGlow) this.bobGlow.visible = gl; }   /* v632 作者：「下來再拉桿就變這樣」→ showBob 是 null 時 three.js 當成看得到（它只認 === false），線和浮標就留在水上。一定要是 true/false */
@@ -7936,6 +7937,43 @@ function doCast(){ if (rec.rod === 'king') setTimeout(() => { rodTipFx('#ffd36a'
   if (F.chumB) setTimeout(() => toast(`浮標落在${F.chumB.name}的窩點裡`), 500);
   SFX.cast(); pushPresence(true);
 }
+/* v1039 作者：「魚跑了會往後仰，拉起來，釣下去有水花之類的」→ 魚跑掉的那一下：
+   線突然一鬆人往後仰、晃一下才站穩；竿子從彎的彈回直、抖幾下；線和浮標往回飛、軟軟落下；魚在水面翻一下噴大水花，水底一道黑影游走；臉換「可惡」。
+   三種跑法：run（線被拉光，往後仰最大力）、slack（線太鬆，像沒站穩）、hook（脫鉤，水花最大）；snap（線斷）線頭飛回來、浮標不見。別人看得到（presence esc） */
+const ESC = { sh: [] };
+function escStart(f, k, bx, bz, mine){ if (!f || !f.av) return; const t = now(); f.esc = { t0: t, k, bx, bz, by: waterY(bx, bz, t) };
+  const big = k === 'hook' || k === 'run', wy = f.esc.by;
+  try { FX.emit(bx, wy + 0.05, bz, big ? 30 : 18, '#eef9ff', big ? 0.8 : 0.55, big ? 3.0 : 2.2, 1.0); FX.emit(bx, wy + 0.05, bz, 8, '#bfe9ff', 0.35, 1.4, 0.7); ripple(bx, bz, true); setTimeout(() => { try { ripple(bx, bz, true); } catch(e){} }, 180); } catch(e){}
+  /* 魚在水面翻一下：往外一小段噴一串水 */
+  const dx = bx - f.pos.x, dz = bz - f.pos.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
+  setTimeout(() => { try { FX.emit(bx + ux * 0.6, wy + 0.05, bz + uz * 0.6, big ? 16 : 10, '#ffffff', 0.4, 2.4, 0.8); } catch(e){} }, 140);
+  escShadow(bx, bz, ux + (Math.random() - 0.5) * 0.8, uz + (Math.random() - 0.5) * 0.8);
+  if (mine){ try { SFX.splash(); } catch(e){} myFace('angry', 2.2); ESC.mine = { t: Date.now(), k, bx: +bx.toFixed(2), bz: +bz.toFixed(2) }; pushPresence(true); } }
+function escShadow(x, z, dx, dz){ let o = ESC.sh.find(q => !q.on); if (!o){ if (ESC.sh.length > 5) return; const m = new THREE.Mesh(new THREE.CircleGeometry(0.5, 18), new THREE.MeshBasicMaterial({ color: '#0b2233', transparent: true, opacity: 0, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.renderOrder = 2; scene.add(m); o = { m }; ESC.sh.push(o); }
+  const L = Math.hypot(dx, dz) || 1; Object.assign(o, { on: true, t: 0, x, z, dx: dx / L, dz: dz / L }); o.m.rotation.z = Math.atan2(-o.dz, o.dx); o.m.visible = true; }
+function escTick(dt){ for (const o of ESC.sh){ if (!o.on) continue; o.t += dt; const u = o.t; if (u > 1.4){ o.on = false; o.m.visible = false; continue; }
+    const sp = 5.5 * Math.exp(-u * 1.2); o.x += o.dx * sp * dt; o.z += o.dz * sp * dt; o.m.position.set(o.x, waterY(o.x, o.z, now()) - 0.06, o.z);
+    const w = 1 + Math.sin(u * 22) * 0.08; o.m.scale.set(0.9 * w, 0.28 / w, 1); o.m.material.opacity = 0.42 * Math.min(1, u / 0.1) * Math.max(0, 1 - u / 1.4); } }
+/* 姿勢：Fisher.update 裡、不在釣魚的時候用 */
+function escPose(f, a, T, dt, t){ const E = f.esc, u = now() - E.t0; if (u > 1.5){ f.esc = null; f.bend = 0; return false; }
+  const amp = E.k === 'run' ? 1.3 : E.k === 'snap' ? 1.1 : E.k === 'slack' ? 0.55 : 0.85, kid = a.kid ? 1 : 0.4;
+  const lean = (u < 0.09 ? u / 0.09 : Math.exp(-(u - 0.09) * 3.4) * Math.cos((u - 0.09) * 8.5)) * amp, back = Math.max(0, lean);
+  T.pit += -lean * 0.8 * kid; T.bob = (T.bob || 0) - back * 0.05; T.aR = -1.0 - back * 0.55; T.aL = -0.7 - back * 0.4;
+  if (E.k === 'slack') T.tw = (T.tw || 0) + Math.sin(u * 11) * 0.12 * Math.exp(-u * 2.2);   /* 沒站穩：左右晃 */
+  else T.tw = (T.tw || 0) + Math.sin(u * 7) * 0.05 * Math.exp(-u * 3);
+  const osc = Math.exp(-u * 4.2) * Math.cos(u * 30); f.bend = Math.max(0, osc * 0.85);   /* 竿子從彎的彈回來、抖幾下 */
+  a.rod.rotation.x = 0.95 - back * 0.75 + osc * 0.22; if (a.hd) try { rodHDAnim(f, dt, t); } catch(e){}
+  return true; }
+/* 線和浮標往回飛、軟軟落下（線斷：只有一截線甩回來，浮標不見） */
+function escLine(f, a, t){ const E = f.esc; if (!E) return; const u = now() - E.t0; if (u > 1.2 || !a.tip) return;
+  const tip = new THREE.Vector3(); a.tip.getWorldPosition(tip); const k = Math.min(1, u / 0.5), e = 1 - Math.pow(1 - k, 2);
+  const tx = tip.x + (E.bx - tip.x) * (E.k === 'snap' ? 0.15 : 0.3), tz = tip.z + (E.bz - tip.z) * (E.k === 'snap' ? 0.15 : 0.3);
+  const fall = Math.max(0, u - 0.5), x = E.bx + (tx - E.bx) * e, z = E.bz + (tz - E.bz) * e, y = Math.max(E.by + 0.02, E.by + Math.sin(k * Math.PI) * 1.3 + (tip.y - E.by) * 0.4 * e - fall * fall * 6);
+  const show = E.k !== 'snap'; f.bob.visible = show; if (show) f.bob.position.set(x, y, z);
+  f.line.visible = true; const arr = f.line.geometry.attributes.position.array, sag = 0.25 + 0.55 * k;
+  for (let i = 0; i < LINE_PTS; i++){ const q = i / (LINE_PTS - 1); arr[i * 3] = tip.x + (x - tip.x) * q; arr[i * 3 + 1] = Math.max(E.by + 0.01, tip.y + (y + 0.05 - tip.y) * q - Math.sin(q * Math.PI) * sag + Math.sin(q * 9 - u * 18) * 0.05 * (1 - k)); arr[i * 3 + 2] = tip.z + (z - tip.z) * q; }
+  f.line.geometry.attributes.position.needsUpdate = true; }
 function cancelFishing(msg){
   if (F.phase === 'reeling' && F.fish && F.fish.rs && F.rsTag && !F.rsDone && !rsInfo(F.rsTag).esc && Cloud.on && Cloud.sb) Cloud.sb.rpc('rs_escaped').then(() => {}, () => {});   /* 自己沒拉好讓牠跑了：伺服器也記一道叉叉 */
   F.rsDone = 0; F.held = false; F.heldRing = 0; me.heldTip = null;
@@ -8111,7 +8149,7 @@ function autoFishTick(dt, t){ if (frameNo % 10 === 0) autoFishUi(); if (!AutoF.o
   const easy = f => f && f.rarity === '常見' && !f.rs && !f.sev && !BIG_FISH.has(f.id);
   if (F.phase === 'bite' && F.fish){ if (easy(F.fish)){ if (t - F.biteAt > 0.25){ actionDown(); AutoF.p0 = 0; AutoF.t0 = t; AutoF.esc = Math.random() < autoEscP(); AutoF.escAt = 0.7 + Math.random() * 1.2; setTimeout(() => { try { if (F.phase === 'reeling') F.hold = false; } catch(e){} }, 120); } }
     else if (t - (AutoF.rang || -99) > 6){ AutoF.rang = t; F.biteUntil = Math.max(F.biteUntil, t + 8); for (let i = 0; i < 3; i++) setTimeout(() => { try { SFX.bite(); buzz(80); } catch(e){} }, i * 260); flash(`🔔 ${F.fish.rarity === '傳說' ? '傳說' : '稀有'}的魚咬了！快按右下拉上來`, 2.6); } return; }
-  if (F.phase === 'reeling' && F.fish && easy(F.fish) && AutoF.t0 && AutoF.esc && t - AutoF.t0 > AutoF.escAt){ AutoF.esc = false; AutoF.t0 = 0; try { SFX.fail(); } catch(e){} flash('魚脫鉤跑掉了…', 1.4); cancelFishing(); return; }
+  if (F.phase === 'reeling' && F.fish && easy(F.fish) && AutoF.t0 && AutoF.esc && t - AutoF.t0 > AutoF.escAt){ AutoF.esc = false; AutoF.t0 = 0; try { SFX.fail(); } catch(e){} flash('魚脫鉤跑掉了…', 1.4); escStart(me, 'hook', me.bobPos.x, me.bobPos.z, true); cancelFishing(); return; }
   if (F.phase === 'reeling' && F.fish && easy(F.fish) && AutoF.t0){ F.act = null; F.acts = false; F.mash = false; F.slack = 0; F.T = 0.45; F.P = Math.max(F.P, Math.min(1.01, (t - AutoF.t0) / 2.4)); me.bend = 0.55 + Math.sin(t * 9) * 0.08; return; }
   if (F.phase !== 'reeling') AutoF.t0 = 0;
   if (F.phase === 'waiting' && AutoF.cid !== F.castId){ AutoF.cid = F.castId; if (mySeat && mySeat.gear) F.waitUntil = t + (F.waitUntil - t) * 0.85; }   /* 坐在釣組的椅子上掛著釣：魚快一點上鉤 */
@@ -8301,10 +8339,10 @@ function updateFishing(dt, t){
     if (F.Td){ /* v293 搏鬥時間跟魚的大小有關：進度和魚的體力照目標時間調快慢（玩得好壞還是有差，只是不會一下就拉上來） */
       const d = (t - F.t0) / F.Td; F.g = clamp(1 + 2.2 * (d - F.P), 0.012, 3); if (F.P > _P0) F.P = _P0 + (F.P - _P0) * F.g;
       const want = Math.min(0.9, d / 0.85 * 0.9), gS = F.gS = clamp(1 + 2.2 * (want - (1 - F.S)), 0.03, 3); if (F.S < _S0) F.S = _S0 - (_S0 - F.S) * gS; }
-    if (F.rsEscAt && F.fish.rs && F.P >= F.rsEscAt){ SFX.fail(); camShake = Math.max(camShake, 0.5); F.rsDone = 1; flash(`${F.fish.name}甩頭掙脫了！牠身上又多了一道叉叉`, 2.4); cancelFishing(); }
-    else if (F.T >= 1){ statMs('snap1'); buzz([200, 60, 80]); SFX.fail(); flash(F.spot && F.spot.id === 'shrimp' ? '太用力了，蝦子鬆鉗掉回池子裡 🦐' : '線斷了！', 1.4); myFace('cry'); try { gearLoseNow(); } catch(e){} cancelFishing(); }
-    else if (F.slack > (rec.hook === 'hk_barb' ? 4.6 : 3.2)){ SFX.fail(); flash('線太鬆，魚脫鉤跑掉了…', 1.6); myFace('cry'); cancelFishing(); }   /* 倒刺鉤：可以鬆久一點 */
-    else if (F.P <= -0.55){ statMs('run1'); SFX.fail(); flash('線被拉光了，魚跑掉了', 1.6); myFace('cry'); cancelFishing(); }
+    if (F.rsEscAt && F.fish.rs && F.P >= F.rsEscAt){ SFX.fail(); camShake = Math.max(camShake, 0.5); F.rsDone = 1; flash(`${F.fish.name}甩頭掙脫了！牠身上又多了一道叉叉`, 2.4); escStart(me, 'hook', me.bobPos.x, me.bobPos.z, true); cancelFishing(); }
+    else if (F.T >= 1){ statMs('snap1'); buzz([200, 60, 80]); SFX.fail(); flash(F.spot && F.spot.id === 'shrimp' ? '太用力了，蝦子鬆鉗掉回池子裡 🦐' : '線斷了！', 1.4); myFace('cry'); try { gearLoseNow(); } catch(e){} if (!(F.spot && F.spot.id === 'shrimp')) escStart(me, 'snap', me.bobPos.x, me.bobPos.z, true); cancelFishing(); }
+    else if (F.slack > (rec.hook === 'hk_barb' ? 4.6 : 3.2)){ SFX.fail(); flash('線太鬆，魚脫鉤跑掉了…', 1.6); escStart(me, 'slack', me.bobPos.x, me.bobPos.z, true); cancelFishing(); }   /* 倒刺鉤：可以鬆久一點 */
+    else if (F.P <= -0.55){ statMs('run1'); SFX.fail(); flash('線被拉光了，魚跑掉了', 1.6); escStart(me, 'run', me.bobPos.x, me.bobPos.z, true); cancelFishing(); }
     else if (F.P >= 1){ F.pfCatch = !!(F.acts && F.pf && F.actN >= 2 && (F.Tmax || 0) < 0.92); landFish(); }
   }
   // HUD + button
@@ -21435,6 +21473,7 @@ function presenceObj(){
   if (typeof Sub !== 'undefined' && Sub && Sub.on && Sub.pos) o.sb = [+Sub.pos.x.toFixed(1), +Sub.pos.y.toFixed(1), +Sub.pos.z.toFixed(1), +(Sub.yaw % (Math.PI * 2)).toFixed(2)];   /* v241 一起潛：潛水艇在裂縫裡的位置 */
   if (typeof Lv !== 'undefined' && Lv.cur) o.ti = Lv.cur;   /* 稱號（每 2.5 秒算一次，見 lvTick） */
   if ((rec.rods || []).includes('king')) o.kc = 1;   /* v637 王者竿的人名字旁邊有 👑 */
+  if (ESC.mine && Date.now() - ESC.mine.t < 2500) o.esc = ESC.mine;   /* v1039 魚跑掉的那一下 */
   if (me.umbG) o.ub = 1;   /* v1034 全身雨傘撐著 */
   if (FK.set) o.fk = [+FK.set.x.toFixed(2), +FK.set.z.toFixed(2), +FK.set.face.toFixed(2), +FK.set.y.toFixed(2), FK.set.mask, +(FK.set.y0 - FK.set.y).toFixed(2), +(FK.set.nz || 1.4).toFixed(2)].concat(FK.net.slice(-6));   /* v618 釣魚裝備 */
   if (F.held && me.bobState === 'water') o.f = { ph:'wait', b:[+me.bobPos.x.toFixed(2), +me.bobPos.z.toFixed(2)], h:1 };
@@ -21503,7 +21542,7 @@ function applyPeer(pp){
   else if (pr.bt && p.fisher.boatMesh && p.fisher.boatMesh.userData.ci !== (pr.bt | 0)){ scene.remove(p.fisher.boatMesh); p.fisher.boatMesh = null; }
   if (!pr.bt && p.fisher.boatMesh){ scene.remove(p.fisher.boatMesh); p.fisher.boatMesh = null; }
   const fi = pr.f && typeof pr.f === 'object' ? pr.f : null;
-  p.fisher.fishing = !!fi && !fi.h; try { fkPeer(p, pr); } catch(e){} p.ubOn = pr.ub === 1;
+  p.fisher.fishing = !!fi && !fi.h; try { fkPeer(p, pr); } catch(e){} p.ubOn = pr.ub === 1; if (pr.esc && pr.esc.t && pr.esc.t !== p.escT){ const fresh = !!p.escSeen; p.escT = pr.esc.t; if (fresh && p.fisher && isFinite(pr.esc.bx)) try { escStart(p.fisher, pr.esc.k, pr.esc.bx, pr.esc.bz, false); faceFx(p.fisher, 'angry', 2.2); } catch(e){} } p.escSeen = 1;
   if (fi && Array.isArray(fi.b)){
     const tx = p.target.x, tz = p.target.z, nb = new THREE.Vector3(clamp(+fi.b[0]||tx, tx - 30, tx + 30), 0.12, clamp(+fi.b[1]||tz, tz - 30, tz + 30));   // 浮標一定在這個人附近（以前限制在 ±36 公尺，船划到外海時線會拉得很長）
     if (p.fisher.bobState === 'none'){ const from = new THREE.Vector3(); p.fisher.av.tip.getWorldPosition(from); p.fisher.bobPos.copy(nb); p.fisher.bobState = 'fly'; p.fisher.flying = { from, to: nb.clone(), t:0, dur:0.6, h:1.8 }; }
@@ -23851,6 +23890,7 @@ function npcAvoid(n, dt, t){ if (n.sitting || n.wHide || n.st === 'show' || n.fi
     if ((tx || tz) && t > (n.avSay || 0) && camera.position.distanceTo(n.pos) < 14){ n.avSay = t + 45; try { n.say(['我讓一下，你站這裡吧', '借過借過～這邊給你', '喔，你要站這裡啊，我挪一下'][Math.floor(Math.random() * 3)], '', 3); } catch(e){} } }
   const dx = tx - A.ox, dz = tz - A.oz, dl = Math.hypot(dx, dz), sp = (tx || tz) ? 2.2 : 1.1, st = Math.min(dl, sp * dt); if (dl > 0.01){ A.ox += dx / dl * st; A.oz += dz / dl * st; n.pos.x = A.x + A.ox; n.pos.z = A.z + A.oz; n.aspd = dl > 0.05 ? sp : 0; } else if (n.aspd && !n.avKeep) n.aspd = 0; }
 function updateNpcs(dt, t){
+  try { escTick(dt); } catch(e){ if (!escTick.w){ escTick.w = 1; console.warn('esc', e); } }
   try { umbTick(dt); } catch(e){ if (!umbTick.w){ umbTick.w = 1; console.warn('umb', e); } }
   try { if (Cloud.on && !SIDE.st && frameNo % 600 === 300) sideLoad(); } catch(e){}
   try { meetTick(t); } catch(e){}
@@ -24560,6 +24600,7 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+      "🎣 魚跑掉的時候（線被拉光、線太鬆、脫鉤、線斷）人會往後仰、竿子彈回來、水面噴水花、水底一道黑影游走，看動作就知道是怎麼跑的",
       "🌸 阿穎聯名「櫻浪」的上衣是寬鬆帽T（胸前白色浪花小魚），拿到整套後衣櫃「上衣」會多一格「寬鬆帽T」，也可以單穿",
       "🤫 幫同一個村民（阿土伯、老王、美雲姨）完成 5 次請求，他頭上會冒「💭…」，走過去跟他說話就會開一條他的隱藏支線，做完有專屬的東西",
       "🧠 會釣魚的村民（阿潮、小溪、阿蘭、阿伯、阿穎、阿默）會自己決定要去哪：島上各個角落換著釣（海邊、碼頭、河、溪、湖、紅樹林）、洄游和流星雨跑去湊熱鬧、餓了去食堂、去廣場聊天、拿魚去交委託；大家看到的都一樣",
@@ -26021,6 +26062,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1039', d:'11/29', items:[['🎣','魚跑掉的那一下有動作了：人往後仰、晃一下才站穩，竿子彈回來抖幾下，線和浮標往回飛，水面噴一個大水花、水底一道黑影游走。線被拉光仰最大力、線太鬆像沒站穩、脫鉤水花最大；旁邊的人也看得到']] },
   { id:'u1038', d:'11/29', items:[['🌸','碼頭的阿穎平常也換穿他的聯名粉紅寬鬆帽T（胸前白色浪花小魚）了'], ['⌚','阿穎的手錶重畫：戴在手腕上、錶面朝外看得到指針，不再像一個黑圈漂在手旁邊']] },
   { id:'u1037', d:'11/29', items:[['☂️','全身雨傘先收起來了，釣具店暫時不賣；買過的人 600 金幣已經退回去']] },
   { id:'u1036', d:'11/29', items:[['🌸','阿穎聯名「櫻浪」整套換成新的粉紅寬鬆帽T：袖子比較長、白色帽繩、胸前一個白色浪花加小魚。已經拿到整套的人會自動補給你，衣櫃上衣多一格「寬鬆帽T」']] },
