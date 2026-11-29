@@ -4935,20 +4935,21 @@ function rodShotMesh(r){ const av = { rod: new THREE.Group(), pole: { visible: t
   const g = new THREE.Group(); av.rod.scale.set(2.0, 0.75, 2.0); av.rod.rotation.set(0.25, 0.5, -0.95); g.add(av.rod); return g; }   /* 竿子很細：小圖裡變粗變短一點才看得出樣子 */
 function rodHD(av, type, color, skin){
   if (!av || !av.rod) return; if (av.hd){ av.rod.remove(av.hd.root); if (av.hd.reelG) av.rod.remove(av.hd.reelG); }
-  const pole = type === 'pole', blank = skin === 'rs_gold' ? new THREE.MeshStandardMaterial({ color:'#e0b84a', roughness:0.25, metalness:0.85 }) : skin && CRAFT_BY[skin] ? new THREE.MeshStandardMaterial(Object.assign({ map: rodSkinTex(skin), roughness:0.35, metalness:0.2 }, /^rs_l\d/.test(skin) ? { emissive:'#ffffff', emissiveMap: rodSkinTex(skin), emissiveIntensity:0.55 } : {})) : new THREE.MeshStandardMaterial({ color, roughness:0.35, metalness:0.25 }), dk = mat('#23262b', 0.4, { metalness:0.5 }), gold = mat('#d8b25a', 0.35, { metalness:0.6 }), wrap = mat(pole ? '#5a4030' : '#b8282c', 0.5);
+  const old = skin === 'rs_oldwang', pole = type === 'pole' || old, blank = skin === 'rs_gold' ? new THREE.MeshStandardMaterial({ color:'#e0b84a', roughness:0.25, metalness:0.85 }) : skin && CRAFT_BY[skin] ? new THREE.MeshStandardMaterial(Object.assign({ map: rodSkinTex(skin), roughness:0.35, metalness:0.2 }, /^rs_l\d/.test(skin) ? { emissive:'#ffffff', emissiveMap: rodSkinTex(skin), emissiveIntensity:0.55 } : {})) : new THREE.MeshStandardMaterial({ color, roughness:0.35, metalness:0.25 }), dk = mat('#23262b', 0.4, { metalness:0.5 }), gold = mat('#d8b25a', 0.35, { metalness:0.6 }), wrap = mat(pole ? '#5a4030' : '#b8282c', 0.5);
   const N = 6, L = 2.3, root = new THREE.Group(), segs = []; let par = root; root.position.y = 0.2;
-  for (let i = 0; i < N; i++){ const r0 = 0.03 - i * 0.0036, r1 = 0.03 - (i + 1) * 0.0036, sl = (L - 0.2) / N, pv = new THREE.Group(); pv.position.y = i ? sl : 0; par.add(pv);
+  for (let i = 0; i < N; i++){ const r0 = old ? 0.038 - i * 0.0052 : 0.03 - i * 0.0036, r1 = old ? 0.038 - (i + 1) * 0.0052 : 0.03 - (i + 1) * 0.0036, sl = (L - 0.2) / N, pv = new THREE.Group(); pv.position.y = i ? sl : 0; par.add(pv);   /* v1033 老王的竹竿比較粗、越到前面越細 */
     const m = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(0.006, r1), r0, sl, 7), blank); m.position.y = sl / 2; pv.add(m);
-    if (pole){ const nd = new THREE.Mesh(new THREE.TorusGeometry(r0 + 0.002, 0.004, 4, 10), wrap); nd.rotation.x = Math.PI / 2; nd.position.y = 0.02; pv.add(nd); }
-    else if (i > 0){ const gr = new THREE.Mesh(new THREE.TorusGeometry(0.03 - i * 0.003, 0.0045, 4, 12), dk); gr.position.set(0, 0.05, r0 + 0.03 - i * 0.003); pv.add(gr); const st = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.03), dk); st.position.set(0, 0.05, r0 + 0.012); pv.add(st);
+    if (pole && !old){ const nd = new THREE.Mesh(new THREE.TorusGeometry(r0 + 0.002, 0.004, 4, 10), wrap); nd.rotation.x = Math.PI / 2; nd.position.y = 0.02; pv.add(nd); }
+    else if (i > 0 && !old){ const gr = new THREE.Mesh(new THREE.TorusGeometry(0.03 - i * 0.003, 0.0045, 4, 12), dk); gr.position.set(0, 0.05, r0 + 0.03 - i * 0.003); pv.add(gr); const st = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.006, 0.03), dk); st.position.set(0, 0.05, r0 + 0.012); pv.add(st);
       const wr = new THREE.Mesh(new THREE.CylinderGeometry(r0 + 0.002, r0 + 0.002, 0.03, 7), wrap); wr.position.y = 0.05; pv.add(wr); }
     if (skin === 'rs_oldwang'){ const kn = mat('#a07a3e', 0.7), red = mat('#d0352c', 0.55);   /* v1032 老王的竹竿：每一節兩個竹節（凸起的一圈），隔一節纏一段紅線 */
-      for (const fy of [0.03, 0.52]){ const k = new THREE.Mesh(new THREE.TorusGeometry(Math.max(0.007, r0 - (r0 - r1) * fy) + 0.0025, 0.0045, 5, 12), kn); k.rotation.x = Math.PI / 2; k.position.y = sl * fy; pv.add(k); }
+      for (const fy of [0.03, 0.52]){ const k = new THREE.Mesh(new THREE.TorusGeometry(Math.max(0.007, r0 - (r0 - r1) * fy) + 0.002, 0.0065, 6, 14), kn); k.rotation.x = Math.PI / 2; k.position.y = sl * fy; pv.add(k); }
       if (i % 2 === 0){ const w = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(0.007, r0 - (r0 - r1) * 0.28) + 0.003, Math.max(0.007, r0 - (r0 - r1) * 0.22) + 0.003, 0.06, 9), red); w.position.y = sl * 0.25; pv.add(w); } }
     segs.push(pv); par = pv; }
   const tip = new THREE.Object3D(); tip.position.y = (L - 0.2) / N; par.add(tip);
   { const tt = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 4), wrap); tt.position.y = (L - 0.2) / N; par.add(tt); }
-  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.42, 9), mat(skin === 'rs_oldwang' ? '#b78a58' : pole ? '#8a6a48' : '#c8a070', 0.95)); grip.position.y = -0.02; root.add(grip);
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.42, 9), mat(skin === 'rs_oldwang' ? '#b78a58' : pole ? '#8a6a48' : '#c8a070', 0.95)); grip.position.y = -0.02; root.add(grip); if (old){ const rope = mat('#b89a68', 0.95), rd = mat('#b8322a', 0.6); for (let k = 0; k < 11; k++){ const t2 = new THREE.Mesh(new THREE.TorusGeometry(0.041, 0.0075, 5, 14), k === 0 || k === 10 ? rd : rope); t2.rotation.x = Math.PI / 2; t2.position.y = -0.2 + k * 0.036; root.add(t2); }   /* 握把纏麻繩，頭尾紅線收 */
+    const gourd = new THREE.Group(), gm = mat('#c88a3a', 0.6); const g1 = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), gm); g1.position.y = -0.03; gourd.add(g1); const g2 = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), gm); g2.position.y = 0.025; gourd.add(g2); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.12, 4), rope); st.position.y = 0.1; gourd.add(st); gourd.position.set(0.05, 0.05, 0); root.add(gourd); }   /* 握把上掛一個小葫蘆（老王裝餌用的） */
   const butt = new THREE.Mesh(new THREE.SphereGeometry(0.042, 9, 6), dk); butt.scale.y = 0.6; butt.position.y = -0.24; root.add(butt);
   if (!pole){ const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.16, 9), mat('#c8a070', 0.85)); fore.position.y = 0.36; root.add(fore); const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.1, 9), dk); seat.position.y = 0.25; root.add(seat); }
   let reelG = null, handle = null;
@@ -17977,7 +17978,7 @@ function renderSide(body, w){ const D = SIDE.D[w], S = SIDE.st && SIDE.st[w]; if
   const b = el('button', 'tbtn' + (have.length >= n ? '' : ' ghost'), have.length >= n ? '交給他' : `還差 ${n - have.length}`); b.disabled = have.length < n;
   b.addEventListener('click', async () => { b.disabled = true; try { const ts = have.map(x => x.t); const { data, error } = await Cloud.sb.rpc('side_give', { p_who: w, p_ts: ts }); if (error) throw error;
       adoptRow(data); S.s += 1; SFX.catch(); const Q = questNpcs.find(q => q.who === w); if (Q){ Q.f.say(S.s >= 3 ? '謝謝你……真的謝謝你 😊' : '謝謝！我想起更多事了……', 'emote', 4); FX.emit(Q.f.pos.x, 2, Q.f.pos.z, 18, '#ffd36a', 1, 2, 1); }
-      if (S.s >= 3) flash(`🎁 拿到了：${D.end}`, 3.2); else flash(`🤫 ${D.t}（${S.s} / 3）`, 1.8); renderTab(); } catch(e){ toast(String((e && e.message) || '交不出去')); b.disabled = false; } });
+      if (S.s >= 3){ flash(`🎁 拿到了：${D.end}`, 3.2); if (w === 'mei') holdBowl(me, 6); } else flash(`🤫 ${D.t}（${S.s} / 3）`, 1.8); renderTab(); } catch(e){ toast(String((e && e.message) || '交不出去')); b.disabled = false; } });
   box.appendChild(b); body.appendChild(box); }
 /* 頭上冒「……」：支線開了還沒做完，走近他就偶爾冒一下 */
 function sideTick(t){ if (!SIDE.st || frameNo % 30) return; for (const Q of questNpcs){ if (!sideOpen(Q.who)) continue; const f = Q.f, d = Math.hypot(me.pos.x - f.pos.x, me.pos.z - f.pos.z); if (d < 10 && t > (Q.sideAt || 0)){ Q.sideAt = t + 22; f.say('……（好像有話想跟你說）', 'emote', 4); } } }
@@ -18134,11 +18135,20 @@ async function rodCare(){ if (careBusy) return; if (careLeft() > 0){ toast('釣�
   if (Cloud.on && Cloud.sb){ careBusy = true; let ok = false; try { const { data, error } = await Cloud.sb.rpc('rod_care'); if (error) throw error; if (data && typeof data === 'object') delete data.island; adoptRow(data); ok = true; } catch(e){ toast(cloudErrMsg(e)); } careBusy = false; if (!ok) return; } else addCoins(-CARE.price);
   LS.set('tide.care', { left: CARE.casts }); try { SFX.catch(); } catch(e){} flash('釣竿保養好了', 1.4); toast(`接下來 ${CARE.casts} 次拋竿：收線快 10%、線比較不容易斷`); renderBuff(); if (!$('#sheet').hidden) renderTab(); }
 function curBuff(){ return buff && BUFFS[buff.r] && buff.left > 0 ? Object.assign({ r:buff.r, left:buff.left }, BUFFS[buff.r]) : null; }
+/* v1033 美雲姨的私房魚湯：作者用 Meshy 生的碗（models/meisp_bowl.glb）。吃的時候、做好的時候、學會的時候，角色雙手捧著碗，冒熱氣 */
+const BOWL = { geo: null, mat: null, loading: false };
+function bowlLoad(cb){ if (BOWL.geo){ cb && cb(); return; } if (BOWL.loading){ if (cb) (BOWL.wait = BOWL.wait || []).push(cb); return; } BOWL.loading = true; if (cb) BOWL.wait = [cb];
+  new GLTFLoader().loadAsync('models/meisp_bowl.glb').then(g => { let m = null; g.scene.traverse(o => { if (o.isMesh && !m) m = o; }); const geo = m.geometry; geo.computeBoundingBox(); const bb = geo.boundingBox, w = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
+    geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); geo.scale(1 / w, 1 / w, 1 / w); geo.userData.shared = true; if (m.material.map) m.material.map.colorSpace = THREE.SRGBColorSpace;
+    BOWL.geo = geo; BOWL.mat = new THREE.MeshStandardMaterial({ map: m.material.map, roughness: 0.6 }); for (const f of BOWL.wait || []) try { f(); } catch(e){} BOWL.wait = null; }).catch(e => { console.warn('bowl', e); BOWL.loading = false; }); }
+function holdBowl(f, secs){ bowlLoad(() => { if (!f || !f.av) return; const a = f.av; if (f.held){ a.g.remove(f.held.o); f.held = null; } if (f.bowl) a.g.remove(f.bowl);
+  const m = new THREE.Mesh(BOWL.geo, BOWL.mat), o = new THREE.Group(); m.scale.setScalar(a.kid ? 0.3 : 0.36); m.rotation.y = -0.6; o.add(m); o.position.set(0, a.kid ? 0.74 : 0.92, a.kid ? 0.38 : 0.44); a.g.add(o); f.bowl = o; f.held = { o, y: o.position.y, z: o.position.z, until: now() + secs };   /* 用捧魚的姿勢捧著碗 */
+  const t0 = now(), steam = () => { if (f.bowl !== o) return; if (now() - t0 > secs || !f.held || f.held.o !== o){ a.g.remove(o); f.bowl = null; if (f.held && f.held.o === o) f.held = null; return; } const v = new THREE.Vector3(); o.getWorldPosition(v); try { FX.emit(v.x + (Math.random() - 0.5) * 0.08, v.y + 0.12, v.z + (Math.random() - 0.5) * 0.08, 1, '#e8eef2', 0.04, 0.3, 0.7); } catch(e){} setTimeout(steam, 650); }; steam(); }); }
 function eatDish(ts){
   const d = rec.dishes.find(x => x.t === ts); if (!d) return; const rc = RECIPES[d.r], bf = BUFFS[d.r];
   rec.dishes = rec.dishes.filter(x => x.t !== ts); saveRecLocal();
   buff = { r:d.r, left: bf.casts + (d.q - 1) * 2 }; LS.set('tide.buff', buff); renderBuff();   // 星星越多，效果越久
-  cloudCall('eat_dish', { p_ts: ts });
+  cloudCall('eat_dish', { p_ts: ts }); if (d.r === 'meisp') holdBowl(me, 5);
   me.say('😋', 'emote', 3); SFX.catch();
   toast(`吃了 ${rc.icon} <b>${esc(rc.name)}</b>：接下來 ${buff.left} 次拋竿 ${esc(bf.txt)}`);
   renderTab();
@@ -18377,7 +18387,7 @@ function finishCooking(){
   const set = new Set(G.use.map(x => x.t));
   rec.tank = rec.tank.filter(x => !set.has(x.t));
   const dish = { r:G.key, q, t:Date.now() }; rec.dishes.unshift(dish); rec.dishes = rec.dishes.slice(0, 100); saveRecLocal(); buildTank();
-  cloudCall('cook', { p_recipe: G.key, p_ts: G.use.map(x => x.t), p_quality: q });
+  cloudCall('cook', { p_recipe: G.key, p_ts: G.use.map(x => x.t), p_quality: q }); if (G.key === 'meisp') holdBowl(me, 5);
   if (room && room.connected()) room.emit('cook', { r:G.key, q }).catch(() => {});
   if (cookStall) FX.emit(cookStall.grill.x, cookStall.grill.y, cookStall.grill.z, 16, '#fff4dc', 0.4, 1.6, 1.2);
   SFX.catch(); me.say(rc.icon, 'emote', 3);
@@ -25957,6 +25967,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1033', d:'11/29', items:[['🎋','「老王的竹竿」改成老式手竿的樣子：沒有捲線器、竹子比較粗、握把纏麻繩、掛一個裝餌的小葫蘆，跟一般竿子一眼就看得出不同'], ['🍲','「美雲姨的私房魚湯」有自己的碗了：學會、做好、吃的時候，角色會捧著一碗冒熱氣的魚湯']] },
   { id:'u1032', d:'11/29', items:[['👒','隱藏支線的獎勵做得更講究：「村長的老草帽」是一頂新的帽子，帽頂壓凹、帽簷邊破破的、有草梗翹出來、深紅緞帶上一個刻著浪的小木牌'], ['🎋','「老王的竹竿」換成立體的：一節一節的竹節、紅線纏起來、金黃色竹身，拉魚時一樣會彎']] },
   { id:'u1031', d:'11/29', items:[['🤫','村民的隱藏支線：幫同一個村民完成 5 次請求，他會偷偷跟你說心事（頭上冒「💭…」）。老王、美雲姨、阿土伯各 3 段，做完拿老王的竹竿、美雲姨的私房魚湯、村長的老草帽'], ['🍱','食堂改成會自己想事情的村民去吃，中午 12 點、晚上 6 點大家一起圍在食堂門口邊吃邊聊；顧店的老闆不再跑去食堂']] },
   { id:'u1030', d:'11/29', items:[['🧠','村民有自己的想法了：阿潮、小溪、阿蘭、阿伯、阿穎、阿默會自己決定去島上哪裡釣魚、什麼時候吃飯、去廣場聊天、交委託，魚群洄游和流星雨也會跑過去；每個人個性不同，阿穎愛湊熱鬧、阿默守著碼頭等紅鯊、阿蘭最常待紅樹林']] },
