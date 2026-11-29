@@ -10329,5 +10329,8 @@
  "要 3 條烏魚": "He needs 3 mullet.",
  "釣竿平常縮短背在背上，大家都看得到你背的是哪一支；開始釣魚時手往後伸去拿、抽到前面、竿子一節一節拉長，釣完再收回背上": "Your fishing rod now rides collapsed on your back, so everyone can see which rod you carry. When you start fishing you reach back, pull it out and it extends section by section; when you're done it goes back on your back.",
  "擺釣魚裝備會先蹲下去把椅子打開、東西一樣一樣擺好再坐上去；收起來也會蹲下去收。竿子插在竿架上的時候背上是空的": "Setting up your fishing gear now has you crouch down, unfold the chair and lay things out one by one before sitting. Packing up has you crouch to put them away too. While the rod is in the rod holder, your back is empty.",
- "🎣 釣竿平常背在背上，按「拋竿」會自己抽出來，不用另外拿；擺、收釣魚裝備時會蹲下去": "🎣 Your rod rides on your back. Press Cast and you'll pull it out automatically, no extra step. You crouch when setting up or packing your fishing gear."
+ "🎣 釣竿平常背在背上，按「拋竿」會自己抽出來，不用另外拿；擺、收釣魚裝備時會蹲下去": "🎣 Your rod rides on your back. Press Cast and you'll pull it out automatically, no extra step. You crouch when setting up or packing your fishing gear.",
+ "吃東西會拿在手上吃了：碗端起來喝、壽司盤低頭吃、烤魷魚和魚酥拿著一口一口咬，熱的會冒煙。每道菜拿的樣子都不一樣，旁邊的人也看得到你在吃什麼": "Food is now held while you eat: you lift bowls to drink, lean over sushi plates, and bite grilled squid and fish crisps one mouthful at a time. Hot dishes steam. Every dish looks different in your hands, and people nearby can see what you're eating.",
+ "修好：穿連帽衣時，從某些角度看右手會像透明的": "Fixed: when wearing a hoodie, your right hand could look see-through from some angles.",
+ "🍢 從背包吃料理，角色會拿在手上吃幾秒，別人也看得到": "🍢 Eat a dish from your bag and your character holds it and eats for a few seconds. Others can see it too."
 }

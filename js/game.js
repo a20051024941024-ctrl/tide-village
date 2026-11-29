@@ -5697,7 +5697,7 @@ K3.build = a => { const A = K3.asset, RG = A.rg, K = a.kid; const KS = KID.gltf.
   for (const [s, sg] of [['l', 1], ['r', -1]]){ const n = 'upperarm' + s, Ra = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -RG.A * sg), pq = W[bones[n].parent.name].q.clone().invert(); bones[n].quaternion.copy(pq.multiply(Ra.multiply(W[n].q.clone()))); }   /* 模型是 A 字站姿，綁定時手臂先轉下來 */
   const scl = new THREE.Group(), grp = new THREE.Group(); scl.add(grp); grp.add(bones.root); grp.updateMatrixWorld(true);
   const sk = new THREE.Skeleton(RG.order.map(n => bones[n])), meshes = {}, base = {};
-  A.body.scene.traverse(o => { if (!o.isMesh) return; const nm = o.material.name, mt = o.material.clone(), sm = new THREE.SkinnedMesh(o.geometry, mt); sm.name = 'k3_' + nm; sm.frustumCulled = false; sm.castShadow = true; grp.add(sm); sm.bind(sk); meshes[nm] = sm; base[nm] = mt.color.clone(); if (nm === 'fist' || nm === 'palm' || /^[TB]\w+_(cloth|etc)$/.test(nm)) mt.side = THREE.DoubleSide; });   /* v731 作者：「脖子那圈又空了」→ 連帽衣的帽子、領口從上面往裡看是單面的，看得到後面的地 → 衣服兩面都畫 */   /* v708 手是從別的模型切下來的，有幾片面朝裡，從後面看是空心殼（作者：「手也是空的」）→ 兩面都畫 */
+  A.body.scene.traverse(o => { if (!o.isMesh) return; const nm = o.material.name, mt = o.material.clone(), sm = new THREE.SkinnedMesh(o.geometry, mt); sm.name = 'k3_' + nm; sm.frustumCulled = false; sm.castShadow = true; grp.add(sm); sm.bind(sk); meshes[nm] = sm; base[nm] = mt.color.clone(); if (nm === 'fist' || nm === 'palm' || /^[TB]\w+_(cloth|etc|skin)$/.test(nm)) mt.side = THREE.DoubleSide; });   /* v1047 作者：「手變透明了」（右手）→ 換上衣時手是跟著衣服那一份的皮膚（T…_skin），有些面朝裡，從手背那邊看是空的 → 也兩面都畫 */   /* v731 作者：「脖子那圈又空了」→ 連帽衣的帽子、領口從上面往裡看是單面的，看得到後面的地 → 衣服兩面都畫 */   /* v708 手是從別的模型切下來的，有幾片面朝裡，從後面看是空心殼（作者：「手也是空的」）→ 兩面都畫 */
   /* v735 作者：「看得到接縫」→ 脖子原本是兩塊疊在一起（頭帶下來的一截＋衣服那塊帶上來的一圈，邊緣是碎的、顏色也差一點）。
      改成一根完整的脖子：上面插進頭裡、下面插進領口裡，上半跟著頭、下半跟著胸口。舊的那兩截在載入時就拿掉（K3.neckTrim） */
   if (meshes.headskin && A.neckTrim){ const NS = 20, YS = [0.07, 0.12, 0.17, 0.21, 0.25, 0.3], WH = [0, 0, 0.25, 0.6, 1, 1], RR = [0.088, 0.086, 0.084, 0.085, 0.098, 0.106], P = [], SI = [], SW = [], I = [], ih = RG.order.indexOf('head'), ic = RG.order.indexOf('chest');
@@ -6007,7 +6007,7 @@ K3.sync = (a, f) => { const k = a.k3, K = a.kid; if (!k || !K || k.kidRef !== K)
     K3.setFace(k, ex, mine); }
   if (k.hairW && K3.asset.hair[k.hairW]){ try { const c = k.cfg || K3.cfg; K3.setHair(k, k.hairW); K3.colorHair(k); k.hatK = ''; K3.hat(k, c); if (f) f._lod = -1; } catch(e){ console.warn('hair', e); k.hairW = null; } } };
 /* v710 同步：每個人（自己、別的玩家、之後的村民）都可以是新人物。自己的設定在 K3.cfg；別人的從 presence 的 k3 來（f.k3c） */
-{ const s0 = K3.sync; K3.sync = (a, f) => { s0(a, f); if (f) try { rodDrawIK(f, a); } catch(e){} if (f && f.k3old && a.k3 && a.k3.bones && !f.emote && !f.held) try { oldPose(f, a.k3.bones); } catch(e){} }; }   /* v852 老人家的姿勢蓋在新人物最後的姿勢上 */
+{ const s0 = K3.sync; K3.sync = (a, f) => { s0(a, f); if (f) try { rodDrawIK(f, a); foodIK(f, a); } catch(e){} if (f && f.k3old && a.k3 && a.k3.bones && !f.emote && !f.held) try { oldPose(f, a.k3.bones); } catch(e){} }; }   /* v852 老人家的姿勢蓋在新人物最後的姿勢上 */
 K3.cfgOf = f => { if (f === me) return K3.on ? K3.cfg : null; const c = f.k3c || null; if (!c || !f.isNpc || !f.rainWear) return c;   /* v714 下雨天村民穿雨衣（顏色跟原本村民的雨衣一樣） */
   if (!f._k3r || f._k3r.src !== c){ f._k3r = Object.assign({}, c, { top: 'rain', c: Object.assign({}, c.c, { top: (f.av && f.av.rainCol) || '#f6c83b' }) }); f._k3r.src = c; } return f._k3r; };
 K3.tick = f => { const a = f.av; if (!a) return; const cfg = K3.cfgOf(f);
@@ -6489,7 +6489,8 @@ class Fisher {
     } else { this.castSnap = false; if (this.esc) escPose(this, a, T, dt, t); }
     if (this.held){
       const h = this.held;
-      if (now() > h.until || this.fishing){ a.g.remove(h.o); this.held = null; }
+      if (now() > h.until || this.fishing || (h.food && this.swim)){ a.g.remove(h.o); this.held = null; }
+      else if (h.food){ try { foodPose(this, a, h, dt, t); } catch(e){ if (!foodPose.err){ foodPose.err = 1; console.warn('foodPose', e); } } }
       else { const ch = this.emote && this.emote.k === 'cheer' && now() < this.emote.until;   /* v258 炫耀時歡呼：雙手把魚舉過頭跳一跳 */
         h.up = (h.up || 0) + ((ch ? 1 : 0) - (h.up || 0)) * Math.min(1, dt * 6);
         if (ch && !a.kid){ T.aL = T.aR = -2.9; T.zL = -0.2; T.zR = 0.2; } else if (!ch){ T.aL = T.aR = -1.3; T.zL = -0.05; T.zR = 0.05; }
@@ -18488,14 +18489,87 @@ function bowlLoad(cb){ if (BOWL.geo){ cb && cb(); return; } if (BOWL.loading){ i
   new GLTFLoader().loadAsync('models/meisp_bowl.glb').then(g => { let m = null; g.scene.traverse(o => { if (o.isMesh && !m) m = o; }); const geo = m.geometry; geo.computeBoundingBox(); const bb = geo.boundingBox, w = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z);
     geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); geo.scale(1 / w, 1 / w, 1 / w); geo.userData.shared = true; if (m.material.map) m.material.map.colorSpace = THREE.SRGBColorSpace;
     BOWL.geo = geo; BOWL.mat = new THREE.MeshStandardMaterial({ map: m.material.map, roughness: 0.6 }); for (const f of BOWL.wait || []) try { f(); } catch(e){} BOWL.wait = null; }).catch(e => { console.warn('bowl', e); BOWL.loading = false; }); }
-function holdBowl(f, secs){ bowlLoad(() => { if (!f || !f.av) return; const a = f.av; if (f.held){ a.g.remove(f.held.o); f.held = null; } if (f.bowl) a.g.remove(f.bowl);
-  const m = new THREE.Mesh(BOWL.geo, BOWL.mat), o = new THREE.Group(); m.scale.setScalar(a.kid ? 0.3 : 0.36); m.rotation.y = -0.6; o.add(m); o.position.set(0, a.kid ? 0.74 : 0.92, a.kid ? 0.38 : 0.44); a.g.add(o); f.bowl = o; f.held = { o, y: o.position.y, z: o.position.z, until: now() + secs };   /* 用捧魚的姿勢捧著碗 */
-  const t0 = now(), steam = () => { if (f.bowl !== o) return; if (now() - t0 > secs || !f.held || f.held.o !== o){ a.g.remove(o); f.bowl = null; if (f.held && f.held.o === o) f.held = null; return; } const v = new THREE.Vector3(); o.getWorldPosition(v); try { FX.emit(v.x + (Math.random() - 0.5) * 0.08, v.y + 0.12, v.z + (Math.random() - 0.5) * 0.08, 1, '#e8eef2', 0.04, 0.3, 0.7); } catch(e){} setTimeout(steam, 650); }; steam(); }); }
+/* ===== v1047 手上拿東西（作者：「種子、食物我覺得都要有」）=====
+   共用的做法：holdItem(f, 樣子, 幾秒, 怎麼拿)。拿著的時候竿子一定背在背上，手上一次只拿一樣。
+   怎麼拿：two＝兩手捧在胸前（碗、盤子），one＝右手拿（竹籤、紙袋）。eat＝每隔一下送到嘴邊咬一口（碗是端起來喝、盤子是低頭吃）。
+   新人物的手真的會跟著東西走（K3.sync 抄完骨架後再把手拉過去）。別人吃東西你也看得到（presence 的 eat）。
+   之後的種子、水壺、餌盒都用同一套：只要多寫一個樣子和一個動作。 */
+const FOOD_KIND = { ayu:'skewer', ikayaki:'skewer', ebi:'skewer', tsagei:'bowl', tsfball:'bowl', fugu:'bowl', meisp:'bowl', sumi:'bowl', unadon:'bowl', saba:'plate', tai:'plate', toro:'plate', mori:'plate', tilapia:'plate', sanbei:'plate', tako:'boat', tsyusu:'bag', suzuki:'bag' };
+const FOODM = {}; function fm(c, r, o){ const k = c + '|' + (r || 0.6) + (o ? JSON.stringify(o) : ''); return FOODM[k] || (FOODM[k] = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r || 0.6 }, o || {}))); }
+function fmesh(geo, c, r, x, y, z, par){ const m = new THREE.Mesh(geo, fm(c, r)); m.position.set(x || 0, y || 0, z || 0); m.castShadow = false; if (par) par.add(m); return m; }
+/* 每道菜手上拿的樣子（大小照新人物的手：碗口大約 0.2 公尺） */
+function foodMesh(r){ const g = new THREE.Group(), K = FOOD_KIND[r] || 'bowl'; g.userData.kind = K;
+  if (K === 'bowl'){
+    if (r === 'meisp' && BOWL.geo){ const m = new THREE.Mesh(BOWL.geo, BOWL.mat); m.scale.setScalar(0.24); m.rotation.y = -0.6; g.add(m); g.userData.hot = true; return g; }
+    const col = { tsagei:'#e9dfcf', unadon:'#2f2622', fugu:'#3a3330', sumi:'#f2efe8' }[r] || '#f4f1ea';
+    const bw = fmesh(new THREE.CylinderGeometry(0.1, 0.06, 0.075, 18, 1, true), col, 0.45, 0, 0.0375, 0, g); bw.material = fm(col, 0.45, { side: THREE.DoubleSide });
+    fmesh(new THREE.CylinderGeometry(0.06, 0.055, 0.008, 16), col, 0.45, 0, 0.004, 0, g); fmesh(new THREE.TorusGeometry(0.1, 0.006, 5, 22), col === '#f4f1ea' ? '#2f7ab8' : '#c9a24a', 0.5, 0, 0.075, 0, g).rotation.x = Math.PI / 2;
+    const soup = (c, y) => { const d = fmesh(new THREE.CircleGeometry(0.092, 20), c, 0.25, 0, y || 0.062, 0, g); d.rotation.x = -Math.PI / 2; return d; };
+    if (r === 'tsfball'){ soup('#e8d9b8'); for (const [x, z] of [[-0.03, 0.02], [0.035, 0.015], [0, -0.035]]) fmesh(new THREE.SphereGeometry(0.026, 10, 8), '#f6f3ea', 0.5, x, 0.068, z, g); for (let i = 0; i < 9; i++) fmesh(new THREE.BoxGeometry(0.008, 0.004, 0.008), '#5fae3c', 0.6, (Math.random() - 0.5) * 0.12, 0.066, (Math.random() - 0.5) * 0.12, g); g.userData.hot = true; }
+    else if (r === 'tsagei'){ soup('#c4552e'); for (const x of [-0.035, 0.035]){ const b = fmesh(new THREE.BoxGeometry(0.06, 0.045, 0.05), '#d9a24a', 0.8, x, 0.08, 0, g); b.rotation.y = x * 6; fmesh(new THREE.BoxGeometry(0.05, 0.008, 0.04), '#f2ead6', 0.5, x, 0.105, 0, g).rotation.y = x * 6; fmesh(new THREE.SphereGeometry(0.022, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), '#c23a20', 0.35, x, 0.108, 0, g).scale.y = 0.4; } g.userData.hot = true; }
+    else if (r === 'fugu' || r === 'meisp'){ soup(r === 'fugu' ? '#e9e1cf' : '#f1ead8'); for (let i = 0; i < 4; i++){ const a = i * 1.6; fmesh(new THREE.BoxGeometry(0.04, 0.008, 0.025), '#fbfaf6', 0.5, Math.cos(a) * 0.045, 0.067, Math.sin(a) * 0.045, g).rotation.y = a; } fmesh(new THREE.SphereGeometry(0.02, 6, 4), '#4f9e3a', 0.7, 0.02, 0.066, 0.02, g).scale.y = 0.3; g.userData.hot = true; }
+    else if (r === 'sumi'){ soup('#141416', 0.06); for (let i = 0; i < 6; i++){ const t2 = fmesh(new THREE.TorusGeometry(0.03 + (i % 3) * 0.012, 0.005, 4, 14, 4), '#1d1d22', 0.3, (Math.random() - 0.5) * 0.05, 0.068 + i * 0.002, (Math.random() - 0.5) * 0.05, g); t2.rotation.x = -Math.PI / 2; t2.rotation.z = i; } fmesh(new THREE.BoxGeometry(0.03, 0.006, 0.02), '#f2efe8', 0.5, 0.03, 0.08, -0.02, g); }
+    else if (r === 'unadon'){ soup('#f6f3ea', 0.064); for (const z of [-0.03, 0.01, 0.05]){ const e = fmesh(new THREE.BoxGeometry(0.13, 0.016, 0.035), '#7a3f1c', 0.35, 0, 0.074, z - 0.01, g); e.rotation.y = 0.15; } }
+    else soup('#e8d9b8');
+    return g; }
+  if (K === 'plate'){ const pl = fmesh(new THREE.CylinderGeometry(0.12, 0.1, 0.018, 20), r === 'mori' ? '#2c2a28' : '#f4f1ea', 0.45, 0, 0.009, 0, g); pl.scale.z = 0.75;
+    if (r === 'tilapia' || r === 'sanbei'){ if (r === 'tilapia'){ const b = fmesh(new THREE.SphereGeometry(0.05, 12, 8), '#9a4a24', 0.35, 0, 0.035, 0, g); b.scale.set(1.8, 0.45, 0.8); const tl = fmesh(new THREE.ConeGeometry(0.035, 0.05, 4), '#9a4a24', 0.4, 0.1, 0.035, 0, g); tl.rotation.z = Math.PI / 2; tl.scale.z = 0.3; fmesh(new THREE.BoxGeometry(0.03, 0.004, 0.006), '#4f9e3a', 0.7, -0.02, 0.06, 0, g); }
+      else for (let i = 0; i < 6; i++){ const a = i * 1.1, t2 = fmesh(new THREE.TorusGeometry(0.018, 0.008, 6, 12), '#a8602e', 0.35, Math.cos(a) * 0.045, 0.03, Math.sin(a) * 0.03, g); t2.rotation.x = -Math.PI / 2 + 0.4; if (i % 2) fmesh(new THREE.SphereGeometry(0.012, 6, 4), '#3f8f2e', 0.6, Math.cos(a + 0.5) * 0.05, 0.035, Math.sin(a + 0.5) * 0.035, g).scale.y = 0.3; }
+      return g; }
+    const tops = { saba: ['#9fb4c4'], tai: ['#f3d6d0'], toro: ['#ef8f8a'], mori: ['#ef8f8a', '#9fb4c4', '#f3d6d0', '#f6b24a'] }[r] || ['#ef8f8a'], n = r === 'mori' ? 4 : 2;
+    for (let i = 0; i < n; i++){ const x = (i - (n - 1) / 2) * 0.05; fmesh(new THREE.BoxGeometry(0.04, 0.022, 0.06), '#fbfaf4', 0.8, x, 0.029, 0, g); const tp = fmesh(new THREE.BoxGeometry(0.045, 0.01, 0.07), tops[i % tops.length], 0.3, x, 0.044, 0, g); tp.rotation.x = 0.06; }
+    return g; }
+  if (K === 'boat'){ fmesh(new THREE.BoxGeometry(0.17, 0.02, 0.1), '#d9c49a', 0.9, 0, 0.01, 0, g); for (const sx of [-1, 1]) fmesh(new THREE.BoxGeometry(0.17, 0.03, 0.006), '#d9c49a', 0.9, 0, 0.03, sx * 0.05, g);
+    for (let i = 0; i < 6; i++){ const x = ((i % 3) - 1) * 0.05, z = (Math.floor(i / 3) - 0.5) * 0.045; fmesh(new THREE.SphereGeometry(0.022, 10, 8), '#c98a3a', 0.6, x, 0.04, z, g); fmesh(new THREE.BoxGeometry(0.03, 0.005, 0.02), '#5a2f18', 0.3, x, 0.061, z, g); }
+    const tp = fmesh(new THREE.CylinderGeometry(0.002, 0.002, 0.08, 4), '#e8d2a0', 0.8, 0.05, 0.08, 0.02, g); tp.rotation.z = 0.3; g.userData.hot = true; return g; }
+  if (K === 'skewer'){ fmesh(new THREE.CylinderGeometry(0.004, 0.004, 0.32, 5), '#e2c99a', 0.8, 0, 0.16, 0, g);
+    if (r === 'ayu'){ const b = fmesh(new THREE.SphereGeometry(0.035, 12, 8), '#9a8a6a', 0.45, 0, 0.2, 0, g); b.scale.set(0.5, 2.6, 0.8); fmesh(new THREE.ConeGeometry(0.03, 0.05, 4), '#8a7a5a', 0.5, 0, 0.3, 0, g).scale.z = 0.3; for (let i = 0; i < 6; i++) fmesh(new THREE.BoxGeometry(0.004, 0.004, 0.004), '#ffffff', 0.4, 0.016, 0.13 + i * 0.025, 0.02, g); }
+    else if (r === 'ikayaki'){ const b = fmesh(new THREE.ConeGeometry(0.035, 0.13, 10), '#b5652c', 0.35, 0, 0.26, 0, g); b.scale.z = 0.5; for (let i = 0; i < 5; i++){ const l = fmesh(new THREE.CylinderGeometry(0.004, 0.006, 0.07, 4), '#a8562a', 0.4, (i - 2) * 0.012, 0.165, 0, g); l.rotation.z = (i - 2) * 0.12; } }
+    else { for (let i = 0; i < 3; i++){ const sh = fmesh(new THREE.TorusGeometry(0.025, 0.012, 6, 10, Math.PI * 1.3), '#f07a3a', 0.4, 0, 0.14 + i * 0.055, 0, g); sh.rotation.y = Math.PI / 2; } }
+    g.userData.crumb = '#c98a3a'; return g; }
+  /* bag：紙袋裝炸的 */
+  const bag = fmesh(new THREE.CylinderGeometry(0.06, 0.045, 0.13, 10, 1, true), '#efe3c8', 0.9, 0, 0.065, 0, g); bag.material = fm('#efe3c8', 0.9, { side: THREE.DoubleSide }); bag.scale.z = 0.7;
+  fmesh(new THREE.TorusGeometry(0.035, 0.004, 4, 12, Math.PI), '#2f7ab8', 0.6, 0, 0.07, 0.043, g);
+  for (let i = 0; i < 7; i++) fmesh(new THREE.DodecahedronGeometry(0.018, 0), r === 'suzuki' ? '#d99a3a' : '#e0b45a', 0.7, (Math.random() - 0.5) * 0.07, 0.125 + Math.random() * 0.02, (Math.random() - 0.5) * 0.04, g).rotation.set(Math.random() * 3, Math.random() * 3, 0);
+  g.userData.crumb = '#e0b45a'; return g; }
+/* 拿起來：mode 'eat' 會吃（一口一口），'show' 只是端著給大家看 */
+function holdItem(f, mesh, secs, mode, key){ if (!f || !f.av) return; const a = f.av; if (f.held){ a.g.remove(f.held.o); f.held = null; } if (f.bowl){ a.g.remove(f.bowl); f.bowl = null; }
+  const o = new THREE.Group(); o.add(mesh); const one = mesh.userData.kind === 'skewer' || mesh.userData.kind === 'bag'; a.g.add(o);
+  o.scale.setScalar(a.kid ? 1.35 : 1.6);   /* Q 版：東西做大一點，遠遠也看得出在吃什麼 */
+  f.held = { o, food: true, one, mode: mode || 'eat', key: key || '', t0: now(), until: now() + secs, y: 0.78, z: 0.36, hot: !!mesh.userData.hot, crumb: mesh.userData.crumb || '', bite: 0, fxAt: 0 };
+  o.position.set(one ? 0.13 : 0, one ? 0.8 : 0.76, one ? 0.3 : 0.34); f.held.p0 = o.position.clone(); return f.held; }
+function holdFood(f, r, secs, mode){ const go = () => { const h = holdItem(f, foodMesh(r), secs, mode, r); if (h && f === me){ me.eatR = mode === 'show' ? '' : r; pushPresence(true); } return h; };
+  if (r === 'meisp' && !BOWL.geo){ bowlLoad(go); return null; } return go(); }
+function holdBowl(f, secs){ holdFood(f, 'meisp', secs, 'show'); }
+const _fpH = new THREE.Vector3(), _fpM = new THREE.Vector3();
+/* 每一格：東西在哪、咬一口的動作 */
+function foodPose(f, a, h, dt, t){ t = now(); const o = h.o, el = t - h.t0, P0 = h.p0;
+  let b = 0; if (h.mode === 'eat' && el > 0.6 && h.until - t > 0.4){ const c = (el - 0.6) % 1.5; b = c < 0.35 ? c / 0.35 : c < 0.75 ? 1 : c < 1.1 ? 1 - (c - 0.75) / 0.35 : 0; b = b * b * (3 - 2 * b);
+    if (c >= 0.75 && h.bite < Math.floor((el - 0.6) / 1.5) + 1){ h.bite = Math.floor((el - 0.6) / 1.5) + 1; o.getWorldPosition(_fpM); try { if (h.crumb) FX.emit(_fpM.x, _fpM.y + (h.one ? 0.25 : 0.1), _fpM.z, 3, h.crumb, 0.12, 0.25, 0.5); } catch(e){} if (f === me || camera.position.distanceToSquared(f.pos) < 100) try { SFX.click(); } catch(e){} } }
+  h.b = b;
+  /* 嘴巴的位置：頭骨往前一點 */
+  const K = a.kid, hb = a.k3 && a.k3.bones && a.k3.bones.head || (K && K.B && K.B.head);
+  if (hb){ hb.getWorldPosition(_fpH); a.g.worldToLocal(_fpH); _fpM.set(_fpH.x, _fpH.y + 0.1, _fpH.z + 0.34); } else _fpM.set(0, 1.25, 0.25);
+  if (h.one){ const bag = o.children[0] && o.children[0].userData.kind === 'bag'; o.position.set(P0.x + (_fpM.x + 0.04 - P0.x) * b, P0.y + (_fpM.y - (bag ? 0.2 : 0.3) - P0.y) * b, P0.z + (_fpM.z + (bag ? 0.1 : -0.1) - P0.z) * b); o.rotation.set(0.15 - b * (bag ? 0.5 : 0.25), 0, -0.15 + b * 0.15); }
+  else if (o.children[0] && o.children[0].userData.kind === 'bowl'){ o.position.set(P0.x, P0.y + (_fpM.y - 0.07 - P0.y) * b, P0.z + (_fpM.z - 0.02 - P0.z) * b); o.rotation.set(-b * 0.55, 0, 0); }
+  else { o.position.set(P0.x, P0.y + (_fpM.y - 0.2 - P0.y) * b * 0.6, P0.z + (_fpM.z + 0.02 - P0.z) * b * 0.6); o.rotation.set(-b * 0.2, 0, 0); }
+  o.position.y += Math.sin(t * 2.2) * 0.006;
+  if (h.hot && t > h.fxAt && a.g.visible && (f === me || camera.position.distanceToSquared(f.pos) < 225)){ h.fxAt = t + 0.6; o.getWorldPosition(_fpM); try { FX.emit(_fpM.x + (Math.random() - 0.5) * 0.06, _fpM.y + 0.12, _fpM.z + (Math.random() - 0.5) * 0.06, 1, '#e8eef2', 0.04, 0.3, 0.7); } catch(e){} } }
+/* 新人物：手真的拿著（抄完骨架以後把手拉到東西旁邊），咬的時候頭往前一點 */
+const _fiT = new THREE.Vector3(), _fiP = new THREE.Vector3();
+function foodIK(f, a){ const h = f.held; if (!h || !h.food) return; const B = a.k3 && a.k3.bones; if (!B || !B.upperarmr || !B.lowerarmr || !B.handr || !B.upperarml || !B.lowerarml || !B.handl) return;
+  if (f !== me && camera.position.distanceToSquared(f.pos) > 900) return; const o = h.o; a.k3.scl.updateMatrixWorld(true); o.updateMatrixWorld(true);
+  if (h.b > 0.01 && B.head){ B.head.rotateX(0.18 * h.b); }
+  if (h.one){ _fiT.set(0, o.children[0] && o.children[0].userData.kind === 'bag' ? 0.05 : 0.06, 0); o.localToWorld(_fiT); _fiP.set(0.7, 0.3, -0.4); a.g.localToWorld(_fiP); kidIK(B.upperarmr, B.lowerarmr, B.handr, _fiT, _fiP); return; }
+  for (const [sd, sx] of [['l', 1], ['r', -1]]){ _fiT.set(sx * 0.1, 0.025, 0.01); o.localToWorld(_fiT); _fiP.set(sx * 0.8, 0.3, -0.3); a.g.localToWorld(_fiP); kidIK(B['upperarm' + sd], B['lowerarm' + sd], B['hand' + sd], _fiT, _fiP); } }
+/* 別人吃東西 */
+function eatPeer(p, pr){ const f = p.fisher, r = typeof pr.eat === 'string' && RECIPES[pr.eat] ? pr.eat : ''; if (r === (p.eatR || '')) return; p.eatR = r;
+  if (r){ if (!f.fishing && !f.swim) holdFood(f, r, 4.5, 'eat'); } else if (f.held && f.held.food){ f.held.until = Math.min(f.held.until, now() + 0.2); } }
 function eatDish(ts){
   const d = rec.dishes.find(x => x.t === ts); if (!d) return; const rc = RECIPES[d.r], bf = BUFFS[d.r];
   rec.dishes = rec.dishes.filter(x => x.t !== ts); saveRecLocal();
   buff = { r:d.r, left: bf.casts + (d.q - 1) * 2 }; LS.set('tide.buff', buff); renderBuff();   // 星星越多，效果越久
-  cloudCall('eat_dish', { p_ts: ts }); if (d.r === 'meisp') holdBowl(me, 5);
+  cloudCall('eat_dish', { p_ts: ts }); if (!me.fishing && !me.swim) holdFood(me, d.r, 4.5, 'eat');
   me.say('😋', 'emote', 3); SFX.catch();
   toast(`吃了 ${rc.icon} <b>${esc(rc.name)}</b>：接下來 ${buff.left} 次拋竿 ${esc(bf.txt)}`);
   renderTab();
@@ -18734,7 +18808,7 @@ function finishCooking(){
   const set = new Set(G.use.map(x => x.t));
   rec.tank = rec.tank.filter(x => !set.has(x.t));
   const dish = { r:G.key, q, t:Date.now() }; rec.dishes.unshift(dish); rec.dishes = rec.dishes.slice(0, 100); saveRecLocal(); buildTank();
-  cloudCall('cook', { p_recipe: G.key, p_ts: G.use.map(x => x.t), p_quality: q }); if (G.key === 'meisp') holdBowl(me, 5);
+  cloudCall('cook', { p_recipe: G.key, p_ts: G.use.map(x => x.t), p_quality: q }); if (!me.fishing && !me.swim) holdFood(me, G.key, 4, 'show');
   if (room && room.connected()) room.emit('cook', { r:G.key, q }).catch(() => {});
   if (cookStall) FX.emit(cookStall.grill.x, cookStall.grill.y, cookStall.grill.z, 16, '#fff4dc', 0.4, 1.6, 1.2);
   SFX.catch(); me.say(rc.icon, 'emote', 3);
@@ -21753,6 +21827,7 @@ function presenceObj(){
   if (K3.on) o.k3 = K3.enc(K3.real || K3.cfg);   /* v860 試穿中別人看到的是原本的 */   /* v710 新人物的樣子 */
   { const av = myAvatar(); if (av) o.av = av; }   /* v334 頭像 */
   if (myId) o.u = myId;
+  if (me.held && me.held.food && me.held.mode === 'eat' && me.eatR) o.eat = me.eatR;   /* v1047 正在吃什麼：別人也看得到你拿著吃 */
   { const ft = typeof fbMyTeam === 'function' && fbMyTeam(); if (ft){ o.tn = ft.n; if (ft.c) o.tc = ft.c; } }   /* v529 釣友隊名（體育場足球分邊用） */
   { const ds = typeof Duel !== 'undefined' && Duel.stats; if (ds && (ds.wins || 0) + (ds.losses || 0) > 0) o.dr = Math.max(0, Math.min(999, ds.stars | 0)); }
   { const nf = myFrame(); if (nf) o.nf = nf; } { const cf = me.castFx; if (cf) o.cf = cf; }   /* v670 排位的名牌框 */   /* v521 排位賽段位（名字旁邊掛稱號用） */
@@ -21845,7 +21920,7 @@ function applyPeer(pp){
   else if (pr.bt && p.fisher.boatMesh && p.fisher.boatMesh.userData.ci !== (pr.bt | 0)){ scene.remove(p.fisher.boatMesh); p.fisher.boatMesh = null; }
   if (!pr.bt && p.fisher.boatMesh){ scene.remove(p.fisher.boatMesh); p.fisher.boatMesh = null; }
   const fi = pr.f && typeof pr.f === 'object' ? pr.f : null;
-  p.fisher.fishing = !!fi && !fi.h; try { fkPeer(p, pr); } catch(e){} p.ubOn = pr.ub === 1; if (pr.esc && pr.esc.t && pr.esc.t !== p.escT){ const fresh = !!p.escSeen; p.escT = pr.esc.t; if (fresh && p.fisher && isFinite(pr.esc.bx)) try { escStart(p.fisher, pr.esc.k, pr.esc.bx, pr.esc.bz, false); faceFx(p.fisher, 'angry', 2.2); } catch(e){} } p.escSeen = 1;
+  p.fisher.fishing = !!fi && !fi.h; try { fkPeer(p, pr); } catch(e){} try { eatPeer(p, pr); } catch(e){} p.ubOn = pr.ub === 1; if (pr.esc && pr.esc.t && pr.esc.t !== p.escT){ const fresh = !!p.escSeen; p.escT = pr.esc.t; if (fresh && p.fisher && isFinite(pr.esc.bx)) try { escStart(p.fisher, pr.esc.k, pr.esc.bx, pr.esc.bz, false); faceFx(p.fisher, 'angry', 2.2); } catch(e){} } p.escSeen = 1;
   if (fi && Array.isArray(fi.b)){
     const tx = p.target.x, tz = p.target.z, nb = new THREE.Vector3(clamp(+fi.b[0]||tx, tx - 30, tx + 30), 0.12, clamp(+fi.b[1]||tz, tz - 30, tz + 30));   // 浮標一定在這個人附近（以前限制在 ±36 公尺，船划到外海時線會拉得很長）
     if (p.fisher.bobState === 'none'){ const from = new THREE.Vector3(); p.fisher.av.tip.getWorldPosition(from); p.fisher.bobPos.copy(nb); p.fisher.bobState = 'fly'; p.fisher.flying = { from, to: nb.clone(), t:0, dur:0.6, h:1.8 }; }
@@ -24904,6 +24979,7 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+      "🍢 從背包吃料理，角色會拿在手上吃幾秒，別人也看得到",
       "🎣 釣竿平常背在背上，按「拋竿」會自己抽出來，不用另外拿；擺、收釣魚裝備時會蹲下去",
       "🍢 淡水漁人碼頭：攤車買淡水小吃（只有這裡有，吃了有加成），飯店一樓有釣具店、魚市場、伴手禮店；欄杆邊的釣客阿伯每天要 3 條烏魚，交給他拿 🪙600",
       "🌅 真實釣魚名點：找港口的阿海，選「淡水漁人碼頭」就會坐船過去。在木棧道欄杆邊拋竿，對岸是觀音山；回家走到「渡船頭」牌子按「回家」",
@@ -26370,6 +26446,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1048', d:'11/29', items:[['🍢','吃東西會拿在手上吃了：碗端起來喝、壽司盤低頭吃、烤魷魚和魚酥拿著一口一口咬，熱的會冒煙。每道菜拿的樣子都不一樣，旁邊的人也看得到你在吃什麼'], ['🖐️','修好：穿連帽衣時，從某些角度看右手會像透明的']] },
   { id:'u1047', d:'11/29', items:[['🎣','釣竿平常縮短背在背上，大家都看得到你背的是哪一支；開始釣魚時手往後伸去拿、抽到前面、竿子一節一節拉長，釣完再收回背上'], ['🪑','擺釣魚裝備會先蹲下去把椅子打開、東西一樣一樣擺好再坐上去；收起來也會蹲下去收。竿子插在竿架上的時候背上是空的']] },
   { id:'u1046', d:'11/29', items:[['🍢','淡水漁人碼頭可以買東西了：攤車有只有淡水才吃得到的淡水魚丸湯、淡水阿給、酥炸魚酥（吃了有加成）；飯店一樓有釣具店、魚市場，還有「海風伴手禮」賣漁人碼頭T'], ['🎣','欄杆邊的釣客阿伯有請求：幫他釣 3 條烏魚，每天一次拿 🪙600']] },
   { id:'u1045', d:'11/29', items:[['🌅','淡水漁人碼頭做得更像真的：白色的情人橋可以走過去（帆形斜塔、鋼索，晚上燈會換顏色）、港口另一邊會上下轉的情人塔、港裡滿滿的漁船和遊艇、藍白地中海風的飯店、浮動碼頭和一直來回的渡輪、攤車（烤魷魚、霜淇淋、魚丸湯、酸梅湯）、風箏和海鷗'], ['🧑‍🤝‍🧑','碼頭上多了很多人：欄杆邊一排釣客會上鉤、遊客沿著木棧道和情人橋散步、攤販、看夕陽的情侶、街頭藝人，靠近會跟你聊天']] },
