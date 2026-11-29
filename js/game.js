@@ -5911,6 +5911,9 @@ K3.apply = a => { const k = a.k3, c = (k && k.cfg) || K3.cfg, M = k.meshes, DS =
 K3.detach = a => { const k = a.k3; if (!k) return; try { if (k.scl.parent) k.scl.parent.remove(k.scl); } catch(e){} if (a.kid && k.kidRef === a.kid){ a.kid.m.visible = true; a.kid.handR = k.handR0 || a.kid.B.handr; } a.k3 = null; };
 /* 每一格：原本骨架的角度抄過來（手臂多轉一點貼近身體），髖部的上下前後照比例搬過來；長髮往下垂、跟著甩；表情 */
 const _k3a = new THREE.Vector3(), _k3b = new THREE.Vector3(), _k3c = new THREE.Vector3();
+/* v1027 作者：「遠遠看 NPC 的時候他們的腳是很快的小碎步」→ 30 公尺外的人骨架動畫每 0.1 秒才算一次（K.dt0 變成 0.1），但新人物的動作每一格都用 K.dt0 往前播，
+   一秒多播了好幾倍，走路變很快的小碎步。改成骨架算一次，新人物才往前播一次 */
+K3.fdt = (k, K) => { if (!K || K._dtUsed === K._dtId) return 0; K._dtUsed = K._dtId; return Math.min(0.15, K.dt0 || 0.016); };   /* 每次骨架動畫算一次（kidAnimate），新人物就照那次經過的時間播一次；中間沒算的那幾格不再重播 */
 K3.sync = (a, f) => { const k = a.k3, K = a.kid; if (!k || !K || k.kidRef !== K) return; const GB = K.B, B = k.bones;
   /* v695 作者：「不能真的有現實的跑步動作嗎」→ 站著、走路、跑步、快跑改用 Meshy 的真人動捕動作（models/kid3/clips.json，已經換算到新人物的骨架上）。
      新人物自己有一個動畫播放器；原本角色站／走／跑的比重是多少，就用多少比重蓋上真人動作。釣魚、坐下、表情動作、騎車、滑雪、拿東西還是照抄原本的。 */
@@ -5924,16 +5927,16 @@ K3.sync = (a, f) => { const k = a.k3, K = a.kid; if (!k || !K || k.kidRef !== K)
      阿默坐著打遊戲機用另一個（兩手在胸前、低頭）。船上、坐著釣魚還是照舊。 */
   const sk = !ek && k.sacts && f && f.sitting && !f.fishing && (K.w.sit || 0) > 0.5 && !(f === me ? myBoat : f.boatMesh) && !(f.amo && f.amoMode !== 'pier') && !(f === me && mySeat && mySeat.nook) ?   /* 釣魚裝備的摺疊椅、釣魚小角落：座位高度是照原本坐姿量的，先維持原本 */ (f.amoPlay && k.sacts.sitg ? 'sitg' : k.sacts.sit ? 'sit' : '') : '';
   if (k.sacts) for (const n in k.sacts) if (k.sk !== sk) k.sacts[n].setEffectiveWeight(n === sk ? 1 : 0); k.sk = sk;
-  if (sk){ m = 1; if (k.mf !== frameNo){ k.mf = frameNo; for (const n of ['idle', 'walk', 'run', 'sprint']) k.acts[n].setEffectiveWeight(0); k.mixer.update(Math.min(0.1, K.dt0 || 0.016)); for (const n of k.names) k.mq[n].copy(B[n].quaternion); k.mhp.copy(B.hips.position); } }
+  if (sk){ m = 1; if (k.mf !== frameNo){ k.mf = frameNo; for (const n of ['idle', 'walk', 'run', 'sprint']) k.acts[n].setEffectiveWeight(0); k.mixer.update(K3.fdt(k, K)); for (const n of k.names) k.mq[n].copy(B[n].quaternion); k.mhp.copy(B.hips.position); } }
   else if (k.ew > 0 && k.eE){ m = k.ew; if (k.mf !== frameNo){ k.mf = frameNo; for (const n of ['idle', 'walk', 'run', 'sprint']) k.acts[n].setEffectiveWeight(0);
-    k.mixer.update(Math.min(0.1, K.dt0 || 0.016)); for (const n of k.names) k.mq[n].copy(B[n].quaternion); k.mhp.copy(B.hips.position); } }
+    k.mixer.update(K3.fdt(k, K)); for (const n of k.names) k.mq[n].copy(B[n].quaternion); k.mhp.copy(B.hips.position); } }
   else if (m > 0.01 && k.mf !== frameNo){ k.mf = frameNo; const v = f.aspd || 0, A = k.acts;
     /* v738 作者傳了之前的預覽動圖：「在這裡看明明沒什麼」→ 預覽是單獨播一個動作；遊戲裡是照舊人物的比重把「站、走、跑」三個動作混在一起（搖桿推到底時是 站 0.22＋走 0.44＋跑 0.34），
        三個動作的步伐長短不一樣，混起來手腳就糊成一團、手舉在胸口前面。改成一次只播一個：慢的時候走、快的時候跑，中間用 0.3 秒左右換過去 */
     { const tg = v < 0.25 ? 'idle' : (w.sprint || 0) > 0.5 * lw ? 'sprint' : v < (k.loco === 'run' ? 2.0 : 2.4) ? 'walk' : 'run'; k.loco = tg; const L = k.lwt || (k.lwt = { idle: 1, walk: 0, run: 0, sprint: 0 }), nw = performance.now(), r = 1 - Math.exp(-Math.min(0.25, (nw - (k._lt || nw - 16)) / 1000) * 9); let sm = 0; for (const n in L){ L[n] += ((n === tg ? 1 : 0) - L[n]) * r; sm += L[n]; }
       k._lt = nw; for (const n in L) A[n].setEffectiveWeight(L[n] / Math.max(1e-4, sm)); }
     A.walk.timeScale = clamp(v / 1.2, 0.5, 2.0); A.run.timeScale = clamp(v / 2.9, 0.75, 1.6); A.sprint.timeScale = clamp(v / 2.6, 0.9, 2.2);
-    k.mixer.update(Math.min(0.1, K.dt0 || 0.016)); for (const n of k.names) k.mq[n].copy(B[n].quaternion); k.mhp.copy(B.hips.position);
+    k.mixer.update(K3.fdt(k, K)); for (const n of k.names) k.mq[n].copy(B[n].quaternion); k.mhp.copy(B.hips.position);
     /* v736 作者：「跑步動作還是有點不自然」→ 真人動作的跑步手臂擺得很小、手一直貼在肚子前面，穿厚衣服時手會陷進衣服。
        跑得越快：① 上臂前後擺的幅度放大（以這個動作的平均姿勢為中心，往兩邊多擺一些）② 手臂往外張開一點，手不會擦到身體 */
     k.rw = k.XO ? clamp((k.lwt.run + k.lwt.sprint), 0, 1) : 0;   /* v738 只有厚衣服（連帽衣、背心、雨衣）跑步時才調手臂；薄衣服照動作原本的樣子 */ //   /* 平常搖桿推到底大約每秒 3.3 公尺（走路＋跑步混在一起），照速度算 */
@@ -6253,7 +6256,7 @@ function kidAnimate(f, dt, t){
     else K.casting = false; }
   if (ac.jump_land && W.jump_land && (K.w.jump_land || 0) < 0.1){ ac.jump_land.reset(); }
   { const H = f.ppose && f.ppose.hold, c = H && ac[H[0]]; if (c){ c.paused = true; c.time = Math.min(H[1], (now() - f.ppose.at) * 1.1); K.ppHeld = c; } else if (K.ppHeld){ K.ppHeld.paused = false; K.ppHeld = null; } }   /* 蹲下去停在那一格 */
-  K.mixer.update(dt); K.dt0 = dt; kidPostPose(f, K, dt); if (f.sportFx || f.bkArm || f.ski) sportPose(f, K); kidLift(K); K.ikAt = -1; if (a.k3) try { K3.sync(a, f); } catch(e){ K3.bad(e); }   /* v463 骨架動畫一跑，握槳的姿勢就要重做 */
+  K.mixer.update(dt); K.dt0 = dt; K._dtId = (K._dtId || 0) + 1; kidPostPose(f, K, dt); if (f.sportFx || f.bkArm || f.ski) sportPose(f, K); kidLift(K); K.ikAt = -1; if (a.k3) try { K3.sync(a, f); } catch(e){ K3.bad(e); }   /* v463 骨架動畫一跑，握槳的姿勢就要重做 */
   if (a.capeP && a.capeP.parent){ const B = K.B, u = K.v.set(0, 1, 0).applyQuaternion(B.chest.quaternion).applyQuaternion(B.spine.quaternion).applyQuaternion(B.hips.quaternion).applyQuaternion(B.root.quaternion), lean = Math.atan2(u.z, u.y), tgt = 0.12 - lean * 0.9 + Math.min(0.55, v * 0.09) + Math.sin(t * 6 + a.blinkAt) * 0.03 * Math.min(1, v); a.capeP.rotation.x += (tgt - a.capeP.rotation.x) * Math.min(1, dt * 8); }
 }
 const CLOD = { all: new Set(), L: 6 };   /* v289 角色遠近（clodTick） */
@@ -25772,6 +25775,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1027', d:'11/29', items:[['🚶','遠遠看村民走路不再是很快的小碎步，腳步跟近看一樣'], ['⛲','廣場噴水池底座的藍色小三角形、大看板底下那道亮亮的斜線拿掉了']] },
   { id:'u1026', d:'11/29', items:[['🌸','聯名活動的公告左邊，換成阿穎穿整套聯名衣服、往後仰拉魚的樣子'], ['🚤','自己的漁船開起來不再橫著走，船頭朝前'], ['📜','村民的請求不能在手機上交了，要走到他旁邊跟他說話；「今天」那頁按「帶我去」帶你過去']] },
   { id:'u1025', d:'11/29', items:[['🌸','聯名活動最上面可以先看你穿上整套的樣子，正面背面都有'], ['📺','村子大看板搬進新主島的大電視裡輪播了，廣場邊那塊木頭看板拿掉；輪到大看板時站在電視下面就能點開看'], ['🪸','潛水看到的珊瑚換成真的模型：腦珊瑚、扇狀珊瑚、鹿角珊瑚、桌形珊瑚、管狀海綿；海葵的觸手會跟著水流擺']] },
   { id:'u1024', d:'11/29', items:[['🪴','水族館門口的兩個花台放回來，裡面是土和植物（以前拿掉時剩一圈石邊）'], ['🐟','釣到稀有的魚回到原本的樣子：不再慢動作、鏡頭推近、冒光，頭上也不寫 💎'], ['🌟','釣到傳說的魚不再冒金光、不再慢動作']] },
