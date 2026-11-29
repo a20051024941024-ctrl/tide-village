@@ -81,6 +81,10 @@ export async function build(A){
     for (const s of [-1, 1]){ const rp = pts.map(p => new THREE.Vector3(p.x, p.y + 1.15, p.z + s * 1.45)); const r = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rp), 80, 0.06, 5, false), rail); bg.add(r);
       for (let i = 0; i <= 40; i += 2){ const p = rp[i]; box(bg, 0.06, 1.1, 0.06, rail, p.x, p.y - 0.55, p.z); } }
     const LED = TSU.led = []; for (let i = 0; i <= 40; i++){ const p = pts[i]; const l = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 4), new THREE.MeshStandardMaterial({ color: '#222', emissive: '#ffffff', emissiveIntensity: 0 })); l.position.set(p.x, p.y - 0.85, p.z + (i % 2 ? 1.05 : -1.05)); bg.add(l); LED.push(l); }
+    /* v1067 作者給的夜景照：橋的欄杆上一整排暖黃色小燈 */
+    { const lm = glow('#ffd27a', 0, 2.6, '#fff1cf'), im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 6, 4), lm, 82), m4 = new THREE.Matrix4(); let k = 0;
+      for (let i = 0; i <= 40; i++){ const p = pts[i], a0 = pts[Math.max(0, i - 1)], b0 = pts[Math.min(40, i + 1)], dx = b0.x - a0.x, dz = b0.z - a0.z, l = Math.hypot(dx, dz) || 1; for (const sd of [-1, 1]){ m4.makeTranslation(p.x - dz / l * 1.5 * sd, p.y + 1.25, p.z + dx / l * 1.5 * sd); im.setMatrixAt(k++, m4); } }
+      bg.add(im); }
     for (const i of [8, 32]){ const p = pts[i]; cyl(bg, 0.55, 0.7, p.y - WY + 0.2, Mt('#e6e6e2'), p.x, (p.y + WY) / 2 - 0.4, p.z, 10); }
     /* 帆形塔：在港口東岸，往西斜，像一面立起來的帆 */
     const base = new THREE.Vector3(B.x1 - 4, WY + 1.2, B.z - 6), top = new THREE.Vector3(B.x1 + 16, 36, B.z + 4), mh = base.distanceTo(top);
@@ -112,6 +116,11 @@ export async function build(A){
   box(g, 76, 0.5, 1.6, wood, -82, WY + 0.3, 23); box(g, 76, 0.5, 1.6, wood, -82, WY + 0.3, 34);   /* 港內的浮動棧橋 */
   /* 港口兩邊的岸：東邊是情人塔那一邊 */
   box(g, 50, 1.6, 56, tile, -144, -0.9, 19); box(g, 50, 3, 1, stone, -144, -1.5, -9.5);
+  /* v1067 作者給的空拍照：木棧道外面是一整排大石頭（護岸），不是直接下水 */
+  { const rg = new THREE.DodecahedronGeometry(1, 0), n = 150, im = new THREE.InstancedMesh(rg, Mt('#7d7a74', { roughness: 0.95 }), n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
+    for (let i = 0; i < n; i++){ const a = -0.66 + 1.32 * (i / n) + (rand() - 0.5) * 0.02, d = 61.4 + rand() * 2.6, s0 = 0.8 + rand() * 0.7; q.setFromEuler(e.set(rand() * 6, rand() * 6, rand() * 6)); sc.set(s0 * (1 + rand() * 0.4), s0 * 0.75, s0);
+      m4.compose(new THREE.Vector3(Math.sin(a) * d, WY - 0.55 + rand() * 0.7 - (d - 61.4) * 0.25, TSU_R - Math.cos(a) * d), q, sc); im.setMatrixAt(i, m4); }
+    g.add(im); }
   /* 消波塊、防波堤、紅白小燈塔（西邊出海口） */
   { const leg = new THREE.CylinderGeometry(0.35, 0.6, 1.6, 7); leg.translate(0, 0.8, 0); const parts = [[0, 1, 0], [0.94, -0.33, 0], [-0.47, -0.33, 0.82], [-0.47, -0.33, -0.82]].map(d => { const m = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...d))); return leg.clone().applyMatrix4(m); });
     const tg = mergeGeometries(parts), n = 120, im = new THREE.InstancedMesh(tg, Mt('#bdb8ae'), n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -233,7 +242,7 @@ async function oldStreet(A, g, U){ const { THREE, GLTFLoader, colliders, tsuW: t
   /* 山坡上的步道到紅毛城 */
   box(og, 10, 0.06, 12, Mt('#c8bba6'), -250, top + 0.02, H.z0 + 6); box(og, 80, 0.06, 6, Mt('#c8bba6'), -255, top + 0.02, H.z0 + 14);   /* v1062 山坡上一條橫的步道，接紅毛城、紅磚洋樓、小白宮 */
   /* 模型 */
-  const L = new GLTFLoader(), get = f => L.loadAsync('places/tamsui/models/' + f + '?v=1059').then(r => r.scene, e => { console.warn('tsu model', f, e); return null; });
+  const L = new GLTFLoader(), get = f => L.loadAsync('places/tamsui/models/' + f + '?v=1067').then(r => r.scene, e => { console.warn('tsu model', f, e); return null; });
   const [fort, sA, sB, sC, villa, church, whitehouse, station, mangrove] = await Promise.all(['fort.glb', 'shopA.glb', 'shopB.glb', 'shopC.glb', 'villa.glb', 'church.glb', 'whitehouse.glb', 'station.glb', 'mangrove.glb'].map(get));
   const prep = o => { o.traverse(m => { if (m.isMesh){ m.castShadow = false; m.receiveShadow = true; if (m.material){ m.material.metalness = 0; m.material.roughness = 0.75; } } }); return o; };
   const place = (src, x, z, s, ry, y) => { if (!src) return null; const o = prep(src.clone()); o.scale.setScalar(s); const bb = new THREE.Box3().setFromObject(o); o.position.set(x, (y == null ? -0.1 : y) - bb.min.y, z); o.rotation.y = ry; o.updateMatrixWorld(true); o.userData.bb = new THREE.Box3().setFromObject(o); og.add(o); return o; };   /* bb：還沒放進群組前算，才是老街自己的座標 */
