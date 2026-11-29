@@ -12924,7 +12924,7 @@ function updateEnv(dt, t){
   const ms = Date.now(); Env.tide = tideNow(ms);
   const wx = (location.hash.match(/wx=(\w+)/) || [])[1]; Env.wx = WEATHERS[wx] ? wx : weatherAt(ms);
   const W = WEATHERS[Env.wx]; try { tyTick(ms, dt, t); } catch(e){} try { resTick(dt); } catch(e){} try { ohTick(dt); } catch(e){}
-  if (Env.lastWx !== Env.wx){ if (Env.lastWx){ if (!/^ty/.test(Env.wx)) ticker(`${W.icon} 天氣變成<b>${W.name}</b>了。老闆說：「${WX_SAY[Env.wx] || W.desc}」`); } else { Env.k = W.light || 1; setTimeout(() => ticker(`釣具店老闆：「${esc(dailyTip().text)}」`), 4000);
+  if (Env.lastWx !== Env.wx){ if (Env.lastWx){ if (!/^ty/.test(Env.wx)) tickerQuiet(`${W.icon} 天氣變成<b>${W.name}</b>了。老闆說：「${WX_SAY[Env.wx] || W.desc}」`); } else { Env.k = W.light || 1; setTimeout(() => ticker(`釣具店老闆：「${esc(dailyTip().text)}」`), 4000);
       const chip = $('#wxChip'); if (chip) chip.addEventListener('click', () => { try { SFX.click(); } catch(e){} tideCard(); }); }
     Env.lastWx = Env.wx; }
   // 畫面：光線變暗、下雨、起霧、打雷
@@ -17623,7 +17623,7 @@ function endDive(reason, instant){ try { mySeaOff(); } catch(e){}
     if (Dive.boat){ const bt = Dive.boat; Dive.boat = null; myBoat = bt; me.pos.x = bt.m.position.x; me.pos.z = bt.m.position.z; me.rot = bt.m.rotation.y; me.sitting = true; cam.yaw = me.rot + Math.PI; pushPresence(true); }
     const onBoat = !!(Dive.ret || myBoat); if (Dive.ret){ const r = Dive.ret; Dive.ret = null; ferryTo(r.x, r.z, r.label); }
     if (Dive.site === 'offshore' && onBoat){ const it = intelAt(Date.now()); Intel.seenW = it.w; Intel.ids = it.ids;
-      setTimeout(() => { ticker(`🐟 外海魚情：<b>${it.ids.map(id => esc(FISH_BY_ID[id].name)).join('、')}</b> 正在這一帶活動，接下來 ${Math.max(1, Math.ceil((it.end - Date.now()) / 60000))} 分鐘比較容易上鉤`); }, 900); }
+      setTimeout(() => { tickerQuiet(`🐟 外海魚情：<b>${it.ids.map(id => esc(FISH_BY_ID[id].name)).join('、')}</b> 正在這一帶活動，接下來 ${Math.max(1, Math.ceil((it.end - Date.now()) / 60000))} 分鐘比較容易上鉤`); }, 900); }
   };
   if (instant){ done(); return; }
   fx.classList.add('on'); setTimeout(done, 380);
@@ -18859,7 +18859,7 @@ const SHOPS = [ { id:'tackle', label:'釣具店', mode:'rod' }, { id:'shop', lab
    港邊廣場釣具店（藍色兩層樓）屋頂一面大螢幕，輪流播遊戲本身錄的短片（models/bb/*.mp4，走到廣場附近才下載）；「即將推出」用字卡。
    站在廣場噴水池旁按「大看板」可以全螢幕看。之後每做好一個新功能就錄一段加進 BB_LIST。 */
 const BB_LIST = [
-  { tb:1, ic:'🏆', t:'村子大看板：今天最大的魚、釣友隊' },   /* v1024 作者：「把大看板移到大電視裡」→ 原本廣場邊那塊木頭看板拿掉，改成大電視輪播的一段 */
+  { tb:1, ic:'🏆', t:'村子大看板：今天最大的魚、釣友隊' }, { evl:1, ic:'📅', t:'今天的活動' }, { evc:1, ic:'🌸', t:'聯名活動週' },   /* v1024 作者：「把大看板移到大電視裡」→ 原本廣場邊那塊木頭看板拿掉，改成大電視輪播的一段 */
   { k:'fish', ic:'🎣', t:'甩竿釣魚，跟大魚拔河' }, { k:'boat', ic:'⛵', t:'開船出海，找更大的魚' }, { k:'dive', ic:'🤿', t:'潛到海底，看珊瑚和魚群' },
   { ic:'🪓', t:'自己的小島，一格一格開地' }, { k:'house', ic:'🏠', t:'房子整棟買，越蓋越大' }, { k:'pet', ic:'🐕', t:'寵物跟著你到處走' },
   { k:'aqua', ic:'🐬', t:'五層樓的潮汐水族館' }, { k:'taxi', ic:'🚕', t:'叫潮搭Go，坐車看風景' }, { k:'turtle', ic:'🐢', t:'慢慢烏龜屋，照顧你的烏龜' }, { k:'boatshop', ic:'🛶', t:'潮汐船行，雙人四人船載朋友' },   /* v986 作者：「看板動畫要更新」→ 加新東西的短片，主島新樣子已經做好不再是「即將推出」 */
@@ -18872,6 +18872,31 @@ async function bbBlob(k){ if (BB.blobs[k]) return BB.blobs[k]; if (BB.loading[k]
 function bbCardTex(it){ const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const x = c.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); const g = x.createLinearGradient(0, 0, 0, 360); g.addColorStop(0, it.soon ? '#3a2d4f' : '#1d6aa8'); g.addColorStop(1, it.soon ? '#1b1530' : '#0f2a44'); x.fillStyle = g; x.fillRect(0, 0, 640, 360);
   x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '120px sans-serif'; x.fillText(it.ic, 320, 150); x.font = 'bold 40px sans-serif'; x.fillStyle = '#fff'; x.fillText(i18nT(it.t), 320, 262, 600);
   if (it.soon){ x.font = 'bold 30px sans-serif'; x.fillStyle = '#ffd34a'; x.fillText('✨ ' + i18nT('即將推出'), 320, 318); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+/* v1027 大電視也播活動：一張「今天的活動」（聯名週、洄游、懸賞、大賽、流星雨、傳聞，到幾點），一張聯名週（阿穎穿整套拉魚的樣子） */
+function bbEvRows(){ const ms = bossNow(), R = [], d = new Date(ms + 8 * 3600000), hm = d.getUTCHours() * 60 + d.getUTCMinutes(), fn = id => (FISH_BY_ID[id] || {}).name || '', sn = id => (SPOT_BY_ID[id] || {}).label || '';
+  try { R.push(['🌸', `${CB.name()}週・聯名活動`, `釣魚就有進度，到 ${CB.endTxt()}`]); } catch(e){}
+  try { const m = evtMig(ms); R.push(['🐟', '魚群洄游', m.active ? `現在！${sn(m.spot)}的${fn(m.fish)}，到 ${evtHM(m.en)}` : `下一次 ${evtHM(evtMig((m.st + 10800 + 60) * 1000).st)}`]); } catch(e){}
+  try { const b = evtBounty(ms); R.push(['🎯', '懸賞魚', `${fn(b.fish)} ${b.minw} 公斤以上，到 ${evtHM(b.en)}`]); } catch(e){}
+  try { const nx = TOURNEY.hours.map(h => h * 60).find(m => m + TOURNEY.mins > hm); R.push(['🏆', '釣魚大賽', nx == null ? '今天的都比完了，明天 12:00' : nx <= hm ? '比賽中！10 分鐘比總重量' : `下一場 ${String(nx / 60 | 0).padStart(2, '0')}:00`]); } catch(e){}
+  R.push(['🌠', '流星雨夜釣', evtMeteor(ms) ? '現在！傳說魚比較好釣' : '每天 23:00～23:30']);
+  try { if (Rumor.st) R.push(['🔍', '本週傳聞', rumorSpot(Rumor.st) + '的大影子']); } catch(e){}
+  return R; }
+function bbEvTex(){ const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const x = c.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0);
+  const g = x.createLinearGradient(0, 0, 0, 360); g.addColorStop(0, '#1c3550'); g.addColorStop(1, '#10202f'); x.fillStyle = g; x.fillRect(0, 0, 640, 360);
+  x.fillStyle = '#ffd34a'; x.fillRect(0, 0, 640, 52); x.fillStyle = '#23364a'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('📅 ' + i18nT('今天的活動'), 320, 27);
+  const R = bbEvRows(), h = Math.min(50, 300 / Math.max(1, R.length)); x.textAlign = 'left';
+  R.forEach(([ic, t, d], i) => { const y = 62 + i * h + h / 2; x.fillStyle = i % 2 ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.09)'; x.fillRect(14, y - h / 2 + 3, 612, h - 6);
+    x.font = '26px sans-serif'; x.fillText(ic, 26, y); x.font = 'bold 21px sans-serif'; x.fillStyle = '#ffffff'; x.fillText(i18nT(t), 66, y, 200); x.font = '18px sans-serif'; x.fillStyle = /現在|比賽中/.test(d) ? '#ffd34a' : '#bcd3e6'; x.fillText(i18nT(d), 272, y, 350); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function bbCollabTex(img){ const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const x = c.getContext('2d'); x.setTransform(2, 0, 0, 2, 0, 0); const k = CB.set(), S = K3.SETS[k], g1 = (S.glow && S.glow[0]) || '#ff7fb0', g2 = (S.glow && S.glow[1]) || '#ffd1e3';
+  const g = x.createRadialGradient(170, 190, 10, 170, 190, 260); g.addColorStop(0, g2); g.addColorStop(1, g1); x.fillStyle = g; x.fillRect(0, 0, 640, 360);
+  if (img) x.drawImage(img, -10, 10, 350, 350);
+  x.fillStyle = 'rgba(255,255,255,.88)'; x.beginPath(); x.roundRect ? x.roundRect(320, 40, 300, 280, 18) : x.rect(320, 40, 300, 280); x.fill();
+  x.fillStyle = g1; x.font = 'bold 30px sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(`${S.ic} ${i18nT(CB.name() + '週')}`, 340, 80, 270);
+  x.fillStyle = '#5a3a4a'; x.font = 'bold 20px sans-serif'; x.fillText(i18nT('聯名活動・到 ') + CB.endTxt(), 340, 116, 270);
+  x.font = '18px sans-serif'; CB.TIERS.forEach(([n, lab], i) => { x.fillStyle = '#7a4a5e'; x.fillText(`${n} ${i18nT('條')}　${i18nT(lab)}`, 340, 160 + i * 34, 270); });
+  x.fillStyle = g1; x.font = 'bold 17px sans-serif'; x.fillText(i18nT('隨便在哪釣都算！'), 340, 300, 270);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 function bbCapDraw(){ const c = BB.capCv, x = c.getContext('2d'), it = BB_LIST[BB.i]; x.setTransform(2, 0, 0, 2, 0, 0); x.fillStyle = '#10161e'; x.fillRect(0, 0, 640, 64); x.fillStyle = '#ffd34a'; x.font = 'bold 30px sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillText('📺', 14, 33);
   x.fillStyle = '#ffffff'; x.font = 'bold 32px sans-serif'; x.fillText(it.ic + ' ' + i18nT(it.t), 64, 33, 520); for (let k = 0; k < BB_LIST.length; k++){ x.fillStyle = k === BB.i ? '#ffd34a' : '#3d4a5a'; x.fillRect(640 - 14 - (BB_LIST.length - k) * 9, 54, 6, 6); } BB.capTex.needsUpdate = true; }
@@ -18891,8 +18916,12 @@ function bbBuild(){ if (BB.g) return; const P = window.__bbAt || BB_AT, a = P.a 
   const cap = BB.cap = new THREE.Mesh(new THREE.PlaneGeometry(W, W * 0.1), new THREE.MeshBasicMaterial({ map: ct, toneMapped: false })); cap.position.set(0, y0 - H / 2 - W * 0.05 - 0.02, cz + 0.001); g.add(cap);
   const glow = new THREE.PointLight('#8fd3ff', 0, 14); glow.position.set(0, y0, cz + 1.8); g.add(glow); BB.glow = glow;
   g.traverse(o => { o.userData.keep = true; }); bbShow(0); }
-function bbShow(i){ BB.i = (i + BB_LIST.length) % BB_LIST.length; const it = BB_LIST[BB.i]; BB.t = 0; if (BB.capCv) bbCapDraw();
-  if (BB.card){ BB.card.dispose(); BB.card = null; } if (it.tb){ teamCvInit(); try { paintTeamBoard(); } catch(e){} bbMap(Team.tex); if (BB.vid) BB.vid.pause(); return; }
+function bbShow(i){ BB.i = (i + BB_LIST.length) % BB_LIST.length; const it = BB_LIST[BB.i]; BB.t = 0; if (it.evc) try { const S = K3.SETS[CB.set()]; it.ic = S.ic; it.t = CB.name() + '週・聯名活動'; } catch(e){} if (BB.capCv) bbCapDraw();
+  if (BB.card){ BB.card.dispose(); BB.card = null; }
+  if (it.evl){ BB.card = bbEvTex(); bbMap(BB.card); if (BB.vid) BB.vid.pause(); return; }
+  if (it.evc){ BB.card = bbCollabTex(null); bbMap(BB.card); if (BB.vid) BB.vid.pause(); const mine = BB.i, put = u => { if (BB.i !== mine || !u) return; const im = new Image(); im.onload = () => { if (BB.i !== mine) return; if (BB.card) BB.card.dispose(); BB.card = bbCollabTex(im); bbMap(BB.card); }; im.src = u; };
+    let n = 0; const tr = () => { let u = null; try { u = collabHeroShot(CB.set()); } catch(e){} if (u) put(u); else if (++n < 30 && BB.i === mine) setTimeout(tr, 300); }; tr(); return; }
+  if (it.tb){ teamCvInit(); try { paintTeamBoard(); } catch(e){} bbMap(Team.tex); if (BB.vid) BB.vid.pause(); return; }
   if (it.soon || !it.k || !BB.on){ BB.card = bbCardTex(it); bbMap(BB.card); return; }
   if (!BB.blobs[it.k]){ BB.card = bbCardTex(it); bbMap(BB.card); }   /* 影片還在下載：先放這段的字卡，不會字幕跟畫面對不上 */
   bbBlob(it.k).then(u => { if (BB_LIST[BB.i] !== it) return; if (!u){ BB.card = bbCardTex(it); bbMap(BB.card); return; }
@@ -18902,7 +18931,7 @@ function bbTick(dt){ if (/nobb/.test(location.hash)) return; if (onIsle || Dive.
   const w2 = W2 && W2.bb, d = Math.hypot(me.pos.x - BB_AT.cx, me.pos.z - BB_AT.cz), d2 = w2 ? Math.hypot(me.pos.x - w2.x, me.pos.z - w2.z) : 1e9; if (d > 75 && d2 > 120){ if (BB.on && BB.vid) BB.vid.pause(); BB.on = false; return; }
   if (d <= 75 && !BB.g){ bbBuild(); if (!BB.g) return; }
   if (w2 && d2 <= 120 && !w2.live){ bbCapInit(); w2.live = true; w2.cap.material.map = BB.capTex; w2.cap.material.needsUpdate = true; BB.on = false; }   /* 第一次走近新主島的高看板：把節目接上去（下一行會從現在這一段重新播） */
-  if (!BB.on){ BB.on = true; bbShow(BB.i); } BB.t += dt; const it = BB_LIST[BB.i]; if (it.tb){ if (BB.t > 10) bbShow(BB.i + 1); } else if ((it.soon || !it.k) && BB.t > 4.5) bbShow(BB.i + 1); else if (!it.soon && BB.t > 14 && (!BB.vid || BB.vid.paused)) bbShow(BB.i + 1);
+  if (!BB.on){ BB.on = true; bbShow(BB.i); } BB.t += dt; const it = BB_LIST[BB.i]; if (it.tb || it.evl || it.evc){ if (BB.t > 10) bbShow(BB.i + 1); } else if ((it.soon || !it.k) && BB.t > 4.5) bbShow(BB.i + 1); else if (!it.soon && BB.t > 14 && (!BB.vid || BB.vid.paused)) bbShow(BB.i + 1);
   if (BB.glow) BB.glow.intensity = DayNight.lamp ? 0.6 : 0; }
 function nearBB(){ if (onIsle || House.on || myBoat) return false; { const w = W2 && W2.bb; if (w && w.live && Math.hypot(me.pos.x - w.x, me.pos.z - w.z - 6) < 7) return true; }   /* 新主島：站在高看板下面 */ if (!BB.g) return false; const g = BB.g, fx = g.position.x + Math.sin(g.rotation.y) * 3, fz = g.position.z + Math.cos(g.rotation.y) * 3; return Math.hypot(me.pos.x - fx, me.pos.z - fz) < 2.6; }
 /* 全螢幕看大看板（左右換段） */
@@ -19338,6 +19367,7 @@ function nearShop(){
   if (Math.hypot(me.pos.x - SUBDOCK.x, me.pos.z - SUBDOCK.z) < 2.4) return { id:'subdock', label:'🚢 潛水艇碼頭', mode:'sub' };
   if (!onIsle && !House.on && Math.hypot(me.pos.x - BOARD.x, me.pos.z - BOARD.z) < 2.5) return { id:'board', label:'📌 廣場留言板', mode:'board' };
   if (!onIsle && !House.on && Ord.g && Math.hypot(me.pos.x - ORDB.x, me.pos.z - ORDB.z) < 3.2){ const n = ordReadyN(); return { id:'orders', label:'📋 訂單板', sub: n ? `${n} 張可以交貨` : Ord.d && ordLeft() > 0 && ordOpenN() ? `${ordOpenN()} 張還沒交` : '', mode:'orders' }; }
+  if (nearBB() && BB_LIST[BB.i] && (BB_LIST[BB.i].evl || BB_LIST[BB.i].evc)) return { id:'bbev', label:'📅 今天的活動', sub:BB_LIST[BB.i].evc ? '🌸 看聯名活動' : '👀 看全部活動', mode:'bbev', evc: !!BB_LIST[BB.i].evc };
   if (nearBB()) return BB_LIST[BB.i] && BB_LIST[BB.i].tb ? { id:'tboard', label:'🏆 村子大看板', sub:'👀 看誰領先・釣友隊', mode:'tboard' } : { id:'bb', label:'潮汐大看板', sub:'📺 全螢幕看', mode:'bb' };
   if (!onIsle && !House.on && Team.g && Math.hypot(me.pos.x - TBOARD.x, me.pos.z - TBOARD.z) < 3.4) return { id:'tboard', label:'🏆 村子大看板', mode:'tboard' };
   /* v1019 作者：「跑船生意我也覺得先拿掉」→ 阿嬤不收魚了 */
@@ -19384,7 +19414,7 @@ function nearShop(){
 }
 let shopMode = 'sell', sellConfirm = 0, shopName = '魚市場・賣魚';
 function openShop(sh){ ensureAudio(); if (sh.mode === 'boatshop'){ openSheet('boatshop'); return; } if (sh.mode === 'w2closed'){ toast(`「${sh.label}」晚上休息，老闆回家了。早上 6 點開門`); return; } if (sh.mode === 'turtleshop'){ Pets.lampHome = false; Pets.atShop = false; Pets.turtle = true; Pets.turtleNow = true; Pets.tab = 'mine'; openSheet('pets'); loadPets(true); return; } if (sh.mode === 'w2train'){ w2TrainBoard(sh); return; } if (/door$/.test(sh.mode)) Venue.back = sh.w2 || null; else if (/exit$/.test(sh.mode) && Venue.back) setTimeout(w2Back, 300);   /* v921 各場館的「出去」都是 260 毫秒後把人放回村子的門口；從新主島進來的再晚一點點改放回新主島的門（畫面還是黑的，看不到中間那一下） */ if (K3.on && (sh.mode === 'tailor' || sh.mode === 'salon')){ toast(sh.mode === 'tailor' ? '🚧 阿綾服裝店整修中：阿綾正在幫新人物做新衣服，做好就重新開張。現在換衣服請到「造型」' : '🚧 阿萍美髮沙龍整修中：阿萍正在幫新人物設計新髮型，做好就重新開張。現在換髮型請到「造型」'); return; }   /* v743 作者：「這兩個應該沒用了吧」「先掛整修中」→ 兩間店賣的是舊人物的東西，新人物用不到；買過的東西都還留著 */
-if (sh.mode === 'bb'){ bbOpen(); return; } if (sh.mode === 'orders'){ Ord.sure = -1; openSheet('orders'); ordLoad(); return; } if (sh.mode === 'racego'){ raceCall(sh.kind); return; } if (sh.mode === 'skicoach'){ raceCard('ski'); return; } if (sh.mode === 'skilift'){ skiLiftGo(); return; } if (sh.mode === 'bdswing'){ bdSwing(); return; } if (sh.mode === 'bdinv'){ bdInvite(); return; } if (sh.mode === 'bkshoot'){ bkPress(); return; } if (sh.mode === 'bkinv'){ bkInvite(); return; } if (sh.mode === 'fbkick'){ fbShoot(); return; } if (sh.mode === 'fbstart'){ fbStart(); return; } if (sh.mode === 'salon'){ openSheet('salon'); return; } if (sh.mode === 'board'){ openSheet('board'); loadBoard(); return; } if (sh.mode === 'tboard'){ openSheet('tboard'); loadTeamBoard(); loadTeam(); return; } if (sh.mode === 'cargo'){ openSheet('cargo'); loadCargo(); return; } if (sh.mode === 'sub'){ openSubPanel(); return; } if (sh.mode === 'craft'){ openSheet('craft'); return; } if (sh.mode === 'land'){ landBuy(sh.t); return; } if (sh.mode === 'market'){ Mkt.sell = null; openSheet('market'); loadMarket(); return; } if (sh.mode === 'cai'){ openSheet('cai'); loadCai(); return; } if (sh.mode === 'news'){ News.pick = 0; openSheet('news'); loadNews(); return; } if (sh.mode === 'sci'){ openSheet('sci'); loadSci(); return; } if (sh.mode === 'gang'){ openSheet('gang'); loadGang(); return; } if (sh.mode === 'fu'){ Fu.pick = null; openSheet('fu'); loadFu(); return; } if (sh.mode === 'mu'){ openSheet('mu'); if (!FZ.list || Date.now() - FZ.at > 5 * 60000) loadMu(); return; } if (sh.mode === 'tailor'){ shopName = '阿綾服裝店'; shopMode = 'wear'; openSheet('shop'); return; } if (sh.mode === 'shrimpdoor'){ enterShrimp(); return; } if (sh.mode === 'cafedoor'){ enterCafe(); return; } if (sh.mode === 'staddoor'){ enterStadium(); return; } if (sh.mode === 'zc'){ zcOpen(); return; } if (sh.mode === 'petdoor'){ enterPetHall(); return; } if (sh.mode === 'shdoor'){ enterShopHall(sh.hall); return; } if (sh.mode === 'shexit'){ exitShopHall(sh.hall); return; } if (sh.mode === 'petexit'){ exitPetHall(); return; } if (sh.mode === 'pooldoor'){ enterPoolHall(); return; } if (sh.mode === 'poolexit'){ exitPoolHall(); return; } if (sh.mode === 'pooltable'){ poolSit(sh.ti); return; } if (sh.mode === 'poolzhe'){ poolZheGo(); return; } if (sh.mode === 'stadexit'){ exitStadium(); return; } if (sh.mode === 'museumdoor'){ enterMuseum(); return; } if (sh.mode === 'museumexit'){ exitMuseum(); return; } if (sh.mode === 'museum'){ openMuseum(sh.region); return; } if (sh.mode === 'petshop'){ Pets.atShop = true; openSheet('pets'); loadPets(true); return; } if (sh.mode === 'cafeexit'){ exitCafe(); return; } if (sh.mode === 'shrimpexit'){ exitShrimp(); return; } if (sh.mode === 'shrimpdesk'){ openSheet('shrimp'); return; } if (sh.mode === 'ferry'){ openSheet('ferry'); return; } if (sh.mode === 'quest'){ questWho = sh.who; openSheet('quest'); loadQuests(); return; } if (sh.mode === 'cook'){ cookMode = 'make'; openSheet('cook'); return; } shopMode = sh.mode; shopName = sh.label; sellConfirm = 0; openSheet('shop'); }
+if (sh.mode === 'bbev'){ Evt.sel = sh.evc ? 'collab' : null; openSheet('events'); return; } if (sh.mode === 'bb'){ bbOpen(); return; } if (sh.mode === 'orders'){ Ord.sure = -1; openSheet('orders'); ordLoad(); return; } if (sh.mode === 'racego'){ raceCall(sh.kind); return; } if (sh.mode === 'skicoach'){ raceCard('ski'); return; } if (sh.mode === 'skilift'){ skiLiftGo(); return; } if (sh.mode === 'bdswing'){ bdSwing(); return; } if (sh.mode === 'bdinv'){ bdInvite(); return; } if (sh.mode === 'bkshoot'){ bkPress(); return; } if (sh.mode === 'bkinv'){ bkInvite(); return; } if (sh.mode === 'fbkick'){ fbShoot(); return; } if (sh.mode === 'fbstart'){ fbStart(); return; } if (sh.mode === 'salon'){ openSheet('salon'); return; } if (sh.mode === 'board'){ openSheet('board'); loadBoard(); return; } if (sh.mode === 'tboard'){ openSheet('tboard'); loadTeamBoard(); loadTeam(); return; } if (sh.mode === 'cargo'){ openSheet('cargo'); loadCargo(); return; } if (sh.mode === 'sub'){ openSubPanel(); return; } if (sh.mode === 'craft'){ openSheet('craft'); return; } if (sh.mode === 'land'){ landBuy(sh.t); return; } if (sh.mode === 'market'){ Mkt.sell = null; openSheet('market'); loadMarket(); return; } if (sh.mode === 'cai'){ openSheet('cai'); loadCai(); return; } if (sh.mode === 'news'){ News.pick = 0; openSheet('news'); loadNews(); return; } if (sh.mode === 'sci'){ openSheet('sci'); loadSci(); return; } if (sh.mode === 'gang'){ openSheet('gang'); loadGang(); return; } if (sh.mode === 'fu'){ Fu.pick = null; openSheet('fu'); loadFu(); return; } if (sh.mode === 'mu'){ openSheet('mu'); if (!FZ.list || Date.now() - FZ.at > 5 * 60000) loadMu(); return; } if (sh.mode === 'tailor'){ shopName = '阿綾服裝店'; shopMode = 'wear'; openSheet('shop'); return; } if (sh.mode === 'shrimpdoor'){ enterShrimp(); return; } if (sh.mode === 'cafedoor'){ enterCafe(); return; } if (sh.mode === 'staddoor'){ enterStadium(); return; } if (sh.mode === 'zc'){ zcOpen(); return; } if (sh.mode === 'petdoor'){ enterPetHall(); return; } if (sh.mode === 'shdoor'){ enterShopHall(sh.hall); return; } if (sh.mode === 'shexit'){ exitShopHall(sh.hall); return; } if (sh.mode === 'petexit'){ exitPetHall(); return; } if (sh.mode === 'pooldoor'){ enterPoolHall(); return; } if (sh.mode === 'poolexit'){ exitPoolHall(); return; } if (sh.mode === 'pooltable'){ poolSit(sh.ti); return; } if (sh.mode === 'poolzhe'){ poolZheGo(); return; } if (sh.mode === 'stadexit'){ exitStadium(); return; } if (sh.mode === 'museumdoor'){ enterMuseum(); return; } if (sh.mode === 'museumexit'){ exitMuseum(); return; } if (sh.mode === 'museum'){ openMuseum(sh.region); return; } if (sh.mode === 'petshop'){ Pets.atShop = true; openSheet('pets'); loadPets(true); return; } if (sh.mode === 'cafeexit'){ exitCafe(); return; } if (sh.mode === 'shrimpexit'){ exitShrimp(); return; } if (sh.mode === 'shrimpdesk'){ openSheet('shrimp'); return; } if (sh.mode === 'ferry'){ openSheet('ferry'); return; } if (sh.mode === 'quest'){ questWho = sh.who; openSheet('quest'); loadQuests(); return; } if (sh.mode === 'cook'){ cookMode = 'make'; openSheet('cook'); return; } shopMode = sh.mode; shopName = sh.label; sellConfirm = 0; openSheet('shop'); }
 // ---- 服飾預覽：用另一個小場景把角色畫成圖片（商品小圖、試穿預覽）----
 const AvShot = { kit:null, cache:new Map() };
 // 預覽也用 3D 角色（模型載好以後才換；換的時候把衣服重新穿一次）
@@ -21045,6 +21075,9 @@ function phFeedAdd(html){ if (!Phone || typeof html !== 'string') return; const 
   const me1 = /<b>你<\/b>|你的|^[^<]{0,4}你|歡迎回到你|你不在的時候|潛水艇帶回/.test(html), ppl = /來到了村子|村子裡有|在炫耀|參觀|釣到了?|做出了|發起了|加入了|抓到了|要出海|放回釣蝦場|邀請你/.test(html);
   Phone.feed.push({ t, h: html, c: me1 ? 'me' : ppl ? 'people' : 'world' }); while (Phone.feed.length > 60 || (Phone.feed.length && Phone.feed[0].t < t - 864e5)) Phone.feed.shift();
   LS.set('tide.phFeed', Phone.feed); try { if (!$('#sheet').hidden && (curTab === 'phfeed' || curTab === 'phone')) renderTab(); } catch(e){} }
+/* v1027 作者：「大看板也可以放活動，跑馬燈就不用那麼多了」→ 天氣、外海魚情、別人炫耀、別人來村子、別人做料理、別人釣到稀有魚、新懸賞、本週傳聞、本週比賽
+   這些改成只記到手機的「快訊」、不在畫面上飄（活動都在大電視上輪播）。自己的、傳說魚、大賽、颱風、魚群洄游照樣飄 */
+function tickerQuiet(html){ try { phFeedAdd(html); } catch(e){} }
 function ticker(html){
   try { phFeedAdd(html); } catch(e){}
   if (Ticker.q.length > 12) Ticker.q.shift();
@@ -21367,7 +21400,7 @@ function applyPeer(pp){
   if (pr.s && typeof pr.s === 'object' && FISH_BY_ID[pr.s.f] && pr.s.at !== p.lastShow){
     p.lastShow = pr.s.at; const sf = FISH_BY_ID[pr.s.f], sw = clamp(+pr.s.w || 0, 0, 1e6);
     p.fisher.holdFish(sf, sw, 6);
-    ticker(`🐟 <b>${esc(peerName(p))}</b> 在炫耀 <span class="chip r-${sf.rarity}">${sf.rarity}</span> <b>${esc(sf.name)}</b> ${fmtKg(sw)}`);
+    tickerQuiet(`🐟 <b>${esc(peerName(p))}</b> 在炫耀 <span class="chip r-${sf.rarity}">${sf.rarity}</span> <b>${esc(sf.name)}</b> ${fmtKg(sw)}`);
   }
   if (pr.pa && typeof pr.pa === 'object' && PET_ACTS.some(a => a[2] === pr.pa.k) && pr.pa.at !== p.lastPa){ p.lastPa = pr.pa.at; if (p.fisher && p.fisher.pet) petDo(p.fisher, pr.pa.k, pr.pa.at); }
   if (pr.e && typeof pr.e === 'object' && EMOTES[pr.e.k] && pr.e.at !== p.lastEmote){ p.lastEmote = pr.e.at; if (pr.e.k === 'wave') try { meetPeerWave(pp.peer); } catch(e){} const D = EMOTE_DEF[pr.e.k]; p.fisher.say(D && D.bub || EMOTES[pr.e.k], 'emote', 3); startEmote(p.fisher, pr.e.k); if ((pr.e.k === 'clap' || pr.e.k === 'thumbs') && me && !me.emote && Math.hypot(p.fisher.pos.x - me.pos.x, p.fisher.pos.z - me.pos.z) < 4) myFace('shy', 3); }
@@ -21411,7 +21444,7 @@ function useRoom(r){
         const key = (p.pres && typeof p.pres.u === 'string' && p.pres.u) || pp.peer, last = seenPeers.get(key); seenPeers.set(key, Date.now());
         if (Date.now() - roomJoinAt < 6000) return;                  // 我剛進來：他們本來就在了
         if (last && Date.now() - last < 3 * 60e3) return;             // 斷線一下又回來的，不重複報
-        logMsg('', `${peerName(p)} 來到了村子`, true); ticker(`👋 <b>${esc(peerName(p))}</b> 來到了村子`); }, 600); }
+        logMsg('', `${peerName(p)} 來到了村子`, true); tickerQuiet(`👋 <b>${esc(peerName(p))}</b> 來到了村子`); }, 600); }
       if (!roomGreeted && Date.now() - roomJoinAt < 6000){ roomGreeted = true; setTimeout(() => { const n = [...peers.values()].length; if (n > 0) ticker(`👋 村子裡已經有 <b>${n}</b> 個人在了，去打個招呼吧！`); }, 2500); }
       setOnline(); }, () => { room = null; setOnline(); });
     room.on('chat', msg => {
@@ -21432,7 +21465,7 @@ function useRoom(r){
     }, () => {});
     room.on('cook', msg => {
       if (msg.sameTab || !msg.data || isBlockedPeer(msg.peer)) return; const rc = RECIPES[msg.data.r]; if (!rc) return; const q = clamp(Math.round(Number(msg.data.q) || 1), 1, 3);
-      const p = peers.get(msg.peer); ticker(`${rc.icon} <b>${esc(p ? peerName(p) : '有人')}</b> 做出了 ${'★'.repeat(q)} ${esc(rc.name)}`);
+      const p = peers.get(msg.peer); tickerQuiet(`${rc.icon} <b>${esc(p ? peerName(p) : '有人')}</b> 做出了 ${'★'.repeat(q)} ${esc(rc.name)}`);
       if (p) p.fisher.say(rc.icon, 'emote', 3);
     }, () => {});
     room.on('tag', onTagMsg, () => {}); room.on('toy', toyOnMsg, () => {});
@@ -21466,7 +21499,7 @@ function useRoom(r){
       if (f.rarity === '傳說' && !f.rs && p && p.fisher){ legendPillar(p.fisher.pos.x, p.fisher.pos.z); const d = Math.hypot(p.fisher.pos.x - me.pos.x, p.fisher.pos.z - me.pos.z); if (d < 400) flash(`✨ ${name} 釣到傳說魚了！看那道光`, 2.2); }
       if (f.rarity !== '常見' && !f.rs) Talk.recent.unshift({ who: name, name: f.name, at: Date.now() });
       { const uid = peerUid.get(msg.peer); if (uid && p && Array.isArray(Fr.list) && Fr.list.some(x => x.id === uid) && (f.rarity !== '常見' || f.of || msg.data.b)) frNotice(name, f, w, !!msg.data.b, msg.peer); }   /* v831 朋友釣到好東西：跳一張卡，可以直接過去看 */
-      if (f.rarity !== '常見' && !f.rs) ticker(`${f.rarity === '傳說' ? '🎉' : '🎣'} <b>${esc(name)}</b> 在${esc(SPOT_BY_ID[f.spot].short)}釣到 <span class="chip r-${f.rarity}">${f.rarity}</span> <b>${esc(f.name)}</b> ${fmtKg(w)}`);
+      if (f.rarity !== '常見' && !f.rs) (f.rarity === '傳說' ? ticker : tickerQuiet)(`${f.rarity === '傳說' ? '🎉' : '🎣'} <b>${esc(name)}</b> 在${esc(SPOT_BY_ID[f.spot].short)}釣到 <span class="chip r-${f.rarity}">${f.rarity}</span> <b>${esc(f.name)}</b> ${fmtKg(w)}`);
       if (p){ const pf = p.fisher, done = () => { pf.holdFish(f, w, 5); if (f.rarity === '傳說' || f.rarity === '稀有' || w >= 20) startEmote(pf, 'cheer'); if (f.rarity === '傳說') pf.say('🎉 ' + f.name + ' ' + fmtKg(w), 'emote', 5); };
         if (pf.hookM){ scene.remove(pf.hookM); pf.hookM = null; }
         if (p.lastBob && Date.now() - (p.lastBobAt || 0) < 15000 && pf.av.g.visible && camera.position.distanceTo(pf.pos) < 35){   /* 看得到他把魚從水裡拉起來、甩到手上 */
@@ -21732,7 +21765,7 @@ async function loadContest(){
     const { data, error } = await Cloud.sb.rpc('current_contest'); if (error || !data) return;
     const c = Array.isArray(data) ? data[0] : data; if (!c || !FISH_BY_ID[c.fish]) return;
     const fresh = !Cloud.contest || Cloud.contest.week_id !== c.week_id; Cloud.contest = c;
-    if (fresh) setTimeout(() => ticker(`🏆 本週釣魚比賽：釣最重的 <b>${esc(FISH_BY_ID[c.fish].name)}</b>（${esc(SPOT_BY_ID[FISH_BY_ID[c.fish].spot].short)}），週一 00:00 結算！`), 4000);
+    if (fresh) setTimeout(() => tickerQuiet(`🏆 本週釣魚比賽：釣最重的 <b>${esc(FISH_BY_ID[c.fish].name)}</b>（${esc(SPOT_BY_ID[FISH_BY_ID[c.fish].spot].short)}），週一 00:00 結算！`), 4000);
   } catch(e){}
 }
 async function loadBoard(){
@@ -22560,7 +22593,7 @@ function renderEvtChip(force){ if (!Evt.chip){ Evt.chip = document.createElement
 function evtTick(t){ if (!Kid.applied){ Kid.applied = true; kidApply(); } if (Cloud.on && !Rumor.busy && (!Rumor.at || Date.now() - Rumor.at > 5 * 60000)) rumorLoad(); const ms = bossNow(), m = evtMig(ms), b = evtBounty(ms), met = evtMeteor(ms);
   if (Evt.lastMig !== null && m.active && Evt.lastMig !== m.id + ':1') ticker(`🐟 魚群洄游！一大群${(FISH_BY_ID[m.fish] || {}).name}游到了${(SPOT_BY_ID[m.spot] || {}).label}，接下來 25 分鐘特別好釣，釣到 4 條送 200 金幣。到那附近看，海鳥聚在水面上的地方就是`);
   Evt.lastMig = m.id + ':' + (m.active ? 1 : 0);
-  if (Evt.lastB !== null && Evt.lastB !== b.id) ticker(`🎯 新的懸賞：釣到 ${b.minw} 公斤以上的${(FISH_BY_ID[b.fish] || {}).name}，送 300 金幣（2 小時內）`); Evt.lastB = b.id;
+  if (Evt.lastB !== null && Evt.lastB !== b.id) tickerQuiet(`🎯 新的懸賞：釣到 ${b.minw} 公斤以上的${(FISH_BY_ID[b.fish] || {}).name}，送 300 金幣（2 小時內）`); Evt.lastB = b.id;
   if (Evt.lastMet === false && met) ticker('🌠 流星雨來了！接下來 30 分鐘，所有釣點的傳說魚都比較好釣'); Evt.lastMet = met;
   if (Cloud.on && Date.now() - Evt.at > 90000) evtLoad().then(() => renderEvtChip());
   if (Cloud.on && !Mast.loaded) mastLoad();
@@ -22578,7 +22611,7 @@ async function rumorLoad(force){ if (!Cloud.on || !Cloud.sb || Rumor.busy) retur
   try { const { data, error } = await Cloud.sb.rpc('rumor_status'); if (!error && data){ const old = Rumor.st; Rumor.st = data; Rumor.at = Date.now(); rumorNotice(old, data); } } catch(e){} Rumor.busy = false; }
 function rumorSpot(st){ return (SPOT_BY_ID[st && st.spot] || {}).label || '某個釣點'; }
 function rumorNotice(old, st){ const wk = String(st.week || '');
-  if (LS.get('tide.rumorWk', '') !== wk){ LS.set('tide.rumorWk', wk); setTimeout(() => ticker(`📰 本週傳聞：有人在<b>${esc(rumorSpot(st))}</b>看到很大的影子……（活動頁看線索）`), 4000); }
+  if (LS.get('tide.rumorWk', '') !== wk){ LS.set('tide.rumorWk', wk); setTimeout(() => tickerQuiet(`📰 本週傳聞：有人在<b>${esc(rumorSpot(st))}</b>看到很大的影子……（活動頁看線索）`), 4000); }
   if (old && old.week === st.week){
     if (st.c2 && !old.c2){ flash(`你注意到了：那個大影子好像都在${PER_NAME[st.per] || '某個時段'}出現`, 2.6); setTimeout(() => toast('港口追紅鯊的阿默整天看著海，去問問他吧'), 2800); }
     if (st.caught && !old.caught){ setTimeout(() => flash(st.first && st.first.me ? '🏆 你是本週第一個釣到傳聞大魚的人！+500 金幣' : '🔍 你也釣到了傳聞的大魚！+150 金幣', 2.6), 2200); }
@@ -23533,6 +23566,33 @@ function w2EcoDrive(n, dt, t){ if (!n.w2on || !W2 || !W2.doors) return false; co
   else { const [x, z, hd] = navAt(M.c, a); n.pos.x = x; n.pos.z = z; n.rot = lerpAngle(n.rot, hd + (ph === 'back' ? Math.PI : 0), 1 - Math.exp(-8 * dt)); n.speed = 1.45; try { npcMeet(n, t, true); } catch(e){} }
   if (n.av.rod && n.av.rod.visible) n.av.rod.visible = false; n.fishing = false; n.st = 'wait'; n.bobState = 'none'; n.bend = 0; n.windup = 0; n.castT = -1; n.emote = null;   /* v1019 作者：「綠色衣服不應該在這裡平移」→ 阿蘭走去市場時手上還舉著釣竿、維持釣魚的姿勢，看起來像整個人滑過去；走路時把竿子收起來，用走路的動作 */
   n.baseY = groundHeight(n.pos.x, n.pos.z); n.pos.y = n.baseY; n.update(dt, t); n.placeTag(); return true; }
+/* v1027 作者：「NPC 們也可以自己去完成（村民的請求），不然現在看起來好冷清」→ 新主島在釣魚的村民，一天會有幾次釣到魚以後收竿、
+   拿著魚走去找村長阿土伯或老王交貨：兩個人講兩句、冒金幣，再走回原本的位置繼續釣。照遊戲裡的時間排，大家看到的是同一個時候 */
+const W2_ERR = { who: ['chao', 'xi', 'bo', 'yin', 'amo'], at: [9.0, 12.6, 15.4, 18.2, 21.0], give: 0.28,
+  say: [['{q}！你要的{f}，我釣到了～', '太好了！就是這條，謝謝啦 🪙'], ['{q}，委託的{f}送來囉！', '這麼快？好樣的！'], ['幫你釣到{f}了，{q}看看夠不夠大', '夠大夠大！拿去，這是謝禮 🪙']] };
+function w2ErrandDrive(n, dt, t){ if (!n.w2on || !W2 || !W2.posts) return false; const k = W2_ERR.who.find(q => W2_NPC[q] && W2_NPC[q](n)); if (!k) return false; const P = W2.posts[k]; if (!P) return false;
+  const idx = W2_ERR.who.indexOf(k), HR = DAY_LEN / 24, sec = (Date.now() / 1000) % DAY_LEN, hNow = (sec / DAY_LEN * 24 + 8) % 24;
+  let st = null, a = 0, slot = -1, M = null;
+  for (let i = 0; i < W2_ERR.at.length; i++){ const tq = W2_QNPC[(idx + i) % W2_QNPC.length], Q = questNpcs.find(q => q.who === tq); if (!Q) continue;
+    const key = tq; n.w2err = n.w2err || {}; if (n.w2err[key] === undefined){ const f = Q.f, fx = Math.sin(f.rot), fz = Math.cos(f.rot), side = (idx % 3 - 1) * 0.85, tx = f.pos.x + fx * 1.5 + Math.cos(f.rot) * side, tz = f.pos.z + fz * 1.5 - Math.sin(f.rot) * side;
+      const c = w2Path(P.x, P.z, tx, tz); n.w2err[key] = c ? { c, face: Math.atan2(f.pos.x - tx, f.pos.z - tz), Q } : 0; }
+    const E = n.w2err[key]; if (!E) continue; const walkS = E.c.len / 1.45, giveS = HR * W2_ERR.give, start = W2_ERR.at[i] + idx * 0.37, el = ((hNow - start + 24) % 24) * HR;
+    if (el < walkS){ st = 'go'; a = el * 1.45; } else if (el < walkS + giveS){ st = 'give'; } else if (el < walkS * 2 + giveS){ st = 'back'; a = E.c.len - (el - walkS - giveS) * 1.45; }
+    if (st){ slot = i; M = E; break; } }
+  if (!st){ if (n.w2errSt){ n.w2errSt = null; if (n.held){ n.av.g.remove(n.held.o); n.held = null; } n.pos.set(P.x, groundHeight(P.x, P.z), P.z); n.baseY = n.pos.y; n.rot = P.face; n.speed = 0; if (n.av.rod) n.av.rod.visible = true; if (P.fishing){ n.fishing = true; n.st = 'windup'; n.windup = 0; n.stT = t + 0.7; } } return false; }
+  const near = camera.position.distanceTo(n.pos) < 28, sid = waterSpotId(P.x + Math.sin(P.face || 0) * 4, P.z + Math.cos(P.face || 0) * 4) || 'harbor';
+  if (!n.w2errSt || n.w2errSlot !== slot){ n.fishing = false; n.bobState = 'none'; n.flying = null; n.st = 'wait'; n.sitting = false; if (n.roam) n.roam.away = false;
+    const pool = ((SPOT_BY_ID[sid] || SPOT_BY_ID.harbor).fish || []).map(id => FISH_BY_ID[id]).filter(f => f && f.rarity === '常見' && !BIG_FISH.has(f.id)), f = pool[(idx * 7 + slot * 3) % Math.max(1, pool.length)] || FISH_BY_ID.mackerel;
+    n.w2errF = f; n.w2errSaid = false; if (!n.held && f) try { n.holdFish(f, +(f.min + (f.max - f.min) * 0.4).toFixed(2), 1e9); n.bub.hidden = true; n.bubAt = 0; n.bubUntil = 0; } catch(e){}   /* 拿著魚走，頭上不用一直寫魚名 */
+    if (near && st === 'go') n.say(pick2(['釣到了！拿去給' + M.Q.name.replace(/^.+ /, '') + '交差', '委託的魚有了，走～', '嘿嘿，這條剛好是他要的']), '', 3.5); }
+  n.w2errSt = st; n.w2errSlot = slot; if (!n.post) n.post = { x: P.x, y: groundHeight(P.x, P.z), z: P.z, rot: P.face };
+  if (st === 'give'){ const [x, z] = M.c.pts[M.c.pts.length - 1]; n.pos.x = x; n.pos.z = z; n.speed = 0; n.rot = lerpAngle(n.rot, M.face, 1 - Math.exp(-5 * dt));
+    if (!n.w2errSaid){ n.w2errSaid = true; const L = W2_ERR.say[(idx + slot) % W2_ERR.say.length], qn = M.Q.name.replace(/^.+ /, ''), fn = (n.w2errF || {}).name || '魚';
+      if (near){ n.say(L[0].replace('{q}', qn).replace('{f}', fn), '', 4); setTimeout(() => { try { M.Q.f.say(L[1], '', 4); FX.emit(M.Q.f.pos.x, 2, M.Q.f.pos.z, 14, '#ffd36a', 1, 2, 1); if (n.held){ n.av.g.remove(n.held.o); n.held = null; } } catch(e){} }, 1800); }
+      else if (n.held){ n.av.g.remove(n.held.o); n.held = null; } } }
+  else { const [x, z, hd] = navAt(M.c, a); n.pos.x = x; n.pos.z = z; n.rot = lerpAngle(n.rot, hd + (st === 'back' ? Math.PI : 0), 1 - Math.exp(-8 * dt)); n.speed = 1.45; if (st === 'back' && n.held){ n.av.g.remove(n.held.o); n.held = null; } try { npcMeet(n, t, true); } catch(e){} }
+  if (n.av.rod && n.av.rod.visible) n.av.rod.visible = false; n.bend = 0; n.windup = 0; n.castT = -1; n.emote = null;
+  n.baseY = groundHeight(n.pos.x, n.pos.z); n.pos.y = n.baseY; n.update(dt, t); n.placeTag(); return true; }
 const W2_MEAL = { who: ['craft', 'news', 'salon', 'gang'], at: [11.5, 18.0] };
 function w2MealDrive(n, dt, t){ if (!n.w2on || !W2 || !W2.doors) return false; const k = W2_MEAL.who.find(q => W2_NPC[q](n)); if (!k) return false; const D = W2.doors.find(q => q.k === 'cafe'), P = W2.posts[k]; if (!D || !P) return false;
   const HR = DAY_LEN / 24, sec = (Date.now() / 1000) % DAY_LEN, hNow = (sec / DAY_LEN * 24 + 8) % 24, idx = W2_MEAL.who.indexOf(k);
@@ -23622,6 +23682,7 @@ function updateNpcs(dt, t){
     if (!n.w2on && worldDrive(n, dt, t)){ worldShopLoad(n); continue; }   /* v926 搬到新主島的（w2on）：不照舊島的作息到處走、下雨不回舊島的家 */
     try { const ox = n.pos.x, oz = n.pos.z; if (w2EcoDrive(n, dt, t)){ w2RedHold(n, ox, oz); continue; } } catch(e){ if (!w2EcoDrive.w){ w2EcoDrive.w = 1; console.warn('w2eco', e); } }
     try { const ox = n.pos.x, oz = n.pos.z; if (w2MealDrive(n, dt, t)){ w2RedHold(n, ox, oz); continue; } } catch(e){ if (!w2MealDrive.w){ w2MealDrive.w = 1; console.warn('w2meal', e); } }   /* v934 新主島：去食堂吃飯 */
+    try { const ox = n.pos.x, oz = n.pos.z; if (w2ErrandDrive(n, dt, t)){ w2RedHold(n, ox, oz); continue; } } catch(e){ if (!w2ErrandDrive.w){ w2ErrandDrive.w = 1; console.warn('w2err', e); } }   /* v1027 拿魚去交委託 */
     try { if (rainHomeDrive(n, dt, t)) continue; } catch(e){ if (!rainHomeDrive.w){ rainHomeDrive.w = 1; console.warn('rainhome', e); } }   /* v893 下雨回家 */
     try { const ox = n.pos.x, oz = n.pos.z; if (roamDrive(n, dt, t)){ w2RedHold(n, ox, oz); continue; } } catch(e){ if (!roamDrive.w){ roamDrive.w = 1; console.warn('roam', e); } }   /* v450 其他村民也會自己走動 */
     if (n.tailor){ updateLing(n, dt, t); continue; }
@@ -24319,6 +24380,8 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+      "🧺 新主島在釣魚的村民（阿潮、小溪、阿伯、阿穎、阿默）一天會有幾次拿著釣到的魚，走去找村長阿土伯或老王交委託，交完再回去釣",
+      "📺 大電視也會播「今天的活動」和聯名活動週；輪到時站在電視下面按「今天的活動」直接看",
       "📜 每日任務（村民的請求）要走到村民旁邊跟他說話才能交；在「今天」那頁按「帶我去」會帶你走過去",
       "🌸 聯名活動週：活動頁最上面可以先看到你穿上整套衣服的樣子（正面、背面）",
       "📺 村子大看板（今天最大的魚、本週釣友隊）在新主島的大電視裡輪播，輪到它的時候站在電視下面按「村子大看板」看完整排行",
@@ -25775,6 +25838,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1028', d:'11/29', items:[['🧺','村民也會自己去交委託：釣到魚以後拿去給阿土伯或老王，聊兩句再回去釣'], ['📺','大電視多了「今天的活動」和聯名週（阿穎拉魚）兩段；跑馬燈少飄一點，天氣、別人來村子、別人炫耀、懸賞、傳聞這些改成只記在手機的快訊'], ['🚤','大電視「開船出海」那段短片重新拍，船頭朝前']] },
   { id:'u1027', d:'11/29', items:[['🚶','遠遠看村民走路不再是很快的小碎步，腳步跟近看一樣'], ['⛲','廣場噴水池底座的藍色小三角形、大看板底下那道亮亮的斜線拿掉了']] },
   { id:'u1026', d:'11/29', items:[['🌸','聯名活動的公告左邊，換成阿穎穿整套聯名衣服、往後仰拉魚的樣子'], ['🚤','自己的漁船開起來不再橫著走，船頭朝前'], ['📜','村民的請求不能在手機上交了，要走到他旁邊跟他說話；「今天」那頁按「帶我去」帶你過去']] },
   { id:'u1025', d:'11/29', items:[['🌸','聯名活動最上面可以先看你穿上整套的樣子，正面背面都有'], ['📺','村子大看板搬進新主島的大電視裡輪播了，廣場邊那塊木頭看板拿掉；輪到大看板時站在電視下面就能點開看'], ['🪸','潛水看到的珊瑚換成真的模型：腦珊瑚、扇狀珊瑚、鹿角珊瑚、桌形珊瑚、管狀海綿；海葵的觸手會跟著水流擺']] },
