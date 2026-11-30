@@ -1,0 +1,1078 @@
+// 荒島共居 v0.0：一個人的島
+// 地形（可以挖）、河、白天晚上、撿砍敲、零件蓋房子（支撐、倒塌）、走出來的路、地圖、存在手機裡。
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const VERSION = 'v0.0.1';
+const SAVE_KEY = 'isle_v0';
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const V3 = THREE.Vector3;
+
+// ---------------- 亂數、雜訊 ----------------
+function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hash2(x, y) { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+function vnoise(x, y) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi; const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+function fbm(x, y, o = 4) { let s = 0, a = 0.5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * vnoise(x * f + i * 17.3, y * f - i * 9.1); n += a; a *= 0.5; f *= 2; } return s / n; }
+
+// ---------------- 世界資料 ----------------
+const N = 384, CH = 32, NC = N / CH, VN = N + 1;
+const H = new Float32Array(VN * VN);      // 現在的高度
+const H0 = new Float32Array(VN * VN);     // 原本的高度（挖過的地方跟它比）
+const WEAR = new Float32Array(VN * VN);   // 被踩過幾次（0～1），變成小路
+const TN = new Float32Array(VN * VN);     // 草色的小變化
+const K = (i, j) => j * VN + i;
+const CX = N / 2, CZ = N / 2;
+const MT = { x: CX + 62, z: CZ - 58 };     // 山
+let RIVER = [];                           // 河的中心線 {x,z,bed,px,pz}
+
+function hRaw(i, j) { i = clamp(i, 0, N); j = clamp(j, 0, N); return H[K(i, j)]; }
+function hAt(x, z) {
+  if (x < 0 || z < 0 || x > N || z > N) return -8;
+  const i = Math.min(Math.floor(x), N - 1), j = Math.min(Math.floor(z), N - 1), fx = x - i, fz = z - j;
+  const a = H[K(i, j)], b = H[K(i + 1, j)], c = H[K(i, j + 1)], d = H[K(i + 1, j + 1)];
+  return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+}
+
+function genWorld() {
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+    const dx = i - CX, dz = j - CZ;
+    const d = Math.hypot(dx, dz) / 168 + (fbm(i * 0.011, j * 0.011, 3) - 0.5) * 0.55;
+    const mask = 1 - smooth(0.7, 0.98, d);
+    const e = fbm(i * 0.018, j * 0.018, 4);
+    const m = Math.max(0, 1 - Math.hypot(i - MT.x, j - MT.z) / 100);
+    const mount = Math.pow(m, 1.5) * 27 * (0.7 + 0.6 * fbm(i * 0.045, j * 0.045, 3));
+    let land = 1.2 + e * 7.5 + mount;
+    let h = lerp(-7.5, land, mask);
+    if (h > 0 && h < 2.6) h = h * 0.75 + (h - 1.3) * (h - 1.3) * 0.08; // 沙灘平一點
+    H[K(i, j)] = h;
+    TN[K(i, j)] = fbm(i * 0.09 + 40, j * 0.09, 2);
+  }
+  // 河：從山腳往西南流到海
+  const S = { x: MT.x - 30, z: MT.z + 22 }, E = { x: CX - 175, z: CZ + 70 };
+  const pts = [];
+  const L = Math.hypot(E.x - S.x, E.z - S.z), ux = (E.x - S.x) / L, uz = (E.z - S.z) / L;
+  for (let s = 0; s <= L; s += 1) {
+    const t = s / L, off = Math.sin(t * Math.PI * 3.2) * 15 * Math.sin(t * Math.PI);
+    pts.push({ x: S.x + ux * s - uz * off, z: S.z + uz * s + ux * off });
+  }
+  let bed = null; RIVER = [];
+  for (let k = 0; k < pts.length; k++) {
+    const p = pts[k];
+    let hb = 0; for (let a = 0; a < 6; a++) hb += hAt(p.x + Math.cos(a) * 3, p.z + Math.sin(a) * 3); hb /= 6;
+    bed = bed === null ? hb - 1.7 : Math.min(bed - 0.025, hb - 1.7);
+    const q = pts[Math.min(k + 1, pts.length - 1)], r = pts[Math.max(k - 1, 0)];
+    const tx = q.x - r.x, tz = q.z - r.z, tl = Math.hypot(tx, tz) || 1;
+    RIVER.push({ x: p.x, z: p.z, bed, px: -tz / tl, pz: tx / tl });
+    if (hb < -2.5) break;
+  }
+  const W = 3.4;
+  for (const p of RIVER) {
+    for (let j = Math.floor(p.z - 12); j <= p.z + 12; j++) for (let i = Math.floor(p.x - 12); i <= p.x + 12; i++) {
+      if (i < 0 || j < 0 || i > N || j > N) continue;
+      const d = Math.hypot(i - p.x, j - p.z);
+      const tgt = d < W ? p.bed + (d / W) * (d / W) * 1.6 : p.bed + 1.6 + (d - W) * 0.55;
+      const k = K(i, j); if (H[k] > tgt) H[k] = tgt;
+    }
+  }
+  H0.set(H);
+}
+
+// ---------------- 畫面 ----------------
+const cv = $('#cv');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 900);
+scene.fog = new THREE.Fog(0x7cc4e8, 90, 340);
+const hemi = new THREE.HemisphereLight(0xdff3ff, 0x6b8a4a, 0.85); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1d6, 1.15);
+sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 160 });
+sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.04;
+scene.add(sun, sun.target);
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize);
+
+// 小工具：做有顏色的幾何形狀，可以合成一個
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _one = new V3(1, 1, 1);
+function prep(g, col, m) {
+  if (g.index) g = g.toNonIndexed();
+  if (g.attributes.uv) g.deleteAttribute('uv');
+  if (m) g.applyMatrix4(m);
+  const c = new THREE.Color(col), n = g.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  return g;
+}
+function mat(x, y, z, rx = 0, ry = 0, rz = 0, s = 1) { return new THREE.Matrix4().compose(new V3(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)).clone(), new V3(s, s, s)); }
+function bx(w, h, d, x, y, z, col, rx = 0, ry = 0, rz = 0) { return prep(new THREE.BoxGeometry(w, h, d), col, mat(x, y, z, rx, ry, rz)); }
+function shade(hex, f) { const c = new THREE.Color(hex); c.multiplyScalar(f); return c; }
+const vcMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const vcFlat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+
+// ---------------- 地形 ----------------
+const terrMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const chunks = [];
+const SAND = [0.93, 0.84, 0.6], DIRT = [0.56, 0.4, 0.25], ROCK = [0.56, 0.54, 0.5];
+function tcol(i, j, out, o) {
+  const k = K(i, j), h = H[k];
+  const hx = hRaw(i + 1, j) - hRaw(i - 1, j), hz = hRaw(i, j + 1) - hRaw(i, j - 1);
+  const ny = 2 / Math.sqrt(hx * hx + 4 + hz * hz);
+  const n = TN[k];
+  let r = 0.4 + n * 0.12, g = 0.68 + n * 0.1, b = 0.28 + n * 0.04;
+  const s = 1 - smooth(1.3, 2.1, h);
+  r = lerp(r, SAND[0], s); g = lerp(g, SAND[1], s); b = lerp(b, SAND[2], s);
+  const rk = Math.max(smooth(0.86, 0.72, ny), smooth(21, 25, h) * 0.8);
+  r = lerp(r, ROCK[0], rk); g = lerp(g, ROCK[1], rk); b = lerp(b, ROCK[2], rk);
+  const dug = Math.min(1, Math.abs(h - H0[k]) * 2.5);
+  const w = Math.max(smooth(0.1, 0.62, WEAR[k]) * (1 - s * 0.55), dug);
+  r = lerp(r, DIRT[0] + n * 0.05, w); g = lerp(g, DIRT[1] + n * 0.04, w); b = lerp(b, DIRT[2], w);
+  if (h < 0) { const f = smooth(0, -6, h); r *= 1 - f * 0.45; g *= 1 - f * 0.3; b *= 1 - f * 0.1; }
+  out[o] = r; out[o + 1] = g; out[o + 2] = b;
+  return ny;
+}
+function buildChunks() {
+  const n = CH + 1;
+  const idx = [];
+  for (let j = 0; j < CH; j++) for (let i = 0; i < CH; i++) { const a = j * n + i, b = a + 1, c = a + n, d = c + 1; idx.push(a, c, b, b, c, d); }
+  for (let cz = 0; cz < NC; cz++) for (let cx = 0; cx < NC; cx++) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * n * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * n * 3), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * n * 3), 3));
+    g.setIndex(idx);
+    const m = new THREE.Mesh(g, terrMat); m.receiveShadow = true;
+    const c = { cx, cz, mesh: m, dirtyC: false, dirtyG: false };
+    chunks.push(c); scene.add(m); updChunk(c, true);
+  }
+}
+function updChunk(c, geo) {
+  const n = CH + 1, g = c.mesh.geometry, P = g.attributes.position.array, Nn = g.attributes.normal.array, C = g.attributes.color.array;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const gi = c.cx * CH + i, gj = c.cz * CH + j, o = (j * n + i) * 3;
+    if (geo) {
+      P[o] = gi; P[o + 1] = H[K(gi, gj)]; P[o + 2] = gj;
+      const hx = hRaw(gi + 1, gj) - hRaw(gi - 1, gj), hz = hRaw(gi, gj + 1) - hRaw(gi, gj - 1);
+      const l = Math.sqrt(hx * hx + 4 + hz * hz); Nn[o] = -hx / l; Nn[o + 1] = 2 / l; Nn[o + 2] = -hz / l;
+    }
+    tcol(gi, gj, C, o);
+  }
+  if (geo) { g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true; g.computeBoundingSphere(); }
+  g.attributes.color.needsUpdate = true;
+  c.dirtyC = false; c.dirtyG = false;
+}
+function markArea(x, z, r, geo) {
+  const a = Math.max(0, Math.floor((x - r - 1) / CH)), b = Math.min(NC - 1, Math.floor((x + r + 1) / CH));
+  const c = Math.max(0, Math.floor((z - r - 1) / CH)), d = Math.min(NC - 1, Math.floor((z + r + 1) / CH));
+  for (let cz = c; cz <= d; cz++) for (let cx = a; cx <= b; cx++) { const ch = chunks[cz * NC + cx]; ch.dirtyC = true; if (geo) ch.dirtyG = true; }
+}
+
+// 海、河
+const seaMat = new THREE.MeshPhongMaterial({ color: 0x3a9bd5, transparent: true, opacity: 0.8, shininess: 90, specular: 0x88ccee });
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), seaMat); sea.rotation.x = -Math.PI / 2; sea.position.set(CX, 0, CZ); scene.add(sea);
+function buildRiver() {
+  const pos = [], ix = [];
+  for (let k = 0; k < RIVER.length; k++) {
+    const p = RIVER[k], w = 3.0, y = Math.max(p.bed + 1.2, 0.02);
+    pos.push(p.x + p.px * w, y, p.z + p.pz * w, p.x - p.px * w, y, p.z - p.pz * w);
+    if (k > 0) { const a = (k - 1) * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshPhongMaterial({ color: 0x4fb3e0, transparent: true, opacity: 0.85, shininess: 90, side: THREE.DoubleSide }));
+  scene.add(m);
+}
+function waterY(x, z) { // 這裡有沒有水，水面多高
+  let y = 0;
+  for (let k = 0; k < RIVER.length; k += 2) { const p = RIVER[k]; if (Math.abs(p.x - x) < 4 && Math.abs(p.z - z) < 4 && Math.hypot(p.x - x, p.z - z) < 3) y = Math.max(y, p.bed + 1.2); }
+  return y;
+}
+
+// 星星
+const stars = (() => {
+  const r = rng(99), p = [];
+  for (let i = 0; i < 700; i++) { const a = r() * Math.PI * 2, b = Math.acos(r() * 0.95); p.push(Math.cos(a) * Math.sin(b) * 420, Math.cos(b) * 420, Math.sin(a) * Math.sin(b) * 420); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  const m = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false }));
+  scene.add(m); return m;
+})();
+
+// ---------------- 樹、石頭、地上的東西 ----------------
+const RES = [];   // 全部可以採的東西
+const TREE_GEO = [
+  { trunk: prep(new THREE.CylinderGeometry(0.17, 0.27, 2.4, 7), 0x8a5a33, mat(0, 1.2, 0)),
+    leaf: mergeGeometries([prep(new THREE.IcosahedronGeometry(1.35, 0), 0xffffff, mat(0, 3.0, 0)), prep(new THREE.IcosahedronGeometry(0.95, 0), 0xf2f2f2, mat(0.75, 2.45, 0.3)), prep(new THREE.IcosahedronGeometry(0.85, 0), 0xe8e8e8, mat(-0.6, 2.55, -0.45))]) },
+  { trunk: prep(new THREE.CylinderGeometry(0.15, 0.23, 1.8, 7), 0x7a4e2c, mat(0, 0.9, 0)),
+    leaf: mergeGeometries([prep(new THREE.ConeGeometry(1.4, 1.7, 7), 0xffffff, mat(0, 2.0, 0)), prep(new THREE.ConeGeometry(1.05, 1.5, 7), 0xf0f0f0, mat(0, 2.9, 0, 0, 0.4)), prep(new THREE.ConeGeometry(0.7, 1.2, 7), 0xe6e6e6, mat(0, 3.7, 0, 0, 0.8))]) },
+];
+const ROCK_GEO = (() => { const g = new THREE.DodecahedronGeometry(1, 0); const p = g.attributes.position; const r = rng(5); for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (0.85 + r() * 0.3), p.getY(i) * (0.7 + r() * 0.2), p.getZ(i) * (0.85 + r() * 0.3)); return prep(g, 0xffffff); })();
+const STICK_GEO = mergeGeometries([prep(new THREE.CylinderGeometry(0.045, 0.06, 0.95, 5), 0x8a5a33, mat(0, 0.06, 0, 0, 0, Math.PI / 2)), prep(new THREE.CylinderGeometry(0.03, 0.035, 0.35, 5), 0x7a4e2c, mat(0.15, 0.06, 0.12, 0, 0.9, Math.PI / 2))]);
+const PEBBLE_GEO = mergeGeometries([prep(new THREE.DodecahedronGeometry(0.2, 0), 0x9a958c, mat(0, 0.1, 0, 0, 0, 0, 1)), prep(new THREE.DodecahedronGeometry(0.13, 0), 0x8a857c, mat(0.22, 0.07, 0.1))]);
+const BUSH_GEO = mergeGeometries([prep(new THREE.IcosahedronGeometry(0.5, 0), 0x6aa84f, mat(0, 0.3, 0)), prep(new THREE.IcosahedronGeometry(0.36, 0), 0x7cbb5a, mat(0.35, 0.22, 0.15)), prep(new THREE.IcosahedronGeometry(0.33, 0), 0x5e9a46, mat(-0.32, 0.2, -0.12))]);
+const IM = {};
+function makeIM(key, geo, count, matl, shadow = true) {
+  const m = new THREE.InstancedMesh(geo, matl, Math.max(1, count)); m.castShadow = shadow; m.receiveShadow = true;
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; IM[key] = m; scene.add(m); return m;
+}
+const RDEF = {
+  tree: { n: '樹', hp: 6, max: 2.5 },
+  rock: { n: '大石頭', hp: 5, max: 2.4 },
+  stick: { n: '樹枝', hp: 1, max: 1.8 },
+  pebble: { n: '小石頭', hp: 1, max: 1.8 },
+  bush: { n: '草叢', hp: 1, max: 1.9 },
+};
+function genRes() {
+  const r = rng(2024);
+  const ok = (x, z, lo, hi, sl) => { const h = hAt(x, z); if (h < lo || h > hi) return false; const s = Math.abs(hAt(x + 1, z) - hAt(x - 1, z)) + Math.abs(hAt(x, z + 1) - hAt(x, z - 1)); return s < sl; };
+  const nearRiver = (x, z) => { for (let k = 0; k < RIVER.length; k += 3) if (Math.hypot(RIVER[k].x - x, RIVER[k].z - z) < 6) return true; return false; };
+  const add = (type, x, z, extra) => RES.push(Object.assign({ type, x, z, y: hAt(x, z), rot: r() * 6.28, s: 1, hp: RDEF[type].hp, gone: 0, shake: 0 }, extra));
+  for (let j = 4; j < N - 4; j += 4.2) for (let i = 4; i < N - 4; i += 4.2) {
+    const x = i + (r() - 0.5) * 3.6, z = j + (r() - 0.5) * 3.6;
+    const f = fbm(x * 0.025 + 7, z * 0.025, 3);
+    if (f > 0.53 && r() < (f - 0.5) * 3.2 && ok(x, z, 2.6, 19, 2.2) && !nearRiver(x, z) && Math.hypot(x - CX, z - (CZ + 150)) > 14)
+      add('tree', x, z, { kind: hAt(x, z) > 11 || r() < 0.25 ? 1 : 0, s: 0.85 + r() * 0.45, tint: r() });
+  }
+  for (let n = 0; n < 900 && RES.filter(o => o.type === 'rock').length < 130; n++) {
+    const x = 10 + r() * (N - 20), z = 10 + r() * (N - 20);
+    if (ok(x, z, 4, 26, 4) && (hAt(x, z) > 9 || r() < 0.3)) add('rock', x, z, { s: 0.7 + r() * 0.8, tint: r() });
+  }
+  for (let n = 0; n < 6000; n++) {
+    const x = 6 + r() * (N - 12), z = 6 + r() * (N - 12), h = hAt(x, z);
+    if (h < 0.4 || h > 20) continue;
+    const t = r();
+    const f = fbm(x * 0.025 + 7, z * 0.025, 3);
+    if (f > 0.5 && t < 0.07 && ok(x, z, 2, 18, 3)) add('stick', x, z, {});
+    else if ((h < 2.2 || nearRiver(x, z) || h > 9) && t < 0.05) add('pebble', x, z, {});
+    else if (f < 0.55 && h > 2.4 && t < 0.045 && ok(x, z, 2.4, 14, 2)) add('bush', x, z, { s: 0.8 + r() * 0.5 });
+  }
+  // 出生的沙灘旁邊一定有一些
+  const sp = spawnPoint();
+  for (let k = 0; k < 6; k++) { const a = k * 1.1 + 0.3, d = 3 + k * 0.9; add(k % 2 ? 'pebble' : 'stick', sp.x + Math.cos(a) * d, sp.z - 3 - Math.abs(Math.sin(a) * d), {}); }
+  const cnt = {}; RES.forEach(o => { const key = o.type === 'tree' ? 'tree' + o.kind : o.type; o.im = key; o.ii = (cnt[key] = (cnt[key] || 0) + 1) - 1; });
+  const leafMat = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true });
+  for (const kd of [0, 1]) {
+    makeIM('tree' + kd, TREE_GEO[kd].trunk, cnt['tree' + kd], vcFlat);
+    makeIM('leaf' + kd, TREE_GEO[kd].leaf, cnt['tree' + kd], leafMat);
+  }
+  makeIM('rock', ROCK_GEO, cnt.rock, new THREE.MeshLambertMaterial({ color: 0xa29d93, flatShading: true }));
+  makeIM('stick', STICK_GEO, cnt.stick, vcFlat, false);
+  makeIM('pebble', PEBBLE_GEO, cnt.pebble, vcFlat, false);
+  makeIM('bush', BUSH_GEO, cnt.bush, vcFlat);
+  const c = new THREE.Color();
+  for (const o of RES) {
+    if (o.type === 'tree') { c.setHSL(o.kind ? 0.36 + o.tint * 0.04 : 0.25 + o.tint * 0.08, 0.5, o.kind ? 0.32 : 0.42 + o.tint * 0.06); IM['leaf' + o.kind].setColorAt(o.ii, c); }
+    if (o.type === 'rock') { c.setRGB(0.95 + o.tint * 0.1, 0.95 + o.tint * 0.08, 0.95); IM.rock.setColorAt(o.ii, c); }
+    setRes(o);
+  }
+  for (const k in IM) if (IM[k].instanceColor) IM[k].instanceColor.needsUpdate = true;
+}
+const _mm = new THREE.Matrix4(), _p = new V3(), _s = new V3();
+function setRes(o) {
+  const vis = !o.gone;
+  _s.setScalar(vis ? o.s : 0);
+  if (o.type === 'rock') _s.set(vis ? o.s * 1.2 : 0, vis ? o.s : 0, vis ? o.s : 0);
+  const sh = o.shake > 0 ? Math.sin(o.shake * 40) * o.shake * 0.25 : 0;
+  _q.setFromEuler(_e.set(sh, o.rot, sh * 0.6));
+  _p.set(o.x, o.y - (o.type === 'rock' ? 0.25 * o.s : 0), o.z);
+  _mm.compose(_p, _q, _s);
+  IM[o.im].setMatrixAt(o.ii, _mm); IM[o.im].instanceMatrix.needsUpdate = true;
+  if (o.type === 'tree') { IM['leaf' + o.kind].setMatrixAt(o.ii, _mm); IM['leaf' + o.kind].instanceMatrix.needsUpdate = true; }
+}
+
+// ---------------- 人物（程式做的 Q 版） ----------------
+function makeChar() {
+  const g = new THREE.Group();
+  const skin = 0xf3c9a5, shirt = 0x4f9dde, pants = 0x3b4a6b, hair = 0x4a3020;
+  const body = new THREE.Mesh(mergeGeometries([bx(0.62, 0.62, 0.4, 0, 0.98, 0, shirt), bx(0.64, 0.12, 0.42, 0, 0.7, 0, 0x6b4a2a)]), vcFlat);
+  const head = new THREE.Group(); head.position.y = 1.32;
+  head.add(new THREE.Mesh(mergeGeometries([
+    prep(new THREE.SphereGeometry(0.42, 14, 10), skin, mat(0, 0.36, 0)),
+    prep(new THREE.SphereGeometry(0.44, 14, 10, 0, Math.PI * 2, 0, 1.25), hair, mat(0, 0.4, -0.03, -0.25)),
+    prep(new THREE.SphereGeometry(0.06, 8, 6), 0x2b1d14, mat(-0.15, 0.36, 0.38)),
+    prep(new THREE.SphereGeometry(0.06, 8, 6), 0x2b1d14, mat(0.15, 0.36, 0.38)),
+    prep(new THREE.SphereGeometry(0.05, 8, 6), 0xf29b8f, mat(-0.25, 0.25, 0.33)),
+    prep(new THREE.SphereGeometry(0.05, 8, 6), 0xf29b8f, mat(0.25, 0.25, 0.33)),
+  ]), vcMat));
+  const limb = (w, h, col, x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); const m = new THREE.Mesh(mergeGeometries([bx(w, h, w, 0, -h / 2, 0, col), prep(new THREE.SphereGeometry(w * 0.62, 8, 6), col === shirt ? skin : 0x4a3a2a, mat(0, -h, 0))]), vcMat); p.add(m); return p; };
+  const armL = limb(0.18, 0.5, shirt, -0.41, 1.22), armR = limb(0.18, 0.5, shirt, 0.41, 1.22);
+  const legL = limb(0.22, 0.6, pants, -0.15, 0.66), legR = limb(0.22, 0.6, pants, 0.15, 0.66);
+  const hand = new THREE.Group(); hand.position.set(0, -0.55, 0.05); armR.add(hand);
+  g.add(body, head, armL, armR, legL, legR);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  g.userData = { armL, armR, legL, legR, head, hand };
+  return g;
+}
+function toolMesh(id) {
+  const parts = [];
+  const handle = (l = 0.85) => bx(0.07, l, 0.07, 0, -0.05, 0.0, 0x9a6a3c);
+  if (id === 'axe') parts.push(handle(), bx(0.06, 0.26, 0.3, 0, 0.3, 0.14, 0x8c8c8c), bx(0.07, 0.1, 0.1, 0, 0.3, 0, 0x5a7a3a));
+  if (id === 'pick') parts.push(handle(), bx(0.07, 0.09, 0.66, 0, 0.32, 0, 0x8c8c8c, 0.22), bx(0.08, 0.1, 0.1, 0, 0.32, 0, 0x5a7a3a));
+  if (id === 'shovel') parts.push(handle(1.0), bx(0.3, 0.36, 0.05, 0, -0.62, 0.02, 0xb98a55));
+  if (id === 'hammer') parts.push(handle(0.7), bx(0.16, 0.16, 0.36, 0, 0.27, 0, 0x8c8c8c));
+  if (!parts.length) return null;
+  const m = new THREE.Mesh(mergeGeometries(parts), vcFlat); m.castShadow = true;
+  m.rotation.x = Math.PI / 2; m.position.z = 0.1;
+  return m;
+}
+
+// ---------------- 零件（蓋房子） ----------------
+const PDEF = {
+  floor: { n: '地板', box: [-1, 0, -1, 1, 0.2, 1], snap: 'cell', cost: { wood: { wood: 2 }, stone: { stone: 3 } } },
+  wall: { n: '牆', box: [-1, 0, -0.12, 1, 2.5, 0.12], snap: 'edge', vert: 1, cost: { wood: { wood: 3 }, stone: { stone: 4 } } },
+  door: { n: '門', box: [-1, 0, -0.12, 1, 2.5, 0.12], snap: 'edge', vert: 1, cost: { wood: { wood: 4 }, stone: { stone: 4, wood: 1 } } },
+  window: { n: '窗', box: [-1, 0, -0.12, 1, 2.5, 0.12], snap: 'edge', vert: 1, cost: { wood: { wood: 3 }, stone: { stone: 4 } } },
+  pillar: { n: '柱子', box: [-0.17, 0, -0.17, 0.17, 2.5, 0.17], snap: 'corner', vert: 1, cost: { wood: { wood: 1 }, stone: { stone: 2 } } },
+  stairs: { n: '樓梯', box: [-1, 0, -1, 1, 2.5, 1], snap: 'cell', cost: { wood: { wood: 4 }, stone: { stone: 5 } } },
+  roof: { n: '斜屋頂', box: [-1, 0, -1, 1, 1.3, 1], snap: 'cell', cost: { wood: { wood: 2 }, stone: { stone: 3 } } },
+  fire: { n: '營火', box: [-0.6, 0, -0.6, 0.6, 0.45, 0.6], snap: 'free', one: 1, cost: { any: { wood: 3, stone: 4 } } },
+  torch: { n: '火把', box: [-0.1, 0, -0.1, 0.1, 1.6, 0.1], snap: 'free', one: 1, cost: { any: { stick: 1, fiber: 1 } } },
+};
+const PORDER = ['floor', 'wall', 'door', 'window', 'pillar', 'stairs', 'roof', 'fire', 'torch'];
+const MATN = { wood: '木', stone: '石' };
+const SMAX = 6;
+const PCS = [];
+let pid = 1;
+const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa940 }), flameMat2 = new THREE.MeshBasicMaterial({ color: 0xfff0a0 });
+const FLAMES = [];
+function costOf(t, m) { const c = PDEF[t].cost; return c.any || c[m]; }
+function pieceGeo(t, m) {
+  const W = m === 'stone', p = [];
+  const c1 = W ? 0xa9a39a : 0xb4804b, c2 = W ? 0x958f86 : 0xa06d3c, c3 = W ? 0x7e7870 : 0x7a4f2a;
+  if (t === 'floor') {
+    if (W) for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) p.push(bx(0.97, 0.2, 0.97, -0.5 + a, 0.1, -0.5 + b, (a + b) % 2 ? c1 : c2));
+    else for (let i = 0; i < 4; i++) p.push(bx(2, 0.2, 0.47, 0, 0.1, -0.75 + i * 0.5, i % 2 ? c1 : c2));
+  }
+  const wallBody = (holeX, holeY0, holeY1) => {
+    if (W) {
+      for (let r = 0; r < 5; r++) {
+        const y0 = r * 0.5, ws = r % 2 ? [0.33, 0.67, 0.67, 0.33] : [0.67, 0.66, 0.67];
+        let x = -1;
+        for (let q = 0; q < ws.length; q++) {
+          const w = ws[q], cx = x + w / 2; x += w;
+          if (holeX && Math.abs(cx) < holeX && y0 + 0.25 > holeY0 && y0 + 0.25 < holeY1) continue;
+          p.push(bx(w - 0.03, 0.47, 0.24, cx, y0 + 0.25, 0, (r + q) % 3 ? c1 : c2));
+        }
+      }
+    } else {
+      for (let i = 0; i < 5; i++) {
+        const cx = -0.8 + i * 0.4;
+        if (holeX && Math.abs(cx) < holeX) { p.push(bx(0.38, holeY0, 0.2, cx, holeY0 / 2, 0, i % 2 ? c1 : c2)); if (holeY1 < 2.5) p.push(bx(0.38, 2.5 - holeY1, 0.2, cx, (2.5 + holeY1) / 2, 0, i % 2 ? c1 : c2)); continue; }
+        p.push(bx(0.38, 2.5, 0.2, cx, 1.25, 0, i % 2 ? c1 : c2));
+      }
+      p.push(bx(2.04, 0.16, 0.26, 0, 0.3, 0, c3), bx(2.04, 0.16, 0.26, 0, 2.38, 0, c3));
+    }
+  };
+  if (t === 'wall') wallBody();
+  if (t === 'window') { wallBody(0.62, 1.0, 1.9); p.push(bx(1.3, 0.08, 0.32, 0, 1.0, 0, c3), bx(0.06, 0.9, 0.06, 0, 1.45, 0, c3), bx(1.2, 0.06, 0.06, 0, 1.45, 0, c3)); }
+  if (t === 'door') {
+    p.push(bx(0.4, 2.5, 0.24, -0.8, 1.25, 0, c1), bx(0.4, 2.5, 0.24, 0.8, 1.25, 0, c1), bx(1.2, 0.4, 0.24, 0, 2.3, 0, c2), bx(1.3, 0.12, 0.28, 0, 2.1, 0, c3));
+  }
+  if (t === 'pillar') p.push(bx(0.32, 2.5, 0.32, 0, 1.25, 0, c1), bx(0.4, 0.14, 0.4, 0, 0.07, 0, c3), bx(0.4, 0.14, 0.4, 0, 2.43, 0, c3));
+  if (t === 'stairs') {
+    for (let i = 0; i < 5; i++) { const h = (i + 1) * 0.5; p.push(bx(2, h, 0.4, 0, h / 2, 0.8 - i * 0.4, i % 2 ? c1 : c2)); }
+  }
+  if (t === 'roof') {
+    const ang = Math.atan2(1.25, 2), L = Math.hypot(2, 1.25);
+    const rc1 = W ? 0x66707c : 0x9c4f3a, rc2 = W ? 0x58616c : 0x8a4432;
+    for (let i = 0; i < 4; i++) {
+      const s = -L / 2 + L / 8 + i * L / 4, y = 0.62 - Math.sin(ang) * s + 0.08, z = Math.cos(ang) * s;
+      p.push(bx(2.12, 0.1, L / 4 + 0.03, 0, y + (i % 2) * 0.02, z, i % 2 ? rc1 : rc2, ang));
+    }
+  }
+  if (t === 'fire') {
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; p.push(prep(new THREE.DodecahedronGeometry(0.15, 0), i % 2 ? 0x8f8a80 : 0xa39e94, mat(Math.cos(a) * 0.45, 0.1, Math.sin(a) * 0.45))); }
+    p.push(bx(0.7, 0.12, 0.12, 0, 0.12, 0, 0x6b4426, 0, 0.5), bx(0.7, 0.12, 0.12, 0, 0.17, 0, 0x7a4e2c, 0, -0.6), bx(0.6, 0.12, 0.12, 0, 0.22, 0, 0x5e3b21, 0, 1.6));
+  }
+  if (t === 'torch') p.push(bx(0.09, 1.4, 0.09, 0, 0.7, 0, 0x8a5a33), bx(0.16, 0.18, 0.16, 0, 1.42, 0, 0x5a3a22));
+  return mergeGeometries(p);
+}
+function doorPanelGeo(m) { const W = m === 'stone'; return mergeGeometries([bx(1.18, 2.05, 0.1, 0.6, 1.03, 0, W ? 0x8a6a4a : 0x9a6a3c), bx(1.18, 0.1, 0.12, 0.6, 0.5, 0, 0x6b4426), bx(1.18, 0.1, 0.12, 0.6, 1.6, 0, 0x6b4426), bx(0.08, 0.08, 0.16, 1.0, 1.05, 0, 0x3a3a3a)]); }
+function flameMesh(s) {
+  const g = new THREE.Group();
+  const a = new THREE.Mesh(new THREE.ConeGeometry(0.22 * s, 0.55 * s, 6), flameMat); a.position.y = 0.27 * s;
+  const b = new THREE.Mesh(new THREE.ConeGeometry(0.11 * s, 0.33 * s, 6), flameMat2); b.position.y = 0.17 * s;
+  g.add(a, b); return g;
+}
+function makePieceObj(t, m, ghost) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(pieceGeo(t, m), ghost || vcFlat); body.castShadow = !ghost; body.receiveShadow = !ghost; g.add(body);
+  if (t === 'door') { const pn = new THREE.Mesh(doorPanelGeo(m), ghost || vcFlat); pn.position.x = -0.6; pn.castShadow = !ghost; g.add(pn); g.userData.panel = pn; }
+  if (t === 'fire' && !ghost) { const f = flameMesh(1.3); f.position.y = 0.18; g.add(f); g.userData.flame = f; }
+  if (t === 'torch' && !ghost) { const f = flameMesh(0.8); f.position.y = 1.5; g.add(f); g.userData.flame = f; }
+  return g;
+}
+function boxWorld(lb, x, y, z, r) { // 90 度旋轉的盒子 → 世界座標的盒子
+  const odd = r % 2 === 1;
+  const [a, b, c, d, e, f] = lb;
+  if (!odd) return [x + (r === 2 ? -d : a), y + b, z + (r === 2 ? -f : c), x + (r === 2 ? -a : d), y + e, z + (r === 2 ? -c : f)];
+  // r=1: 世界 x = lz, 世界 z = -lx；r=3 反過來
+  if (r === 1) return [x + c, y + b, z - d, x + f, y + e, z - a];
+  return [x - f, y + b, z + a, x - c, y + e, z + d];
+}
+function toLocal(pc, wx, wz) { const a = pc.r * Math.PI / 2, dx = wx - pc.x, dz = wz - pc.z; return [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)]; }
+function pieceColliders(pc) {
+  const L = [];
+  const add = lb => L.push(boxWorld(lb, pc.x, pc.y, pc.z, pc.r));
+  if (pc.t === 'wall' || pc.t === 'window' || pc.t === 'pillar' || pc.t === 'fire' || pc.t === 'torch') add(PDEF[pc.t].box);
+  if (pc.t === 'door') { add([-1, 0, -0.12, -0.6, 2.5, 0.12]); add([0.6, 0, -0.12, 1, 2.5, 0.12]); add([-0.6, 2.1, -0.12, 0.6, 2.5, 0.12]); if (!pc.open) add([-0.6, 0, -0.08, 0.6, 2.1, 0.08]); }
+  return L;
+}
+function pieceSurface(pc, wx, wz) { // 可以站上去的高度；不在範圍回 -Infinity
+  const b = pc.box; if (wx < b[0] - 0.05 || wx > b[3] + 0.05 || wz < b[2] - 0.05 || wz > b[5] + 0.05) return -Infinity;
+  if (pc.t === 'floor') return pc.y + 0.2;
+  if (pc.t === 'stairs' || pc.t === 'roof') { const [, lz] = toLocal(pc, wx, wz); const f = clamp((1 - lz) / 2, 0, 1); return pc.y + (pc.t === 'stairs' ? f * 2.5 : f * 1.25 + 0.12); }
+  return -Infinity;
+}
+function addPiece(t, m, x, y, z, r, hp, open) {
+  const pc = { id: pid++, t, m: PDEF[t].one ? 'wood' : m, x, y, z, r, open: !!open, sup: SMAX };
+  pc.mx = PDEF[t].one ? 30 : (pc.m === 'stone' ? 150 : 60); pc.hp = hp || pc.mx;
+  pc.box = boxWorld(PDEF[t].box, x, y, z, r);
+  pc.obj = makePieceObj(t, pc.m); pc.obj.position.set(x, y, z); pc.obj.rotation.y = r * Math.PI / 2; scene.add(pc.obj);
+  if (pc.obj.userData.panel && pc.open) pc.obj.userData.panel.rotation.y = -1.45;
+  pc.cols = pieceColliders(pc);
+  if (pc.obj.userData.flame) FLAMES.push(pc);
+  PCS.push(pc); return pc;
+}
+function removePiece(pc) {
+  const i = PCS.indexOf(pc); if (i >= 0) PCS.splice(i, 1);
+  const f = FLAMES.indexOf(pc); if (f >= 0) FLAMES.splice(f, 1);
+}
+function touch(a, b) { const t = 0.07; return a[0] <= b[3] + t && b[0] <= a[3] + t && a[1] <= b[4] + t && b[1] <= a[4] + t && a[2] <= b[5] + t && b[2] <= a[5] + t; }
+function grounded(box) {
+  const xs = [box[0] + 0.05, (box[0] + box[3]) / 2, box[3] - 0.05], zs = [box[2] + 0.05, (box[2] + box[5]) / 2, box[5] - 0.05];
+  for (const x of xs) for (const z of zs) if (hAt(x, z) >= box[1] - 0.3) return true;
+  return false;
+}
+function supFrom(src, dstBox) {
+  const above = dstBox[1] >= src.box[4] - 0.15;
+  return above && PDEF[src.t].vert ? src.sup : src.sup - 1;
+}
+function supportFor(box, skip) {
+  if (grounded(box)) return SMAX;
+  let s = 0;
+  for (const p of PCS) if (p !== skip && touch(p.box, box)) s = Math.max(s, supFrom(p, box));
+  return s;
+}
+function recomputeSupport() {
+  const n = PCS.length, adj = PCS.map(() => []);
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (touch(PCS[i].box, PCS[j].box)) { adj[i].push(j); adj[j].push(i); }
+  const s = PCS.map(p => grounded(p.box) ? SMAX : 0);
+  let ch = true, it = 0;
+  while (ch && it++ < 60) { ch = false; for (let i = 0; i < n; i++) for (const j of adj[i]) { const v = supFrom({ t: PCS[j].t, box: PCS[j].box, sup: s[j] }, PCS[i].box); if (v > s[i]) { s[i] = v; ch = true; } } }
+  const fall = [];
+  for (let i = 0; i < n; i++) { PCS[i].sup = s[i]; if (s[i] <= 0) fall.push(PCS[i]); }
+  if (fall.length) {
+    const back = {};
+    for (const p of fall) { removePiece(p); collapseFx(p.obj); const c = costOf(p.t, p.m); for (const k in c) back[k] = (back[k] || 0) + Math.floor(c[k] / 2); }
+    gain(back, '倒塌撿回');
+    sfx('crash');
+    dirty = true;
+  }
+  return fall.length;
+}
+
+// ---------------- 特效 ----------------
+const FX = [];
+const dustGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+const dustMats = {};
+function particles(x, y, z, col, n = 7, sp = 2.5) {
+  const m = dustMats[col] || (dustMats[col] = new THREE.MeshLambertMaterial({ color: col }));
+  for (let i = 0; i < n; i++) {
+    const o = new THREE.Mesh(dustGeo, m); o.position.set(x, y, z); scene.add(o);
+    const v = new V3((Math.random() - 0.5) * sp, 1.5 + Math.random() * sp, (Math.random() - 0.5) * sp);
+    FX.push({ t: 0, life: 0.7 + Math.random() * 0.3, upd(dt) { v.y -= 12 * dt; o.position.addScaledVector(v, dt); o.rotation.x += dt * 8; const k = 1 - this.t / this.life; o.scale.setScalar(Math.max(0.01, k)); }, end() { scene.remove(o); } });
+  }
+}
+function collapseFx(obj) {
+  const v = new V3((Math.random() - 0.5) * 1.5, 0, (Math.random() - 0.5) * 1.5), w = new V3((Math.random() - 0.5) * 3, 0, (Math.random() - 0.5) * 3);
+  const bp = obj.position.clone();
+  FX.push({ t: 0, life: 1.4, upd(dt) { v.y -= 14 * dt; obj.position.addScaledVector(v, dt); if (obj.position.y < hAt(obj.position.x, obj.position.z) - 0.3) { obj.position.y = hAt(obj.position.x, obj.position.z) - 0.3; v.multiplyScalar(0.3); } obj.rotation.x += w.x * dt; obj.rotation.z += w.z * dt; if (this.t > 1) obj.scale.setScalar(Math.max(0.01, (1.4 - this.t) / 0.4)); },
+    end() { scene.remove(obj); particles(obj.position.x, obj.position.y + 0.3, obj.position.z, 0x9a8a72, 8); } });
+  particles(bp.x, bp.y + 1, bp.z, 0xb9a88c, 6);
+}
+function fellTree(o, fromX, fromZ) {
+  o.gone = Date.now() + 40 * 60 * 1000; setRes(o);
+  const g = new THREE.Group(); g.position.set(o.x, o.y, o.z);
+  const inner = new THREE.Group(); inner.rotation.y = o.rot; inner.scale.setScalar(o.s); g.add(inner);
+  const lc = new THREE.Color(); IM['leaf' + o.kind].getColorAt(o.ii, lc);
+  const lm = new THREE.MeshLambertMaterial({ color: lc, flatShading: true });
+  inner.add(new THREE.Mesh(TREE_GEO[o.kind].trunk, vcFlat), new THREE.Mesh(TREE_GEO[o.kind].leaf, lm));
+  inner.children.forEach(m => m.castShadow = true);
+  scene.add(g);
+  const dx = o.x - fromX, dz = o.z - fromZ, l = Math.hypot(dx, dz) || 1;
+  const axis = new V3(dz / l, 0, -dx / l);
+  let ang = 0, vel = 0.4, landed = false;
+  FX.push({ t: 0, life: 2.6, upd(dt) {
+    if (!landed) { vel += 3.2 * dt; ang += vel * dt; if (ang >= Math.PI / 2 - 0.05) { ang = Math.PI / 2 - 0.05; landed = true; sfx('thud'); shake = 0.35; particles(o.x + dx / l * 2.5 * o.s, o.y + 0.3, o.z + dz / l * 2.5 * o.s, 0x7fae5a, 12, 3.5); } }
+    g.quaternion.setFromAxisAngle(axis, ang);
+    if (this.t > 2.1) g.scale.setScalar(Math.max(0.01, (2.6 - this.t) / 0.5));
+  }, end() { scene.remove(g); lm.dispose(); STAT.felled++; gain({ wood: 4, stick: 2 }, '樹倒了'); } });
+}
+
+// ---------------- 遊戲狀態 ----------------
+const INV = { stick: 0, stone: 0, wood: 0, fiber: 0, dirt: 0 };
+const ITEM = { stick: ['🌿', '樹枝'], stone: ['🪨', '石頭'], wood: ['🪵', '木頭'], fiber: ['🌾', '草繩'], dirt: ['🟫', '泥土'] };
+const TOOLS = { hand: ['✋', '手'], axe: ['🪓', '石斧'], pick: ['⛏️', '石鎬'], shovel: ['🪏', '木鏟'], hammer: ['🔨', '建造'] };
+let owned = ['hand'], held = 'hand';
+const STAT = { got: {}, crafted: {}, placed: {}, felled: 0, dug: 0 };
+const RECIPES = [
+  { id: 'axe', need: { stick: 3, stone: 2, fiber: 2 }, d: '砍樹、砍木頭零件' },
+  { id: 'pick', need: { stick: 3, stone: 3, fiber: 2 }, d: '敲大石頭、敲石頭零件' },
+  { id: 'shovel', need: { stick: 2, wood: 2, fiber: 1 }, d: '挖地、填土' },
+  { id: 'hammer', need: { stick: 2, wood: 2, stone: 1 }, d: '蓋房子；拆自己蓋的會全部退回' },
+];
+const P = { pos: new V3(), vy: 0, yaw: 0, ground: true, speed: 0, swing: 0, walk: 0 };
+let camYaw = 0, camPitch = 0.42, camDist = 7.5, shake = 0;
+let hour = 7.5, day = 1, dirty = false;
+const BUILD = { t: 'floor', m: 'wood', r: 0, lv: 0, del: false, spot: null };
+let digFill = false;
+
+function canPay(c) { for (const k in c) if ((INV[k] || 0) < c[k]) return false; return true; }
+function pay(c) { for (const k in c) INV[k] -= c[k]; renderInv(); }
+function gain(c, why) {
+  const parts = [];
+  for (const k in c) { if (!c[k]) continue; INV[k] = (INV[k] || 0) + c[k]; STAT.got[k] = (STAT.got[k] || 0) + c[k]; parts.push(`${ITEM[k][0]}+${c[k]}`); }
+  if (parts.length) { renderInv(Object.keys(c)); if (why) toast(`${why} ${parts.join(' ')}`); }
+  dirty = true; checkGuide();
+}
+
+// ---------------- 介面 ----------------
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; $('#toasts').appendChild(d); setTimeout(() => d.remove(), 2700); while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove(); }
+function renderInv(popKeys) {
+  $('#inv').innerHTML = Object.keys(INV).filter(k => INV[k] > 0 || k !== 'dirt').map(k => `<span class="chip${popKeys && popKeys.includes(k) ? ' pop' : ''}"><i>${ITEM[k][0]}</i>${INV[k]}</span>`).join('');
+}
+function renderBar() {
+  $('#bar').innerHTML = owned.map(id => `<button data-t="${id}" class="${id === held ? 'on' : ''}">${TOOLS[id][0]}<span>${TOOLS[id][1]}</span></button>`).join('');
+  $('#bMode').hidden = held !== 'shovel';
+  $('#build').hidden = held !== 'hammer';
+  if (held === 'hammer') renderBuild();
+  ghost.visible = false;
+}
+$('#bar').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; held = b.dataset.t; renderBar(); sfx('tick'); refreshHeld(); });
+function renderBuild() {
+  $('#bPieces').innerHTML = PORDER.map(t => { const c = costOf(t, BUILD.m); return `<button data-p="${t}" class="${t === BUILD.t ? 'on' : ''}${canPay(c) ? '' : ' poor'}">${PDEF[t].n}<small>${Object.keys(c).map(k => ITEM[k][0] + c[k]).join(' ')}</small></button>`; }).join('');
+  $('#bMat').textContent = MATN[BUILD.m];
+  $('#bDel').classList.toggle('on', BUILD.del);
+  rebuildGhost();
+}
+$('#bPieces').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; BUILD.t = b.dataset.p; BUILD.lv = 0; BUILD.del = false; renderBuild(); sfx('tick'); });
+$('#bMat').onclick = () => { BUILD.m = BUILD.m === 'wood' ? 'stone' : 'wood'; renderBuild(); sfx('tick'); };
+$('#bRot').onclick = () => { BUILD.r = (BUILD.r + 1) % 4; rebuildGhost(); sfx('tick'); };
+$('#bUp').onclick = () => { BUILD.lv++; sfx('tick'); };
+$('#bDn').onclick = () => { BUILD.lv--; sfx('tick'); };
+$('#bDel').onclick = () => { BUILD.del = !BUILD.del; renderBuild(); sfx('tick'); };
+$('#bMode').onclick = () => { digFill = !digFill; $('#bMode').textContent = digFill ? '改挖' : '改填'; $('#bMode').classList.toggle('fill', digFill); sfx('tick'); };
+
+// 引導
+const GUIDE = [
+  { t: '撿 5 根樹枝、3 顆石頭、3 把草', d: '走到東西旁邊按「撿」。草叢會給草繩。', ok: () => (STAT.got.stick || 0) >= 5 && (STAT.got.stone || 0) >= 3 && (STAT.got.fiber || 0) >= 3 },
+  { t: '做一把石斧', d: '點右上「製作」。', ok: () => owned.includes('axe') },
+  { t: '砍倒一棵樹', d: '拿著石斧站在樹旁邊一直按「砍」。', ok: () => STAT.felled >= 1 },
+  { t: '做建造槌', d: '「製作」裡面。', ok: () => owned.includes('hammer') },
+  { t: '蓋一塊地板', d: '拿建造槌，下面選地板，按「放」。', ok: () => (STAT.placed.floor || 0) >= 1 },
+  { t: '圍 3 面牆、蓋一片屋頂', d: '「↑↓」可以調高低，「轉」換方向。屋頂要放在牆上面。', ok: () => (STAT.placed.wall || 0) + (STAT.placed.door || 0) + (STAT.placed.window || 0) >= 3 && (STAT.placed.roof || 0) >= 1 },
+  { t: '天黑前點一堆營火', d: '營火要 3 木頭、4 石頭。', ok: () => (STAT.placed.fire || 0) >= 1 },
+  { t: '做木鏟，挖一個坑', d: '鏟子可以挖地，也可以把土填回去。', ok: () => STAT.dug >= 1 },
+];
+let gi = 0, guideOff = false;
+$('#guide').addEventListener('pointerdown', () => { guideOff = true; checkGuide(); toast('提示收起來了，選單裡可以再打開'); dirty = true; });
+function checkGuide() {
+  // 這只是提示，不是任務：做別的也可以，順序不管，收起來就不再出現
+  let moved = false;
+  while (gi < GUIDE.length && GUIDE[gi].ok()) { gi++; moved = true; }
+  if (moved && !guideOff) { sfx('ok'); if (gi >= GUIDE.length) toast('常走的地方會變成小路，打開地圖看看'); dirty = true; }
+  $('#guide').innerHTML = guideOff || gi >= GUIDE.length ? '' : `💡 ${GUIDE[gi].t}<small>${GUIDE[gi].d}（點一下收起來）</small>`;
+}
+
+// 面板
+function openPanel(html) { $('#pBody').innerHTML = html; $('#panel').hidden = false; }
+function closePanel() { $('#panel').hidden = true; }
+$('#pX').onclick = closePanel;
+$('#panel').addEventListener('pointerdown', e => { if (e.target.id === 'panel') closePanel(); });
+function renderCraft() {
+  openPanel(`<h3>製作</h3>` + RECIPES.map(r => {
+    const has = owned.includes(r.id), ok = canPay(r.need);
+    return `<div class="rec"><div class="ic">${TOOLS[r.id][0]}</div><div class="tx"><b>${TOOLS[r.id][1]}</b><br>${r.d}<br>${Object.keys(r.need).map(k => `<span class="need${INV[k] < r.need[k] ? ' no' : ''}">${ITEM[k][0]}${INV[k]}/${r.need[k]}</span>`).join('　')}</div>${has ? '<span class="have">有了</span>' : `<button data-c="${r.id}" ${ok ? '' : 'disabled'}>做</button>`}</div>`;
+  }).join(''));
+}
+$('#bCraft').onclick = () => { renderCraft(); sfx('tick'); };
+$('#pBody').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.c) { const r = RECIPES.find(x => x.id === b.dataset.c); if (!canPay(r.need)) return; pay(r.need); owned.push(r.id); held = r.id; STAT.crafted[r.id] = 1; renderBar(); refreshHeld(); renderCraft(); toast(`做好了：${TOOLS[r.id][1]}`); sfx('ok'); dirty = true; checkGuide(); }
+  if (b.id === 'mReset') { if (b.dataset.sure) { try { localStorage.removeItem(SAVE_KEY); } catch (x) {} location.reload(); } else { b.dataset.sure = 1; b.textContent = '真的要重來？再點一次'; } }
+  if (b.id === 'mHelp') showHelp();
+  if (b.id === 'mGuide') { guideOff = !guideOff; checkGuide(); renderMenu(); dirty = true; }
+});
+function showHelp() {
+  openPanel(`<h3>怎麼玩</h3><div class="help">
+  <p>🕹️ 左邊拖曳走路，右邊拖曳轉鏡頭。電腦：WASD 走、空白鍵跳、E 動作、1～5 換工具。</p>
+  <p>✋ 先撿地上的樹枝、小石頭、草叢，在「製作」做石斧。</p>
+  <p>🔨 建造槌：選零件、按「放」。綠色可以放，紅色不行（太遠沒有東西撐、或材料不夠）。「↑↓」調高低，「轉」換方向，「拆」可以拆掉自己蓋的、材料全退。</p>
+  <p>🏚️ 每個零件都要有東西撐：貼著地面，或接在有撐的零件上。柱子、牆撐住的往上不會變弱，橫著接出去越遠越弱。把下面打掉，上面會垮。</p>
+  <p>🪏 鏟子可以挖坑、把土填回去。房子下面的土挖掉也會垮。</p>
+  <p>👣 常走的地方草會被踩禿，變成小路；很久沒人走會長回來。</p>
+  <p>🌙 一天 20 分鐘，晚上 6 分鐘。現在是 ${VERSION}，晚上還沒有怪物，存檔只在這支手機。</p></div>`);
+}
+function renderMenu() {
+  openPanel(`<h3>選單</h3><div class="mrow"><button id="mHelp">怎麼玩</button><button id="mGuide">${guideOff ? '打開' : '收起'}提示</button><button id="mReset" class="red">整座島重來</button></div><p style="font-size:12px;opacity:.6;margin-top:12px">荒島共居 ${VERSION}・第 ${day} 天</p>`);
+}
+$('#bMenu').onclick = () => { renderMenu(); sfx('tick'); };
+$('#bMap').onclick = () => { renderMap(); sfx('tick'); };
+function renderMap() {
+  openPanel(`<h3>地圖 <small style="font-size:12px;font-weight:600;opacity:.65">深色小路是大家走出來的</small></h3><canvas id="mapc" width="${N}" height="${N}"></canvas>`);
+  const c = $('#mapc'), x = c.getContext('2d'), img = x.createImageData(N, N), tmp = [0, 0, 0];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const h = H[K(i, j)], o = (j * N + i) * 4;
+    if (h < 0) { const f = smooth(0, -7, h); img.data[o] = 90 - f * 40; img.data[o + 1] = 175 - f * 50; img.data[o + 2] = 220 - f * 30; }
+    else { tcol(i, j, tmp, 0); const sh = 0.85 + Math.min(0.3, h / 60); img.data[o] = tmp[0] * 255 * sh; img.data[o + 1] = tmp[1] * 255 * sh; img.data[o + 2] = tmp[2] * 255 * sh; }
+    img.data[o + 3] = 255;
+  }
+  for (const p of RIVER) for (let a = -2; a <= 2; a++) { const i = Math.round(p.x + p.px * a), j = Math.round(p.z + p.pz * a); if (i >= 0 && j >= 0 && i < N && j < N && H[K(i, j)] >= 0) { const o = (j * N + i) * 4; img.data[o] = 90; img.data[o + 1] = 180; img.data[o + 2] = 225; } }
+  x.putImageData(img, 0, 0);
+  x.fillStyle = '#6b4426'; for (const p of PCS) x.fillRect(p.box[0], p.box[2], Math.max(1, p.box[3] - p.box[0]), Math.max(1, p.box[5] - p.box[2]));
+  x.save(); x.translate(P.pos.x, P.pos.z); x.rotate(-P.yaw + Math.PI); x.fillStyle = '#e63946'; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -8); x.lineTo(6, 6); x.lineTo(-6, 6); x.closePath(); x.stroke(); x.fill(); x.restore();
+}
+
+// ---------------- 聲音 ----------------
+let AC = null;
+function sfx(k) {
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    const t = AC.currentTime, o = AC.createGain(); o.connect(AC.destination);
+    const noise = (dur, f, q, vol) => { const b = AC.createBuffer(1, AC.sampleRate * dur, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2); const s = AC.createBufferSource(); s.buffer = b; const fl = AC.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = f; fl.Q.value = q; s.connect(fl); fl.connect(o); o.gain.value = vol; s.start(t); };
+    const tone = (f1, f2, dur, vol, type = 'sine') => { const s = AC.createOscillator(); s.type = type; s.frequency.setValueAtTime(f1, t); s.frequency.exponentialRampToValueAtTime(f2, t + dur); o.gain.setValueAtTime(vol, t); o.gain.exponentialRampToValueAtTime(0.001, t + dur); s.connect(o); s.start(t); s.stop(t + dur); };
+    if (k === 'chop') noise(0.12, 700, 2, 0.5);
+    else if (k === 'stone') noise(0.08, 2200, 4, 0.4);
+    else if (k === 'pick') tone(900, 1300, 0.09, 0.12, 'triangle');
+    else if (k === 'dig') noise(0.18, 300, 1, 0.5);
+    else if (k === 'place') noise(0.1, 220, 1.5, 0.7);
+    else if (k === 'thud' || k === 'crash') noise(0.5, 120, 0.8, 0.9);
+    else if (k === 'ok') tone(660, 990, 0.18, 0.12, 'triangle');
+    else if (k === 'no') tone(300, 200, 0.15, 0.1, 'square');
+    else if (k === 'tick') tone(1200, 1000, 0.04, 0.05);
+  } catch (e) {}
+}
+
+// ---------------- 操作 ----------------
+const input = { jx: 0, jy: 0, act: false, jump: false, keys: {} };
+let joyId = null, joyO = { x: 0, y: 0 }, camId = null, camLast = { x: 0, y: 0 };
+cv.addEventListener('pointerdown', e => {
+  sfxUnlock();
+  if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.45 && joyId === null) {
+    joyId = e.pointerId; joyO = { x: e.clientX, y: e.clientY };
+    const j = $('#joy'); j.style.display = 'block'; j.style.left = e.clientX + 'px'; j.style.top = e.clientY + 'px'; $('#knob').style.transform = '';
+  } else if (camId === null) { camId = e.pointerId; camLast = { x: e.clientX, y: e.clientY }; }
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', e => {
+  if (e.pointerId === joyId) {
+    let dx = e.clientX - joyO.x, dy = e.clientY - joyO.y; const l = Math.hypot(dx, dy), m = 48;
+    if (l > m) { dx *= m / l; dy *= m / l; }
+    input.jx = dx / m; input.jy = dy / m; $('#knob').style.transform = `translate(${dx}px,${dy}px)`;
+  } else if (e.pointerId === camId) {
+    camYaw -= (e.clientX - camLast.x) * 0.0065; camPitch = clamp(camPitch + (e.clientY - camLast.y) * 0.005, 0.05, 1.25);
+    camLast = { x: e.clientX, y: e.clientY };
+  }
+});
+const endPtr = e => { if (e.pointerId === joyId) { joyId = null; input.jx = input.jy = 0; $('#joy').style.display = 'none'; } if (e.pointerId === camId) camId = null; };
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('wheel', e => { camDist = clamp(camDist + e.deltaY * 0.01, 4, 14); }, { passive: true });
+const holdBtn = (id, key) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); input[key] = true; b.classList.add('press'); sfxUnlock(); }); const up = () => { input[key] = false; b.classList.remove('press'); }; b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up); };
+holdBtn('#bAct', 'act'); holdBtn('#bJump', 'jump');
+addEventListener('keydown', e => {
+  if (e.repeat) return; const k = e.key.toLowerCase(); input.keys[k] = true;
+  if (k === 'e' || k === 'f') input.act = true; if (k === ' ') input.jump = true;
+  if (/^[1-5]$/.test(k) && owned[+k - 1]) { held = owned[+k - 1]; renderBar(); refreshHeld(); }
+  if (k === 'r' && held === 'hammer') $('#bRot').onclick();
+  if (k === 'q' && held === 'hammer') $('#bUp').onclick();
+  if (k === 'z' && held === 'hammer') $('#bDn').onclick();
+});
+addEventListener('keyup', e => { const k = e.key.toLowerCase(); input.keys[k] = false; if (k === 'e' || k === 'f') input.act = false; if (k === ' ') input.jump = false; });
+function sfxUnlock() { if (AC && AC.state === 'suspended') AC.resume(); }
+
+// ---------------- 人物、鏡頭 ----------------
+const me = makeChar(); scene.add(me);
+let heldMesh = null;
+function refreshHeld() { if (heldMesh) me.userData.hand.remove(heldMesh); heldMesh = toolMesh(held); if (heldMesh) me.userData.hand.add(heldMesh); }
+const marker = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 4), new THREE.MeshBasicMaterial({ color: 0xffd166 })); marker.rotation.x = Math.PI; scene.add(marker);
+const ghostOk = new THREE.MeshBasicMaterial({ color: 0x6fe08a, transparent: true, opacity: 0.45, depthWrite: false });
+const ghostNo = new THREE.MeshBasicMaterial({ color: 0xff6b6b, transparent: true, opacity: 0.45, depthWrite: false });
+let ghost = new THREE.Group(); scene.add(ghost);
+function rebuildGhost() {
+  scene.remove(ghost); ghost = makePieceObj(BUILD.t, BUILD.m, ghostOk); ghost.visible = false; scene.add(ghost);
+}
+function spawnPoint() {
+  for (let d = 175; d > 40; d -= 0.5) { const x = CX + 8, z = CZ + d, h = hAt(x, z); if (h > 0.6 && h < 2) return { x, z }; }
+  return { x: CX, z: CZ };
+}
+
+function moveCollide(nx, nz) {
+  const R = 0.35, foot = P.pos.y;
+  for (const pc of PCS) {
+    if (Math.abs(pc.x - nx) > 4 || Math.abs(pc.z - nz) > 4) continue;
+    for (const b of pc.cols) {
+      if (foot + 0.3 > b[4] || foot + 1.6 < b[1] || b[4] - foot <= 0.55) continue;
+      const cx = clamp(nx, b[0], b[3]), cz = clamp(nz, b[2], b[5]);
+      let dx = nx - cx, dz = nz - cz; const d2 = dx * dx + dz * dz;
+      if (d2 >= R * R) continue;
+      if (d2 > 1e-8) { const d = Math.sqrt(d2); nx = cx + dx / d * R; nz = cz + dz / d * R; }
+      else { const pen = [nx - b[0], b[3] - nx, nz - b[2], b[5] - nz], m = Math.min(...pen), i = pen.indexOf(m); if (i === 0) nx = b[0] - R; else if (i === 1) nx = b[3] + R; else if (i === 2) nz = b[2] - R; else nz = b[5] + R; }
+    }
+  }
+  return [nx, nz];
+}
+function groundAt(x, z, foot) {
+  let g = hAt(x, z);
+  for (const pc of PCS) {
+    if (Math.abs(pc.x - x) > 3 || Math.abs(pc.z - z) > 3) continue;
+    const s = pieceSurface(pc, x, z); if (s <= foot + 0.6 && s > g) g = s;
+    for (const b of pc.cols) if (x > b[0] && x < b[3] && z > b[2] && z < b[5] && b[4] <= foot + 0.6 && b[4] > g) g = b[4];
+  }
+  return g;
+}
+
+// ---------------- 目標、動作 ----------------
+let target = null, actCd = 0;
+function camFwd() { return new V3(-Math.sin(camYaw), 0, -Math.cos(camYaw)); }
+function findTarget() {
+  const f = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+  let best = null, bs = 1e9;
+  const px = P.pos.x, pz = P.pos.z;
+  for (const o of RES) {
+    if (o.gone) continue;
+    const dx = o.x - px, dz = o.z - pz; if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue;
+    let d = Math.hypot(dx, dz); if (o.type === 'tree') d -= 0.25 * o.s; if (o.type === 'rock') d -= 0.9 * o.s;
+    if (d > RDEF[o.type].max) continue;
+    const ang = d > 0.4 ? Math.acos(clamp((dx * f.x + dz * f.z) / Math.max(0.01, Math.hypot(dx, dz)), -1, 1)) : 0;
+    if (ang > 1.4 && d > 1.0) continue;
+    const sc = d + ang * 1.1 + (o.type === 'stick' || o.type === 'pebble' ? -0.3 : 0) + (held === 'axe' && o.type === 'tree' ? -0.6 : 0) + (held === 'pick' && o.type === 'rock' ? -0.6 : 0);
+    if (sc < bs) { bs = sc; best = { kind: 'res', o }; }
+  }
+  const cy = P.pos.y + 1;
+  for (const pc of PCS) {
+    const b = pc.box; if (Math.abs(pc.x - px) > 4 || Math.abs(pc.z - pz) > 4) continue;
+    const qx = clamp(px, b[0], b[3]), qy = clamp(cy, b[1], b[4]), qz = clamp(pz, b[2], b[5]);
+    const d = Math.hypot(qx - px, qy - cy, qz - pz); if (d > 1.9) continue;
+    const dx = (b[0] + b[3]) / 2 - px, dz = (b[2] + b[5]) / 2 - pz;
+    const ang = Math.hypot(dx, dz) > 0.3 ? Math.acos(clamp((dx * f.x + dz * f.z) / Math.hypot(dx, dz), -1, 1)) : 0;
+    if (ang > 1.5) continue;
+    const sc = d + ang * 0.8 + 0.4;
+    if (sc < bs) { bs = sc; best = { kind: 'pc', o: pc }; }
+  }
+  return best;
+}
+function actLabel() {
+  if (held === 'hammer') return BUILD.del ? '拆' : '放';
+  if (held === 'shovel') return digFill ? '填' : '挖';
+  if (!target) return '—';
+  const o = target.o;
+  if (target.kind === 'pc') { if (held === 'hand' && o.t === 'door') return o.open ? '關' : '開'; return held === 'axe' ? '砍' : '敲'; }
+  if (o.type === 'stick' || o.type === 'pebble' || o.type === 'bush') return '撿';
+  if (o.type === 'tree') return held === 'axe' ? '砍' : '搖';
+  if (o.type === 'rock') return '敲';
+  return '—';
+}
+const DMG = { hand: { wood: 3, stone: 1 }, axe: { wood: 18, stone: 5 }, pick: { wood: 8, stone: 22 }, shovel: { wood: 5, stone: 3 } };
+function doAction() {
+  P.swing = 0.32;
+  if (held === 'hammer') return buildAction();
+  if (held === 'shovel') return digAction();
+  if (!target) return;
+  const o = target.o;
+  if (target.kind === 'pc') {
+    if (held === 'hand' && o.t === 'door') { o.open = !o.open; o.cols = pieceColliders(o); sfx('place'); dirty = true; return; }
+    o.hp -= DMG[held][o.m === 'stone' ? 'stone' : 'wood'];
+    sfx(o.m === 'stone' ? 'stone' : 'chop'); particles((o.box[0] + o.box[3]) / 2, P.pos.y + 1.1, (o.box[2] + o.box[5]) / 2, o.m === 'stone' ? 0x9a958c : 0xb4804b, 4);
+    o.obj.position.x = o.x + (Math.random() - 0.5) * 0.08; setTimeout(() => o.obj.position.x = o.x, 90);
+    if (o.hp <= 0) { removePiece(o); collapseFx(o.obj); toast(`${PDEF[o.t].n}被打壞了`); recomputeSupport(); target = null; }
+    dirty = true; return;
+  }
+  if (o.type === 'stick') { pickRes(o); gain({ stick: 1 }); sfx('tick'); return; }
+  if (o.type === 'pebble') { pickRes(o); gain({ stone: 1 }); sfx('stone'); return; }
+  if (o.type === 'bush') { pickRes(o); gain({ fiber: 1 + (Math.random() < 0.5 ? 1 : 0) }); sfx('chop'); particles(o.x, o.y + 0.4, o.z, 0x6aa84f, 6); return; }
+  if (o.type === 'tree') {
+    o.shake = 0.3; setRes(o);
+    if (held === 'axe') { sfx('chop'); particles(o.x, o.y + 1.1, o.z, 0xc8955f, 5); o.hp--; if (o.hp <= 0) fellTree(o, P.pos.x, P.pos.z); }
+    else { sfx('chop'); o.shook = (o.shook || 0) + 1; if (o.shook <= 2) gain({ stick: 1 }); else toast('這棵樹的樹枝搖光了，地上找找看'); }
+    return;
+  }
+  if (o.type === 'rock') {
+    if (held !== 'pick') { toast('要石鎬才敲得動。地上的小石頭可以直接撿'); sfx('no'); return; }
+    sfx('pick'); particles(o.x, o.y + 0.6 * o.s, o.z, 0x9a958c, 6); o.shake = 0.2; setRes(o); o.hp--;
+    gain({ stone: 1 });
+    if (o.hp <= 0) { o.gone = Date.now() + 15 * 60 * 1000; setRes(o); gain({ stone: 3 }, '石頭碎了'); particles(o.x, o.y + 0.5, o.z, 0x9a958c, 14, 4); }
+  }
+}
+function pickRes(o) { o.gone = Date.now() + 6 * 60 * 1000; setRes(o); dirty = true; }
+
+function digAction() {
+  const f = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+  const x = P.pos.x + f.x * 1.7, z = P.pos.z + f.z * 1.7;
+  if (digFill && INV.dirt < 1) { toast('沒有泥土了，先挖一些'); sfx('no'); return; }
+  const R = 1.5, dir = digFill ? 1 : -1; let changed = 0;
+  for (let j = Math.floor(z - R); j <= z + R + 1; j++) for (let i = Math.floor(x - R); i <= x + R + 1; i++) {
+    if (i < 1 || j < 1 || i >= N || j >= N) continue;
+    const d = Math.hypot(i - x, j - z); if (d > R) continue;
+    const k = K(i, j), w = 0.5 + 0.5 * Math.cos(Math.PI * d / R);
+    const nv = clamp(H[k] + dir * 0.38 * w, H0[k] - 3.5, H0[k] + 3);
+    if (Math.abs(nv - H[k]) > 0.001) { H[k] = nv; changed++; }
+  }
+  if (!changed) { toast(digFill ? '這裡填不高了' : '這裡挖不下去了'); sfx('no'); return; }
+  markArea(x, z, R + 1, true);
+  for (const o of RES) if (Math.abs(o.x - x) < R + 1 && Math.abs(o.z - z) < R + 1) { o.y = hAt(o.x, o.z); setRes(o); }
+  sfx('dig'); particles(x, hAt(x, z) + 0.2, z, 0x8a6a45, 7);
+  if (digFill) INV.dirt -= 1; else { INV.dirt += 1; STAT.dug++; }
+  renderInv(['dirt']); checkGuide();
+  if (PCS.some(p => Math.abs(p.x - x) < 4 && Math.abs(p.z - z) < 4)) recomputeSupport();
+  dirty = true;
+}
+
+function buildSpot() {
+  const d = PDEF[BUILD.t], f = camFwd();
+  const tx = P.pos.x + f.x * 2.6, tz = P.pos.z + f.z * 2.6;
+  let x, z, r = BUILD.r;
+  if (d.snap === 'cell') { x = Math.floor(tx / 2) * 2 + 1; z = Math.floor(tz / 2) * 2 + 1; }
+  else if (d.snap === 'corner') { x = Math.round(tx / 2) * 2; z = Math.round(tz / 2) * 2; }
+  else if (d.snap === 'edge') { if (r % 2 === 0) { x = Math.floor(tx / 2) * 2 + 1; z = Math.round(tz / 2) * 2; } else { x = Math.round(tx / 2) * 2; z = Math.floor(tz / 2) * 2 + 1; } }
+  else { x = Math.round(tx * 2) / 2; z = Math.round(tz * 2) / 2; }
+  const b0 = boxWorld(d.box, x, 0, z, r);
+  let tl = -99;
+  for (const sx of [b0[0] + 0.05, (b0[0] + b0[3]) / 2, b0[3] - 0.05]) for (const sz of [b0[2] + 0.05, (b0[2] + b0[5]) / 2, b0[5] - 0.05]) tl = Math.max(tl, hAt(sx, sz));
+  const L = [Math.round(tl * 20) / 20];
+  for (const p of PCS) if (Math.abs(p.x - x) < 4.5 && Math.abs(p.z - z) < 4.5) L.push(p.box[1], p.box[4]);
+  L.sort((a, b) => a - b);
+  const U = []; for (const v of L) if (!U.length || v - U[U.length - 1] > 0.05) U.push(v);
+  // 預設高度：旁邊有地板就跟它對齊，不然跟腳下一樣高
+  let pref = P.pos.y;
+  const nf = PCS.filter(p => p.t === 'floor' && Math.abs(p.x - x) < 3.2 && Math.abs(p.z - z) < 3.2).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+  if (nf) { if (BUILD.t === 'floor') { if (Math.abs(nf.y - tl) < 0.9) pref = nf.y; } else if (Math.abs(nf.box[4] - P.pos.y) < 1.2) pref = nf.box[4]; }
+  let i0 = 0, bd = 1e9; U.forEach((v, i) => { const dd = Math.abs(v - pref); if (dd < bd) { bd = dd; i0 = i; } });
+  const i = i0 + BUILD.lv;
+  const y = i < 0 ? U[0] + i * 0.5 : i >= U.length ? U[U.length - 1] + (i - U.length + 1) * 0.5 : U[i];
+  const box = boxWorld(d.box, x, y, z, r);
+  const c = costOf(BUILD.t, BUILD.m);
+  let why = '';
+  if (Math.hypot(x - P.pos.x, z - P.pos.z) > 5.5) why = '太遠了';
+  else if (PCS.some(p => p.t === BUILD.t && Math.abs(p.x - x) < 0.05 && Math.abs(p.y - y) < 0.05 && Math.abs(p.z - z) < 0.05 && (p.r % 2) === (r % 2))) why = '這裡已經有了';
+  else if (y < hAt(x, z) - 2.4) why = '埋在土裡了';
+  else if (supportFor(box) <= 0) why = '沒有東西撐';
+  else if (!canPay(c)) why = '材料不夠';
+  return { x, y, z, r, box, why, c };
+}
+function buildAction() {
+  if (BUILD.del) {
+    if (!target || target.kind !== 'pc') { toast('對著要拆的零件按「拆」'); sfx('no'); return; }
+    const pc = target.o; removePiece(pc); scene.remove(pc.obj); particles(pc.x, pc.y + 0.8, pc.z, 0xb9a88c, 6);
+    gain(costOf(pc.t, pc.m), '拆下來');
+    recomputeSupport(); target = null; sfx('place'); renderBuild(); return;
+  }
+  const s = BUILD.spot || buildSpot();
+  if (s.why) { toast(s.why); sfx('no'); return; }
+  pay(s.c);
+  const pc = addPiece(BUILD.t, BUILD.m, s.x, s.y, s.z, s.r);
+  pc.obj.scale.setScalar(0.6); FX.push({ t: 0, life: 0.25, upd() { pc.obj.scale.setScalar(0.6 + 0.4 * Math.sin(this.t / 0.25 * Math.PI / 2) + Math.sin(this.t / 0.25 * Math.PI) * 0.08); }, end() { pc.obj.scale.setScalar(1); } });
+  STAT.placed[BUILD.t] = (STAT.placed[BUILD.t] || 0) + 1;
+  sfx('place'); particles(s.x, s.y + 0.2, s.z, 0xd9c9a8, 5, 1.5);
+  recomputeSupport(); renderBuild(); checkGuide(); dirty = true;
+}
+
+// ---------------- 白天晚上 ----------------
+const SKY = [[0, 0x0d1730, 0.2, 0.3], [4.8, 0x14213f, 0.2, 0.3], [6, 0xf2a36b, 0.6, 0.55], [7.5, 0x8fd3f4, 1.05, 0.8], [12, 0x7cc4e8, 1.2, 0.9], [17, 0x8fd3f4, 1.05, 0.8], [18.6, 0xf39c6b, 0.65, 0.6], [19.6, 0x3a2f5a, 0.3, 0.38], [20.6, 0x0d1730, 0.2, 0.3], [24, 0x0d1730, 0.2, 0.3]];
+const _c1 = new THREE.Color(), _c2 = new THREE.Color();
+function updSky() {
+  let a = SKY[0], b = SKY[1];
+  for (let i = 0; i < SKY.length - 1; i++) if (hour >= SKY[i][0] && hour <= SKY[i + 1][0]) { a = SKY[i]; b = SKY[i + 1]; break; }
+  const t = (hour - a[0]) / Math.max(0.001, b[0] - a[0]);
+  _c1.set(a[1]).lerp(_c2.set(b[1]), t);
+  scene.background = _c1.clone(); scene.fog.color.copy(_c1);
+  const day = hour >= 6 && hour <= 19.3;
+  const sa = day ? (hour - 6) / 13.3 * Math.PI : ((hour + 24 - 19.3) % 24) / 10.7 * Math.PI;
+  const dir = new V3(Math.cos(sa) * 0.8, Math.max(0.25, Math.sin(sa)), 0.45).normalize();
+  sun.position.copy(P.pos).addScaledVector(dir, 80); sun.target.position.copy(P.pos);
+  sun.intensity = lerp(a[2], b[2], t);
+  sun.color.set(day ? (hour < 7.5 || hour > 17.5 ? 0xffc890 : 0xfff1d6) : 0x9fb4ff);
+  hemi.intensity = lerp(a[3], b[3], t);
+  hemi.color.set(day ? 0xdff3ff : 0x8fa4d8);
+  const night = 1 - smooth(5, 6.5, hour) + smooth(19, 20.5, hour);
+  stars.material.opacity = clamp(night, 0, 1); stars.position.copy(camera.position);
+  seaMat.color.setRGB(lerp(0.23, 0.08, night), lerp(0.6, 0.18, night), lerp(0.84, 0.35, night));
+  const hh = Math.floor(hour), mm = Math.floor((hour - hh) * 6) * 10;
+  $('#clock').textContent = `${day ? '☀️' : '🌙'} 第 ${dayNum()} 天 ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+function dayNum() { return day; }
+const lights = [];
+for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffa94d, 0, 14, 1.6); scene.add(l); lights.push(l); }
+function updLights(t) {
+  const near = FLAMES.slice().sort((a, b) => (a.x - P.pos.x) ** 2 + (a.z - P.pos.z) ** 2 - ((b.x - P.pos.x) ** 2 + (b.z - P.pos.z) ** 2));
+  const night = 1 - smooth(5.5, 7, hour) + smooth(18, 19.5, hour);
+  for (let i = 0; i < lights.length; i++) {
+    const p = near[i];
+    if (!p) { lights[i].intensity = 0; continue; }
+    lights[i].position.set(p.x, p.y + (p.t === 'fire' ? 0.8 : 1.7), p.z);
+    lights[i].intensity = (p.t === 'fire' ? 2.2 : 1.3) * (0.35 + night * 0.9) * (0.88 + Math.sin(t * 13 + i) * 0.06 + Math.sin(t * 7.3 + i * 2) * 0.06);
+    lights[i].distance = p.t === 'fire' ? 15 : 10;
+  }
+  for (const p of FLAMES) { const f = p.obj.userData.flame; f.scale.set(1 + Math.sin(t * 11 + p.id) * 0.1, 1 + Math.sin(t * 14 + p.id * 2) * 0.18, 1 + Math.sin(t * 9 + p.id) * 0.1); }
+}
+
+// ---------------- 存檔 ----------------
+function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); }
+function unb64(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+function save() {
+  const dh = []; for (let k = 0; k < H.length; k++) { const d = H[k] - H0[k]; if (Math.abs(d) > 0.004) dh.push(k, Math.round(d * 100)); }
+  const w = new Uint8Array(WEAR.length); for (let k = 0; k < WEAR.length; k++) w[k] = Math.round(WEAR[k] * 255);
+  const data = {
+    v: 1, hour, day, p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2), +P.yaw.toFixed(2)], cam: [+camYaw.toFixed(2), +camPitch.toFixed(2)],
+    inv: INV, owned, held, stat: STAT, gi, guideOff, dh, wear: b64(w),
+    res: RES.map((o, i) => o.gone || o.hp < RDEF[o.type].hp ? [i, o.gone, o.hp] : null).filter(Boolean),
+    pcs: PCS.map(p => [p.t, p.m, p.x, +p.y.toFixed(3), p.z, p.r, p.hp, p.open ? 1 : 0]),
+  };
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); dirty = false; } catch (e) { console.warn('存檔失敗', e); }
+}
+function load() {
+  let d = null; try { d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
+  if (!d || d.v !== 1) return false;
+  for (let i = 0; i < d.dh.length; i += 2) H[d.dh[i]] = H0[d.dh[i]] + d.dh[i + 1] / 100;
+  const w = unb64(d.wear); for (let k = 0; k < WEAR.length && k < w.length; k++) WEAR[k] = w[k] / 255;
+  hour = d.hour; day = d.day; Object.assign(INV, d.inv); owned = d.owned; held = d.held; Object.assign(STAT, d.stat); gi = d.gi; guideOff = !!d.guideOff;
+  P.pos.set(d.p[0], d.p[1], d.p[2]); P.yaw = d.p[3]; if (d.cam) { camYaw = d.cam[0]; camPitch = d.cam[1]; }
+  for (const [i, gone, hp] of d.res) if (RES[i]) { RES[i].gone = gone; RES[i].hp = hp; }
+  for (const p of d.pcs) addPiece(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]);
+  return true;
+}
+addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+addEventListener('pagehide', save);
+
+// ---------------- 主迴圈 ----------------
+let lastT = performance.now() / 1000, wearAcc = 0, wearTimer = 0, colTimer = 0, regrowTimer = 0, saveTimer = 0, tgtTimer = 0;
+const _lp = new V3();
+function stampWear(x, z) {
+  const R = 1.25;
+  for (let j = Math.floor(z - R); j <= z + R + 1; j++) for (let i = Math.floor(x - R); i <= x + R + 1; i++) {
+    if (i < 0 || j < 0 || i > N || j > N) continue;
+    const d = Math.hypot(i - x, j - z); if (d > R) continue;
+    const k = K(i, j); WEAR[k] = Math.min(1, WEAR[k] + 0.05 * (1 - d / R));
+  }
+  markArea(x, z, R, false);
+}
+function tick(dt) {
+  dt = Math.min(dt, 0.05);
+  const t = performance.now() / 1000;
+  // 時間：白天慢、晚上快（白天 14 分鐘、晚上 6 分鐘）
+  const isDay = hour >= 6 && hour < 19;
+  hour += dt * (isDay ? 13 / 840 : 11 / 360);
+  if (hour >= 24) { hour -= 24; day++; }
+  // 移動
+  let mx = input.jx, mz = input.jy;
+  if (input.keys.w || input.keys.arrowup) mz = -1; if (input.keys.s || input.keys.arrowdown) mz = 1;
+  if (input.keys.a || input.keys.arrowleft) mx = -1; if (input.keys.d || input.keys.arrowright) mx = 1;
+  const ml = Math.min(1, Math.hypot(mx, mz));
+  const fw = camFwd(), rt = new V3(Math.cos(camYaw), 0, -Math.sin(camYaw));
+  const mv = new V3().addScaledVector(fw, -mz).addScaledVector(rt, mx);
+  const inWater = hAt(P.pos.x, P.pos.z) < -0.6;
+  let sp = (inWater ? 2.6 : 5.2) * ml;
+  if (ml > 0.08) {
+    mv.normalize();
+    const ty = Math.atan2(mv.x, mv.z); let dy = ty - P.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+    P.yaw += dy * Math.min(1, dt * 12);
+    let nx = clamp(P.pos.x + mv.x * sp * dt, 3, N - 3), nz = clamp(P.pos.z + mv.z * sp * dt, 3, N - 3);
+    if (hAt(nx, nz) < -5) { nx = P.pos.x; nz = P.pos.z; }
+    [nx, nz] = moveCollide(nx, nz);
+    _lp.copy(P.pos); P.pos.x = nx; P.pos.z = nz;
+    if (P.ground && !inWater) { wearAcc += Math.hypot(P.pos.x - _lp.x, P.pos.z - _lp.z); if (wearAcc > 0.5) { wearAcc = 0; stampWear(P.pos.x, P.pos.z); } }
+  } else if (held === 'hammer') {
+    const ty = camYaw + Math.PI; let dy = ty - P.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; P.yaw += dy * Math.min(1, dt * 6);
+  }
+  P.speed = sp;
+  // 重力
+  const g = groundAt(P.pos.x, P.pos.z, P.pos.y);
+  if (input.jump && P.ground) { P.vy = 6.2; P.ground = false; }
+  P.vy -= 20 * dt; P.pos.y += P.vy * dt;
+  const floor = inWater ? Math.max(g, -0.95) : g;
+  if (P.pos.y <= floor) { P.pos.y = floor; P.vy = 0; P.ground = true; } else if (P.pos.y - floor > 0.08) P.ground = false;
+  // 人物動作
+  const ud = me.userData;
+  P.walk += sp * dt * 2.2;
+  const sw = Math.sin(P.walk) * Math.min(1, sp / 4) * 0.8;
+  ud.legL.rotation.x = sw; ud.legR.rotation.x = -sw; ud.armL.rotation.x = -sw * 0.8;
+  if (P.swing > 0) { P.swing -= dt; const k = 1 - P.swing / 0.32; ud.armR.rotation.x = k < 0.35 ? -2.6 * (k / 0.35) : -2.6 + 3.2 * ((k - 0.35) / 0.65); }
+  else ud.armR.rotation.x = held === 'hand' ? sw * 0.8 : -0.5;
+  ud.head.rotation.y = Math.sin(t * 0.7) * 0.08;
+  me.position.copy(P.pos); me.position.y += Math.abs(Math.sin(P.walk)) * Math.min(1, sp / 4) * 0.06;
+  me.rotation.y = P.yaw;
+  // 動作
+  actCd -= dt;
+  tgtTimer -= dt; if (tgtTimer <= 0) { tgtTimer = 0.1; target = findTarget(); }
+  if (input.act && actCd <= 0) { actCd = held === 'hammer' ? 0.35 : 0.42; doAction(); if (held === 'hammer') input.act = false; }
+  // 建造的影子
+  if (held === 'hammer' && !BUILD.del) {
+    const s = buildSpot(); BUILD.spot = s;
+    ghost.visible = true; ghost.position.set(s.x, s.y, s.z); ghost.rotation.y = s.r * Math.PI / 2;
+    const m = s.why ? ghostNo : ghostOk; ghost.traverse(o => { if (o.isMesh) o.material = m; });
+  } else { ghost.visible = false; BUILD.spot = null; }
+  // 目標顯示
+  const lab = actLabel(); if ($('#bAct').textContent !== lab) $('#bAct').textContent = lab;
+  const showT = target && !(held === 'hammer' && !BUILD.del) && held !== 'shovel';
+  marker.visible = !!showT;
+  if (showT) {
+    const o = target.o;
+    if (target.kind === 'res') marker.position.set(o.x, o.y + (o.type === 'tree' ? 4.6 * o.s : o.type === 'rock' ? 1.6 * o.s : 0.9), o.z);
+    else marker.position.set((o.box[0] + o.box[3]) / 2, o.box[4] + 0.5, (o.box[2] + o.box[5]) / 2);
+    marker.position.y += Math.sin(t * 5) * 0.08; marker.rotation.y = t * 2;
+    const name = target.kind === 'res' ? RDEF[o.type].n : `${PDEF[o.t].one ? '' : MATN[o.m]}${PDEF[o.t].n}`;
+    const hp = target.kind === 'res' ? (o.type === 'tree' || o.type === 'rock' ? o.hp / RDEF[o.type].hp : -1) : o.hp / o.mx;
+    $('#tgt').classList.add('on'); $('#tgtN').textContent = name + (BUILD.del && target.kind === 'pc' ? '（拆掉退全部材料）' : '');
+    $('#tgtHp').classList.toggle('no', hp < 0); $('#tgtHp').firstChild.style.width = Math.max(0, hp * 100) + '%';
+  } else $('#tgt').classList.remove('on');
+  // 搖晃中的樹、石頭
+  for (const o of RES) if (o.shake > 0) { o.shake = Math.max(0, o.shake - dt); setRes(o); }
+  // 特效
+  for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t += dt; f.upd(dt); if (f.t >= f.life) { f.end && f.end(); FX.splice(i, 1); } }
+  // 地形顏色、路長回來
+  colTimer -= dt; if (colTimer <= 0) { colTimer = 0.4; for (const c of chunks) if (c.dirtyC || c.dirtyG) updChunk(c, c.dirtyG); }
+  wearTimer += dt; if (wearTimer > 20) { wearTimer = 0; for (let k = 0; k < WEAR.length; k++) if (WEAR[k] > 0) { WEAR[k] = Math.max(0, WEAR[k] - 0.004); const i = k % VN, j = (k / VN) | 0; chunks[Math.min(NC - 1, (j / CH) | 0) * NC + Math.min(NC - 1, (i / CH) | 0)].dirtyC = true; } }
+  regrowTimer -= dt; if (regrowTimer <= 0) { regrowTimer = 5; const now = Date.now(); for (const o of RES) if (o.gone && o.gone < now && Math.hypot(o.x - P.pos.x, o.z - P.pos.z) > 14) { o.gone = 0; o.hp = RDEF[o.type].hp; o.shook = 0; o.y = hAt(o.x, o.z); setRes(o); } }
+  saveTimer += dt; if (saveTimer > 8) { saveTimer = 0; if (dirty) save(); }
+  // 鏡頭
+  if (shake > 0) shake = Math.max(0, shake - dt);
+  const tgtC = P.pos.clone(); tgtC.y += 1.5;
+  const cp = new V3(Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), Math.cos(camYaw) * Math.cos(camPitch)).multiplyScalar(camDist).add(tgtC);
+  cp.y = Math.max(cp.y, hAt(cp.x, cp.z) + 0.5, 0.4);
+  // 樹擋住鏡頭就拉近
+  { const dv = cp.clone().sub(tgtC), L = dv.length(); dv.divideScalar(L); let lim = L;
+    for (const o of RES) { if (o.gone || o.type !== 'tree') continue; const cx = o.x, cy = o.y + 2.9 * o.s, cz = o.z, r = 1.5 * o.s;
+      if (Math.abs(cx - tgtC.x) > L + 2 || Math.abs(cz - tgtC.z) > L + 2) continue;
+      const ox = cx - tgtC.x, oy = cy - tgtC.y, oz = cz - tgtC.z, tp = ox * dv.x + oy * dv.y + oz * dv.z; if (tp < 0.5) continue;
+      const d2 = ox * ox + oy * oy + oz * oz - tp * tp; if (d2 < r * r) lim = Math.min(lim, tp - Math.sqrt(r * r - d2) - 0.2); }
+    if (lim < L) cp.copy(tgtC).addScaledVector(dv, Math.max(1.8, lim)); }
+  camera.position.lerp(cp, Math.min(1, dt * 10));
+  if (shake > 0) camera.position.add(new V3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
+  camera.lookAt(tgtC);
+  updSky(); updLights(t);
+}
+function frame() {
+  const now = performance.now() / 1000, dt = now - lastT; lastT = now;
+  if (!I.manual) tick(dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+const I = window.__I = { manual: false, P, INV, PCS, RES, BUILD, STAT, owned, tick, input, setHeld: id => { if (!owned.includes(id)) owned.push(id); held = id; renderBar(); refreshHeld(); }, get hour() { return hour; }, set hour(v) { hour = v; }, set cam(v) { [camYaw, camPitch, camDist] = v; }, doAction, save, recomputeSupport, addPiece, hAt, WEAR, stampWear, gain };
+
+// ---------------- 開始 ----------------
+resize();
+genWorld();
+buildChunks();
+buildRiver();
+genRes();
+const had = load();
+if (had) for (const c of chunks) updChunk(c, true);
+else { const s = spawnPoint(); P.pos.set(s.x, hAt(s.x, s.z), s.z); P.yaw = Math.PI; camYaw = 0; }
+if (had) recomputeSupport();
+renderInv(); renderBar(); refreshHeld(); checkGuide(); updSky();
+camera.position.set(P.pos.x, P.pos.y + 5, P.pos.z + 8);
+setTimeout(() => { $('#loading').classList.add('off'); if (!had) showHelp(); }, 300);
+requestAnimationFrame(frame);

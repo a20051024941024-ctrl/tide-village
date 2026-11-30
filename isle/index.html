@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#7cc4e8">
+<title>荒島共居 v0.0</title>
+<link rel="stylesheet" href="isle.css?v=1">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud">
+  <div id="inv"></div>
+  <div id="guide"></div>
+  <div id="bar"></div>
+  <div id="topr"><span id="clock"></span><button id="bMap">地圖</button><button id="bCraft">製作</button><button id="bMenu">⋯</button></div>
+  <div id="tgt"><b id="tgtN"></b><i id="tgtHp"><s></s></i></div>
+  <div id="joy"><div id="knob"></div></div>
+  <div id="acts">
+    <button id="bMode" hidden>改填</button>
+    <button id="bJump">跳</button>
+    <button id="bAct">撿</button>
+  </div>
+  <div id="build" hidden>
+    <div id="bPieces"></div>
+    <div id="bTools"><button id="bMat">木</button><button id="bRot">轉</button><button id="bUp">↑</button><button id="bDn">↓</button><button id="bDel">拆</button></div>
+  </div>
+  <div id="toasts"></div>
+  <div id="panel" hidden><div id="pbox"><button id="pX">✕</button><div id="pBody"></div></div></div>
+  <div id="loading">荒島生成中…</div>
+</div>
+<script type="module" src="isle.js?v=1"></script>
+</body>
+</html>
