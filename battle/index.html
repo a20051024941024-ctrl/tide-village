@@ -81,6 +81,23 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
 .bkc .rc{width:100%;min-height:34px;padding:3px;background:linear-gradient(#5fd35f,#2f9a2f);color:#fff;border-color:#1f6a1f;box-shadow:0 3px 0 #1f6a1f;font:900 14px "Noto Sans TC"}
 .bkc .cost{font-size:11px;margin-top:4px;opacity:.85}
 .bkc .lock{position:absolute;inset:0;background:#0007;border-radius:12px;color:#fff;display:flex;align-items:center;justify-content:center;font:700 12px "Noto Sans TC";padding:8px}
+#dexT{display:flex;gap:4px;overflow-x:auto;margin-bottom:6px}
+#dexT button{min-height:32px;padding:3px 10px;font-size:13px;white-space:nowrap;border-radius:8px 8px 0 0;background:#3d6b3a;color:#e8f5d0;border-color:#2a4a28;box-shadow:none}
+#dexT button.on{background:#7fc65a;color:#fff}
+#dexW{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px}
+.gcd{flex:0 0 128px;border-radius:12px;border:3px solid #c9a45a;background:#2f4a2c;position:relative;overflow:hidden;color:#fff;text-align:center;box-shadow:0 4px 0 #0004}
+.gcd.s4{border-color:#b884f0}.gcd.s5{border-color:#ffd84a;box-shadow:0 0 12px #ffd84a88,0 4px 0 #0004}
+.gcd .art{height:96px;display:flex;align-items:center;justify-content:center;font-size:48px;position:relative}
+.gcd .bd{position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#3d8b3a;border:2px solid #fff;font:900 11px/18px sans-serif}
+.gcd .sts{position:absolute;right:4px;top:3px;color:#ffd84a;font-size:11px;line-height:11px;writing-mode:vertical-rl;letter-spacing:-1px;text-shadow:0 1px 2px #000}
+.gcd .nm{background:#0006;font:900 14px "Noto Serif TC",serif;padding:3px 2px 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gcd .pw{font:700 11.5px "Noto Sans TC";color:#ffe9a0;background:#0006;padding-bottom:3px}
+.gcd .gear{display:flex;justify-content:center;gap:3px;padding:5px 2px;background:#1f3a1d}
+.gcd .gear button{width:26px;height:26px;min-height:0;padding:0;font-size:13px;line-height:1;border-radius:6px;box-shadow:0 2px 0 #7a5a2a;position:relative}
+.gcd .gear button em{position:absolute;right:-3px;bottom:-4px;font:900 9px sans-serif;font-style:normal;background:#2f6fd6;color:#fff;border-radius:4px;padding:0 2px}
+.gcd .lv{width:100%;border-radius:0;min-height:32px;padding:2px;background:linear-gradient(#e9c46a,#c9963a);font:900 13px "Noto Sans TC";border:0;box-shadow:none}
+.gcd.off{filter:grayscale(.85) brightness(.75)}
+.gcd .how{position:absolute;left:0;right:0;top:34px;font:700 11px "Noto Sans TC";background:#000a;padding:4px 2px}
 #gacha{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle,#3fb8c0 0%,#126a80 70%,#08384a 100%)}
 #gacha .rays{position:absolute;width:220vmax;height:220vmax;left:50%;top:50%;margin:-110vmax 0 0 -110vmax;background:repeating-conic-gradient(#ffffff22 0 8deg,transparent 8deg 20deg);animation:spin 14s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -684,7 +701,18 @@ function showGacha(got) {
   el.onclick = () => { unlockAudio(); if (!opened) openAll(); else { el.remove(); $('#bGen').onclick(); } };
 }
 // 武將圖鑑
-let GTAB = 'sum';
+let GTAB = 'sum', DEXF = 'all';
+// 裝備：每位武將四格（武器、盔甲、坐騎、寶物），每升一級血和攻擊 +4%
+const GEAR = [['🗡', '武器'], ['🛡', '盔甲'], ['🐎', '坐騎'], ['💎', '寶物']];
+const gearOf = k => (C.gens[k] && C.gens[k].gear) || [0, 0, 0, 0];
+const gearMul = k => 1 + gearOf(k).reduce((a, b) => a + b, 0) * 0.04;
+const gearCost = (k, i) => 60 * (gearOf(k)[i] + 1) * (GEN_DEF[k].star - 1);
+const genMul = k => starMul(k) * (1 + ((C.gens[k] ? C.gens[k].lv : 1) - 1) * 0.15) * (C.gens[k] ? gearMul(k) : 1);
+const power = k => Math.round((TY[GEN_DEF[k].kind].hp * 6 / 10 + TY[GEN_DEF[k].kind].atk * 2.4) * genMul(k));
+const AREA = { 東亞: ['中原', '江南', '蒙古', '高麗', '日本', '東南亞'], 歐洲: ['法蘭西', '不列顛', '伊比利', '日耳曼', '義大利', '北歐', '波蘭', '羅斯', '拜占庭'], 中東非洲: ['波斯', '阿拉伯', '中亞', '印度', '埃及', '北非', '西非', '東非'] };
+const areaOf = k => { const r = GEN_DEF[k].r; if (!r) return '藍鷹'; for (const a in AREA) if (AREA[a].includes(r)) return a; return '其他'; };
+const DEXTABS = [['all', '全部'], ['own', '已收服'], ['三國', '三國'], ['水滸傳', '水滸傳'], ['東亞', '東亞'], ['歐洲', '歐洲'], ['中東非洲', '中東・非洲'], ['藍鷹', '藍鷹']];
+const dexHit = (k, f) => f === 'all' || (f === 'own' ? !!C.gens[k] : f === '三國' || f === '水滸傳' ? GEN_DEF[k].from === f : areaOf(k) === f);
 $('#bGen').onclick = () => {
   if (GTAB === 'sum') {
     panel(`<div style="display:flex;gap:6px;margin-bottom:8px"><button style="background:#ffd166">✨ 召喚</button><button id="gT2">📖 圖鑑</button></div><p style="font-size:12.5px;margin:0 0 8px">用打仗和領地賺的金幣召喚，不能用真錢買。抽到已經有的武將，他會直接升一級。💰 ${C.gold}</p>
@@ -695,17 +723,24 @@ $('#bGen').onclick = () => {
     return;
   }
   const all = Object.keys(GEN_DEF), own = all.filter(k => C.gens[k]);
-  const card = k => { const d = GEN_DEF[k], g = C.gens[k], regOwned = d.r && C.regions.some(r => r.n === d.r && r.o === 0);
-    const st = '★'.repeat(d.star);
-    let act;
-    if (g) { const cost = 80 * g.lv; act = `<button data-up="${k}" ${C.gold < cost ? 'disabled' : ''}>升級<br>${cost} 金</button>`; }
-    else if (regOwned) act = `<button data-rc="${k}" ${C.gold < RECRUIT[d.star] ? 'disabled' : ''}>招募<br>${RECRUIT[d.star]} 金</button>`;
-    else act = `<small style="width:84px">打下${d.r}<br>就能收服</small>`;
-    return `<div class="gen" style="${g ? '' : 'opacity:.75'}"><i>${d.i}</i><div><b>${d.n}</b> <span style="color:#c98a10">${st}</span>${g ? `　Lv ${g.lv}` : ''}<br><small>${d.from}・無雙技「${d.sk}」：${d.skd}</small></div>${act}</div>`; };
-  const groups = [['你的武將', own]].concat(C.regions.map(r => [r.n, all.filter(k => GEN_DEF[k].r === r.n && !C.gens[k])]).filter(g => g[1].length));
-  panel(`<div style="display:flex;gap:6px;margin-bottom:8px"><button id="gT1">✨ 召喚</button><button style="background:#ffd166">📖 圖鑑</button></div><h2>🎖 武將圖鑑　<small>${own.length} / ${all.length}</small></h2><p style="font-size:13px">打下一塊地，會收服那裡的一位武將；那塊地剩下的武將可以花錢招募。星星越多越強，每升一級血和攻擊 +15%。💰 ${C.gold}</p>${groups.map(([n, ks]) => `<h3 style="margin-top:10px">${n}</h3>${ks.map(card).join('')}`).join('')}<button id="pOk" style="margin-top:8px">好</button>`, () => {
+  const list = all.filter(k => dexHit(k, DEXF)).sort((a, b) => (!!C.gens[b] - !!C.gens[a]) || (C.gens[a] ? power(b) - power(a) : GEN_DEF[b].star - GEN_DEF[a].star));
+  const card = k => { const d = GEN_DEF[k], g = C.gens[k], regOwned = d.r && C.regions.some(r => r.n === d.r && r.o === 0), ar = areaOf(k);
+    const bg = { 3: 'linear-gradient(160deg,#4f86c6,#22426e)', 4: 'linear-gradient(160deg,#9a62d6,#45207a)', 5: 'linear-gradient(160deg,#ffb020,#b8341c 75%)' }[d.star];
+    let foot;
+    if (g) foot = `<div class="gear">${GEAR.map(([ic, nm], i) => `<button data-gr="${k}:${i}" title="${nm}" ${C.gold < gearCost(k, i) ? 'disabled' : ''}>${ic}${gearOf(k)[i] ? `<em>+${gearOf(k)[i]}</em>` : ''}</button>`).join('')}</div><button class="lv" data-up="${k}" ${C.gold < 80 * g.lv ? 'disabled' : ''}>LV.${g.lv}　⬆ ${80 * g.lv} 金</button>`;
+    else if (regOwned) foot = `<div class="gear" style="height:36px"></div><button class="lv" data-rc="${k}" ${C.gold < RECRUIT[d.star] ? 'disabled' : ''}>招募 ${RECRUIT[d.star]} 金</button>`;
+    else foot = `<div class="gear" style="height:36px"></div><button class="lv" disabled>未收服</button>`;
+    return `<div class="gcd s${d.star} ${g || regOwned ? '' : 'off'}"><div class="art" style="background:${bg}"><span class="bd">${ar === '藍鷹' ? '鷹' : ar.slice(0, 1)}</span><span class="sts">${'★'.repeat(d.star)}</span>${d.i}${g || regOwned ? '' : `<span class="how">打下${d.r}或召喚</span>`}</div><div class="nm">${d.s}</div><div class="pw">${d.from}・戰力 ${power(k)}</div>${foot}</div>`; };
+  panel(`<div style="display:flex;gap:6px;margin-bottom:6px;align-items:center"><button id="gT1">✨ 召喚</button><button style="background:#ffd166">📖 圖鑑 ${own.length}/${all.length}</button><span style="margin-left:auto;font-size:13px">💰 ${C.gold}</span></div>
+    <div id="dexT">${DEXTABS.map(([f, n]) => `<button data-df="${f}" class="${f === DEXF ? 'on' : ''}">${n}</button>`).join('')}</div>
+    <div id="dexW">${list.map(card).join('') || '<p>這一類還沒有武將。</p>'}</div>
+    <p style="font-size:11.5px;margin:2px 0 6px">下面四格是裝備：🗡武器 🛡盔甲 🐎坐騎 💎寶物，每升一級血和攻擊 +4%。LV 每升一級 +15%。點「⚔ 軍隊」可以換誰帶兵。</p><button id="pOk">好</button>`, () => {
+    $('#panC').style.width = 'min(820px,100%)';
     $('#pOk').onclick = closePanel; $('#gT1').onclick = () => { GTAB = 'sum'; $('#bGen').onclick(); };
-    document.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const k = b.dataset.up, cost = 80 * C.gens[k].lv; if (C.gold < cost) return; C.gold -= cost; C.gens[k].lv++; save(); pills(); $('#bGen').onclick(); });
+    const keep = () => { const x = $('#dexW').scrollLeft; return () => { const w = $('#dexW'); if (w) w.scrollLeft = x; }; };
+    document.querySelectorAll('[data-df]').forEach(b => b.onclick = () => { DEXF = b.dataset.df; $('#bGen').onclick(); });
+    document.querySelectorAll('[data-gr]').forEach(b => b.onclick = () => { const [k, i] = b.dataset.gr.split(':'), c = gearCost(k, +i); if (C.gold < c) return; const back = keep(); C.gold -= c; const g = C.gens[k]; g.gear = gearOf(k).slice(); g.gear[+i]++; save(); pills(); $('#bGen').onclick(); back(); });
+    document.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const k = b.dataset.up, cost = 80 * C.gens[k].lv; if (C.gold < cost) return; const back = keep(); C.gold -= cost; C.gens[k].lv++; save(); pills(); $('#bGen').onclick(); back(); });
     document.querySelectorAll('[data-rc]').forEach(b => b.onclick = () => { const k = b.dataset.rc, c = RECRUIT[GEN_DEF[k].star]; if (C.gold < c) return; C.gold -= c; C.gens[k] = { lv: 1, xp: 0 }; save(); pills(); toast(`🎖 ${k} 加入了你！到「⚔ 軍隊」讓他帶兵`); $('#bGen').onclick(); });
   });
 };
@@ -941,7 +976,7 @@ function startBattle(ri, att, def, defending, ai, from) {
   const dn = defending ? me : foe, cap = dn !== 3 && C.regions.find(x => x.home === dn);
   setGround(cap || reg);   // 場地：守方國家的家鄉地形（豪族就照那塊地）
   // 你的兩隊
-  deploy(0, ai.map(i => { const k = C.slots[i].g; return { u: C.slots[i].u, army: i, gen: { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, gm: starMul(k) * (1 + (C.gens[k].lv - 1) * 0.15) }; }), 1);
+  deploy(0, ai.map(i => { const k = C.slots[i].g; return { u: C.slots[i].u, army: i, gen: { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, gm: genMul(k) }; }), 1);
   // 敵人的兩隊：那塊地還沒收服的武將來帶，沒有就用一般將領
   const local = Object.keys(GEN_DEF).filter(k => GEN_DEF[k].r === reg.n && !C.gens[k] && foe !== 0);
   const pre = foe === 3 ? '豪族' : NAT[foe].n.slice(0, 2);
@@ -964,7 +999,7 @@ function foeRein(a) {
 }
 function joinBattle(ai) {
   const n0 = B.U.length;
-  deploy(0, ai.map(i => { const k = C.slots[i].g; return { u: C.slots[i].u, army: i, gen: { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, gm: starMul(k) * (1 + (C.gens[k].lv - 1) * 0.15) }; }), 1);
+  deploy(0, ai.map(i => { const k = C.slots[i].g; return { u: C.slots[i].u, army: i, gen: { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, gm: genMul(k) }; }), 1);
   for (const u of B.U.slice(n0)) u.z += 20;
   B.ai.push(...ai); B.start[0] = Math.max(B.start[0], armyHp(0)); renderDeck();
   herald(`📯 我方援軍到了！`, ai.map(gname).join('、') + '加入戰場'); sfx('horn');
