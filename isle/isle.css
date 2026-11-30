@@ -106,3 +106,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7cc4e8;font-family:sy
 #bTake{width:52px;height:52px;font-size:16px;position:absolute;right:104px;bottom:100px;background:#c8e6a0!important}
 .bagR .rg{font-size:12.5px;font-weight:900;margin:10px 2px 2px;color:#7a5a3a}
 .bagR .rg span{color:#c0392b;font-weight:700}
+
+#digHud{position:absolute;left:50%;top:calc(50% + 26px);transform:translateX(-50%);background:#3b2a1acc;color:#fff8ec;border-radius:12px;padding:5px 12px;font-size:12.5px;font-weight:800;text-align:center;opacity:0;transition:opacity .3s;white-space:nowrap}
+#digHud.on{opacity:1}
+#digHud small{font-weight:600;opacity:.85}
+
+.digrec{margin-top:8px;font-size:12px;background:#fff;border-radius:10px;padding:6px 9px;max-width:420px;line-height:1.5}
+.digrec small{opacity:.65}

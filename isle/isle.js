@@ -2,6 +2,7 @@
 // 地形（可以挖）、河、白天晚上、撿砍敲、零件蓋房子（支撐、倒塌）、走出來的路、地圖、存在手機裡。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { makeVox, MAT, MATINFO, VS as VOXS, CW as VOXCW } from './vox.js?v=3';
 
 const VERSION = 'v0.0.1';
 const SAVE_KEY = 'isle_v0';
@@ -171,16 +172,34 @@ const terrMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const GLSL_NOISE = `
 float ih(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(ih(i), ih(i + vec2(1, 0)), f.x), mix(ih(i + vec2(0, 1)), ih(i + vec2(1, 1)), f.x), f.y); }`;
-terrMat.onBeforeCompile = sh => {
+// 哪些 8 公尺的直欄改用體積地形（1 = 是），高度圖在這些地方不畫
+const MASKN = 48;
+const maskData = new Uint8Array(MASKN * MASKN * 4);
+const maskTex = new THREE.DataTexture(maskData, MASKN, MASKN, THREE.RGBAFormat); maskTex.needsUpdate = true;
+const voxMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+function terrShader(sh, masked) {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;' + GLSL_NOISE).replace('#include <color_fragment>', `#include <color_fragment>
+  if (masked) sh.uniforms.uMask = { value: maskTex };
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;' + (masked ? 'uniform sampler2D uMask;' : '') + GLSL_NOISE).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + (masked ? `
+    { vec2 cc = vW.xz / 8.0, ci = floor(cc), fr = cc - ci;
+      float mk = texture2D(uMask, (ci + 0.5) / ${MASKN}.0).r;
+      if (mk > 0.5) {
+        float d = 9.0;
+        if (texture2D(uMask, (ci + vec2(-0.5, 0.5)) / ${MASKN}.0).r < 0.5) d = min(d, fr.x);
+        if (texture2D(uMask, (ci + vec2(1.5, 0.5)) / ${MASKN}.0).r < 0.5) d = min(d, 1.0 - fr.x);
+        if (texture2D(uMask, (ci + vec2(0.5, -0.5)) / ${MASKN}.0).r < 0.5) d = min(d, fr.y);
+        if (texture2D(uMask, (ci + vec2(0.5, 1.5)) / ${MASKN}.0).r < 0.5) d = min(d, 1.0 - fr.y);
+        if (d * 8.0 > 0.2) discard;
+      } }` : '')).replace('#include <color_fragment>', `#include <color_fragment>
     float n1 = vn(vW.xz * 3.1), n2 = vn(vW.xz * 0.7 + 7.), n3 = vn(vW.xz * 11.);
     float green = clamp((diffuseColor.g - diffuseColor.r) * 6., 0., 1.);
     diffuseColor.rgb *= 0.93 + n1 * 0.09 + n2 * 0.06 + (n3 - 0.5) * 0.06 * green;
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.98, 1.05, 0.9), green * n2 * 0.5);
     float wet = (1. - smoothstep(0.05, 0.6, vW.y)) * step(-0.4, vW.y) * (1. - green);
     diffuseColor.rgb *= 1. - wet * 0.28;`);
-};
+}
+terrMat.onBeforeCompile = sh => terrShader(sh, true);
+voxMat.onBeforeCompile = sh => terrShader(sh, false);
 const chunks = [];
 const SAND = [0.93, 0.84, 0.6], DIRT = [0.56, 0.4, 0.25], ROCK = [0.56, 0.54, 0.5];
 function tcol(i, j, out, o) {
@@ -422,6 +441,7 @@ const flowerIM = new THREE.InstancedMesh(flowerGeo, windMat({}), 700); flowerIM.
 const FLC = [0xffffff, 0xffe066, 0xff9ecb, 0xb99cff, 0xff8a5c].map(c => new THREE.Color(c));
 function grassAt(x, z) { // 0 = 不長，>0 = 草的高度倍數
   const h = hAt(x, z); if (h < 1.9 || h > 22) return 0;
+  if (VOX && VOX.isCol(x, z) && Math.abs(VOX.groundBelow(x, z, h + 0.6) - h) > 0.12) return 0;
   const i = Math.round(x), j = Math.round(z), k = K(clamp(i, 0, N), clamp(j, 0, N));
   if (Math.abs(H[k] - H0[k]) > 0.15) return 0;
   const sl = Math.abs(hAt(x + 0.7, z) - hAt(x - 0.7, z)) + Math.abs(hAt(x, z + 0.7) - hAt(x, z - 0.7));
@@ -626,7 +646,7 @@ function removePiece(pc) {
 function touch(a, b) { const t = 0.07; return a[0] <= b[3] + t && b[0] <= a[3] + t && a[1] <= b[4] + t && b[1] <= a[4] + t && a[2] <= b[5] + t && b[2] <= a[5] + t; }
 function grounded(box) {
   const xs = [box[0] + 0.05, (box[0] + box[3]) / 2, box[3] - 0.05], zs = [box[2] + 0.05, (box[2] + box[5]) / 2, box[5] - 0.05];
-  for (const x of xs) for (const z of zs) if (hAt(x, z) >= box[1] - 0.3) return true;
+  for (const x of xs) for (const z of zs) { if (VOX && VOX.isCol(x, z)) { if (VOX.solidAt(x, box[1] - 0.15, z) || VOX.solidAt(x, box[1] + 0.1, z)) return true; } else if (hAt(x, z) >= box[1] - 0.3) return true; }
   return false;
 }
 function supFrom(src, dstBox) {
@@ -696,8 +716,8 @@ function fellTree(o, fromX, fromZ) {
 }
 
 // ---------------- 遊戲狀態 ----------------
-const INV = { stick: 0, stone: 0, wood: 0, fiber: 0, dirt: 0 };   // 各種材料加起來有幾個（從格子算出來的）
-const ITEM = { stick: ['🌿', '樹枝'], stone: ['🪨', '石頭'], wood: ['🪵', '木頭'], fiber: ['🌾', '草繩'], dirt: ['🟫', '泥土'] };
+const INV = { stick: 0, stone: 0, wood: 0, fiber: 0, dirt: 0, sand: 0, clay: 0, gravel: 0, coal: 0, copper: 0, iron: 0 };   // 各種材料加起來有幾個（從格子算出來的）
+const ITEM = { stick: ['🌿', '樹枝'], stone: ['🪨', '石頭'], wood: ['🪵', '木頭'], fiber: ['🌾', '草繩'], dirt: ['🟫', '泥土'], sand: ['🟨', '沙'], clay: ['🟧', '黏土'], gravel: ['⚪', '碎石'], coal: ['⚫', '煤'], copper: ['🟠', '銅礦'], iron: ['🔩', '鐵礦'] };
 const TOOLS = { hand: ['✋', '手'], axe: ['🪓', '石斧'], pick: ['⛏️', '石鎬'], shovel: ['🪏', '木鏟'] };
 const PICON = { floor: '🟫', wall: '🧱', door: '🚪', window: '🪟', pillar: '🏛️', stairs: '🪜', roof: '🛖', fire: '🔥', torch: '🕯️', bench: '🛠️' };
 const STACK = { stick: 100, stone: 100, wood: 100, fiber: 100, dirt: 100 };   // 一格最多疊幾個（零件一格 20）
@@ -761,6 +781,7 @@ let VIEW = 'fp', fpPitch = -0.1;   // fp = 第一人稱（預設）、tp = 第�
 let hour = 7.5, day = 1, dirty = false;
 const BUILD = { t: 'floor', m: 'wood', r: 0, lv: 0, del: false, spot: null };
 let digFill = false;
+let VOX = null;
 
 function canPay(c) { for (const k in c) if ((INV[k] || 0) < c[k]) return false; return true; }
 function pay(c) { for (const k in c) removeItem(k, c[k]); renderBar(); }
@@ -838,7 +859,8 @@ function renderBag() {
   openPanel(`<div id="bagw"><div class="bagL"><h3>背包 <small class="wt">27 格＋快捷欄 9 格</small></h3>
     <div class="grid">${SLOTS.slice(NH).map((s, i) => slotHTML(s, i + NH, BAGSEL === i + NH ? ' sel' : '')).join('')}</div>
     <div class="lbl">快捷欄</div><div class="grid hb">${SLOTS.slice(0, NH).map((s, i) => slotHTML(s, i, (BAGSEL === i ? ' sel' : '') + (HB === i ? ' cur' : ''))).join('')}</div>
-    <div class="selbox">${selInfo}</div></div>
+    <div class="selbox">${selInfo}</div>
+    ${STAT.volTotal ? `<div class="digrec">⛏️ 挖掘紀錄：總共 <b>${STAT.volTotal.toFixed(2)} m³</b>（${Object.keys(STAT.vol || {}).map(m => `${MATINFO[m].n} ${STAT.vol[m].toFixed(2)}`).join('、')}）${STAT.filled ? `<br>填回 ${STAT.filled.toFixed(2)} m³` : ''}${fillCredit > 0.001 ? `，手上還有 ${fillCredit.toFixed(2)} m³ 的土沒填完` : ''}<br><small>1 份材料 = 0.1 m³，不滿 1 份的會留著下次一起給</small></div>` : ''}</div>
     <div class="bagR"><h3>製作</h3>${craftHTML()}</div></div>`);
 }
 function bagTap(i) {
@@ -873,7 +895,7 @@ $('#pBody').addEventListener('click', e => {
     const hi = SLOTS.slice(0, NH).findIndex(x => x && x.id === r.id && (!DUR[r.id] || x.dur === DUR[r.id])); if (hi >= 0) HB = hi;
     syncInv(); STAT.crafted[r.id] = (STAT.crafted[r.id] || 0) + 1; renderBar(); refreshHeld(); renderBag(); toast(`做好了：${info(r.id)[1]}，在${hi >= 0 ? '快捷欄' : '背包'}裡`); sfx('ok'); dirty = true; checkGuide();
   }
-  if (b.id === 'mReset') { if (b.dataset.sure) { try { localStorage.removeItem(SAVE_KEY); } catch (x) {} location.reload(); } else { b.dataset.sure = 1; b.textContent = '真的要重來？再點一次'; } }
+  if (b.id === 'mReset') { if (b.dataset.sure) { try { localStorage.removeItem(SAVE_KEY); } catch (x) {} saving = false; const r = indexedDB.deleteDatabase('isle_vox'); r.onsuccess = r.onerror = r.onblocked = () => location.reload(); } else { b.dataset.sure = 1; b.textContent = '真的要重來？再點一次'; } }
   if (b.id === 'mHelp') showHelp();
   if (b.id === 'mView') { setView(VIEW === 'fp' ? 'tp' : 'fp'); renderMenu(); }
   if (b.id === 'mGuide') { guideOff = !guideOff; checkGuide(); renderMenu(); dirty = true; }
@@ -1004,8 +1026,14 @@ function spawnPoint() {
   return { x: CX, z: CZ };
 }
 
+function voxBlocked(x, z, foot) { // 隧道的牆、洞壁：腰和頭的位置是不是土
+  if (!VOX || !VOX.isCol(x, z)) return false;
+  for (const [ox, oz] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3], [0, 0]]) for (const hy of [0.85, 1.55]) if (VOX.solidAt(x + ox, foot + hy, z + oz)) return true;
+  return false;
+}
 function moveCollide(nx, nz) {
   const R = 0.35, foot = P.pos.y;
+  if (voxBlocked(nx, nz, foot)) { if (!voxBlocked(nx, P.pos.z, foot)) nz = P.pos.z; else if (!voxBlocked(P.pos.x, nz, foot)) nx = P.pos.x; else { nx = P.pos.x; nz = P.pos.z; } }
   for (const pc of PCS) {
     if (Math.abs(pc.x - nx) > 4 || Math.abs(pc.z - nz) > 4) continue;
     for (const b of pc.cols) {
@@ -1020,7 +1048,7 @@ function moveCollide(nx, nz) {
   return [nx, nz];
 }
 function groundAt(x, z, foot) {
-  let g = hAt(x, z);
+  let g = VOX && VOX.isCol(x, z) ? VOX.groundBelow(x, z, foot + 0.6) : hAt(x, z);
   for (const pc of PCS) {
     if (Math.abs(pc.x - x) > 3 || Math.abs(pc.z - z) > 3) continue;
     const s = pieceSurface(pc, x, z); if (s <= foot + 0.6 && s > g) g = s;
@@ -1051,8 +1079,8 @@ function rayBox(b) {
 function rayGround(max) {
   let prev = 0;
   for (let st = 0.15; st <= max; st += 0.12) {
-    if (_ro.y + _rd.y * st < hAt(_ro.x + _rd.x * st, _ro.z + _rd.z * st)) {
-      let a = prev, b = st; for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (_ro.y + _rd.y * m < hAt(_ro.x + _rd.x * m, _ro.z + _rd.z * m)) b = m; else a = m; }
+    if (VOX.solidAt(_ro.x + _rd.x * st, _ro.y + _rd.y * st, _ro.z + _rd.z * st)) {
+      let a = prev, b = st; for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (VOX.solidAt(_ro.x + _rd.x * m, _ro.y + _rd.y * m, _ro.z + _rd.z * m)) b = m; else a = m; }
       return b;
     }
     prev = st;
@@ -1121,7 +1149,7 @@ function findTarget() {
 function actLabel() {
   if (held === 'place') return '放';
   if (held === 'shovel') return digFill ? '填' : '挖';
-  if (!target) return held === 'pick' ? '挖' : '—';
+  if (!target) return (held === 'pick' || held === 'hand') && (VIEW !== 'fp' || AIM.ground) ? '挖' : '—';
   const o = target.o;
   if (target.kind === 'pc') { if (held === 'hand' && o.t === 'door') return o.open ? '關' : '開'; return held === 'axe' ? '砍' : '敲'; }
   if (o.type === 'stick' || o.type === 'pebble' || o.type === 'bush') return '撿';
@@ -1134,7 +1162,7 @@ function doAction() {
   P.swing = 0.32;
   if (held === 'place') return buildAction();
   if (held === 'shovel') return digAction(false);
-  if (!target) { if (held === 'pick') digAction(true); return; }
+  if (!target) { if (held === 'pick') digAction(true); else if (held === 'hand') digAction(false); return; }
   const o = target.o;
   if (target.kind === 'pc') {
     if (held === 'hand' && o.t === 'door') { o.open = !o.open; o.cols = pieceColliders(o); sfx('place'); dirty = true; return; }
@@ -1162,37 +1190,78 @@ function doAction() {
 }
 function pickRes(o) { o.gone = Date.now() + 6 * 60 * 1000; setRes(o); dirty = true; }
 
-const SOIL = 1.6, DEEP = 12;   // 上面 1.6 公尺是泥土，再下面是石層，最深挖到 12 公尺
+// ---------------- 挖地（體積地形，0.25 公尺） ----------------
+// 工具：r 範圍半徑（公尺）、rate 中心一下挖掉幾成、eff 對各種材料的效率（0 = 挖不動）
+const DIGTOOL = {
+  hand: { r: 0.3, rate: 0.35, eff: m => (m === MAT.TOPSOIL || m === MAT.SAND || m === MAT.DIRT) ? 0.5 / MATINFO[m].hard : 0 },
+  shovel: { r: 0.75, rate: 0.85, eff: m => MATINFO[m].soft ? 1 / MATINFO[m].hard : 0 },
+  pick: { r: 0.5, rate: 0.9, eff: m => m === MAT.BEDROCK ? 0 : MATINFO[m].soft ? 0.5 / MATINFO[m].hard : 2.2 / MATINFO[m].hard },
+};
+const UNIT = 0.1;   // 1 份材料 = 0.1 立方公尺
+const DIGACC = {};  // 還不到 1 份的零頭，留著下次一起給
+let fillCredit = 0; // 填土時已經付了、還沒用完的體積
+const FILLMAT = { dirt: MAT.DIRT, sand: MAT.SAND, clay: MAT.CLAY, gravel: MAT.GRAVEL };
+function digPoint() {
+  if (VIEW === 'fp') { aimUpdate(); if (!AIM.ground) return null; return AIM.ground.clone().addScaledVector(_rd, digFill ? -0.25 : 0.15); }
+  const f = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), x = P.pos.x + f.x * 1.6, z = P.pos.z + f.z * 1.6;
+  return new V3(x, groundAt(x, z, P.pos.y + 0.5) + (digFill ? 0.25 : -0.15), z);
+}
 function digAction(rockTool) {
-  let x, z;
-  if (VIEW === 'fp') { aimUpdate(); if (!AIM.ground) { toast('對著近一點的地面'); sfx('no'); return; } x = AIM.ground.x; z = AIM.ground.z; }
-  else { const f = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); x = P.pos.x + f.x * 1.7; z = P.pos.z + f.z * 1.7; }
-  const fill = digFill && !rockTool;
-  if (fill && INV.dirt < 1) { toast('沒有泥土了，先挖一些'); sfx('no'); return; }
-  const R = 2.0, dir = fill ? 1 : -1; let changed = 0, rockDug = 0, soilDug = 0;
-  for (let j = Math.floor(z - R); j <= z + R + 1; j++) for (let i = Math.floor(x - R); i <= x + R + 1; i++) {
-    if (i < 1 || j < 1 || i >= N || j >= N) continue;
-    const d = Math.hypot(i - x, j - z); if (d > R) continue;
-    const k = K(i, j), w = d < R * 0.45 ? 1 : 0.5 + 0.5 * Math.cos(Math.PI * (d - R * 0.45) / (R * 0.55));   // 底部平平的，邊邊斜斜的
-    const lo = H0[k] - (rockTool ? DEEP : SOIL);
-    const nv = clamp(H[k] + dir * (rockTool ? 0.3 : 0.45) * w, Math.min(lo, H[k]), H0[k] + 4);
-    if (Math.abs(nv - H[k]) > 0.001) { const below = H0[k] - SOIL; if (!fill) { const a = Math.max(0, Math.min(H[k], below) - Math.min(nv, below)); rockDug += a; soilDug += (H[k] - nv) - a; } H[k] = nv; changed++; }
+  const pt = digPoint();
+  if (!pt) { toast('對著近一點的地面、牆壁'); sfx('no'); return; }
+  const fill = digFill && !rockTool && held === 'shovel';
+  let res;
+  if (fill) {
+    const fid = ['dirt', 'sand', 'gravel', 'clay'].find(k => INV[k] > 0);
+    if (!fid && fillCredit <= 0) { toast('沒有泥土、沙或碎石可以填'); sfx('no'); return; }
+    if (fillCredit < UNIT * 0.5 && fid) { removeItem(fid, 1); fillCredit += UNIT; FILLMAT.cur = FILLMAT[fid]; }
+    if (Math.hypot(pt.x - P.pos.x, pt.z - P.pos.z) < 0.7 && pt.y > P.pos.y - 0.3 && pt.y < P.pos.y + 1.8) { toast('不能填在自己站的地方'); sfx('no'); return; }
+    res = VOX.brush(pt.x, pt.y, pt.z, { r: 0.6, rate: 0.6, budget: fillCredit, mat: FILLMAT.cur || MAT.DIRT }, 1);
+    fillCredit = Math.max(0, fillCredit - res.total);
+    if (res.total <= 0) { toast('這裡已經滿了'); sfx('no'); return; }
+    STAT.filled = (STAT.filled || 0) + res.total;
+    digHud(`填回 ${res.total.toFixed(3)} m³`);
+    sfx('dig'); particles(pt.x, pt.y, pt.z, 0x8a6a45, 5);
+  } else {
+    const tool = DIGTOOL[rockTool ? 'pick' : held === 'shovel' ? 'shovel' : 'hand'];
+    res = VOX.brush(pt.x, pt.y, pt.z, tool, -1);
+    if (res.total < 0.0005) {
+      if (res.blocked) toast(held === 'shovel' ? '這是岩石，鏟子挖不動，要用石鎬' : '太硬了，挖不動');
+      else toast('這裡挖不下去了');
+      sfx('no'); return;
+    }
+    STAT.vol = STAT.vol || {}; STAT.volTotal = (STAT.volTotal || 0) + res.total;
+    const give = {}; let rocky = 0;
+    for (const m in res.vol) {
+      const mi = MATINFO[m]; STAT.vol[m] = (STAT.vol[m] || 0) + res.vol[m];
+      if (!mi.soft) rocky += res.vol[m];
+      if (!mi.item) continue;
+      DIGACC[mi.item] = (DIGACC[mi.item] || 0) + res.vol[m];
+      const n = Math.floor(DIGACC[mi.item] / UNIT + 1e-9); if (n > 0) { give[mi.item] = n; DIGACC[mi.item] -= n * UNIT; }
+    }
+    STAT.dug++; useTool();
+    const parts = Object.keys(res.vol).map(m => `${MATINFO[m].n} ${res.vol[m].toFixed(3)}`).join('、');
+    digHud(`這一下 ${res.total.toFixed(3)} m³（${parts}）`);
+    sfx(rocky > res.total / 2 ? 'pick' : 'dig');
+    const m0 = +Object.keys(res.vol).sort((a, b) => res.vol[b] - res.vol[a])[0], c = MATINFO[m0].col;
+    particles(pt.x, pt.y + 0.1, pt.z, new THREE.Color(c[0], c[1], c[2]).getHex(), 7);
+    // 背包滿了：挖出來的量先記著，不會不見，空出位置後下次挖會一起給
+    let full = false; const got = {};
+    for (const k in give) { const left = addItem(k, give[k]); if (left) { DIGACC[k] += left * UNIT; full = true; } if (give[k] - left) { got[k] = give[k] - left; STAT.got[k] = (STAT.got[k] || 0) + got[k]; feed(`${info(k)[0]} ${info(k)[1]} +${got[k]}`); } }
+    if (full) toast('背包滿了，挖出來的先記著，空出位置再給');
+    renderBar();
   }
-  if (!changed) {
-    if (fill) toast('這裡填不高了');
-    else if (!rockTool) toast(owned.includes('pick') ? '下面是石層，換石鎬對著地上敲' : '下面是石層，鏟子挖不動了，要做石鎬');
-    else toast('已經挖到最深了');
-    sfx('no'); return;
-  }
-  markArea(x, z, R + 1, true);
-  for (const o of RES) if (Math.abs(o.x - x) < R + 1 && Math.abs(o.z - z) < R + 1) { o.y = hAt(o.x, o.z); setRes(o); }
-  const isRock = rockDug > soilDug;
-  sfx(isRock ? 'pick' : 'dig'); particles(x, hAt(x, z) + 0.2, z, isRock ? 0x9a958c : 0x8a6a45, 7);
-  if (fill) { removeItem('dirt', 1); renderBar(); }
-  else { STAT.dug++; useTool(); if (isRock) gain({ stone: 1 }); else gain({ dirt: 1 }); }
+  for (const o of RES) if (Math.abs(o.x - pt.x) < 1.5 && Math.abs(o.z - pt.z) < 1.5) { o.y = groundAt(o.x, o.z, o.y + 0.5); setRes(o); }
+  VOX.update(P.pos.x, P.pos.z, 8);
+  GR.again = true;
   checkGuide();
-  if (PCS.some(p => Math.abs(p.x - x) < 4 && Math.abs(p.z - z) < 4)) recomputeSupport();
-  dirty = true;
+  if (PCS.some(p => Math.abs(p.x - pt.x) < 4 && Math.abs(p.z - pt.z) < 4)) recomputeSupport();
+  dirty = true; voxDirty = true;
+}
+let digHudT = null;
+function digHud(t) {
+  const el = $('#digHud'); el.innerHTML = `${t}<br><small>累積挖了 ${(STAT.volTotal || 0).toFixed(2)} m³${STAT.filled ? `・填回 ${STAT.filled.toFixed(2)} m³` : ''}</small>`;
+  el.classList.add('on'); clearTimeout(digHudT); digHudT = setTimeout(() => el.classList.remove('on'), 2500);
 }
 
 function buildSpot() {
@@ -1326,11 +1395,24 @@ function updLights(t) {
 // ---------------- 存檔 ----------------
 function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); }
 function unb64(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+// 體積地形存在手機的 IndexedDB（比 localStorage 大很多）
+let voxDirty = false, voxDB = null;
+function idb() { return voxDB || (voxDB = new Promise((ok, no) => { const r = indexedDB.open('isle_vox', 1); r.onupgradeneeded = () => r.result.createObjectStore('c'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); })); }
+async function saveVox() {
+  const list = VOX.serialize(true); if (!list.length) return;
+  try { const db = await idb(); const tx = db.transaction('c', 'readwrite'), st = tx.objectStore('c'); for (const o of list) st.put(o, o.k); await new Promise((ok, no) => { tx.oncomplete = ok; tx.onerror = () => no(tx.error); }); }
+  catch (e) { console.warn('地形存檔失敗', e); for (const o of list) { const c = VOX.chunks.get(o.k); if (c) c.dirty = true; } }
+}
+async function loadVox() {
+  try { const db = await idb(); const tx = db.transaction('c', 'readonly'); const all = await new Promise((ok, no) => { const r = tx.objectStore('c').getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); VOX.restore(all); return all.length; }
+  catch (e) { console.warn('地形讀檔失敗', e); return 0; }
+}
 function save() {
+  if (voxDirty) { voxDirty = false; saveVox(); }
   const dh = []; for (let k = 0; k < H.length; k++) { const d = H[k] - H0[k]; if (Math.abs(d) > 0.004) dh.push(k, Math.round(d * 100)); }
   const w = new Uint8Array(WEAR.length); for (let k = 0; k < WEAR.length; k++) w[k] = Math.round(WEAR[k] * 255);
   const data = {
-    v: 1, hour, day, p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2), +P.yaw.toFixed(2)], cam: [+camYaw.toFixed(2), +camPitch.toFixed(2)],
+    v: 1, hour, day, digacc: DIGACC, fillc: fillCredit, p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2), +P.yaw.toFixed(2)], cam: [+camYaw.toFixed(2), +camPitch.toFixed(2)],
     slots: SLOTS.map(x => x ? [x.id, x.n, x.dur || 0] : 0), hb: HB, view: VIEW, fpp: +fpPitch.toFixed(2), stat: STAT, gi, guideOff, dh, wear: b64(w),
     res: RES.map((o, i) => o.gone || o.hp < RDEF[o.type].hp ? [i, o.gone, o.hp] : null).filter(Boolean),
     pcs: PCS.map(p => [p.t, p.m, p.x, +p.y.toFixed(3), p.z, p.r, p.hp, p.open ? 1 : 0]),
@@ -1346,14 +1428,15 @@ function load() {
   else if (d.slots) { for (const x of d.slots) if (x && (ITEM[x[0]] || DUR[x[0]])) addItem(x[0], x[1], x[2] || undefined); }
   else { for (const t of d.owned || []) if (DUR[t]) addItem(t, 1); for (const k in d.inv || {}) if (d.inv[k] > 0 && ITEM[k]) addItem(k, d.inv[k]); }   // 舊存檔搬進格子
   if (d.view) VIEW = d.view; if (d.fpp !== undefined) fpPitch = d.fpp;
-  Object.assign(STAT, d.stat); gi = d.gi; guideOff = !!d.guideOff;
+  Object.assign(STAT, d.stat); Object.assign(DIGACC, d.digacc || {}); fillCredit = d.fillc || 0; gi = d.gi; guideOff = !!d.guideOff;
   P.pos.set(d.p[0], d.p[1], d.p[2]); P.yaw = d.p[3]; if (d.cam) { camYaw = d.cam[0]; camPitch = d.cam[1]; }
   for (const [i, gone, hp] of d.res) if (RES[i]) { RES[i].gone = gone; RES[i].hp = hp; }
   for (const p of d.pcs) addPiece(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]);
   return true;
 }
-addEventListener('visibilitychange', () => { if (document.hidden) save(); });
-addEventListener('pagehide', save);
+let saving = true;
+addEventListener('visibilitychange', () => { if (document.hidden && saving) save(); });
+addEventListener('pagehide', () => { if (saving) save(); });
 
 // ---------------- 主迴圈 ----------------
 let lastT = performance.now() / 1000, wearAcc = 0, wearTimer = 0, colTimer = 0, regrowTimer = 0, saveTimer = 0, tgtTimer = 0;
@@ -1401,6 +1484,7 @@ function tick(dt) {
   const g = groundAt(P.pos.x, P.pos.z, P.pos.y);
   if (input.jump && P.ground) { P.vy = 6.2; P.ground = false; }
   P.vy -= 20 * dt; P.pos.y += P.vy * dt;
+  if (P.vy > 0 && VOX.isCol(P.pos.x, P.pos.z) && VOX.solidAt(P.pos.x, P.pos.y + 1.8, P.pos.z)) P.vy = 0;
   const floor = inWater ? Math.max(g, -0.95) : g;
   if (P.pos.y <= floor) { P.pos.y = floor; P.vy = 0; P.ground = true; } else if (P.pos.y - floor > 0.08) P.ground = false;
   // 人物動作
@@ -1445,12 +1529,13 @@ function tick(dt) {
   // 特效
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t += dt; f.upd(dt); if (f.t >= f.life) { f.end && f.end(); FX.splice(i, 1); } }
   // 地形顏色、路長回來
+  if (VOX.update(P.pos.x, P.pos.z, 2)) GR.again = true;
   colTimer -= dt; if (colTimer <= 0) { colTimer = 0.4; let any = false; for (const c of chunks) if (c.dirtyC || c.dirtyG) { updChunk(c, c.dirtyG); any = true; } if (any) GR.again = true; }
   if ((P.pos.x - GR.cx) ** 2 + (P.pos.z - GR.cz) ** 2 > 36 || (GR.again && colTimer > 0.35)) rebuildGrass();
   U.uTime.value = t;
   wearTimer += dt; if (wearTimer > 20) { wearTimer = 0; for (let k = 0; k < WEAR.length; k++) if (WEAR[k] > 0) { WEAR[k] = Math.max(0, WEAR[k] - 0.004); const i = k % VN, j = (k / VN) | 0; chunks[Math.min(NC - 1, (j / CH) | 0) * NC + Math.min(NC - 1, (i / CH) | 0)].dirtyC = true; } }
   regrowTimer -= dt; if (regrowTimer <= 0) { regrowTimer = 5; const now = Date.now(); for (const o of RES) if (o.gone && o.gone < now && Math.hypot(o.x - P.pos.x, o.z - P.pos.z) > 14) { o.gone = 0; o.hp = RDEF[o.type].hp; o.shook = 0; o.y = hAt(o.x, o.z); setRes(o); } }
-  saveTimer += dt; if (saveTimer > 8) { saveTimer = 0; if (dirty) save(); }
+  saveTimer += dt; if (saveTimer > 8) { saveTimer = 0; if (dirty && saving) save(); }
   // 鏡頭
   if (shake > 0) shake = Math.max(0, shake - dt);
   me.visible = VIEW !== 'fp';
@@ -1489,7 +1574,7 @@ function frame() {
   if (VIEW === 'fp') { renderer.clearDepth(); vm.position.copy(camera.position); vm.quaternion.copy(camera.quaternion); vmHemi.intensity = hemi.intensity; vmSun.intensity = sun.intensity * 0.8; vmSun.color.copy(sun.color); renderer.render(vmScene, camera); }
   requestAnimationFrame(frame);
 }
-const I = window.__I = { manual: false, P, INV, PCS, RES, BUILD, STAT, owned, tick, input, setHeld: (id, n = 1) => { if (id === 'hand') { const e = SLOTS.slice(0, NH).findIndex(x => !x); selectHB(e < 0 ? NH - 1 : e); return; } if (!SLOTS.some(x => x && x.id === id)) addItem(id, n); let i = SLOTS.slice(0, NH).findIndex(x => x && x.id === id); if (i < 0) { const j = SLOTS.findIndex(x => x && x.id === id); [SLOTS[NH - 1], SLOTS[j]] = [SLOTS[j], SLOTS[NH - 1]]; i = NH - 1; } selectHB(i); }, addItem, takePiece, get target() { return target; }, SLOTS, get view() { return VIEW; }, set view(v) { setView(v); }, set fp(v) { fpPitch = v; }, aim: () => AIM, get hour() { return hour; }, set hour(v) { hour = v; }, set cam(v) { [camYaw, camPitch, camDist] = v; }, doAction, save, recomputeSupport, addPiece, hAt, WEAR, stampWear, gain };
+const I = window.__I = { manual: false, P, INV, PCS, RES, BUILD, STAT, owned, tick, input, setHeld: (id, n = 1) => { if (id === 'hand') { const e = SLOTS.slice(0, NH).findIndex(x => !x); selectHB(e < 0 ? NH - 1 : e); return; } if (!SLOTS.some(x => x && x.id === id)) addItem(id, n); let i = SLOTS.slice(0, NH).findIndex(x => x && x.id === id); if (i < 0) { const j = SLOTS.findIndex(x => x && x.id === id); [SLOTS[NH - 1], SLOTS[j]] = [SLOTS[j], SLOTS[NH - 1]]; i = NH - 1; } selectHB(i); }, addItem, takePiece, get target() { return target; }, SLOTS, get view() { return VIEW; }, set view(v) { setView(v); }, set fp(v) { fpPitch = v; }, aim: () => AIM, get hour() { return hour; }, set hour(v) { hour = v; }, set cam(v) { [camYaw, camPitch, camDist] = v; }, doAction, save, recomputeSupport, get VOX() { return VOX; }, digAction, DIGACC, saveVox, loadVox, set digFill(v) { digFill = v; }, addPiece, hAt, WEAR, stampWear, gain };
 
 // ---------------- 開始 ----------------
 resize();
@@ -1497,11 +1582,18 @@ genWorld();
 buildChunks();
 buildRiver();
 buildSea();
+function riverNear(x, z) { for (let k = 0; k < RIVER.length; k += 3) if (Math.abs(RIVER[k].x - x) < 9 && Math.abs(RIVER[k].z - z) < 9) return true; return false; }
+const _gcTmp = [0, 0, 0];
+VOX = makeVox({
+  hAt, h0At, riverNear, scene, material: voxMat,
+  groundColor(x, z, out) { tcol(clamp(Math.round(x), 0, N), clamp(Math.round(z), 0, N), out, 0); },
+  onMask() { for (const k of VOX.cols) { const [cx, cz] = k.split(',').map(Number); if (cx >= 0 && cz >= 0 && cx < MASKN && cz < MASKN) maskData[(cz * MASKN + cx) * 4] = 255; } maskTex.needsUpdate = true; },
+});
 genRes();
 const had = load();
 if (had) for (const c of chunks) updChunk(c, true);
 else { const s = spawnPoint(); P.pos.set(s.x, hAt(s.x, s.z), s.z); P.yaw = Math.PI; camYaw = 0; }
-if (had) recomputeSupport();
+loadVox().then(n => { if (n) { VOX.update(P.pos.x, P.pos.z, 60); GR.again = true; P.pos.y = Math.max(P.pos.y, groundAt(P.pos.x, P.pos.z, P.pos.y + 1)); } if (had) recomputeSupport(); });
 syncInv(); setView(VIEW); renderBar(); refreshHeld(); checkGuide(); updSky(); fsBtn();
 camera.position.set(P.pos.x, P.pos.y + 5, P.pos.z + 8);
 setTimeout(() => { $('#loading').classList.add('off'); if (!had) showHelp(); }, 300);
