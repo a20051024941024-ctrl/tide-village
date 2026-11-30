@@ -29,6 +29,7 @@ const MT = { x: CX + 62, z: CZ - 58 };     // 山
 let RIVER = [];                           // 河的中心線 {x,z,bed,px,pz}
 
 function hRaw(i, j) { i = clamp(i, 0, N); j = clamp(j, 0, N); return H[K(i, j)]; }
+function h0At(x, z) { if (x < 0 || z < 0 || x > N || z > N) return -8; return H0[K(Math.round(x), Math.round(z))]; }
 function hAt(x, z) {
   if (x < 0 || z < 0 || x > N || z > N) return -8;
   const i = Math.min(Math.floor(x), N - 1), j = Math.min(Math.floor(z), N - 1), fx = x - i, fz = z - j;
@@ -130,9 +131,12 @@ function tcol(i, j, out, o) {
   const rk = Math.max(smooth(0.86, 0.72, ny), smooth(21, 25, h) * 0.8);
   r = lerp(r, ROCK[0], rk); g = lerp(g, ROCK[1], rk); b = lerp(b, ROCK[2], rk);
   const dug = Math.min(1, Math.abs(h - H0[k]) * 2.5);
+  const deep = smooth(1.3, 2.0, H0[k] - h);
   const w = Math.max(smooth(0.1, 0.62, WEAR[k]) * (1 - s * 0.55), dug);
   r = lerp(r, DIRT[0] + n * 0.05, w); g = lerp(g, DIRT[1] + n * 0.04, w); b = lerp(b, DIRT[2], w);
-  if (h < 0) { const f = smooth(0, -6, h); r *= 1 - f * 0.45; g *= 1 - f * 0.3; b *= 1 - f * 0.1; }
+  if (deep > 0) { r = lerp(r, 0.5 + n * 0.08, deep); g = lerp(g, 0.48 + n * 0.07, deep); b = lerp(b, 0.45 + n * 0.05, deep); }
+  if (H0[k] - h > 0.3) { const ao = 1 - smooth(0.3, 9, H0[k] - h) * 0.55; r *= ao; g *= ao; b *= ao; }   // 洞越深越暗，看得出是洞
+  if (h < 0 && H0[k] < 0.5) { const f = smooth(0, -6, h); r *= 1 - f * 0.45; g *= 1 - f * 0.3; b *= 1 - f * 0.1; }
   out[o] = r; out[o + 1] = g; out[o + 2] = b;
   return ny;
 }
@@ -174,7 +178,18 @@ function markArea(x, z, r, geo) {
 
 // 海、河
 const seaMat = new THREE.MeshPhongMaterial({ color: 0x3a9bd5, transparent: true, opacity: 0.8, shininess: 90, specular: 0x88ccee });
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), seaMat); sea.rotation.x = -Math.PI / 2; sea.position.set(CX, 0, CZ); scene.add(sea);
+function buildSea() {
+  // 海只放在原本就是海的地方（4 公尺一格），島上挖洞不會莫名冒出水；地圖外面用四片大海
+  const pos = [], C = 4, BIG = 1100;
+  const quad = (x0, z0, x1, z1) => pos.push(x0, 0, z0, x0, 0, z1, x1, 0, z0, x1, 0, z0, x0, 0, z1, x1, 0, z1);
+  for (let j = 0; j < N; j += C) for (let i = 0; i < N; i += C) {
+    let mn = 99; for (let b = 0; b <= C; b += 2) for (let a = 0; a <= C; a += 2) mn = Math.min(mn, H0[K(Math.min(N, i + a), Math.min(N, j + b))]);
+    if (mn < 0.3) quad(i, j, i + C, j + C);
+  }
+  quad(-BIG, -BIG, N + BIG, 0); quad(-BIG, N, N + BIG, N + BIG); quad(-BIG, 0, 0, N); quad(N, 0, N + BIG, N);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+  scene.add(new THREE.Mesh(g, seaMat));
+}
 function buildRiver() {
   const pos = [], ix = [];
   for (let k = 0; k < RIVER.length; k++) {
@@ -329,6 +344,7 @@ const PDEF = {
   stairs: { n: '樓梯', box: [-1, 0, -1, 1, 2.5, 1], snap: 'cell', cost: { wood: { wood: 4 }, stone: { stone: 5 } } },
   roof: { n: '斜屋頂', box: [-1, 0, -1, 1, 1.3, 1], snap: 'cell', cost: { wood: { wood: 2 }, stone: { stone: 3 } } },
   fire: { n: '營火', box: [-0.6, 0, -0.6, 0.6, 0.45, 0.6], snap: 'free', one: 1, cost: { any: { wood: 3, stone: 4 } } },
+  bench: { n: '工作台', box: [-0.8, 0, -0.45, 0.8, 0.95, 0.45], snap: 'free', one: 1, cost: { any: { stick: 6, stone: 3, fiber: 2 } } },
   torch: { n: '火把', box: [-0.1, 0, -0.1, 0.1, 1.6, 0.1], snap: 'free', one: 1, cost: { any: { stick: 1, fiber: 1 } } },
 };
 const PORDER = ['floor', 'wall', 'door', 'window', 'pillar', 'stairs', 'roof', 'fire', 'torch'];
@@ -388,6 +404,14 @@ function pieceGeo(t, m) {
     p.push(bx(0.7, 0.12, 0.12, 0, 0.12, 0, 0x6b4426, 0, 0.5), bx(0.7, 0.12, 0.12, 0, 0.17, 0, 0x7a4e2c, 0, -0.6), bx(0.6, 0.12, 0.12, 0, 0.22, 0, 0x5e3b21, 0, 1.6));
   }
   if (t === 'torch') p.push(bx(0.09, 1.4, 0.09, 0, 0.7, 0, 0x8a5a33), bx(0.16, 0.18, 0.16, 0, 1.42, 0, 0x5a3a22));
+  if (t === 'bench') {
+    for (const [lx, lz] of [[-0.65, -0.32], [0.65, -0.32], [-0.65, 0.32], [0.65, 0.32]]) p.push(bx(0.1, 0.85, 0.1, lx, 0.42, lz, 0x7a4e2c, (lz > 0 ? 0.06 : -0.06), 0, (lx > 0 ? -0.06 : 0.06)));
+    for (let i = 0; i < 6; i++) p.push(bx(1.6, 0.07, 0.15, 0, 0.88, -0.38 + i * 0.152, i % 2 ? 0x9a6a3c : 0x8a5a33));
+    p.push(bx(1.4, 0.06, 0.06, 0, 0.3, -0.32, 0x6b4426), bx(1.4, 0.06, 0.06, 0, 0.3, 0.32, 0x6b4426));
+    p.push(prep(new THREE.DodecahedronGeometry(0.16, 0), 0x9a958c, mat(0.45, 1.0, 0.1)), prep(new THREE.DodecahedronGeometry(0.11, 0), 0x8a857c, mat(0.62, 0.98, -0.12)));
+    p.push(bx(0.5, 0.05, 0.05, -0.3, 0.95, 0.05, 0x8a5a33, 0, 0.4), bx(0.45, 0.05, 0.05, -0.35, 0.95, -0.12, 0x7a4e2c, 0, -0.3));
+    p.push(bx(0.18, 0.12, 0.18, -0.55, 0.97, 0.25, 0xa4c46a));
+  }
   return mergeGeometries(p);
 }
 function doorPanelGeo(m) { const W = m === 'stone'; return mergeGeometries([bx(1.18, 2.05, 0.1, 0.6, 1.03, 0, W ? 0x8a6a4a : 0x9a6a3c), bx(1.18, 0.1, 0.12, 0.6, 0.5, 0, 0x6b4426), bx(1.18, 0.1, 0.12, 0.6, 1.6, 0, 0x6b4426), bx(0.08, 0.08, 0.16, 1.0, 1.05, 0, 0x3a3a3a)]); }
@@ -417,7 +441,7 @@ function toLocal(pc, wx, wz) { const a = pc.r * Math.PI / 2, dx = wx - pc.x, dz 
 function pieceColliders(pc) {
   const L = [];
   const add = lb => L.push(boxWorld(lb, pc.x, pc.y, pc.z, pc.r));
-  if (pc.t === 'wall' || pc.t === 'window' || pc.t === 'pillar' || pc.t === 'fire' || pc.t === 'torch') add(PDEF[pc.t].box);
+  if (pc.t === 'wall' || pc.t === 'window' || pc.t === 'pillar' || pc.t === 'fire' || pc.t === 'torch' || pc.t === 'bench') add(PDEF[pc.t].box);
   if (pc.t === 'door') { add([-1, 0, -0.12, -0.6, 2.5, 0.12]); add([0.6, 0, -0.12, 1, 2.5, 0.12]); add([-0.6, 2.1, -0.12, 0.6, 2.5, 0.12]); if (!pc.open) add([-0.6, 0, -0.08, 0.6, 2.1, 0.08]); }
   return L;
 }
@@ -570,13 +594,14 @@ $('#bMode').onclick = () => { digFill = !digFill; $('#bMode').textContent = digF
 // 引導
 const GUIDE = [
   { t: '撿 5 根樹枝、3 顆石頭、3 把草', d: '走到東西旁邊按「撿」。草叢會給草繩。', ok: () => (STAT.got.stick || 0) >= 5 && (STAT.got.stone || 0) >= 3 && (STAT.got.fiber || 0) >= 3 },
-  { t: '做一把石斧', d: '點右上「製作」。', ok: () => owned.includes('axe') },
+  { t: '做一個工作台', d: '點右上「製作」，工作台會放在你面前。', ok: () => (STAT.placed.bench || 0) >= 1 },
+  { t: '在工作台旁邊做石斧', d: '站在工作台旁邊，點「製作」。', ok: () => owned.includes('axe') },
   { t: '砍倒一棵樹', d: '拿著石斧站在樹旁邊一直按「砍」。', ok: () => STAT.felled >= 1 },
   { t: '做建造槌', d: '「製作」裡面。', ok: () => owned.includes('hammer') },
   { t: '蓋一塊地板', d: '拿建造槌，下面選地板，按「放」。', ok: () => (STAT.placed.floor || 0) >= 1 },
   { t: '圍 3 面牆、蓋一片屋頂', d: '「↑↓」可以調高低，「轉」換方向。屋頂要放在牆上面。', ok: () => (STAT.placed.wall || 0) + (STAT.placed.door || 0) + (STAT.placed.window || 0) >= 3 && (STAT.placed.roof || 0) >= 1 },
   { t: '天黑前點一堆營火', d: '營火要 3 木頭、4 石頭。', ok: () => (STAT.placed.fire || 0) >= 1 },
-  { t: '做木鏟，挖一個坑', d: '鏟子可以挖地，也可以把土填回去。', ok: () => STAT.dug >= 1 },
+  { t: '做木鏟，挖一個坑', d: '鏟子挖泥土；挖到灰色的石層換石鎬，可以一直往下挖、挖出石頭。', ok: () => STAT.dug >= 1 },
 ];
 let gi = 0, guideOff = false;
 $('#guide').addEventListener('pointerdown', () => { guideOff = true; checkGuide(); toast('提示收起來了，選單裡可以再打開'); dirty = true; });
@@ -593,16 +618,27 @@ function openPanel(html) { $('#pBody').innerHTML = html; $('#panel').hidden = fa
 function closePanel() { $('#panel').hidden = true; }
 $('#pX').onclick = () => { sfxUnlock(); closePanel(); };
 $('#panel').addEventListener('pointerdown', e => { if (e.target.id === 'panel') closePanel(); });
+function nearBench() { return PCS.some(p => p.t === 'bench' && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < 4 && Math.abs(p.y - P.pos.y) < 2.5); }
 function renderCraft() {
-  openPanel(`<h3>製作</h3>` + RECIPES.map(r => {
-    const has = owned.includes(r.id), ok = canPay(r.need);
+  const nb = nearBench(), bc = PDEF.bench.cost.any;
+  openPanel(`<h3>製作</h3>` + `<div class="rec"><div class="ic">🛠️</div><div class="tx"><b>工作台</b><br>${nb ? '你旁邊就有一個了。想在別的地方做東西，可以再做一個。' : '要站在工作台旁邊才能做工具。做好會放在你面前。'}<br>${Object.keys(bc).map(k => `<span class="need${INV[k] < bc[k] ? ' no' : ''}">${ITEM[k][0]}${INV[k]}/${bc[k]}</span>`).join('　')}</div><button data-c="bench" ${canPay(bc) ? '' : 'disabled'}>做</button></div>`
+  + (nb ? '' : '<p style="font-size:12.5px;color:#c0392b;margin:10px 4px 2px;font-weight:700">下面的要走到工作台旁邊才能做</p>') + RECIPES.map(r => {
+    const has = owned.includes(r.id), ok = canPay(r.need) && nb;
     return `<div class="rec"><div class="ic">${TOOLS[r.id][0]}</div><div class="tx"><b>${TOOLS[r.id][1]}</b><br>${r.d}<br>${Object.keys(r.need).map(k => `<span class="need${INV[k] < r.need[k] ? ' no' : ''}">${ITEM[k][0]}${INV[k]}/${r.need[k]}</span>`).join('　')}</div>${has ? '<span class="have">有了</span>' : `<button data-c="${r.id}" ${ok ? '' : 'disabled'}>做</button>`}</div>`;
   }).join(''));
 }
 $('#bCraft').onclick = () => { renderCraft(); sfx('tick'); };
 $('#pBody').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.c) { const r = RECIPES.find(x => x.id === b.dataset.c); if (!canPay(r.need)) return; pay(r.need); owned.push(r.id); held = r.id; STAT.crafted[r.id] = 1; renderBar(); refreshHeld(); renderCraft(); toast(`做好了：${TOOLS[r.id][1]}`); sfx('ok'); dirty = true; checkGuide(); }
+  if (b.dataset.c === 'bench') {
+    const c = PDEF.bench.cost.any; if (!canPay(c)) return;
+    const f = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), bx2 = P.pos.x + f.x * 1.6, bz = P.pos.z + f.z * 1.6;
+    pay(c); const pc = addPiece('bench', 'wood', bx2, Math.max(hAt(bx2, bz), groundAt(bx2, bz, P.pos.y + 0.3)), bz, (Math.round(P.yaw / (Math.PI / 2)) % 4 + 4) % 4);
+    pc.obj.scale.setScalar(0.5); FX.push({ t: 0, life: 0.3, upd() { pc.obj.scale.setScalar(0.5 + 0.5 * Math.sin(this.t / 0.3 * Math.PI / 2) + Math.sin(this.t / 0.3 * Math.PI) * 0.1); }, end() { pc.obj.scale.setScalar(1); } });
+    particles(bx2, pc.y + 0.5, bz, 0xd9c9a8, 8, 2); sfx('place'); STAT.placed.bench = (STAT.placed.bench || 0) + 1; recomputeSupport();
+    toast('工作台做好了，站在旁邊就能做工具'); renderCraft(); checkGuide(); dirty = true; return;
+  }
+  if (b.dataset.c) { const r = RECIPES.find(x => x.id === b.dataset.c); if (!nearBench()) { toast('要走到工作台旁邊'); return; } if (!canPay(r.need)) return; pay(r.need); owned.push(r.id); held = r.id; STAT.crafted[r.id] = 1; renderBar(); refreshHeld(); renderCraft(); toast(`做好了：${TOOLS[r.id][1]}`); sfx('ok'); dirty = true; checkGuide(); }
   if (b.id === 'mReset') { if (b.dataset.sure) { try { localStorage.removeItem(SAVE_KEY); } catch (x) {} location.reload(); } else { b.dataset.sure = 1; b.textContent = '真的要重來？再點一次'; } }
   if (b.id === 'mHelp') showHelp();
   if (b.id === 'mGuide') { guideOff = !guideOff; checkGuide(); renderMenu(); dirty = true; }
@@ -610,10 +646,10 @@ $('#pBody').addEventListener('click', e => {
 function showHelp() {
   openPanel(`<h3>怎麼玩</h3><div class="help">
   <p>🕹️ 左邊拖曳走路，右邊拖曳轉鏡頭。電腦：WASD 走、空白鍵跳、E 動作、1～5 換工具。</p>
-  <p>✋ 先撿地上的樹枝、小石頭、草叢，在「製作」做石斧。</p>
+  <p>✋ 先撿地上的樹枝、小石頭、草叢，做一個工作台，站在工作台旁邊才能做石斧、石鎬這些工具。</p>
   <p>🔨 建造槌：選零件、按「放」。綠色可以放，紅色不行（太遠沒有東西撐、或材料不夠）。「↑↓」調高低，「轉」換方向，「拆」可以拆掉自己蓋的、材料全退。</p>
   <p>🏚️ 每個零件都要有東西撐：貼著地面，或接在有撐的零件上。柱子、牆撐住的往上不會變弱，橫著接出去越遠越弱。把下面打掉，上面會垮。</p>
-  <p>🪏 鏟子可以挖坑、把土填回去。房子下面的土挖掉也會垮。</p>
+  <p>🪏 鏟子挖泥土、把土填回去；挖到 1.6 公尺會碰到灰色石層，換石鎬對著地上敲，最深可以挖到 12 公尺，挖出來的是石頭。房子下面挖空也會垮。</p>
   <p>👣 常走的地方草會被踩禿，變成小路；很久沒人走會長回來。</p>
   <p>🌙 一天 20 分鐘，晚上 6 分鐘。現在是 ${VERSION}，晚上還沒有怪物，存檔只在這支手機。</p></div>`);
 }
@@ -787,7 +823,7 @@ function findTarget() {
 function actLabel() {
   if (held === 'hammer') return BUILD.del ? '拆' : '放';
   if (held === 'shovel') return digFill ? '填' : '挖';
-  if (!target) return '—';
+  if (!target) return held === 'pick' ? '挖' : '—';
   const o = target.o;
   if (target.kind === 'pc') { if (held === 'hand' && o.t === 'door') return o.open ? '關' : '開'; return held === 'axe' ? '砍' : '敲'; }
   if (o.type === 'stick' || o.type === 'pebble' || o.type === 'bush') return '撿';
@@ -799,8 +835,8 @@ const DMG = { hand: { wood: 3, stone: 1 }, axe: { wood: 18, stone: 5 }, pick: { 
 function doAction() {
   P.swing = 0.32;
   if (held === 'hammer') return buildAction();
-  if (held === 'shovel') return digAction();
-  if (!target) return;
+  if (held === 'shovel') return digAction(false);
+  if (!target) { if (held === 'pick') digAction(true); return; }
   const o = target.o;
   if (target.kind === 'pc') {
     if (held === 'hand' && o.t === 'door') { o.open = !o.open; o.cols = pieceColliders(o); sfx('place'); dirty = true; return; }
@@ -828,24 +864,34 @@ function doAction() {
 }
 function pickRes(o) { o.gone = Date.now() + 6 * 60 * 1000; setRes(o); dirty = true; }
 
-function digAction() {
+const SOIL = 1.6, DEEP = 12;   // 上面 1.6 公尺是泥土，再下面是石層，最深挖到 12 公尺
+function digAction(rockTool) {
   const f = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
   const x = P.pos.x + f.x * 1.7, z = P.pos.z + f.z * 1.7;
-  if (digFill && INV.dirt < 1) { toast('沒有泥土了，先挖一些'); sfx('no'); return; }
-  const R = 1.5, dir = digFill ? 1 : -1; let changed = 0;
+  const fill = digFill && !rockTool;
+  if (fill && INV.dirt < 1) { toast('沒有泥土了，先挖一些'); sfx('no'); return; }
+  const R = 2.0, dir = fill ? 1 : -1; let changed = 0, rockDug = 0, soilDug = 0;
   for (let j = Math.floor(z - R); j <= z + R + 1; j++) for (let i = Math.floor(x - R); i <= x + R + 1; i++) {
     if (i < 1 || j < 1 || i >= N || j >= N) continue;
     const d = Math.hypot(i - x, j - z); if (d > R) continue;
-    const k = K(i, j), w = 0.5 + 0.5 * Math.cos(Math.PI * d / R);
-    const nv = clamp(H[k] + dir * 0.38 * w, H0[k] - 3.5, H0[k] + 3);
-    if (Math.abs(nv - H[k]) > 0.001) { H[k] = nv; changed++; }
+    const k = K(i, j), w = d < R * 0.45 ? 1 : 0.5 + 0.5 * Math.cos(Math.PI * (d - R * 0.45) / (R * 0.55));   // 底部平平的，邊邊斜斜的
+    const lo = H0[k] - (rockTool ? DEEP : SOIL);
+    const nv = clamp(H[k] + dir * (rockTool ? 0.3 : 0.45) * w, Math.min(lo, H[k]), H0[k] + 4);
+    if (Math.abs(nv - H[k]) > 0.001) { const below = H0[k] - SOIL; if (!fill) { const a = Math.max(0, Math.min(H[k], below) - Math.min(nv, below)); rockDug += a; soilDug += (H[k] - nv) - a; } H[k] = nv; changed++; }
   }
-  if (!changed) { toast(digFill ? '這裡填不高了' : '這裡挖不下去了'); sfx('no'); return; }
+  if (!changed) {
+    if (fill) toast('這裡填不高了');
+    else if (!rockTool) toast(owned.includes('pick') ? '下面是石層，換石鎬對著地上敲' : '下面是石層，鏟子挖不動了，要做石鎬');
+    else toast('已經挖到最深了');
+    sfx('no'); return;
+  }
   markArea(x, z, R + 1, true);
   for (const o of RES) if (Math.abs(o.x - x) < R + 1 && Math.abs(o.z - z) < R + 1) { o.y = hAt(o.x, o.z); setRes(o); }
-  sfx('dig'); particles(x, hAt(x, z) + 0.2, z, 0x8a6a45, 7);
-  if (digFill) INV.dirt -= 1; else { INV.dirt += 1; STAT.dug++; }
-  renderInv(['dirt']); checkGuide();
+  const isRock = rockDug > soilDug;
+  sfx(isRock ? 'pick' : 'dig'); particles(x, hAt(x, z) + 0.2, z, isRock ? 0x9a958c : 0x8a6a45, 7);
+  if (fill) { INV.dirt -= 1; renderInv(['dirt']); }
+  else { STAT.dug++; if (isRock) gain({ stone: 1 }); else gain({ dirt: 1 }); }
+  checkGuide();
   if (PCS.some(p => Math.abs(p.x - x) < 4 && Math.abs(p.z - z) < 4)) recomputeSupport();
   dirty = true;
 }
@@ -992,14 +1038,14 @@ function tick(dt) {
   const ml = Math.min(1, Math.hypot(mx, mz));
   const fw = camFwd(), rt = new V3(Math.cos(camYaw), 0, -Math.sin(camYaw));
   const mv = new V3().addScaledVector(fw, -mz).addScaledVector(rt, mx);
-  const inWater = hAt(P.pos.x, P.pos.z) < -0.6;
+  const inWater = hAt(P.pos.x, P.pos.z) < -0.6 && h0At(P.pos.x, P.pos.z) < 0.3;
   let sp = (inWater ? 2.6 : 5.2) * ml;
   if (ml > 0.08) {
     mv.normalize();
     const ty = Math.atan2(mv.x, mv.z); let dy = ty - P.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
     P.yaw += dy * Math.min(1, dt * 12);
     let nx = clamp(P.pos.x + mv.x * sp * dt, 3, N - 3), nz = clamp(P.pos.z + mv.z * sp * dt, 3, N - 3);
-    if (hAt(nx, nz) < -5) { nx = P.pos.x; nz = P.pos.z; }
+    if (h0At(nx, nz) < -5) { nx = P.pos.x; nz = P.pos.z; }
     [nx, nz] = moveCollide(nx, nz);
     _lp.copy(P.pos); P.pos.x = nx; P.pos.z = nz;
     if (P.ground && !inWater) { wearAcc += Math.hypot(P.pos.x - _lp.x, P.pos.z - _lp.z); if (wearAcc > 0.5) { wearAcc = 0; stampWear(P.pos.x, P.pos.z); } }
@@ -1060,15 +1106,18 @@ function tick(dt) {
   if (shake > 0) shake = Math.max(0, shake - dt);
   const tgtC = P.pos.clone(); tgtC.y += 1.5;
   const cp = new V3(Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), Math.cos(camYaw) * Math.cos(camPitch)).multiplyScalar(camDist).add(tgtC);
-  cp.y = Math.max(cp.y, hAt(cp.x, cp.z) + 0.5, 0.4);
   // 樹擋住鏡頭就拉近
   { const dv = cp.clone().sub(tgtC), L = dv.length(); dv.divideScalar(L); let lim = L;
     for (const o of RES) { if (o.gone || o.type !== 'tree') continue; const cx = o.x, cy = o.y + 2.9 * o.s, cz = o.z, r = 1.5 * o.s;
       if (Math.abs(cx - tgtC.x) > L + 2 || Math.abs(cz - tgtC.z) > L + 2) continue;
       const ox = cx - tgtC.x, oy = cy - tgtC.y, oz = cz - tgtC.z, tp = ox * dv.x + oy * dv.y + oz * dv.z; if (tp < 0.5) continue;
       const d2 = ox * ox + oy * oy + oz * oz - tp * tp; if (d2 < r * r) lim = Math.min(lim, tp - Math.sqrt(r * r - d2) - 0.2); }
-    if (lim < L) cp.copy(tgtC).addScaledVector(dv, Math.max(1.8, lim)); }
+    // 地形擋住（例如站在挖出來的洞裡）也拉近
+    for (let st = 0.6; st < lim; st += 0.35) { const qx = tgtC.x + dv.x * st, qy = tgtC.y + dv.y * st, qz = tgtC.z + dv.z * st; if (hAt(qx, qz) > qy - 0.25) { lim = Math.max(0.9, st - 0.35); break; } }
+    if (lim < L) cp.copy(tgtC).addScaledVector(dv, Math.max(0.9, lim)); }
+  if (cp.y < hAt(cp.x, cp.z) + 0.4) cp.y = hAt(cp.x, cp.z) + 0.4;
   camera.position.lerp(cp, Math.min(1, dt * 10));
+  if (camera.position.y < hAt(camera.position.x, camera.position.z) + 0.3) camera.position.y = hAt(camera.position.x, camera.position.z) + 0.3;
   if (shake > 0) camera.position.add(new V3((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0));
   camera.lookAt(tgtC);
   updSky(); updLights(t);
@@ -1086,6 +1135,7 @@ resize();
 genWorld();
 buildChunks();
 buildRiver();
+buildSea();
 genRes();
 const had = load();
 if (had) for (const c of chunks) updChunk(c, true);
