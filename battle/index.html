@@ -201,7 +201,7 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
 <!-- 戰場 -->
 <div id="bt" hidden>
   <canvas id="cv"></canvas>
-  <div id="labels"></div><div id="dmgL"></div><div id="cutin"><div class="band"></div><div class="face"></div><div class="txt"></div></div>
+  <div id="flash" style="position:absolute;inset:0;pointer-events:none;opacity:0;z-index:3"></div><div id="labels"></div><div id="dmgL"></div><div id="cutin"><div class="band"></div><div class="face"></div><div class="txt"></div></div>
   <div id="btop">
     <div class="camp"><b><span>🛡 你的軍隊</span><span id="hpMeT"></span></b><div class="hp"><i id="hpMe" style="background:var(--b);width:100%"></i></div></div>
     <div id="btime">2:30</div>
@@ -910,7 +910,7 @@ function startStage(S) {
   $('#stgScr').hidden = true; $('#bt').hidden = false;
   $('#foeName').textContent = `${S.boss ? '👑' : '📜'} ${S.id} ${S.gen}`;
   $('#hpFo').style.background = NAT[foe].c;
-  setGround({ lon: S.lon, lat: S.lat }); PUFFS = []; WH = []; PILT = 0; PIL.visible = false; for (const m of [...DECAL, ...RINGS]) m.visible = false; DOME.visible = false;
+  setGround({ lon: S.lon, lat: S.lat }); PUFFS = []; WH = []; PILT = 0; PIL.visible = false; for (const m of [...DECAL, ...RINGS, ...FLAT]) m.visible = false; DOME.visible = false; GLOW.clear(); FLATS = [];
   // 兩隊士兵：上下兩塊；五位武將站在前排
   stageSquads();
   B.prep = true; B.pick = L.gens.filter(k => C.gens[k]).slice(0, LUMAX); B.lu.gens = B.pick; B.garmy = 'g';
@@ -1445,7 +1445,7 @@ function startBattle(ri, att, def, defending, ai, from, cnt, F) {
   $('#foeName').textContent = `${NAT[foe].crest} ${NAT[foe].n}`;
   $('#hpFo').style.background = NAT[foe].c;
   const dn = defending ? me : foe, cap = dn !== 3 && C.regions.find(x => x.home === dn);
-  setGround(cap || reg); PUFFS = []; WH = []; PILT = 0; PIL.visible = false; for (const m of [...DECAL, ...RINGS]) m.visible = false; DOME.visible = false;   // 場地：守方國家的家鄉地形（豪族就照那塊地）
+  setGround(cap || reg); PUFFS = []; WH = []; PILT = 0; PIL.visible = false; for (const m of [...DECAL, ...RINGS, ...FLAT]) m.visible = false; DOME.visible = false; GLOW.clear(); FLATS = [];   // 場地：守方國家的家鄉地形（豪族就照那塊地）
   // 你的軍隊：五位武將＋兩隊士兵，兩隊分開指揮
   B.lu = { gens: [] }; B.sq = []; deployArmies(ai, 0, true);
   { const S0 = C.slots[ai[0]]; B.prep = true; B.pick = S0.gens.slice(0, LUMAX); B.lu.gens = B.pick; B.garmy = 'g' + ai[0]; B.slot = ai[0]; }
@@ -1585,11 +1585,49 @@ $('#cards').addEventListener('pointerdown', e => {
   else if (b.dataset.sk) { if ((B.en[b.dataset.sk] || 0) < 100) return; B.en[b.dataset.sk] = 0; useSkill(b.dataset.sk, 0, true); }
 });
 
+
+// ---------- 發光特效：發光的圓形光點（重疊會變亮）、程式畫的光圈、刀光、裂痕 ----------
+function cvTex(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); return t; }
+const TX = {
+  dot: cvTex(64, 64, (g, w) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.85)'); r.addColorStop(0.6, 'rgba(255,255,255,.25)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); }),
+  ring: cvTex(256, 256, (g) => { const r = g.createRadialGradient(128, 128, 70, 128, 128, 128); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.55, 'rgba(255,255,255,.15)'); r.addColorStop(0.82, 'rgba(255,255,255,1)'); r.addColorStop(0.9, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); }),
+  disc: cvTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,.9)'); r.addColorStop(0.7, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }),
+  crack: cvTex(256, 64, (g) => { g.lineCap = 'round'; for (const [lw, col] of [[14, 'rgba(255,120,30,.35)'], [6, 'rgba(255,190,80,.9)'], [2.5, 'rgba(255,255,220,1)']]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); let y = 32; g.moveTo(4, y); for (let x = 20; x <= 252; x += 16) { y = 32 + (Math.sin(x * 1.7) * 9 + Math.cos(x * 0.9) * 6); g.lineTo(x, y); } g.stroke(); g.beginPath(); g.moveTo(90, 32); g.lineTo(110, 10); g.moveTo(170, 34); g.lineTo(186, 56); g.stroke(); } }),
+  arc: cvTex(256, 256, (g) => { for (const [lw, col] of [[26, 'rgba(255,255,255,.18)'], [12, 'rgba(255,255,255,.55)'], [4, 'rgba(255,255,255,1)']]) { g.strokeStyle = col; g.lineWidth = lw; g.lineCap = 'round'; g.beginPath(); g.arc(128, 128, 100, -2.4, 0.6); g.stroke(); } }),
+};
+const GLOW = (() => {
+  const MAX = 1600, geo = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1)); geo.instanceCount = 0;
+  const A = (n, sz) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * sz), sz); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(n, a); return a; };
+  const P = A('gP', 3), S = A('gS', 1), C = A('gC', 4);
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { map: { value: TX.dot } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec3 gP; attribute float gS; attribute vec4 gC; varying vec2 vUv; varying vec4 vC; void main(){ vUv = uv; vC = gC; vec4 mv = viewMatrix * vec4(gP, 1.); mv.xy += position.xy * gS; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec4 vC; void main(){ float a = texture2D(map, vUv).a * vC.a; gl_FragColor = vec4(vC.rgb * a, a); }` }));
+  m.frustumCulled = false; m.renderOrder = 5; scene.add(m);
+  let L = []; const T = new THREE.Color();
+  return {
+    add(o) { if (L.length < MAX) L.push(Object.assign({ v: new V3(), t0: o.t, s1: o.s, g: 0, drag: 0, a: 1 }, o)); },
+    burst(p, n, o) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, e = (Math.random() - .3) * 1.4, sp = (o.sp || 8) * (0.4 + Math.random() * 0.6); this.add(Object.assign({}, o, { p: p.clone(), v: new V3() })); const q = L[L.length - 1]; if (q) q.v.set(Math.cos(a) * Math.cos(e) * sp, Math.abs(Math.sin(e)) * sp + (o.up || 0), Math.sin(a) * Math.cos(e) * sp); } },
+    tick(dt) { for (const q of L) { q.t -= dt; q.v.y -= q.g * dt; if (q.drag) q.v.multiplyScalar(Math.max(0, 1 - q.drag * dt)); q.p.addScaledVector(q.v, dt); } L = L.filter(q => q.t > 0); },
+    draw() { let i = 0; for (const q of L) { if (i >= MAX) break; const k = q.t / q.t0, sz = q.s1 + (q.s - q.s1) * k, al = q.a * Math.min(1, k * 2.2) * Math.min(1, (1 - k) * 8 + 0.3); P.setXYZ(i, q.p.x, q.p.y, q.p.z); S.setX(i, sz); T.setHex(q.c); C.setXYZW(i, T.r, T.g, T.b, al); i++; }
+      geo.instanceCount = i; P.needsUpdate = S.needsUpdate = C.needsUpdate = true; },
+    clear() { L = []; geo.instanceCount = 0; },
+  };
+})();
+// 地上的發光圖（光圈、火海、裂痕、刀光）：一片平的板子，加亮疊上去
+const FLAT = []; for (let i = 0; i < 24; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: TX.ring, color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; m.renderOrder = 4; scene.add(m); FLAT.push(m); }
+let FLI = 0, FLATS = [];
+function flat(o) { const m = FLAT[FLI++ % FLAT.length]; m.material.map = TX[o.tex || 'ring']; m.material.needsUpdate = true; m.material.color.setHex(o.c); m.position.set(o.x, (o.y ?? 0) + 0.12, o.z); m.rotation.set(o.rx || 0, o.ry || 0, 0); m.scale.set(o.w || o.s0, 1, o.h || o.s0); m.visible = true; FLATS = FLATS.filter(f => f.m !== m); FLATS.push(Object.assign({ m, t0: o.t, a: o.a ?? 1, grow: o.grow ?? 1 }, o)); return m; }
+function flatTick(dt) { for (const f of FLATS) { f.t -= dt; const q = 1 - f.t / f.t0; const sc = f.s0 + (f.s1 ?? f.s0) * 0 + ((f.s1 ?? f.s0) - f.s0) * Math.pow(q, 0.5); if (!f.w) f.m.scale.set(sc, 1, sc); if (f.spin) f.m.rotation.y += f.spin * dt; f.m.material.opacity = f.a * Math.min(1, (1 - q) * (f.fade || 2.5)) * Math.min(1, q * 12 + 0.2); if (f.t <= 0) f.m.visible = false; } FLATS = FLATS.filter(f => f.t > 0); }
+// 放大招：畫面閃一下、鏡頭往前推
+function flash(col, a) { const el = document.getElementById('flash'); if (!el) return; el.style.background = col; el.style.transition = 'none'; el.style.opacity = a ?? 0.55; void el.offsetWidth; el.style.transition = 'opacity .45s'; el.style.opacity = 0; }
+var PUNCH = 0, PUNCHZ = 0;
 // ---------- 新技能特效：火攻、地裂、戰吼、鐵壁 ----------
 const DECAL = []; for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff6a1f, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; scene.add(m); DECAL.push(m); }
 const RINGS = []; for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.18, 6, 48), new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0, depthWrite: false })); m.rotation.x = Math.PI / 2; m.visible = false; scene.add(m); RINGS.push(m); }
 const DOME = new THREE.Group(); DOME.visible = false; scene.add(DOME);
-DOME.add(new THREE.Mesh(new THREE.SphereGeometry(1, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5ab8ff, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false })));
+DOME.add(new THREE.Mesh(new THREE.SphereGeometry(1, 40, 18, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { opacity: { value: 0.2 }, t: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vY; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vY = position.y; gl_Position = projectionMatrix * mv; }',
+  fragmentShader: 'uniform float opacity; uniform float t; varying vec3 vN; varying vec3 vV; varying float vY; void main(){ float rim = pow(1. - abs(dot(vN, vV)), 2.2); float band = smoothstep(.06, 0., abs(fract(vY * 3. - t * .8) - .5) - .44); vec3 c = mix(vec3(.25,.6,1.), vec3(.85,.95,1.), rim); float a = (rim * 1.4 + .12 + band * .5) * opacity * 4.; gl_FragColor = vec4(c * a, a); }' })));
 DOME.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.01, 2), new THREE.MeshBasicMaterial({ color: 0x9ad8ff, wireframe: true, transparent: true, opacity: 0.45, depthWrite: false })));
 let DI = 0, RI = 0;
 const FIREC = [0xff4a1a, 0xff8a1f, 0xffc23a, 0xffe680];
@@ -1600,14 +1638,17 @@ const SKFX = {
     const t = nearestFoe(u) || { x: u.x, z: u.z + (side === 0 ? -12 : 12) }, m = DECAL[DI++ % DECAL.length];
     m.position.set(t.x, hgt(t.x, t.z) + 0.06, t.z); m.scale.setScalar(5.5); m.material.color.setHex(0xff5a1a); m.visible = true;
     (B.zones = B.zones || []).push({ k: 'fire', x: t.x, z: t.z, r: 5.5, t: 5, t0: 5, side, m, tick: 0, dmg: 14 * (u.atk / TY[u.k].atk / 2.4) });
+    flat({ tex: 'disc', x: t.x, z: t.z, s0: 11, s1: 12, t: 5, c: 0xff5a1a, a: 0.75, fade: 1 }); flat({ x: t.x, z: t.z, s0: 2, s1: 18, t: 0.7, c: 0xffb040 }); flash('#ffb060', 0.35);
+    GLOW.burst(new V3(t.x, 1, t.z), 90, { t: 0.9, c: 0xffa030, s: 2.4, s1: 0.3, sp: 12, up: 4, g: 6, drag: 1 });
     for (let i = 0; i < 50; i++) { const a = Math.random() * 6.28, r = Math.random() * 5; B.fx.push({ p: new V3(t.x + Math.cos(a) * r, 0.3, t.z + Math.sin(a) * r), v: new V3(0, 4 + Math.random() * 6, 0), t: 0.9, c: FIREC[i % 4], s: 4, g: -2 }); }
     B.shake = 0.5; sfx('gate');
   },
   quake(u, side) {  // 地裂：往前一條直線一路炸開，路上的敵人全被震飛
-    const t = nearestFoe(u); let dx = 0, dz = side === 0 ? -1 : 1; if (t) { const d = Math.hypot(t.x - u.x, t.z - u.z) || 1; dx = (t.x - u.x) / d; dz = (t.z - u.z) / d; }
+    const [ex, ez] = allyCenter(side === 0 ? 1 : 0); let dx = 0, dz = side === 0 ? -1 : 1; { const d = Math.hypot(ex - u.x, ez - u.z) || 1; dx = (ex - u.x) / d; dz = (ez - u.z) / d; }
     for (let i = 0; i < 14; i++) (B.later = B.later || []).push({ at: B.t + i * 0.06, fn: () => {
       const x = u.x + dx * (2 + i * 1.6), z = u.z + dz * (2 + i * 1.6), y = hgt(x, z);
       for (let j = 0; j < 7; j++) B.fx.push({ p: new V3(x + (Math.random() - .5) * 1.5, y + 0.2, z + (Math.random() - .5) * 1.5), v: new V3((Math.random() - .5) * 5, 7 + Math.random() * 7, (Math.random() - .5) * 5), t: 0.9, c: j % 3 ? 0x6a4a2a : 0x9a8a70, s: 4 + Math.random() * 3 });
+      flat({ tex: 'crack', x, z, y, w: 4.2, h: 1.6, ry: -Math.atan2(dz, dx), s0: 1, t: 2.2, c: 0xffffff, a: 1, fade: 1.5 }); GLOW.burst(new V3(x, y + 0.6, z), 12, { t: 0.6, c: 0xffa040, s: 1.2, s1: 0.1, sp: 9, up: 5, g: 14 }); GLOW.add({ p: new V3(x, y + 0.8, z), t: 0.35, c: 0xffc060, s: 5, s1: 1 });
       puff(new V3(x, y + 0.5, z), 0xcbb89a, 3.4, 1.2); puff(new V3(x + (Math.random() - .5) * 2, y + 1.2, z), 0xb8a888, 2.6, 1); if (i % 3 === 0) B.shake = 0.35;
       for (const v of B.U) if (!v.dead && B.hostile(side, v.side) && Math.hypot(v.x - x, v.z - z) < 2.4) { hit(v, 45 * (u.atk / TY[u.k].atk / 2.4), u); v.vy = 9 + Math.random() * 3; v.kx = dx * 4; v.kz = dz * 4; }
     } });
@@ -1615,12 +1656,14 @@ const SKFX = {
   },
   roar(u, side) {   // 戰吼：我方全部變強 8 秒（攻擊 +35%），身上冒紅光
     (B.buffs = B.buffs || {})[side] = Object.assign(B.buffs[side] || {}, { atk: B.t + 8 });
-    ringFx(u.x, u.y + 0.5, u.z, 0xff3b2f, 0.9); ringFx(u.x, u.y + 1.5, u.z, 0xff8a3a, 1.2);
+    flat({ x: u.x, z: u.z, y: u.y, s0: 2, s1: 34, t: 1, c: 0xff3020 }); flat({ x: u.x, z: u.z, y: u.y, s0: 1, s1: 22, t: 1.3, c: 0xff9a40 }); flash('#ff5040', 0.4);
+    for (const v of B.U) if (v.side === side && !v.dead) { flat({ tex: 'disc', x: v.x, z: v.z, y: v.y, s0: 2.6, s1: 2.6, t: 1.4, c: 0xff3a20, a: 0.6, fade: 1.5 }); for (let j = 0; j < 7; j++) GLOW.add({ p: new V3(v.x + (Math.random() - .5) * 0.8, v.y + 0.2 + j * 0.5, v.z + (Math.random() - .5) * 0.8), v: new V3(0, 7 + Math.random() * 3, 0), t: 0.7 + j * 0.05, c: j % 2 ? 0xff3a20 : 0xffa060, s: 1.5, s1: 0.2 }); }
     for (const v of B.U) if (v.side === side && !v.dead) for (let j = 0; j < 4; j++) B.fx.push({ p: new V3(v.x + (Math.random() - .5), v.y + 0.3, v.z + (Math.random() - .5)), v: new V3(0, 5 + Math.random() * 4, 0), t: 0.8, c: j % 2 ? 0xff2a1f : 0xff7a3a, s: 2.6, g: 0 });
     sfx('horn');
   },
   wall(u, side) {   // 鐵壁：藍色護罩罩住我方，受到的傷害減半 8 秒
-    (B.buffs = B.buffs || {})[side] = Object.assign(B.buffs[side] || {}, { def: B.t + 8 }); B.dome = { side, t: 8, t0: 8 }; DOME.visible = true;
+    (B.buffs = B.buffs || {})[side] = Object.assign(B.buffs[side] || {}, { def: B.t + 8 }); B.dome = { side, t: 8, t0: 8 }; DOME.visible = true; flash('#a0d8ff', 0.45);
+    { const [cx, cz] = allyCenter(side); flat({ x: cx, z: cz, s0: 4, s1: 30, t: 0.9, c: 0x6ac0ff }); GLOW.burst(new V3(cx, 1, cz), 60, { t: 0.9, c: 0xbfe6ff, s: 1.4, s1: 0.2, sp: 14, drag: 2 }); }
     for (const v of B.U) if (v.side === side && !v.dead) for (let j = 0; j < 3; j++) B.fx.push({ p: new V3(v.x + (Math.random() - .5), v.y + 0.5 + Math.random() * 2, v.z + (Math.random() - .5)), v: new V3(0, 2 + Math.random() * 2, 0), t: 0.9, c: j % 2 ? 0x3aa0ff : 0xd8f0ff, s: 2.4, g: 0 });
     sfx('horn2');
   },
@@ -1628,28 +1671,33 @@ const SKFX = {
 function skfxTick(dt) {
   if (B.later) { const now = B.later.filter(e => e.at <= B.t); B.later = B.later.filter(e => e.at > B.t); now.forEach(e => e.fn()); }
   if (B.zones) { for (const z of B.zones) { z.t -= dt; z.tick -= dt; const k = Math.min(1, z.t / 0.6, (z.t0 - z.t) / 0.25 + 0.2); z.m.material.opacity = (0.55 + Math.sin(B.t * 18) * 0.08) * k; z.m.material.color.setHSL(0.03 + Math.sin(B.t * 9) * 0.015, 1, 0.5);
-      for (let i = 0; i < 9; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * z.r; B.fx.push({ p: new V3(z.x + Math.cos(a) * r, 0.2, z.z + Math.sin(a) * r), v: new V3((Math.random() - .5) * 0.6, 2.5 + Math.random() * 3.5, (Math.random() - .5) * 0.6), t: 0.6, c: FIREC[(Math.random() * 4) | 0], s: 3 + Math.random() * 2, g: -1.5 }); }
+      for (let i = 0; i < 10; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * z.r; GLOW.add({ p: new V3(z.x + Math.cos(a) * r, 0.4, z.z + Math.sin(a) * r), v: new V3((Math.random() - .5) * 0.8, 3 + Math.random() * 4, (Math.random() - .5) * 0.8), t: 0.7, c: FIREC[(Math.random() * 4) | 0], s: 2.4 + Math.random() * 1.6, s1: 0.4, g: -2 }); }
+      if (Math.random() < 0.6) GLOW.add({ p: new V3(z.x + (Math.random() - .5) * z.r * 1.4, 0.5, z.z + (Math.random() - .5) * z.r * 1.4), v: new V3((Math.random() - .5) * 2, 6 + Math.random() * 5, (Math.random() - .5) * 2), t: 1, c: 0xffe680, s: 0.5, s1: 0.1, g: -1 });
       if (Math.random() < 0.25) puff(new V3(z.x + (Math.random() - .5) * z.r, 2.5, z.z + (Math.random() - .5) * z.r), 0x4a3a30, 1.8, 1.2);
       if (z.tick <= 0) { z.tick = 0.3; for (const v of B.U) if (!v.dead && B.hostile(z.side, v.side) && Math.hypot(v.x - z.x, v.z - z.z) < z.r) hit(v, z.dmg, null); } }
     for (const z of B.zones) if (z.t <= 0) z.m.visible = false; B.zones = B.zones.filter(z => z.t > 0); }
   if (B.rings) { for (const r of B.rings) { r.t -= dt; const q = 1 - r.t / r.t0; r.m.scale.setScalar(1 + q * 16); r.m.material.opacity = Math.max(0, 0.85 * (1 - q * q)); if (r.t <= 0) r.m.visible = false; } B.rings = B.rings.filter(r => r.t > 0); }
   if (B.dome) { const D = B.dome; D.t -= dt; const [cx, cz] = allyCenter(D.side); let rr = 6; for (const v of B.U) if (v.side === D.side && !v.dead && !v.onWall) rr = Math.max(rr, Math.hypot(v.x - cx, v.z - cz) + 2.5); rr = Math.min(rr, 22);
     DOME.position.set(cx, hgt(cx, cz) - 0.2, cz); const grow = Math.min(1, (D.t0 - D.t) / 0.35); DOME.scale.set(rr * grow, rr * 0.55 * grow, rr * grow); DOME.children[1].rotation.y += dt * 0.4;
-    const f = Math.min(1, D.t / 0.6); DOME.children[0].material.opacity = 0.2 * f; DOME.children[1].material.opacity = (0.4 + Math.sin(B.t * 6) * 0.1) * f; if (D.t <= 0) { DOME.visible = false; B.dome = null; } }
-  if (B.buffs) for (const sd in B.buffs) if ((B.buffs[sd].atk || 0) > B.t && Math.random() < 0.5) { const al = B.U.filter(v => v.side == sd && !v.dead); const v = al[(Math.random() * al.length) | 0]; if (v) B.fx.push({ p: new V3(v.x, v.y + 0.5, v.z), v: new V3(0, 3, 0), t: 0.6, c: 0xff3a2a, s: 2, g: 0 }); }
+    const f = Math.min(1, D.t / 0.6); DOME.children[0].material.uniforms.opacity.value = 0.2 * f; DOME.children[0].material.uniforms.t.value = B.t; if (Math.random() < 0.7) { const a = Math.random() * 6.28; GLOW.add({ p: new V3(cx + Math.cos(a) * rr * Math.random(), 0.3, cz + Math.sin(a) * rr * Math.random()), v: new V3(0, 2 + Math.random() * 2, 0), t: 0.9, c: 0x9ad8ff, s: 0.7, s1: 0.1 }); } DOME.children[1].material.opacity = (0.4 + Math.sin(B.t * 6) * 0.1) * f; if (D.t <= 0) { DOME.visible = false; B.dome = null; } }
+  if (B.buffs) for (const sd in B.buffs) if ((B.buffs[sd].atk || 0) > B.t && Math.random() < 0.5) { const al = B.U.filter(v => v.side == sd && !v.dead); const v = al[(Math.random() * al.length) | 0]; if (v) B.fx.push({ p: new V3(v.x, v.y + 0.5, v.z), v: new V3(0, 3, 0), t: 0.6, c: 0xff3a2a, s: 2, g: 0 }); if (v && Math.random() < 0.5) GLOW.add({ p: new V3(v.x, v.y + 0.4, v.z), v: new V3(0, 4, 0), t: 0.5, c: 0xff4a2a, s: 1.4, s1: 0.2 }); }
 }
 function useSkill(k, side) {
   const u = B.U.find(v => v.gen && v.gen.id === k && !v.dead && v.side === side); if (!u) return;
   if (side !== 0 && (B.skillCd[k + side] || 0) > B.t) return;
   B.skillCd[k + side] = B.t + 12;
-  cutIn(u); B.slow = 0.55; B.shake = 0.45; sfx('skill'); if ((GEN_DEF[u.gen.id] || GEN_DEF[String(u.gen.id).slice(1)] || {}).star >= 5) pillar(u);
+  cutIn(u); B.slow = 0.55; B.shake = 0.45; sfx('skill'); PUNCH = 0.5; PUNCHZ = u.z; flash(u.side === 0 ? '#fff6c8' : '#ffd0c8', 0.45);
+  flat({ x: u.x, z: u.z, y: u.y, s0: 1, s1: 9, t: 0.6, c: 0xffd84a }); GLOW.burst(new V3(u.x, u.y + 1.5, u.z), 26, { t: 0.6, c: 0xffe9a0, s: 1.6, s1: 0.2, sp: 9, drag: 2 }); if ((GEN_DEF[u.gen.id] || GEN_DEF[String(u.gen.id).slice(1)] || {}).star >= 5) pillar(u);
   const kind = u.gen.kind || u.k;
   const fw = side === 0 ? -1 : side === 1 ? 1 : 0;
   if (kind === 'inf') { // 旋風斬
     for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && Math.hypot(v.x - u.x, v.z - u.z) < 5) { hit(v, 60 * (u.atk / TY.inf.atk / 2.4) * (u.side === 0 ? 1 + (skLv(u.gen.id) - 1) * 0.2 : 1), u); const d = Math.hypot(v.x - u.x, v.z - u.z) || 1; v.kx = (v.x - u.x) / d * 9; v.kz = (v.z - u.z) / d * 9; v.vy = 7 + Math.random() * 3; }
     RING.visible = true; RING.position.set(u.x, u.y + 0.6, u.z); RING.scale.setScalar(0.5); B.ring = 0.5; whirl(u);
+    for (let i = 0; i < 3; i++) flat({ tex: 'arc', x: u.x, z: u.z, y: u.y + 0.3 + i * 0.4, s0: 6 + i * 1.5, s1: 9 + i * 2, t: 0.7, c: i ? 0xbfe8ff : 0xffffff, spin: 16 - i * 3, ry: i * 2 });
+    flat({ x: u.x, z: u.z, y: u.y, s0: 2, s1: 15, t: 0.8, c: 0xffe066 }); GLOW.burst(new V3(u.x, u.y + 1, u.z), 70, { t: 0.7, c: 0xfff3c0, s: 1.3, s1: 0.2, sp: 16, drag: 3 });
   } else if (kind === 'arc') { // 箭雨：落在最近的一群敵人身上
     const t = nearestFoe(u) || { x: u.x, z: u.z + fw * 14 };
+    flat({ x: t.x, z: t.z, s0: 12, s1: 13, t: 2.2, c: 0xff7a2a, a: 0.8, fade: 1.2 }); flat({ tex: 'disc', x: t.x, z: t.z, s0: 11, s1: 12, t: 2.2, c: 0xff4a1a, a: 0.35, fade: 1.2 });
     for (let i = 0; i < 60; i++) { const x = t.x + (Math.random() - .5) * 12, z = t.z + (Math.random() - .5) * 10; B.arrows.push({ p: new V3(x, 24 + Math.random() * 8, z), v: new V3(0, -20, 0), side: u.side, life: 3, from: u, dmg: 28 * (u.side === 0 ? 1 + (skLv(u.gen.id) - 1) * 0.2 : 1), fire: true }); }
   } else { // 鐵騎衝鋒
     const t = nearestFoe(u); let dx = 0, dz = fw || 1; if (t) { const d = Math.hypot(t.x - u.x, t.z - u.z) || 1; dx = (t.x - u.x) / d; dz = (t.z - u.z) / d; }
@@ -1668,7 +1716,7 @@ function hit(v, dmg, from) {
 function step(dt) {
   if (!B || B.over || B.prep) return;
   if (B.slow > 0) { B.slow -= dt; dt *= 0.3; }
-  B.t += dt; skfxTick(dt);
+  B.t += dt; skfxTick(dt); GLOW.tick(dt); flatTick(dt);
   if (B.t > 2.5) for (const u of B.U) if (u.gen && u.side === 0 && !u.dead) B.en[u.gen.id] = Math.min(100, (B.en[u.gen.id] || 0) + dt * 100 / 14);   // 14 秒集滿
   for (const u of B.U) if (u.hitT > 0) u.hitT -= dt;
   for (const u of B.U) if (u.vy || u.air) { u.vy = (u.vy || 0) - 22 * dt; u.air = Math.max(0, (u.air || 0) + u.vy * dt); if (!u.air && u.vy < 0) { u.vy = 0; } }
@@ -1696,7 +1744,7 @@ function step(dt) {
     const T = TY[u.t];
     if (u.onWall) { u.kx = u.kz = 0; u.vy = 0; u.air = 0; }
     if (u.kx) { u.x += u.kx * dt; u.z += u.kz * dt; u.kx *= 0.9; u.kz *= 0.9; if (Math.abs(u.kx) + Math.abs(u.kz) < 0.3) u.kx = u.kz = 0; }
-    if (u.dash > 0) { if (Math.random() < 0.8) { puff(new V3(u.x, u.y + 0.3, u.z), 0xd9c8a0, 1.2, 0.8); B.fx.push({ p: new V3(u.x + (Math.random() - .5), u.y + 1.5 + Math.random(), u.z), v: new V3(0, 0.5, 0), t: 0.4, c: 0xffe9a0, s: 1.6, g: 0 }); } u.dash -= dt; u.x += u.dashX * 16 * dt; u.z += u.dashZ * 16 * dt; u.moving = true; u.yaw = Math.atan2(u.dashX, u.dashZ); for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && !u.hitSet.has(v) && Math.hypot(v.x - u.x, v.z - u.z) < 2.2) { u.hitSet.add(v); hit(v, 45 * (u.atk / TY.cav.atk / 2.4) * (u.side === 0 ? 1 + (skLv(u.gen.id) - 1) * 0.2 : 1), u); v.kx = u.dashX * 8 + (v.x - u.x) * 3; v.kz = u.dashZ * 8 + (v.z - u.z) * 3; v.vy = 6 + Math.random() * 3; } u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-46, Math.min(46, u.z)); u.y = hgt(u.x, u.z); if (B.siege && u.ws && Math.sign(u.z - B.siege.z) !== u.ws && !(B.siege.broken && Math.abs(u.x) < 3)) { u.z = B.siege.z + u.ws * 0.9; u.dash = 0; } u.ph += dt * 14; continue; }
+    if (u.dash > 0) { for (let j = 0; j < 3; j++) GLOW.add({ p: new V3(u.x + (Math.random() - .5) * 1.5, u.y + 0.4 + Math.random() * 2.2, u.z + (Math.random() - .5) * 1.5), v: new V3(-u.dashX * 3, 0.5, -u.dashZ * 3), t: 0.45, c: j ? 0xffe39a : 0xffffff, s: 1.6, s1: 0.2 }); if (Math.random() < 0.8) { puff(new V3(u.x, u.y + 0.3, u.z), 0xd9c8a0, 1.2, 0.8); B.fx.push({ p: new V3(u.x + (Math.random() - .5), u.y + 1.5 + Math.random(), u.z), v: new V3(0, 0.5, 0), t: 0.4, c: 0xffe9a0, s: 1.6, g: 0 }); } u.dash -= dt; u.x += u.dashX * 16 * dt; u.z += u.dashZ * 16 * dt; u.moving = true; u.yaw = Math.atan2(u.dashX, u.dashZ); for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && !u.hitSet.has(v) && Math.hypot(v.x - u.x, v.z - u.z) < 2.2) { u.hitSet.add(v); hit(v, 45 * (u.atk / TY.cav.atk / 2.4) * (u.side === 0 ? 1 + (skLv(u.gen.id) - 1) * 0.2 : 1), u); v.kx = u.dashX * 8 + (v.x - u.x) * 3; v.kz = u.dashZ * 8 + (v.z - u.z) * 3; v.vy = 6 + Math.random() * 3; } u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-46, Math.min(46, u.z)); u.y = hgt(u.x, u.z); if (B.siege && u.ws && Math.sign(u.z - B.siege.z) !== u.ws && !(B.siege.broken && Math.abs(u.x) < 3)) { u.z = B.siege.z + u.ws * 0.9; u.dash = 0; } u.ph += dt * 14; continue; }
     if (!ready) { u.moving = false; continue; }
     u.rt = (u.rt || 0) - dt;
     if (u.rt <= 0 || !u.tgt || u.tgt.dead) { u.rt = 0.4; const q = B.lu && u.side === 0 && B.sq.find(x => x.army === u.army);
@@ -1733,9 +1781,9 @@ function step(dt) {
   }
   B.U = B.U.filter(u => !(u.dead > 3.5));
   for (const a of B.arrows) {
-    if (a.fire && !a.stuck && Math.random() < 0.5) B.fx.push({ p: a.p.clone(), v: new V3(0, 1, 0), t: 0.25, c: Math.random() < 0.5 ? 0xffb030 : 0xff5a20, s: 1.2, g: 0 });
+    if (a.fire && !a.stuck) GLOW.add({ p: a.p.clone(), v: new V3(0, 1, 0), t: 0.3, c: Math.random() < 0.5 ? 0xffb030 : 0xff5a20, s: 1.4, s1: 0.2 });
     a.life -= dt; a.v.y -= 9.8 * dt; a.p.addScaledVector(a.v, dt);
-    if (a.p.y < hgt(a.p.x, a.p.z)) { a.life = Math.min(a.life, 0.5); a.stuck = true; a.v.set(0, 0, 0); if (a.fire) burst(a.p, 0xff9a30, 6, 4); else if (Math.random() < 0.3) sfx('thunk'); continue; }
+    if (a.p.y < hgt(a.p.x, a.p.z)) { a.life = Math.min(a.life, 0.5); a.stuck = true; a.v.set(0, 0, 0); if (a.fire) { GLOW.burst(a.p, 8, { t: 0.45, c: 0xffa040, s: 1, s1: 0.1, sp: 6, g: 8 }); GLOW.add({ p: a.p.clone().setY(a.p.y + 0.3), t: 0.3, c: 0xff7a2a, s: 2.6, s1: 0.5 }); } else if (Math.random() < 0.3) sfx('thunk'); continue; }
     if (a.stuck) continue;
     for (const v of B.U) { if (v.dead || !B.hostile(a.side, v.side)) continue; if (Math.abs(v.x - a.p.x) < 0.55 && Math.abs(v.z - a.p.z) < 0.55 && a.p.y > v.y && a.p.y < v.y + 2 * (v.sc || 1)) { hit(v, (a.dmg || TY.arc.atk) * (0.8 + Math.random() * 0.4), a.from); a.life = -1; break; } }
   }
@@ -1811,7 +1859,7 @@ function draw() {
     else { _arm.rotation.set(u.sw > 0 ? -1.2 + u.sw * 3 : (riding ? -0.25 : -0.5), 0, 0); add('spear', _arm); add('tip', _arm); }
     if (u.k === 'inf') { if (L.big) _body.scale.set(1, 1.35, 1); add('shield', _body, tc); _body.scale.set(1, 1, 1); }
   }
-  SPR.end();
+  SPR.end(); GLOW.draw();
   for (const k in IM) { IM[k].count = Math.min(cnt[k], MAXU); IM[k].instanceMatrix.needsUpdate = true; if (IM[k].instanceColor) IM[k].instanceColor.needsUpdate = true; }
   let ai = 0; if (B) for (const a of B.arrows) { if (ai >= 500) break; TMP.position.copy(a.p); TMP.scale.setScalar(1); if (a.v.lengthSq() > 0.1) TMP.lookAt(a.p.x + a.v.x, a.p.y + a.v.y, a.p.z + a.v.z); TMP.updateMatrix(); ARROW.setMatrixAt(ai++, TMP.matrix); } ARROW.count = ai; ARROW.instanceMatrix.needsUpdate = true;
   let fi = 0; if (B) for (const f of B.fx) { if (fi >= 600) break; TMP.position.copy(f.p); TMP.rotation.set(0, 0, 0); TMP.scale.setScalar(Math.min(1, f.t * 2.2) * (f.s || 1)); TMP.updateMatrix(); FX.setMatrixAt(fi, TMP.matrix); FX.setColorAt(fi++, CL.set(f.c ?? 0xfff2c0)); } FX.count = fi; FX.instanceMatrix.needsUpdate = true; if (FX.instanceColor) FX.instanceColor.needsUpdate = true;
@@ -1951,7 +1999,7 @@ addEventListener('pointerdown', unlockAudio, { capture: true }); addEventListene
 const CAM0 = new V3();
 const CAMB = new V3(); let CAMZ = 0, CAMDRAG = null;
 function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const port = h > w; CAMB.set(port ? 52 : 33, port ? 60 : 40, 0); CAMZ = 0; placeCam(); if (!$('#map').hidden) drawMap(); }
-function placeCam() { cam.position.set(CAMB.x, CAMB.y, CAMZ); cam.lookAt(B && B.prep ? 9 : 6, 0, CAMZ); CAM0.copy(cam.position); }
+function placeCam() { if (PUNCH > 0) { PUNCH = Math.max(0, PUNCH - 0.016); } const pw = Math.sin(Math.min(1, PUNCH / 0.5) * Math.PI), pk = 1 - pw * 0.22, cz = CAMZ + (PUNCHZ - CAMZ) * pw * 0.6; cam.position.set(4 + (CAMB.x - 4) * pk, CAMB.y * pk, cz); cam.lookAt(B && B.prep ? 9 : 6, 0, cam.position.z); CAM0.copy(cam.position); }
 // 鏡頭：自動跟著打得最兇的地方；手指左右拖可以自己看
 function camTick(dt) {
   if (!B) return;
@@ -1981,7 +2029,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 lobby(); requestAnimationFrame(frame);
-window.__G = { SKFX, sk: (n, k) => { const u = B.U.find(v => v.gen && v.gen.id === k); if (u) { cutIn(u); SKFX[n](u, u.side); } }, pause: false, SPR, scr: (x, z) => { const v = new V3(x, 0, z).project(cam), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
+window.__G = { SKFX, sk: (n, k) => { const u = B.U.find(v => v.gen && v.gen.id === k); if (!u) return; if (n === 'use') { useSkill(k, u.side); return; } cutIn(u); PUNCH = 0.5; PUNCHZ = u.z; flash('#fff6c8', 0.45); B.shake = 0.45; SKFX[n](u, u.side); }, pause: false, SPR, scr: (x, z) => { const v = new V3(x, 0, z).project(cam), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
 }
 </script>
 </body>
