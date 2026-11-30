@@ -73,7 +73,7 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
   <canvas id="mapc"></canvas>
   <div id="mtop"><h1>霸權・兵團戰</h1><span class="pill" id="mGold">💰 0</span><span class="pill" id="mTurn">第 1 年</span></div>
   <div id="sel" hidden><h3 id="sName"></h3><p id="sInfo"></p><div class="row" id="sBtns"></div></div>
-  <div id="alert" hidden><b id="aTxt"></b><div class="row"><button id="aDef">🛡 去守</button><button id="aGive">讓守軍自己擋</button></div></div>
+  <div id="alert" hidden><b id="aTxt"></b><div class="row" id="aBtns"></div></div>
   <div id="mbot"><button id="bArmy">⚔ 軍隊</button><button id="bGen">🎖 武將</button><button id="bNew">重新開局</button></div>
 </div>
 <!-- 戰場 -->
@@ -114,12 +114,17 @@ const GREEN_GEN = [['翠林・森嵐', 'inf'], ['翠林・青弦', 'arc']];
 const SAVE = 'baquan_bt_v2';
 let C = null;
 function newCampaign() {
-  C = { time: 0, gacc: 0, gold: 120, army: defArmy(), gens: { luyuan: { lv: 1, xp: 0 }, baiyu: { lv: 1, xp: 0 }, huoqi: { lv: 1, xp: 0 } }, regions: null, log: [] };
+  C = { time: 0, gacc: 0, gold: 120, armies: defArmies(), gens: { luyuan: { lv: 1, xp: 0 }, baiyu: { lv: 1, xp: 0 }, huoqi: { lv: 1, xp: 0 } }, regions: null, log: [] };
   genMap(); save();
 }
 function save() { try { localStorage.setItem(SAVE, JSON.stringify(C)); } catch (e) {} }
-function load() { try { C = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { C = null; } if (!C || !C.regions) newCampaign(); C.time = C.time || 0; C.gacc = C.gacc || 0; if (!C.army) C.army = defArmy(); }
-function defArmy() { return [{ k: 'inf', n: 12 }, { k: 'inf', n: 12 }, { k: 'arc', n: 9 }, { k: 'cav', n: 6 }]; }
+function load() { try { C = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { C = null; } if (!C || !C.regions) newCampaign(); C.time = C.time || 0; C.gacc = C.gacc || 0; if (!C.armies) C.armies = defArmies(C.army); delete C.army; }
+// 三支軍隊，每位武將帶一支
+function defArmies(old) { return { luyuan: old || [{ k: 'inf', n: 12 }, { k: 'inf', n: 12 }, { k: 'arc', n: 9 }], baiyu: [{ k: 'arc', n: 9 }, { k: 'inf', n: 12 }], huoqi: [{ k: 'cav', n: 6 }, { k: 'inf', n: 12 }] }; }
+const armyN = k => C.armies[k].reduce((a, s) => a + s.n, 0);
+const busy = k => MA.some(a => a.me && a.ai === k);
+const idleArmies = () => Object.keys(GEN_DEF).filter(k => !busy(k) && armyN(k) > 0);
+const gname = k => GEN_DEF[k].n.split('・')[1];
 const day = () => Math.floor(C.time / 30) + 1;   // 30 秒 = 一天
 
 // ---------- 大地圖：霸權的世界地圖（經緯度海岸線，跟霸權同一份） ----------
@@ -268,7 +273,7 @@ function mapTick(dt) {
   for (const a of MA.filter(a => a.t >= a.dur)) {
     MA.splice(MA.indexOf(a), 1);
     const tr = C.regions[a.to];
-    if (a.me) { if (tr.o === 0) { toast(`${tr.n}已經是你的了`); continue; } startBattle(a.to, 0, tr.o); return; }
+    if (a.me) { if (tr.o === 0) { toast(`${tr.n}已經是你的了`); continue; } startBattle(a.to, 0, tr.o, false, a.ai); return; }
     if (tr.o === a.o) continue;
     if (tr.o === 0) { ALQ.push({ r: a.to, n: a.o, left: 15 }); continue; }
     const win = Math.random() < 0.5; if (win && tr.home === undefined) { tr.o = a.o; toast(`${NAT[a.o].crest} ${NAT[a.o].n}打下了${tr.n}`); drawMap(); }
@@ -278,14 +283,18 @@ function mapTick(dt) {
   if (AL) { AL.left -= dt; $('#aTxt').textContent = `⚠ ${NAT[AL.n].crest} ${NAT[AL.n].n}打到你的${C.regions[AL.r].n}了！（${Math.ceil(AL.left)} 秒內不去，守軍自己擋）`; if (AL.left <= 0) autoDefend(); }
   saveT -= dt; if (saveT <= 0) { saveT = 5; save(); }
 }
-function showAlert() { $('#alert').hidden = false; }
+function showAlert() { $('#alert').hidden = false; $('#sel').hidden = true; alertBtns(); }
 function autoDefend() {
   const r = C.regions[AL.r], hold = r.home !== undefined ? 0.7 : 0.25 + r.def * 0.15;
   if (Math.random() < hold) toast(`🛡 ${r.n}的守軍擋住了`); else { r.o = AL.n; toast(`${r.n}被${NAT[AL.n].n}拿走了`); }
   AL = null; $('#alert').hidden = true; save(); drawMap();
 }
-$('#aGive').onclick = () => { if (AL) autoDefend(); };
-$('#aDef').onclick = () => { if (!AL) return; if (!armyN()) { toast('你沒有兵了，只能讓守軍自己擋'); return; } const a = AL; AL = null; $('#alert').hidden = true; startBattle(a.r, a.n, 0, true); };
+function alertBtns() {
+  const ids = idleArmies();
+  $('#aBtns').innerHTML = ids.map(k => `<button data-def="${k}">🛡 派${gname(k)}去守（${armyN(k)} 人）</button>`).join('') + '<button data-def="">讓守軍自己擋</button>';
+  if (!ids.length) $('#aTxt').dataset.none = 1;
+  document.querySelectorAll('[data-def]').forEach(b => b.onclick = () => { if (!AL) return; const k = b.dataset.def; if (!k) { autoDefend(); return; } const a = AL; AL = null; $('#alert').hidden = true; startBattle(a.r, a.n, 0, true, k); });
+}
 function mapFrame() {
   if (!base.width) return;
   mx.drawImage(base, 0, 0);
@@ -330,10 +339,10 @@ function tapMap(e) {
   $('#sName').textContent = `${R.n}（${nat.n}）`;
   const third = thirdFor(r, 0);
   $('#sInfo').textContent = R.o === 0 ? '這是你的領地。每年收 20 金。' : `守軍 ${'★'.repeat(R.def)}。${canAttack(r) ? (third >= 0 ? `旁邊是${NAT[third].n}的地，打起來他們可能會插手。` : '可以出兵。') : '要先打下旁邊的地才能打這裡。'}`;
-  const going = MA.some(a => a.me);
-  $('#sBtns').innerHTML = R.o !== 0 && canAttack(r) ? `<button id="bGo" ${going ? 'disabled' : ''}>${going ? '軍隊已經在路上' : '⚔ 出征'}</button>` : '';
+  const ids = idleArmies();
+  $('#sBtns').innerHTML = R.o !== 0 && canAttack(r) ? (ids.length ? ids.map(k => `<button data-go="${k}">⚔ 派${gname(k)}出征（${armyN(k)} 人）</button>`).join('') : '<p style="margin:0;font-size:13px">三支軍隊都出門了或沒有兵，先按「⚔ 軍隊」補兵。</p>') : '';
   $('#sel').hidden = false;
-  const g = $('#bGo'); if (g) g.onclick = () => { if (MA.some(a => a.me)) return; if (!armyN()) { toast('你沒有兵了，先按「⚔ 軍隊」招兵'); return; } const from = [...ADJ[r]].find(j => C.regions[j].o === 0); MA.push({ o: 0, from, to: r, t: 0, dur: 4, me: true }); $('#sel').hidden = true; selR = -1; drawMap(); toast(`⚔ 軍隊出發，往${R.n}前進`); };
+  document.querySelectorAll('[data-go]').forEach(g => g.onclick = () => { const k = g.dataset.go; if (busy(k) || !armyN(k)) return; const from = [...ADJ[r]].find(j => C.regions[j].o === 0); MA.push({ o: 0, from, to: r, t: 0, dur: 4, me: true, ai: k }); $('#sel').hidden = true; selR = -1; drawMap(); toast(`⚔ ${gname(k)}的軍隊出發，往${R.n}前進`); });
 }
 function thirdFor(r, att) { const def = C.regions[r].o; for (const j of ADJ[r]) { const o = C.regions[j].o; if (o !== att && o !== def && o !== 3) return o; } return -1; }
 
@@ -346,15 +355,17 @@ $('#bGen').onclick = () => {
   });
 };
 // 軍隊：補兵、招新隊、解散
-const armyN = () => C.army.reduce((a, s) => a + s.n, 0);
 $('#bArmy').onclick = () => {
-  const rows = C.army.map((s, i) => { const d = SQ[s.k], miss = d.size - s.n, cost = miss * d.cost; return `<div class="gen"><i>${d.i}</i><div><b>${d.n}</b>　${s.n} / ${d.size} 人</div>${miss ? `<button data-fill="${i}" ${C.gold < cost ? 'disabled' : ''}>補滿 ${cost} 金</button>` : ''}<button data-del="${i}">解散</button></div>`; }).join('');
-  const add = C.army.length < MAXSQ ? Object.keys(SQ).map(k => `<button data-add="${k}" ${C.gold < SQ[k].size * SQ[k].cost ? 'disabled' : ''}>＋${SQ[k].n} ${SQ[k].size * SQ[k].cost} 金</button>`).join('') : '<p style="font-size:13px">最多 6 隊。</p>';
-  panel(`<h2>⚔ 你的軍隊</h2><p style="font-size:13px">出征或守城時，整支軍隊一起上，三位武將各帶一隊。死掉的兵要花錢補。💰 ${C.gold}</p>${rows || '<p>一個兵都沒有了，快招兵！</p>'}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${add}</div><button id="pOk" style="margin-top:10px">好</button>`, () => {
+  const html = Object.keys(GEN_DEF).map(g => { const A = C.armies[g], d0 = GEN_DEF[g];
+    const rows = A.map((s, i) => { const d = SQ[s.k], miss = d.size - s.n, cost = miss * d.cost; return `<div class="gen"><i>${d.i}</i><div><b>${d.n}</b>　${s.n} / ${d.size} 人</div>${miss ? `<button data-fill="${g}:${i}" ${C.gold < cost ? 'disabled' : ''}>補滿 ${cost} 金</button>` : ''}<button data-del="${g}:${i}">解散</button></div>`; }).join('');
+    const add = A.length < MAXSQ ? Object.keys(SQ).map(k => `<button data-add="${g}:${k}" ${C.gold < SQ[k].size * SQ[k].cost ? 'disabled' : ''}>＋${SQ[k].n} ${SQ[k].size * SQ[k].cost} 金</button>`).join('') : '';
+    return `<h3 style="margin-top:12px">${d0.i} ${d0.n}的軍隊　<small>${armyN(g)} 人${busy(g) ? '・出征中' : ''}</small></h3>${rows || '<p>沒有兵了。</p>'}<div style="display:flex;gap:6px;flex-wrap:wrap">${add}</div>`; }).join('');
+  panel(`<h2>⚔ 你的軍隊</h2><p style="font-size:13px">三位武將各帶一支軍隊，每支最多 ${MAXSQ} 隊。一支出去打的時候，其他支可以留下來守。死掉的兵要花錢補。💰 ${C.gold}</p>${html}<button id="pOk" style="margin-top:10px">好</button>`, () => {
     $('#pOk').onclick = closePanel;
-    document.querySelectorAll('[data-fill]').forEach(b => b.onclick = () => { const s = C.army[+b.dataset.fill], c = (SQ[s.k].size - s.n) * SQ[s.k].cost; if (C.gold < c) return; C.gold -= c; s.n = SQ[s.k].size; save(); pills(); $('#bArmy').onclick(); });
-    document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { C.army.splice(+b.dataset.del, 1); save(); $('#bArmy').onclick(); });
-    document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const k = b.dataset.add, c = SQ[k].size * SQ[k].cost; if (C.gold < c || C.army.length >= MAXSQ) return; C.gold -= c; C.army.push({ k, n: SQ[k].size }); save(); pills(); $('#bArmy').onclick(); });
+    const ga = v => { const [g, x] = v.split(':'); return [C.armies[g], x]; };
+    document.querySelectorAll('[data-fill]').forEach(b => b.onclick = () => { const [A, i] = ga(b.dataset.fill), s = A[+i], c = (SQ[s.k].size - s.n) * SQ[s.k].cost; if (C.gold < c) return; C.gold -= c; s.n = SQ[s.k].size; save(); pills(); $('#bArmy').onclick(); });
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const [A, i] = ga(b.dataset.del); A.splice(+i, 1); save(); $('#bArmy').onclick(); });
+    document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const [A, k] = ga(b.dataset.add), c = SQ[k].size * SQ[k].cost; if (C.gold < c || A.length >= MAXSQ) return; C.gold -= c; A.push({ k, n: SQ[k].size }); save(); pills(); $('#bArmy').onclick(); });
   });
 };
 function panel(html, after) { $('#panC').innerHTML = html; $('#pan').hidden = false; after && after(); }
@@ -422,28 +433,28 @@ const UT = {
 };
 // 一隊幾個人、補一個人多少錢
 const SQ = { inf: { n: '步兵隊', i: '🛡', size: 12, cost: 3 }, arc: { n: '弓兵隊', i: '🏹', size: 9, cost: 4 }, cav: { n: '騎兵隊', i: '🐎', size: 6, cost: 7 } };
-const MAXSQ = 6;
+const MAXSQ = 4;
 const SKN = { inf: '旋風斬', arc: '箭雨', cav: '鐵騎衝鋒' };
 let B = null;   // 這一場戰鬥
 // 敵人的軍隊：守軍越強、天數越多，隊伍越多
 function foeArmy(str) {
-  const n = Math.min(8, 2 + str + Math.floor(day() / 5)), ks = ['inf', 'inf', 'arc', 'cav', 'inf', 'arc', 'cav', 'inf'];
+  const n = Math.min(6, 1 + str + Math.floor(day() / 6)), ks = ['inf', 'inf', 'arc', 'cav', 'inf', 'arc', 'cav', 'inf'];
   return ks.slice(0, n).map(k => ({ k, n: SQ[k].size }));
 }
-function startBattle(ri, att, def, defending) {
+function startBattle(ri, att, def, defending, ai) {
   closePanel(); $('#sel').hidden = true; $('#alert').hidden = true;
   const reg = C.regions[ri];
   const me = defending ? def : att, foe = defending ? att : def;
   const third = thirdFor(ri, att);
   const diff = 0.85 + Math.min(0.5, day() * 0.012);
-  B = { ri, att, def, me, foe, defending, third, diff, t: 0, U: [], arrows: [], fx: [], over: false, order: 'charge', thirdIn: false, thirdSide: -1, skillCd: {}, hostile: null, start: [0, 0] };
+  B = { ai, ri, att, def, me, foe, defending, third, diff, t: 0, U: [], arrows: [], fx: [], over: false, order: 'charge', thirdIn: false, thirdSide: -1, skillCd: {}, hostile: null, start: [0, 0] };
   B.hostile = (a, b) => a !== b && !(B.thirdSide >= 0 && ((a === 2 && b === B.thirdSide) || (b === 2 && a === B.thirdSide)));
   $('#map').hidden = true; $('#bt').hidden = false;
   $('#foeName').textContent = `${NAT[foe].crest} ${NAT[foe].n}`;
   $('#hpFo').style.background = NAT[foe].c;
   // 兩邊整支軍隊擺好陣形
-  deploy(0, C.army, Object.keys(GEN_DEF).map(k => ({ id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind })), 1);
-  const str = defending ? 2 : reg.def, fg = FOE_GEN.slice(0, Math.min(3, str)).map((g, i) => ({ id: 'f' + i, n: g[0].replace('赤獅', foe === 3 ? '豪族' : NAT[foe].n.slice(0, 2)), sk: SKN[g[1]], kind: g[1] }));
+  deploy(0, C.armies[ai], [{ id: ai, n: GEN_DEF[ai].n, sk: GEN_DEF[ai].sk, kind: GEN_DEF[ai].kind }], 1);
+  const str = defending ? 2 : reg.def, fg = FOE_GEN.slice(0, str >= 3 ? 2 : 1).map((g, i) => ({ id: 'f' + i, n: g[0].replace('赤獅', foe === 3 ? '豪族' : NAT[foe].n.slice(0, 2)), sk: SKN[g[1]], kind: g[1] }));
   deploy(1, foeArmy(str), fg, B.diff);
   B.start = [0, 1].map(s => armyHp(s));
   renderDeck(); resize();
@@ -482,7 +493,7 @@ const armyHp = s => B.U.reduce((a, u) => a + (u.side === s && !u.dead ? Math.max
 const alive = s => B.U.filter(u => u.side === s && !u.dead).length;
 function renderDeck() {
   const ord = `<button class="cd ${B.order === 'charge' ? 'sk' : ''}" data-o="charge"><i>⚔</i><small>全軍衝鋒</small></button><button class="cd ${B.order === 'hold' ? 'sk' : ''}" data-o="hold"><i>🛡</i><small>原地守住</small></button>`;
-  const sk = Object.keys(GEN_DEF).map(k => { const d = GEN_DEF[k], on = B.U.find(u => u.gen && u.gen.id === k && !u.dead && u.side === 0); return `<button class="cd gen" data-sk="${k}" ${on ? '' : 'disabled'}><i>${d.i}</i><small>${d.sk}</small><small>${on ? d.n.split('・')[1] : '倒下了'}</small><span class="cool" hidden></span></button>`; }).join('');
+  const sk = [B.ai].map(k => { const d = GEN_DEF[k], on = B.U.find(u => u.gen && u.gen.id === k && !u.dead && u.side === 0); return `<button class="cd gen" data-sk="${k}" ${on ? '' : 'disabled'}><i>${d.i}</i><small>${d.sk}</small><small>${on ? d.n.split('・')[1] : '倒下了'}</small><span class="cool" hidden></span></button>`; }).join('');
   $('#cards').innerHTML = ord + '<span style="width:10px"></span>' + sk;
 }
 $('#cards').addEventListener('pointerdown', e => {
@@ -582,20 +593,20 @@ function arrowTo(u, tx, tz) {
 function endBattle(win) {
   const reg = C.regions[B.ri];
   // 活下來的兵回到你的軍隊
-  const before = C.army.reduce((a, s) => a + s.n, 0);
-  C.army.forEach((s, i) => s.n = B.U.filter(u => u.side === 0 && !u.dead && !u.gen && u.sq === i).length);
-  const lost = before - C.army.reduce((a, s) => a + s.n, 0);
+  const A = C.armies[B.ai], before = armyN(B.ai);
+  A.forEach((s, i) => s.n = B.U.filter(u => u.side === 0 && !u.dead && !u.gen && u.sq === i).length);
+  const lost = before - armyN(B.ai);
   let msg;
   if (win) {
     if (!B.defending) { reg.o = 0; reg.def = Math.max(1, reg.def - 1); }
-    for (const k in C.gens) { const g = C.gens[k]; g.xp += 2; if (g.xp >= g.lv * 3) { g.xp = 0; g.lv++; } }
+    for (const k of [B.ai]) { const g = C.gens[k]; g.xp += 2; if (g.xp >= g.lv * 3) { g.xp = 0; g.lv++; } }
     C.gold += 60; msg = B.defending ? `守住了${reg.n}！得到 60 金。` : `打下了${reg.n}！得到 60 金，武將得到經驗。`;
   } else { if (B.defending && reg.home === undefined) reg.o = B.foe; msg = B.defending ? `${reg.n}被${NAT[B.foe].n}拿走了。` : `進攻${reg.n}失敗了。`; }
   if (B.thirdIn === true && B.thirdSide < 0 && Math.random() < 0.5 && reg.home === undefined && !win) { reg.o = B.third; msg += `${NAT[B.third].n}趁亂佔走了${reg.n}！`; }
   msg += `<br>這一仗你折損了 ${lost} 個兵，回地圖按「⚔ 軍隊」可以補兵。`;
   save();
   const allMine = C.regions.every(r => r.o === 0), none = !C.regions.some(r => r.o === 0);
-  panel(`<h2>${win ? '勝利！' : '戰敗'}</h2><p>${msg}</p>${allMine ? '<p><b>👑 你統一了天下！</b></p>' : none ? '<p><b>你的國家滅亡了。</b></p>' : ''}<button id="pOk">回到地圖</button>`, () => { $('#pOk').onclick = () => { closePanel(); B = null; $('#bt').hidden = true; $('#map').hidden = false; if (allMine || none) newCampaign(), buildGrid(); drawMap(); }; });
+  panel(`<h2>${win ? '勝利！' : '戰敗'}</h2><p>${msg}</p>${allMine ? '<p><b>👑 你統一了天下！</b></p>' : none ? '<p><b>你的國家滅亡了。</b></p>' : ''}<button id="pOk">回到地圖</button>`, () => { $('#pOk').onclick = () => { closePanel(); B = null; $('#bt').hidden = true; $('#map').hidden = false; if (AL) showAlert(); if (allMine || none) newCampaign(), buildGrid(); drawMap(); }; });
 }
 // ---------- 畫 ----------
 const TMP = new THREE.Object3D(), CL = new THREE.Color(), _b = new THREE.Object3D(), _t = new THREE.Object3D(), _body = new THREE.Object3D(), _arm = new THREE.Object3D(), _l = new THREE.Object3D(), _h = new THREE.Object3D();
@@ -654,7 +665,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 load(); buildGrid(); resize(); drawMap(); requestAnimationFrame(frame);
-window.__G = { rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
+window.__G = { forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
 }
 </script>
 </body>
