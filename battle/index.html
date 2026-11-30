@@ -98,6 +98,16 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
 .gcd .lv{width:100%;border-radius:0;min-height:32px;padding:2px;background:linear-gradient(#e9c46a,#c9963a);font:900 13px "Noto Sans TC";border:0;box-shadow:none}
 .gcd.off{filter:grayscale(.85) brightness(.75)}
 .gcd .how{position:absolute;left:0;right:0;top:34px;font:700 11px "Noto Sans TC";background:#000a;padding:4px 2px}
+#stgT{display:flex;gap:4px;overflow-x:auto;margin-bottom:6px}
+#stgT button{min-height:32px;padding:3px 10px;font-size:13px;white-space:nowrap}
+#stgT button.on{background:#ffd166}
+#stgG{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stn{position:relative;min-height:72px;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:linear-gradient(#fff6d8,#ead7a6)}
+.stn b{font:900 15px "Noto Serif TC",serif}.stn small{font-size:10.5px;line-height:1.15}
+.stn .ss{color:#e0a010;font-size:13px;letter-spacing:-1px}.stn .ss i{font-style:normal;color:#0003}
+.stn.boss{background:linear-gradient(#ffe08a,#e9a640);border-color:#b8501c}
+.stn.lock{filter:grayscale(1);opacity:.55}
+@media(max-width:600px){#stgG{grid-template-columns:repeat(2,1fr)}}
 #gacha{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle,#3fb8c0 0%,#126a80 70%,#08384a 100%)}
 #gacha .rays{position:absolute;width:220vmax;height:220vmax;left:50%;top:50%;margin:-110vmax 0 0 -110vmax;background:repeating-conic-gradient(#ffffff22 0 8deg,transparent 8deg 20deg);animation:spin 14s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -153,7 +163,7 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
   <div id="mtop"><h1>霸權・兵團戰</h1><span class="pill" id="mGold">💰 0</span><span class="pill" id="mTurn">第 1 年</span><span class="pill" id="mRoom" hidden></span><button id="bNew" style="min-height:32px;padding:3px 9px;font-size:12px;pointer-events:auto">↺ 重來</button></div>
   <div id="sel" hidden><h3 id="sName"></h3><p id="sInfo"></p><div class="row" id="sBtns"></div></div>
   <div id="alert" hidden><b id="aTxt"></b><div class="row" id="aBtns"></div></div>
-  <div id="mbot"><button id="bTrain">🏯 練兵</button><button id="bArmy">⚔ 軍隊</button><button id="bGen">🎖 武將</button></div>
+  <div id="mbot"><button id="bStage">📜 副本</button><button id="bTrain">🏯 練兵</button><button id="bArmy">⚔ 軍隊</button><button id="bGen">🎖 武將</button></div>
 </div>
 <!-- 戰場 -->
 <div id="bt" hidden>
@@ -650,7 +660,7 @@ function tapMap(e) {
 let PICK = [];
 function pickHtml(ids, key) {
   PICK = ids.slice(0, 2);
-  return ids.map(k => `<button class="pk" data-pk="${k}" style="${PICK.includes(k) ? 'background:#ffd166' : ''}">${PICK.includes(k) ? '✔ ' : ''}${GEN_DEF[C.slots[k].g].i} ${gname(k)}（${armyN(k)} 人）</button>`).join('') + `<button data-${key}="1" style="background:#2f6fd6;color:#fff">${key === 'go' ? '⚔ 出征' : key === 'mv' ? '🛡 派去駐守' : '🛡 去守'}</button>`;
+  return ids.map(k => `<button class="pk" data-pk="${k}" style="${PICK.includes(k) ? 'background:#ffd166' : ''}">${PICK.includes(k) ? '✔ ' : ''}${GEN_DEF[C.slots[k].g].i} ${gname(k)}（${armyN(k)} 人）</button>`).join('') + `<button data-${key}="1" style="background:#2f6fd6;color:#fff">${key === 'go' ? '⚔ 出征' : key === 'sg' ? '⚔ 出戰' : key === 'mv' ? '🛡 派去駐守' : '🛡 去守'}</button>`;
 }
 function pickWire(key, fn) {
   document.querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { const k = +b.dataset.pk; if (PICK.includes(k)) PICK = PICK.filter(x => x !== k); else { PICK.push(k); if (PICK.length > 2) PICK.shift(); } document.querySelectorAll('[data-pk]').forEach(x => { const on = PICK.includes(+x.dataset.pk); x.style.background = on ? '#ffd166' : ''; x.textContent = (on ? '✔ ' : '') + x.textContent.replace('✔ ', ''); }); });
@@ -728,6 +738,83 @@ function showGacha(got) {
   const openAll = () => { opened = true; el.querySelectorAll('.gc').forEach((c, i) => setTimeout(() => { c.classList.add('open'); sfx(got[i].st >= 5 ? 'horn' : 'horn2'); }, i * 180)); el.querySelector('p').textContent = got.some(g => g.st === 5) ? '✨ 出現五星神將！點一下回去' : '點一下回去'; };
   el.onclick = () => { unlockAudio(); if (!opened) openAll(); else { el.remove(); $('#bGen').onclick(); } };
 }
+// ================== 副本：一章一章的關卡（像《無雙兵團》），打完拿星星、金幣、武將 ==================
+const CHAP = [
+  { n: '第一章 歐洲風雲', foe: 3, st: [['伊比利', '熙德'], ['不列顛', '羅賓漢'], ['北歐', '朗納爾'], ['日耳曼', '紅鬍子腓特烈'], ['波蘭', '索別斯基'], ['義大利', '凱撒'], ['拜占庭', '貝利撒留'], ['羅斯', '涅夫斯基']] },
+  { n: '第二章 沙漠與綠洲', foe: 4, st: [['北非', '漢尼拔'], ['西非', '松迪亞塔'], ['埃及', '拉美西斯二世'], ['阿拉伯', '薩拉丁'], ['波斯', '居魯士大帝'], ['中亞', '帖木兒'], ['印度', '阿育王'], ['印度', '月護王']] },
+  { n: '第三章 梁山泊', foe: 3, st: [['江南', '史進'], ['江南', '楊志'], ['江南', '李逵'], ['江南', '張清'], ['江南', '秦明'], ['江南', '花榮'], ['江南', '呼延灼'], ['江南', '宋江']] },
+  { n: '第四章 三國與東亞', foe: 2, st: [['東南亞', '陳興道'], ['高麗', '乙支文德'], ['中原', '黃忠'], ['中原', '張飛'], ['日本', '武田信玄'], ['高麗', '李舜臣'], ['蒙古', '成吉思汗'], ['中原', '呂布']] },
+];
+const STAGES = []; CHAP.forEach((c, ci) => c.st.forEach(([rn, gen], si) => { const k = STAGES.length, reg = RDEF.find(d => d[0] === rn); STAGES.push({ id: `${ci + 1}-${si + 1}`, ci, si, k, rn, gen, lon: reg[1], lat: reg[2], boss: si % 4 === 3, foeG: c.foe, men: Math.min(30, 12 + Math.round(k * 0.9)), mult: 0.66 + k * 0.025, gold: 100 + k * 30 }); }));
+const stStars = id => (C.stg && C.stg[id]) || 0;
+const stOpen = k => k === 0 || stStars(STAGES[k - 1].id) > 0;
+let STGC = 0;
+function stageMap() {
+  if (MP.on) return;
+  const c = CHAP[STGC], total = STAGES.reduce((a, s) => a + stStars(s.id), 0);
+  panel(`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><h2 style="margin:0">📜 副本</h2><span style="margin-left:auto;font-size:13px">⭐ ${total} / ${STAGES.length * 3}・💰 ${C.gold}</span></div>
+    <div id="stgT">${CHAP.map((x, i) => `<button data-ch="${i}" class="${i === STGC ? 'on' : ''}">${x.n.split(' ')[0]}</button>`).join('')}</div>
+    <h3 style="margin:2px 0 6px">${c.n}</h3>
+    <div id="stgG">${STAGES.filter(s => s.ci === STGC).map(s => { const st = stStars(s.id), op = stOpen(s.k); return `<button class="stn ${s.boss ? 'boss' : ''} ${op ? '' : 'lock'}" data-st="${s.k}" ${op ? '' : 'disabled'}><b>${s.boss ? '👑 ' : ''}${s.id}</b><small>${s.rn}・${s.gen}</small><span class="ss">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span></button>`; }).join('')}</div>
+    <p style="font-size:11.5px;margin:6px 0">照順序打，過一關開下一關。👑 是頭目關，第一次打贏會收服那位武將。死掉的兵一樣會少，要回兵營補。</p><button id="pOk">回地圖</button>`, () => {
+    $('#panC').style.width = 'min(700px,100%)';
+    $('#pOk').onclick = closePanel;
+    document.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { STGC = +b.dataset.ch; stageMap(); });
+    document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => stageInfo(STAGES[+b.dataset.st]));
+  });
+}
+function stageInfo(S) {
+  const ids = idleArmies(), sp = regionTypes(S.rn).map(t => TY[t].n).join('、'), st = stStars(S.id), owned = !!C.gens[S.gen];
+  panel(`<h2>${S.boss ? '👑 ' : ''}${S.id}　${S.rn}</h2>
+    <p style="font-size:13.5px">敵將：<b>${S.gen}</b> ${'★'.repeat(GEN_DEF[S.gen].star)}（${GEN_DEF[S.gen].from}）<br>敵人：${S.men} 人${sp ? `，有${sp}` : ''}${S.boss ? '，打到一半會有援軍' : ''}<br>
+    獎勵：${st ? `💰 ${Math.round(S.gold / 3)}（已經打過）` : `第一次 💰 ${S.gold}${S.boss ? `＋收服 <b>${S.gen}</b>${owned ? '（已經有了，改成升一級）' : ''}` : ''}`}<br>
+    星星：⭐ 打贏　⭐⭐ 兵剩一半以上　⭐⭐⭐ 兵剩七成以上而且武將沒倒</p>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">${ids.length ? pickHtml(ids, 'sg') : '<p>沒有能出戰的軍隊（都在路上或沒有兵）。</p>'}</div>
+    <button id="pBack" style="margin-top:8px">返回</button>`, () => {
+    $('#pBack').onclick = stageMap;
+    pickWire('sg', ai => startStage(S, ai));
+  });
+}
+function startStage(S, ai) {
+  closePanel(); $('#sel').hidden = true; $('#alert').hidden = true;
+  const foe = G2L(S.foeG);
+  B = { ai, ri: -1, stage: S, att: 0, def: foe, me: 0, foe, defending: false, third: -1, diff: S.mult, t: 0, U: [], arrows: [], fx: [], over: false, order: 'charge', thirdIn: 'no', thirdSide: -1, skillCd: {}, hostile: null, start: [0, 0], en: {}, slow: 0, shake: 0, local: [], str: S.boss ? 3 : 2, srein: S.boss ? [{ at: 25 + Math.random() * 10, cnt: 8 }] : [] };
+  B.hostile = (a, b) => a !== b;
+  $('#map').hidden = true; $('#bt').hidden = false;
+  $('#foeName').textContent = `${S.boss ? '👑' : '📜'} ${S.id} ${S.gen}`;
+  $('#hpFo').style.background = NAT[foe].c;
+  setGround({ lon: S.lon, lat: S.lat });
+  deploy(0, ai.map(i => { const k = C.slots[i].g; return { u: C.slots[i].u, army: i, gen: { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, gm: genMul(k) }; }), 1);
+  const reg = { n: S.rn }, g = S.gen, side2 = Object.keys(GEN_DEF).find(k => GEN_DEF[k].r === S.rn && k !== g && S.boss);
+  deploy(1, foeTeams(reg, 2, S.men).map((u, j) => { const k = j === 0 ? g : side2; return { u, gen: k ? { id: 'e' + k, n: k, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind } : null, gm: k ? (S.boss ? 1.15 : 1) : 1 }; }), B.diff);
+  B.start = [0, 1].map(s => armyHp(s)); B.men0 = B.U.filter(u => u.side === 0 && !u.gen).length;
+  renderDeck(); resize();
+  herald(`${S.boss ? '👑 頭目關 ' : ''}${S.id}　${S.rn}`, `敵將 ${g}・敵人 ${S.men} 人`);
+}
+function endStage(win) {
+  const S = B.stage, before = B.ai.reduce((a, i) => a + armyN(i), 0);
+  for (const i of B.ai) { const u = {}; for (const v of B.U) if (v.side === 0 && !v.dead && !v.gen && v.army === i) u[v.t] = (u[v.t] || 0) + 1; C.slots[i].u = u; }
+  const left = B.ai.reduce((a, i) => a + armyN(i), 0), ratio = B.men0 ? left / B.men0 : 1, genOk = !B.U.some(u => u.side === 0 && u.gen && u.dead);
+  const stars = !win ? 0 : ratio >= 0.7 && genOk ? 3 : ratio >= 0.5 ? 2 : 1, first = win && !stStars(S.id);
+  let msg = '';
+  if (win) {
+    C.stg = C.stg || {}; C.stg[S.id] = Math.max(stStars(S.id), stars);
+    const gold = first ? S.gold : Math.round(S.gold / 3); C.gold += gold; msg += `💰 +${gold}`;
+    if (first && S.boss) { if (C.gens[S.gen]) { C.gens[S.gen].lv++; msg += `<br>🎖 ${S.gen} 升一級！`; } else { C.gens[S.gen] = { lv: 1, xp: 0 }; msg += `<br>🎖 收服了 <b>${S.gen}</b>！`; } }
+    for (const k of B.ai.map(i => C.slots[i].g)) { const g = C.gens[k]; g.xp += 1; if (g.xp >= g.lv * 3) { g.xp = 0; g.lv++; } }
+  }
+  msg += `<br>這一仗折損了 ${before - left} 個兵。`;
+  save();
+  const next = STAGES[S.k + 1];
+  panel(`<h2 style="text-align:center">${win ? '勝利！' : '戰敗'}</h2><p style="text-align:center;font-size:40px;margin:4px 0;color:#e0a010;letter-spacing:4px">${'★'.repeat(stars)}<span style="color:#0002">${'★'.repeat(3 - stars)}</span></p><p style="text-align:center">${msg}</p>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button id="sgBack">📜 回副本</button>${win && next ? `<button id="sgNext" style="background:#2f6fd6;color:#fff">下一關 ${next.id}</button>` : ''}<button id="sgAgain">再打一次</button></div>`, () => {
+    const leave = () => { closePanel(); B = null; $('#bt').hidden = true; $('#map').hidden = false; if (AL) showAlert(); drawMap(); };
+    $('#sgBack').onclick = () => { leave(); STGC = S.ci; stageMap(); };
+    $('#sgAgain').onclick = () => { leave(); stageInfo(S); };
+    const nx = $('#sgNext'); if (nx) nx.onclick = () => { leave(); STGC = next.ci; stageInfo(next); };
+  });
+}
+$('#bStage').onclick = () => stageMap();
 // 武將圖鑑
 let GTAB = 'sum', DEXF = 'all';
 // 裝備：每位武將四格（武器、盔甲、坐騎、寶物），每升一級血和攻擊 +4%
@@ -854,17 +941,18 @@ function newCampaignMP() {
   genMap(); const h = C.regions.find(r => r.home === 0); if (h) h.bk = 1;
 }
 let STARTED = false;
-function startGame() { STARTED = true; fixSlots(); fixGar(); closePanel(); buildGrid(); WKEY = ''; resize(); drawMap(); $('#bNew').hidden = MP.on; $('#mRoom').hidden = !MP.on; }
+function startGame() { STARTED = true; fixSlots(); fixGar(); closePanel(); buildGrid(); WKEY = ''; resize(); drawMap(); $('#bNew').hidden = MP.on; $('#bStage').hidden = MP.on; $('#mRoom').hidden = !MP.on; }
 // 開始畫面
 function lobby() {
   let nm = ''; try { nm = localStorage.getItem('baquan_nm') || ''; } catch (e) {}
   panel(`<h2>霸權・兵團戰</h2><p style="font-size:13px">一個人跟電腦玩，或開房間找朋友一起玩（最多 4 人，每人一個國家，沒人選的國家由電腦來玩）。</p>
     <p><input id="lNm" maxlength="10" placeholder="你的名字" value="${nm.replace(/"/g, '')}" style="font:700 15px 'Noto Sans TC';padding:8px;border:2px solid var(--wood);border-radius:8px;width:100%"></p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="lSolo">🗡 一個人玩</button><button id="lHost">🏠 開房間</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="lSolo">🗡 一個人玩</button><button id="lStage">📜 副本</button><button id="lHost">🏠 開房間</button></div>
     <div style="display:flex;gap:8px;margin-top:10px"><input id="lCode" inputmode="numeric" maxlength="4" placeholder="房號 4 碼" style="font:700 15px sans-serif;padding:8px;border:2px solid var(--wood);border-radius:8px;width:120px"><button id="lJoin">🚪 加入房間</button></div>
     <p id="lMsg" style="font-size:13px;color:#a33"></p>`, () => {
     const getNm = () => { const v = ($('#lNm').value || '').trim().slice(0, 10) || '玩家'; try { localStorage.setItem('baquan_nm', v); } catch (e) {} MP.nm = v; return v; };
     $('#lSolo').onclick = () => { getNm(); setMe(0); load(); startGame(); };
+    $('#lStage').onclick = () => { getNm(); setMe(0); load(); startGame(); stageMap(); };
     $('#lHost').onclick = () => { getNm(); pickNation(null, async g => {
       panel('<h2>連線中…</h2><p>正在開房間。</p>');
       try {
@@ -1103,6 +1191,7 @@ function step(dt) {
   if (!B.go && ready) { B.go = true; herald('開戰！'); sfx('horn'); }
   // 敵方武將放技能
   if (ready) for (const u of B.U) if (u.gen && u.side !== 0 && !u.dead && (B.skillCd[u.gen.id + u.side] || 0) < B.t && B.U.some(v => B.hostile(u.side, v.side) && !v.dead && Math.hypot(v.x - u.x, v.z - u.z) < 12) && Math.random() < dt * 0.5) useSkill(u.gen.id, u.side);
+  if (B.srein) for (const R of B.srein) if (!R.done && B.t > R.at && alive(1) > 0) { R.done = true; const n0 = B.U.length; deploy(1, [{ u: foeTeams({ n: B.stage.rn }, 2, R.cnt)[0], gen: null, gm: 1 }], B.diff); for (const u of B.U.slice(n0)) { u.z -= 20; u.x += (Math.random() - .5) * 6; } B.start[1] = Math.max(B.start[1], armyHp(1)); herald('⚠ 敵方援軍殺到！', `${R.cnt} 人`); B.shake = 0.3; sfx('horn'); }
   // 第三國
   if (B.third >= 0 && !B.thirdIn && B.t > 25) {
     const tj = [...ADJ[B.ri]].find(j => C.regions[j].o === B.third && (C.regions[j].gar || 0) >= 14);
@@ -1164,6 +1253,7 @@ function arrowTo(u, tx, tz) {
   return { p, v: new V3((tx - u.x) / tf + (Math.random() - .5), (1 - 1.4) / tf + 4.9 * tf, (tz - u.z) / tf + (Math.random() - .5)), side: u.side, life: tf + 1, from: u };
 }
 function endBattle(win) {
+  if (B.stage) return endStage(win);
   const reg = C.regions[B.ri];
   // 活下來的兵回到你的軍隊
   const before = B.ai.reduce((a, i) => a + armyN(i), 0);
