@@ -62,6 +62,33 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
 .cd .cool{position:absolute;inset:0;background:#0007;border-radius:8px;color:#fff;font:900 16px/78px sans-serif}
 #tip{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translateX(-50%);font-size:12px;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;pointer-events:none}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.ban{flex:1;min-width:150px;border-radius:14px;padding:10px 10px 8px;color:#fff;text-align:center;border:3px solid #fff8;box-shadow:0 5px 0 #0003;position:relative;overflow:hidden}
+.ban h3{font:900 20px "Noto Serif TC",serif;text-shadow:0 2px 0 #0005;margin:0}
+.ban .big{font-size:44px;line-height:1.2;filter:drop-shadow(0 3px 0 #0005)}
+.ban small{display:block;font-size:11.5px;opacity:.95;margin:2px 0 6px}
+.ban button{margin:3px 2px;min-height:36px;padding:5px 10px;font-size:13px}
+.b1{background:linear-gradient(160deg,#3fae5a,#1e6b33)}.b2{background:linear-gradient(160deg,#8a5ad6,#4a2a8a)}.b3{background:linear-gradient(160deg,#f0a020,#b8401c)}
+#gacha{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle,#3fb8c0 0%,#126a80 70%,#08384a 100%)}
+#gacha .rays{position:absolute;width:220vmax;height:220vmax;left:50%;top:50%;margin:-110vmax 0 0 -110vmax;background:repeating-conic-gradient(#ffffff22 0 8deg,transparent 8deg 20deg);animation:spin 14s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#gacha .row{position:relative;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:96vw}
+.gc{width:clamp(120px,26vmin,190px);aspect-ratio:2/3;perspective:800px;position:relative}
+.gc.sm{width:clamp(70px,15vmin,110px)}
+.gc .in{position:absolute;inset:0;transition:transform .6s;transform-style:preserve-3d}
+.gc.open .in{transform:rotateY(180deg)}
+.gc .bk,.gc .fr{position:absolute;inset:0;backface-visibility:hidden;border-radius:12px;border:4px solid #e9c46a;box-shadow:0 0 0 3px #7a4e1a,0 10px 30px #0008}
+.gc .bk{background:repeating-linear-gradient(45deg,#7a1f1f 0 10px,#8e2a2a 10px 20px);display:flex;align-items:center;justify-content:center;font-size:40px}
+.gc .fr{transform:rotateY(180deg);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:8px 6px;color:#fff;text-shadow:0 2px 3px #000;overflow:hidden}
+.gc .fr .art{position:absolute;inset:8% 0 38% 0;display:flex;align-items:center;justify-content:center;font-size:clamp(50px,13vmin,90px);opacity:.95}
+.gc .fr .bg{position:absolute;inset:0}
+.gc .fr b{position:relative;font:900 clamp(16px,4vmin,26px) "Noto Serif TC",serif}
+.gc.sm .fr b{font-size:12.5px;line-height:1.15;text-align:center}.gc.sm .fr .art{font-size:34px;inset:14% 0 42% 0}.gc.sm .fr small{display:none}.gc.sm .fr .st{font-size:10px}.gc.sm .new{font-size:9px;padding:1px 4px}
+.gc .fr .st{position:relative;color:#ffd84a;font-size:clamp(12px,3vmin,18px);letter-spacing:-1px}
+.gc .fr small{position:relative;font-size:11px;opacity:.9}
+.gc.s5.open{animation:glow5 1s ease-in-out infinite alternate}.gc.s5 .fr,.gc.s5 .bk{border-color:#ffe066}
+@keyframes glow5{from{filter:drop-shadow(0 0 8px #ffd84a)}to{filter:drop-shadow(0 0 26px #fff3a0)}}
+.gc .new{position:absolute;top:6px;left:6px;background:#e63946;color:#fff;font:900 11px sans-serif;padding:2px 6px;border-radius:6px;z-index:2}
+#gacha p{position:relative;color:#fff;font:700 14px "Noto Sans TC";text-shadow:0 1px 3px #000;margin:14px 0 0}
 #dmgL{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .dn{position:absolute;transform:translate(-50%,-50%);font:900 15px/1 "Noto Sans TC",sans-serif;color:#fff;-webkit-text-stroke:3px #3a1a00;paint-order:stroke;animation:dn .8s ease-out forwards;white-space:nowrap}
 .dn.big{font-size:24px;color:#ffd84a}.dn.me{color:#ff6b5a}
@@ -594,8 +621,46 @@ function autoFill() {
   for (const [t, n0] of Object.entries(C.reserve)) { let n = n0; for (let i = 0; i < C.slots.length && n > 0; i++) { if (busy(i)) continue; while (n > 0 && armyN(i) + W8(t) <= ARMYCAP) { C.slots[i].u[t] = (C.slots[i].u[t] || 0) + 1; n--; moved++; } } C.reserve[t] = n; }
   return moved;
 }
+// 武將召喚：只用遊戲裡賺的金幣（不能用真錢買）。抽到已經有的武將，那位武將直接升一級
+const SUMMON = [
+  { k: 'g1', n: '良將召喚', cls: 'b1', icon: '🗡', cost: 300, rate: [[5, 0.02], [4, 0.18], [3, 1]], d: '多半是三星，有機會四星、五星' },
+  { k: 'g2', n: '名將召喚', cls: 'b2', icon: '⚔', cost: 1200, rate: [[5, 0.12], [4, 1]], d: '一定是四星以上，十連抽保底一位五星' },
+  { k: 'g3', n: '神將召喚', cls: 'b3', icon: '👑', cost: 3500, rate: [[5, 1]], d: '一定是五星神將' },
+];
+const STARBG = { 3: 'linear-gradient(160deg,#5a8fd6,#24457a)', 4: 'linear-gradient(160deg,#a066e0,#4b2384)', 5: 'linear-gradient(160deg,#ffb020,#c0391b 70%,#6b1010)' };
+function rollStar(b) { const r = Math.random(); for (const [st, p] of b.rate) if (r < p) return st; return b.rate[b.rate.length - 1][0]; }
+function rollGen(st) {
+  const pool = Object.keys(GEN_DEF).filter(k => GEN_DEF[k].star === st && GEN_DEF[k].r), fresh = pool.filter(k => !C.gens[k]);
+  const list = fresh.length && Math.random() < 0.8 ? fresh : pool; return list[Math.floor(Math.random() * list.length)];
+}
+function summon(b, n) {
+  const cost = b.cost * (n === 10 ? 9 : 1); if (C.gold < cost) return;
+  C.gold -= cost; const got = [];
+  for (let i = 0; i < n; i++) { let st = rollStar(b); if (n === 10 && i === 9 && b.k === 'g2' && !got.some(g => g.st === 5)) st = 5; if (n === 10 && i === 9 && b.k === 'g1' && !got.some(g => g.st >= 4)) st = 4; const k = rollGen(st), isNew = !C.gens[k]; if (isNew) C.gens[k] = { lv: 1, xp: 0 }; else C.gens[k].lv++; got.push({ k, st, isNew }); }
+  save(); pills(); showGacha(got);
+}
+function showGacha(got) {
+  closePanel();
+  const el = document.createElement('div'); el.id = 'gacha';
+  const sm = got.length > 1 ? ' sm' : '';
+  el.innerHTML = '<div class="rays"></div><div class="row">' + got.map((g, i) => { const d = GEN_DEF[g.k]; return `<div class="gc s${g.st}${sm}" data-i="${i}"><div class="in"><div class="bk">🛡</div><div class="fr"><div class="bg" style="background:${STARBG[g.st]}"></div><div class="art">${d.i}</div>${g.isNew ? '<span class="new">NEW</span>' : ''}<span class="st">${'★'.repeat(g.st)}</span><b></b><small></small></div></div></div>`; }).join('') + '</div><p>點一下翻牌</p>';
+  got.forEach((g, i) => { const c = el.querySelector(`[data-i="${i}"]`); c.querySelector('b').textContent = g.k; c.querySelector('small').textContent = g.isNew ? `${GEN_DEF[g.k].from}・${GEN_DEF[g.k].sk}` : `已經有了 → 升到 Lv ${C.gens[g.k].lv}`; });
+  document.body.appendChild(el);
+  let opened = false;
+  const openAll = () => { opened = true; el.querySelectorAll('.gc').forEach((c, i) => setTimeout(() => { c.classList.add('open'); sfx(got[i].st >= 5 ? 'horn' : 'horn2'); }, i * 180)); el.querySelector('p').textContent = got.some(g => g.st === 5) ? '✨ 出現五星神將！點一下回去' : '點一下回去'; };
+  el.onclick = () => { unlockAudio(); if (!opened) openAll(); else { el.remove(); $('#bGen').onclick(); } };
+}
 // 武將圖鑑
+let GTAB = 'sum';
 $('#bGen').onclick = () => {
+  if (GTAB === 'sum') {
+    panel(`<div style="display:flex;gap:6px;margin-bottom:8px"><button style="background:#ffd166">✨ 召喚</button><button id="gT2">📖 圖鑑</button></div><p style="font-size:12.5px;margin:0 0 8px">用打仗和領地賺的金幣召喚，不能用真錢買。抽到已經有的武將，他會直接升一級。💰 ${C.gold}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${SUMMON.map(b => `<div class="ban ${b.cls}"><h3>${b.n}</h3><div class="big">${b.icon}</div><small>${b.d}</small><button data-sm="${b.k}:1" ${C.gold < b.cost ? 'disabled' : ''}>單抽 ${b.cost} 金</button>${b.k !== 'g3' ? `<button data-sm="${b.k}:10" ${C.gold < b.cost * 9 ? 'disabled' : ''}>十連 ${b.cost * 9} 金</button>` : ''}</div>`).join('')}</div><button id="pOk" style="margin-top:10px">好</button>`, () => {
+      $('#pOk').onclick = closePanel; $('#gT2').onclick = () => { GTAB = 'dex'; $('#bGen').onclick(); };
+      document.querySelectorAll('[data-sm]').forEach(b => b.onclick = () => { const [k, n] = b.dataset.sm.split(':'); summon(SUMMON.find(x => x.k === k), +n); });
+    });
+    return;
+  }
   const all = Object.keys(GEN_DEF), own = all.filter(k => C.gens[k]);
   const card = k => { const d = GEN_DEF[k], g = C.gens[k], regOwned = d.r && C.regions.some(r => r.n === d.r && r.o === 0);
     const st = '★'.repeat(d.star);
@@ -605,8 +670,8 @@ $('#bGen').onclick = () => {
     else act = `<small style="width:84px">打下${d.r}<br>就能收服</small>`;
     return `<div class="gen" style="${g ? '' : 'opacity:.75'}"><i>${d.i}</i><div><b>${d.n}</b> <span style="color:#c98a10">${st}</span>${g ? `　Lv ${g.lv}` : ''}<br><small>${d.from}・無雙技「${d.sk}」：${d.skd}</small></div>${act}</div>`; };
   const groups = [['你的武將', own]].concat(C.regions.map(r => [r.n, all.filter(k => GEN_DEF[k].r === r.n && !C.gens[k])]).filter(g => g[1].length));
-  panel(`<h2>🎖 武將圖鑑　<small>${own.length} / ${all.length}</small></h2><p style="font-size:13px">打下一塊地，會收服那裡的一位武將；那塊地剩下的武將可以花錢招募。星星越多越強，每升一級血和攻擊 +15%。💰 ${C.gold}</p>${groups.map(([n, ks]) => `<h3 style="margin-top:10px">${n}</h3>${ks.map(card).join('')}`).join('')}<button id="pOk" style="margin-top:8px">好</button>`, () => {
-    $('#pOk').onclick = closePanel;
+  panel(`<div style="display:flex;gap:6px;margin-bottom:8px"><button id="gT1">✨ 召喚</button><button style="background:#ffd166">📖 圖鑑</button></div><h2>🎖 武將圖鑑　<small>${own.length} / ${all.length}</small></h2><p style="font-size:13px">打下一塊地，會收服那裡的一位武將；那塊地剩下的武將可以花錢招募。星星越多越強，每升一級血和攻擊 +15%。💰 ${C.gold}</p>${groups.map(([n, ks]) => `<h3 style="margin-top:10px">${n}</h3>${ks.map(card).join('')}`).join('')}<button id="pOk" style="margin-top:8px">好</button>`, () => {
+    $('#pOk').onclick = closePanel; $('#gT1').onclick = () => { GTAB = 'sum'; $('#bGen').onclick(); };
     document.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const k = b.dataset.up, cost = 80 * C.gens[k].lv; if (C.gold < cost) return; C.gold -= cost; C.gens[k].lv++; save(); pills(); $('#bGen').onclick(); });
     document.querySelectorAll('[data-rc]').forEach(b => b.onclick = () => { const k = b.dataset.rc, c = RECRUIT[GEN_DEF[k].star]; if (C.gold < c) return; C.gold -= c; C.gens[k] = { lv: 1, xp: 0 }; save(); pills(); toast(`🎖 ${k} 加入了你！到「⚔ 軍隊」讓他帶兵`); $('#bGen').onclick(); });
   });
