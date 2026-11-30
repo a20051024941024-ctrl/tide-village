@@ -10154,5 +10154,8 @@
  "🧭 畫面：右上一排是活動、任務、成就、好友、☰ 選單（設定、訊息、拍照……都在選單裡），頭像下面一排是地圖、背包、商店、圖鑑": "🧭 Layar: baris kanan atas berisi Acara, Tugas, Pencapaian, Teman dan ☰ Menu (pengaturan, pesan, foto… semuanya di Menu), dan baris di bawah profil berisi Peta, Tas, Toko dan Ensiklopedia Ikan",
  "圖鑑收集了幾種魚": "Jenis ikan yang terkumpul",
  "船在海上更像真的：自己的船、阿海的船、別人的船都會跟著浪點頭、左右晃，開快的時候船頭抬起來、濺水花，船尾拖一條白色尾浪；坐船的時候看得到船底下游過去的魚群影子，偶爾還有大魚的影子從船下經過": "Perahu di laut terasa lebih nyata: perahumu, perahu Ahai dan perahu pemain lain mengangguk dan bergoyang mengikuti ombak, haluan terangkat dan memercik saat melaju cepat, dan meninggalkan jejak buih putih; saat di perahu kamu bisa melihat bayangan kawanan ikan berenang di bawah, dan sesekali bayangan ikan besar lewat di bawah perahu",
- "🚤 開船的時候往船底下看：會有魚群的影子繞著船游，偶爾有大魚的影子從船下經過": "🚤 Lihat ke bawah perahu saat berlayar: kawanan ikan berenang di sekitarnya, dan kadang bayangan ikan besar lewat di bawah"
+ "🚤 開船的時候往船底下看：會有魚群的影子繞著船游，偶爾有大魚的影子從船下經過": "🚤 Lihat ke bawah perahu saat berlayar: kawanan ikan berenang di sekitarnya, dan kadang bayangan ikan besar lewat di bawah",
+ "好友和訊息合在一起：選單裡按「好友」，上面有「好友」「訊息」兩個分頁，新訊息的數字也算在好友上。從選單打開的頁面（像魚缸）最上面只留它自己，不會再跑出背包那一排": "Teman dan Pesan sekarang digabung: ketuk Teman di Menu lalu pilih tab Teman atau Pesan di atas, dan jumlah pesan baru tampil di Teman. Halaman yang dibuka dari Menu (seperti Akuarium) sekarang hanya menampilkan namanya sendiri di atas, bukan seluruh baris Tas",
+ "💬 訊息": "💬 Pesan",
+ "👫 好友": "👫 Teman"
 }

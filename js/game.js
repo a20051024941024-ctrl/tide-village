@@ -24693,7 +24693,7 @@ function sheetDeco(){ const sh = $('#sheet'); if (!sh || sh.hidden || !(sh.class
   sh.querySelectorAll('#sheetBody .tbtn:not(.buy)').forEach(b => { if (/^買\s/.test(b.textContent) || /^買 ?🪙/.test(b.textContent)) b.classList.add('buy'); }); }   /* v647 要花錢買的按鈕是橘色 */
 { let q = 0; const mo = new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; try { sheetDeco(); } catch(e){} }); }); const go = () => { const sh = document.getElementById('sheet'); if (sh) mo.observe(sh, { childList:true, subtree:true, attributes:true, attributeFilter:['class'] }); else setTimeout(go, 200); }; go(); }
 const SHEET_WOOD = new Set(['orders', 'shop', 'shrimp', 'cook', 'cargo', 'salon', 'market', 'mu', 'fu', 'gang', 'cai', 'craft', 'ferry', 'board', 'tboard', 'tote', 'cage', 'museum', 'sci', 'news', 'fest', 'cldesign']);
-const SHEET_TITLE = { seachart:'🧭 航海圖', roomsign:'🚪 門的名牌', plush:'🧸 床上的娃娃', rig2:'🎣 釣組', look:'🎨 外觀', gyotaku:'🖋️ 魚拓', map:'🗺️ 地圖', dex:'📖 圖鑑', rank:'🏆 排行榜', tank:'🐟 魚缸', bag:'🎒 包包', island:'🛒 小島商店', quest:'📜 任務', people:'👥 玩家', style:'👕 造型', closet:'👕 造型', ach:'🏅 成就', help:'❓ 玩法', settings:'⚙️ 設定', pets:'🐾 寵物', board:'📌 廣場留言板', orders:'📋 訂單板', tboard:'🏆 大看板・釣友隊', cargo:'🚢 跑船生意', salon:'💇 阿萍美髮沙龍', events:'📅 今天的活動', farm:'🌱 田', tote:'🎨 設計我的環保袋' };   /* 商店類的頁面內容裡本來就有自己的標題，這裡不重複 */
+const SHEET_TITLE = { seachart:'🧭 航海圖', roomsign:'🚪 門的名牌', plush:'🧸 床上的娃娃', rig2:'🎣 釣組', look:'🎨 外觀', gyotaku:'🖋️ 魚拓', map:'🗺️ 地圖', dex:'📖 圖鑑', rank:'🏆 排行榜', tank:'🐟 魚缸', bag:'🎒 包包', island:'🛒 小島商店', quest:'📜 任務', people:'👫 好友', style:'👕 造型', closet:'👕 造型', ach:'🏅 成就', help:'❓ 玩法', settings:'⚙️ 設定', pets:'🐾 寵物', board:'📌 廣場留言板', orders:'📋 訂單板', tboard:'🏆 大看板・釣友隊', cargo:'🚢 跑船生意', salon:'💇 阿萍美髮沙龍', events:'📅 今天的活動', farm:'🌱 田', tote:'🎨 設計我的環保袋' };   /* 商店類的頁面內容裡本來就有自己的標題，這裡不重複 */
 /* v586 全服共養的魚種族群（伺服器 199_fish_pop）：圖鑑打開時讀，5 分鐘更新一次 */
 const Pop = { d:{}, at:0, busy:false };
 function popFetch(){ if (Pop.busy || !Cloud.on || !Cloud.sb || Date.now() - Pop.at < 300000) return; Pop.busy = true; Pop.at = Date.now();
@@ -26547,7 +26547,7 @@ const UI_GROUPS = [
   { k:'today', ic:'🎁', lab:'今天',  tabs:[['quest', '今天'], ['story', '村民'], ['events', '活動'], ['fest', '節慶']] },
   { k:'bag',   ic:'🎒', lab:'背包',  tabs:[['bag', '包包'], ['rig2', '🎣 釣組'], ['look', '🎨 外觀'], ['tank', '魚缸'], ['pets', '寵物'], ['wild', '🏝️ 荒島']] },
   { k:'dex',   ic:'📖', lab:'圖鑑',  tabs:[['dex', '圖鑑'], ['gyotaku', '魚拓'], ['rank', '排行榜'], ['ach', '成就']] },
-  { k:'fr',    ic:'👥', lab:'朋友',  tabs:[['people', '玩家'], ['island', '小島商店']] },
+  { k:'fr',    ic:'👥', lab:'朋友',  tabs:[['people', '好友'], ['dm', '💬 訊息']] },
   { k:'style', ic:'👕', lab:'造型',  tabs:[['closet', '衣櫃'], ['style', '頭像・帳號']] },
   { k:'set',   ic:'⚙️', lab:'設定',  tabs:[['settings', '設定'], ['help', '玩法']] } ];
 function ui3Group(tab){ return UI_GROUPS.find(g => g.tabs.some(t => t[0] === tab)); }
@@ -26556,7 +26556,7 @@ function ui3OpenGroup(k){ const g = UI_GROUPS.find(x => x.k === k); if (!g) retu
 function ui3Tabs(){ if (!UI3.on) return; const T = $('#tabs'); if (!T) return; const g = ui3Group(curTab), key = g ? g.k : '';
   if (g) UI3.last[g.k] = curTab;
   if (T._g !== key){ T._g = key; T.innerHTML = ''; if (g) for (const [tab, lab] of g.tabs){ const b = document.createElement('button'); b.setAttribute('role', 'tab'); b.dataset.tab = tab; b.textContent = lab; b.addEventListener('click', () => { ui3Open(tab); curTab = tab; renderTab(); }); T.appendChild(b); } }
-  T.hidden = !g || g.tabs.length < 2 || (curTab === 'pets' && Pets.turtle); }   /* v986 作者：烏龜屋「最上面那排不相干的直接不要」→ 從店裡打開時不顯示背包那排分頁 */
+  T.hidden = !g || g.tabs.length < 2 || (curTab === 'pets' && Pets.turtle) || (Phone.via && g.k !== 'fr'); }   /* v1089 作者：「魚缸最上面那一排只要留魚缸就好了」→ 從手機（選單）打開的頁面不顯示同一組其他分頁；好友、訊息合在一起，那兩個分頁留著 */   /* v986 作者：烏龜屋「最上面那排不相干的直接不要」→ 從店裡打開時不顯示背包那排分頁 */
 /* v1087 作者：「整體太亂了」（貼了一張排得很清楚的設計圖）→ 照那張的規則重排，底部不加按鈕：
    右上一排：活動、任務、成就、好友、≡ 選單（手機裡的全部東西）；左邊一直排：地圖、背包、商店、圖鑑；上面中間：金幣、愛海點數、魚收集了幾種。
    所有按鈕同一種樣子（圓的、立體、白邊）；「今天」那塊大面板拿掉，改成「任務」按鈕上的數字。 */
@@ -26581,12 +26581,13 @@ function ui3Cur(){ const C = $('#cur3'); if (!C) return; for (const id of ['coin
 const PHONE_APPS = [
   ['出門', [['tidego', '🚕', '潮搭Go'], ['map', '🗺️', '地圖']]],
   ['村子裡', [['phfeed', '🔔', '快訊'], ['upd', '🆕', '最近更新'], ['quest', '📅', '今天'], ['events', '🎪', '活動'], ['news', '📰', '村報'], ['story', '🏘️', '村民']]],   /* v1018 作者：「節慶跟活動應該是一起的」→ 節慶收進活動的公告欄 */
-  ['大家', [['dm', '💬', '訊息'], ['chumhot', '🍚', '熱門窩點'], ['people', '👫', '好友'], ['duelhub', '⚔️', '對決'], ['tboard', '🎣', '釣友隊'], ['board', '📌', '留言板'], ['rank', '🏆', '排行榜']]],
+  ['大家', [['chumhot', '🍚', '熱門窩點'], ['people', '👫', '好友'], ['duelhub', '⚔️', '對決'], ['tboard', '🎣', '釣友隊'], ['board', '📌', '留言板'], ['rank', '🏆', '排行榜']]],
   ['我的', [['photo', '📷', '拍照'], ['dex', '📖', '圖鑑'], ['gyotaku', '🖋️', '魚拓'], ['tank', '🐠', '魚缸'], ['pets', '🐾', '寵物'], ['island', '🛒', '小島商店'], ['isleapp', '⛵', '我的島'], ['closet', '👕', '造型'], ['ach', '🎖️', '成就'], ['seachart', '🧭', '航海圖'], ['help', '❓', '玩法'], ['settings', '⚙️', '設定']]] ];
 /* ===== v687 有新東西時提醒老玩家一次（作者 11/22：「每當有新東西，可以給原本在玩的玩家加一個小提醒，提醒一次」→ 同意設計）
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1089', d:'11/30', items:[['👫','好友和訊息合在一起：選單裡按「好友」，上面有「好友」「訊息」兩個分頁，新訊息的數字也算在好友上。從選單打開的頁面（像魚缸）最上面只留它自己，不會再跑出背包那一排']] },
   { id:'u1088', d:'11/30', items:[['🚤','船在海上更像真的：自己的船、阿海的船、別人的船都會跟著浪點頭、左右晃，開快的時候船頭抬起來、濺水花，船尾拖一條白色尾浪；坐船的時候看得到船底下游過去的魚群影子，偶爾還有大魚的影子從船下經過']] },
   { id:'u1087', d:'11/30', items:[['🧭','畫面重新排過，變得比較整齊：右上一排是活動、任務、成就、好友、選單（手機裡的全部東西都在選單），頭像下面一排是地圖、背包、商店、圖鑑，上面中間是金幣、愛海點數和魚收集了幾種；「今天」改成任務按鈕上的數字。釣魚的時候搖桿會留著，拉魚的招式照樣能用']] },
   { id:'u1086', d:'11/30', items:[['🎣','釣魚的時候畫面變乾淨：拋竿、等魚、拉魚（掛著釣也一樣）的時候，頭像、上面一排按鈕、天氣、搖桿先收起來，只留釣魚按鈕、張力條和提示，看得到整片海；釣完就回來']] },
@@ -27065,12 +27066,12 @@ function phoneHdr(){ const hd = $('#sheet header'); if (!hd) return; let b = $('
 const PH_COL = { tidego: ['#ffd84a', '#f2a200'], map: ['#5fd0ff', '#1f7fd8'], phfeed: ['#ff8a6a', '#e2503a'], upd: ['#7ee0c0', '#17a07a'], quest: ['#ffffff', '#dfe6ee'], events: ['#ff9ad0', '#e04f9a'], news: ['#f3e9d2', '#c9b48a'], story: ['#ffc58a', '#e07a2a'], fest: ['#ff7a6a', '#c8262c'],
   dm: ['#6ee07a', '#1fae3a'], scope: ['#9ad0ff', '#2f5f9a'], chumhot: ['#ffe0a0', '#e8a83a'], people: ['#8ac8ff', '#3f7fe0'], duelhub: ['#ff7a7a', '#b8262c'], tboard: ['#7ad8ff', '#1f8fb8'], board: ['#ffd27a', '#e09a2a'], rank: ['#ffe066', '#e0a800'],
   photo: ['#6a7480', '#2b313a'], dex: ['#c79a6b', '#8a5a2b'], gyotaku: ['#f2efe6', '#bfb6a0'], tank: ['#7ad0f0', '#1f6fb8'], pets: ['#ffb88a', '#e07a3a'], island: ['#9ee07a', '#3fa83a'], isleapp: ['#7ac8f0', '#2f8fd0'], closet: ['#d8a8ff', '#8a4fe0'], ach: ['#ffd84a', '#c88a00'], seachart: ['#5a8ac8', '#1f3f78'], help: ['#a8b8c8', '#5a6a7a'], settings: ['#c8ced6', '#6a7480'] };
-const PH_DOCK = ['tidego', 'map', 'dm', 'people'];
+const PH_DOCK = ['tidego', 'map', 'people'];   /* v1089 作者：「把訊息跟好友那個合在一起」→ 好友頁上面多一個「訊息」分頁 */
 function renderPhone(body){ const scr = el('div', 'ph-home ph2');
   { const top = el('div', 'ph-top'), ck = $('#clock'), wx = $('#wxChip'); top.appendChild(el('span', '', ((ck && ck.textContent) || '').trim())); top.appendChild(el('span', '', ((wx && wx.textContent) || '').trim())); scr.appendChild(top); }
   const un = phoneUnread(), fr = phoneFrN(), all = [].concat(...PHONE_APPS.map(x => x[1])), by = Object.fromEntries(all.map(a => [a[0], a]));
   const mk = ([tab, ic, lab]) => { const b = el('button', 'ph-app'), C = PH_COL[tab] || ['#9fb3c8', '#4a6a8a'], i = el('span', 'ph-ic', ic); i.style.background = `linear-gradient(160deg,${C[0]},${C[1]})`; b.append(i, el('span', 'ph-lab', lab));
-    const n = tab === 'phfeed' ? un : tab === 'people' ? fr : tab === 'dm' ? dmUnreadN() : tab === 'isleapp' ? (IMail.unread | 0) : 0; if (n) b.appendChild(el('i', 'ph-dot', n > 9 ? '9+' : String(n)));
+    const n = tab === 'phfeed' ? un : tab === 'people' ? fr + dmUnreadN() : tab === 'dm' ? dmUnreadN() : tab === 'isleapp' ? (IMail.unread | 0) : 0; if (n) b.appendChild(el('i', 'ph-dot', n > 9 ? '9+' : String(n)));
     b.addEventListener('click', () => { SFX.click(); if (tab === 'scope'){ scopeOpen(); return; } phoneGo(tab); }); return b; };
   const g = el('div', 'ph-grid'); for (const a of all) if (!PH_DOCK.includes(a[0])) g.appendChild(mk(a)); if (scopeHas()) g.appendChild(mk(['scope', '🔭', '望遠鏡']));   /* v1008 買了望遠鏡，手機多一個 */ scr.appendChild(g);
   const dk = el('div', 'ph-dock'); for (const k of PH_DOCK) if (by[k]) dk.appendChild(mk(by[k])); scr.appendChild(dk);
