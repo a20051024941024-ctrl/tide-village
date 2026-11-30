@@ -88,8 +88,11 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
   <div id="herald"></div>
   <div id="deck"><div id="cards"></div></div>
 </div>
+<div id="perf" style="position:fixed;left:6px;bottom:2px;z-index:9;font:11px sans-serif;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none"></div>
+<div id="err" hidden style="position:fixed;left:8px;right:8px;top:8px;z-index:20;background:#fee;border:2px solid #c00;border-radius:8px;padding:8px;font:12px sans-serif;color:#600"></div>
 <div class="panel" id="pan" hidden><div class="card" id="panC"></div></div>
 
+<script>addEventListener("error", e => { const b = document.getElementById("err"); if (b) { b.hidden = false; b.textContent = "出錯了：" + (e.message || "") + "（第 " + (e.lineno || "?") + " 行）"; } });</script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
 <script>
 {
@@ -363,6 +366,7 @@ function renderWorld() {
   mx.strokeStyle = '#5a4630'; mx.lineWidth = 1.2 * d; mx.stroke(land);
 }
 function drawMap() {
+  MAPDIRTY = true;
   const W = innerWidth * devicePixelRatio | 0, H = innerHeight * devicePixelRatio | 0;
   if (mc.width !== W || mc.height !== H) { mc.width = W; mc.height = H; }
   const G = geo(), { cs, d } = G;
@@ -460,7 +464,7 @@ function mapFrame() {
   if (AL) { const [x, y] = rpx(AL.r), p = 0.5 + 0.5 * Math.sin(performance.now() / 150); mx.strokeStyle = `rgba(230,40,30,${0.4 + p * 0.6})`; mx.lineWidth = 5 * d; mx.beginPath(); mx.arc(x, y - 8 * d, (26 + p * 6) * d, 0, 6.28); mx.stroke(); }
   pills();
 }
-let tT = null;
+let tT = null, NEEDMAP = false, MAPDIRTY = true;
 function toast(t) { let el = $('#mtoast'); if (!el) { el = document.createElement('div'); el.id = 'mtoast'; el.className = 'pill'; el.style.cssText = 'position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 70px);transform:translateX(-50%);pointer-events:none'; $('#map').appendChild(el); } el.textContent = t; el.hidden = false; clearTimeout(tT); tT = setTimeout(() => el.hidden = true, 3000); }
 function canAttack(i) { const r = C.regions[i]; return r.o !== 0 && [...ADJ[i]].some(j => C.regions[j].o === 0); }
 function regionAt(cx, cy) {
@@ -477,12 +481,12 @@ mc.addEventListener('pointermove', e => {
   const p = PTR.get(e.pointerId); if (!p) return;
   const dx = e.clientX - p[0], dy = e.clientY - p[1]; PTR.set(e.pointerId, [e.clientX, e.clientY]);
   if (PTR.size === 2 && pinch0) { const [a, b] = [...PTR.values()]; zoomAt(pinch0.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch0.d / VIEW.z, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); moved = 99; return; }
-  moved += Math.abs(dx) + Math.abs(dy); if (moved > 8) { VIEW.px += dx; VIEW.py += dy; clampView(); drawMap(); }
+  moved += Math.abs(dx) + Math.abs(dy); if (moved > 8) { VIEW.px += dx; VIEW.py += dy; clampView(); NEEDMAP = true; }
 });
 mc.addEventListener('pointerup', e => { PTR.delete(e.pointerId); if (PTR.size < 2) pinch0 = null; if (moved <= 8) tapMap(e); });
 mc.addEventListener('pointercancel', e => { PTR.delete(e.pointerId); pinch0 = null; });
 mc.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
-function zoomAt(f, cx, cy) { const z = Math.max(1, Math.min(3.5, VIEW.z * f)); f = z / VIEW.z; const W = innerWidth / 2, H = innerHeight / 2; VIEW.px = (VIEW.px - (cx - W)) * f + (cx - W); VIEW.py = (VIEW.py - (cy - H)) * f + (cy - H); VIEW.z = z; clampView(); drawMap(); }
+function zoomAt(f, cx, cy) { const z = Math.max(1, Math.min(3.5, VIEW.z * f)); f = z / VIEW.z; const W = innerWidth / 2, H = innerHeight / 2; VIEW.px = (VIEW.px - (cx - W)) * f + (cx - W); VIEW.py = (VIEW.py - (cy - H)) * f + (cy - H); VIEW.z = z; clampView(); NEEDMAP = true; }
 function clampView() { const mxp = innerWidth * (VIEW.z - 1) / 2 + 40, myp = innerHeight * (VIEW.z - 1) / 2 + 40; VIEW.px = Math.max(-mxp, Math.min(mxp, VIEW.px)); VIEW.py = Math.max(-myp, Math.min(myp, VIEW.py)); }
 function tapMap(e) {
   const r = regionAt(e.clientX, e.clientY); selR = r; drawMap();
@@ -876,10 +880,19 @@ function sfx(k) { try { if (!AC) return; const t = AC.currentTime; if (k === 'cl
 function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const port = h > w; cam.position.set(port ? 66 : 40, port ? 56 : 30, 0); cam.lookAt(5, 0, 0); if (!$('#map').hidden) drawMap(); }
 addEventListener('resize', resize);
 let last = performance.now(), hudT = 0;
+// 📊 畫面順不順：每秒算一次
+const PERF = { n: 0, t: 0, map: 0, bt: 0, worst: 0 };
+let MAPON = true, PANOFF = true;
+new MutationObserver(() => { MAPON = !$('#map').hidden; PANOFF = $('#pan').hidden; MAPDIRTY = true; }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
+function perfTick(now, raw) {
+  PERF.n++; PERF.worst = Math.max(PERF.worst, raw);
+  if (now - PERF.t > 1000) { const el = $('#perf'); if (el) el.textContent = `${PERF.n} 張/秒・最慢 ${PERF.worst | 0}ms・地圖 ${(PERF.map / PERF.n).toFixed(1)}ms・打仗 ${(PERF.bt / PERF.n).toFixed(1)}ms`; PERF.n = 0; PERF.map = 0; PERF.bt = 0; PERF.worst = 0; PERF.t = now; }
+}
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (B) { step(dt); draw(); R.render(scene, cam); hudT -= dt; if (hudT <= 0) { hudT = 0.2; hud(); labels(); } }
-  else if (!$('#map').hidden && $('#pan').hidden) { mapTick(dt); if (!B) mapFrame(); }
+  const raw = now - last;
+  const dt = Math.min(0.05, raw / 1000); last = now; perfTick(now, raw);
+  if (B) { const t0 = performance.now(); step(dt); draw(); R.render(scene, cam); hudT -= dt; if (hudT <= 0) { hudT = 0.2; hud(); labels(); } PERF.bt += performance.now() - t0; }
+  else if (MAPON) { const t0 = performance.now(); if (PANOFF) mapTick(dt); if (!B) { if (NEEDMAP) { NEEDMAP = false; drawMap(); MAPDIRTY = true; } if (MAPDIRTY || MA.length || AL) { mapFrame(); MAPDIRTY = false; } } PERF.map += performance.now() - t0; }
   requestAnimationFrame(frame);
 }
 load(); buildGrid(); resize(); drawMap(); requestAnimationFrame(frame);
