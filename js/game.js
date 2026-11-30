@@ -822,7 +822,7 @@ const FISH_MOVES = {
   flap: 'float wk = clamp((abs(position.y) - 0.45) / 0.5, 0.0, 1.0);\n transformed.z += sin(uFishT * 2.6) * 0.16 * wk * sign(position.y);',
   eel:  'float wk = clamp((0.6 - position.x) / 1.3, 0.0, 1.0);\n transformed.z += sin(uFishT * 7.0 + position.x * 7.0) * 0.07 * (0.25 + wk);',
   wing: 'float wk = clamp((abs(position.z) - 0.12) / 0.4, 0.0, 1.0);\n transformed.y += sin(uFishT * 3.0 - abs(position.z) * 2.0) * 0.13 * wk;',
-  squid: 'float wk = clamp((-position.x - 0.05) / 0.6, 0.0, 1.0);\n transformed.y += sin(uFishT * 3.2 + position.x * 9.0 + position.z * 20.0) * 0.05 * wk * wk; transformed.z += cos(uFishT * 2.6 + position.x * 7.0 + position.y * 15.0) * 0.04 * wk * wk; transformed.yz *= 1.0 + sin(uFishT * 2.0) * 0.04 * (1.0 - wk);',   /* v229 大王魷魚：腳一波一波地擺、身體一縮一脹（外套膜朝 +x） */
+  squid: 'float wk = clamp((-0.06 - position.x) / 0.74, 0.0, 1.0); float jp = sin(uFishT * 1.6); float bnd = smoothstep(0.0, 0.22, wk);\n transformed.yz *= mix(1.0, 0.26, bnd); if (position.x < -0.06) transformed.x = -0.06 + (position.x + 0.06) * (1.5 + 0.12 * jp);\n transformed.y += sin(uFishT * 2.4 + position.x * 7.0) * 0.07 * wk * wk; transformed.z += cos(uFishT * 1.9 + position.x * 6.0) * 0.05 * wk * wk;\n transformed.yz *= 1.0 + 0.08 * jp * smoothstep(-0.02, 0.25, position.x);',   /* v1085 大王魷魚（作者貼的影片）：十隻腳收成一束、往後拖得很長，尾端慢慢飄；外套膜一縮一放噴水往前衝（外套膜朝 +x） */
   // v229 螃蟹：八隻腳輪流抬起來往前踩（左右兩邊、前後腳相位錯開），鉗子一開一合；身體不擺
   crab: 'float lg = smoothstep(0.38, 0.5, abs(position.z)) * step(position.y, 0.12) * step(position.x, 0.2); float cl = smoothstep(0.42, 0.5, position.x) * smoothstep(0.2, 0.3, abs(position.z));\n float ph = uFishT * 7.0 + position.x * 22.0 + step(0.0, position.z) * 3.14159;\n transformed.y += max(0.0, sin(ph)) * 0.07 * lg * smoothstep(0.38, 0.75, abs(position.z)); transformed.x += cos(ph) * 0.035 * lg;\n transformed.y += sin(uFishT * 2.5 + step(0.0, position.z) * 1.7) * 0.03 * cl * smoothstep(0.5, 0.72, position.x);',
   // 龍蝦、螯蝦：尾巴上下拍（跟 vert 一樣）＋ 細腳輪流划、觸角左右晃
@@ -3938,18 +3938,25 @@ function octoGeo(){ if (OCTO.geo) return OCTO.geo;
     for (let j = 0; j < S; j++) for (let k = 0; k < R; k++){ const i0 = base + j * R + k, i1 = base + j * R + (k + 1) % R, i2 = i0 + R, i3 = i1 + R; idx.push(i0, i2, i1, i1, i2, i3); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aArm', new THREE.Float32BufferAttribute(arm, 2)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
   return (OCTO.geo = g); }
-function octoMat(){ if (OCTO.mat) return OCTO.mat;
-  const m = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.5, metalness:0.02 });
-  m.onBeforeCompile = sh => { sh.uniforms.uFishT = fishTime;
-    sh.vertexShader = 'uniform float uFishT;\nattribute vec2 aArm;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+/* v1085 作者：「章魚怎麼游」（主要在海底爬、嚇到就噴射逃走、有時划水）→ 每一隻章魚有自己的「收腳」量 uB（0 = 平常攤開、1 = 噴射時八隻腳收成一束往後拖）。
+   收腳的時候：每隻腳照原本的中心線算出位置，再換成「往 +x 拖出去的一束」，腳尖一波一波飄；外套膜一縮一放（噴水）。程式共用，每隻的 uB 分開。 */
+function octoMat(){ const m = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.5, metalness:0.02 }), uB = { value: 0 };
+  m.onBeforeCompile = sh => { sh.uniforms.uFishT = fishTime; sh.uniforms.uB = uB;
+    sh.vertexShader = 'uniform float uFishT;\nuniform float uB;\nattribute vec2 aArm;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { float t = aArm.x;
         if (t >= 0.0){ float ang = aArm.y * 0.7854 + 0.3927; vec2 dir = vec2(cos(ang), sin(ang)); vec2 perp = vec2(-dir.y, dir.x);
-          float w = sin(uFishT * 2.2 + aArm.y * 1.9 - t * 6.5); transformed.xz += perp * w * 0.075 * t + dir * sin(uFishT * 1.3 + aArm.y * 2.3) * 0.035 * t;
-          transformed.y += (0.5 + 0.5 * sin(uFishT * 1.7 + aArm.y * 1.3 - t * 4.0)) * 0.07 * t * t; }
-        else if (t > -1.5){ float s = 1.0 + 0.07 * sin(uFishT * 1.9); vec3 c0 = vec3(-0.14, 0.25, 0.0); transformed = c0 + (transformed - c0) * vec3(s, 1.0 + (s - 1.0) * 0.5, s); }
+          float curl = mod(aArm.y, 2.0) > 0.5 ? 1.0 : -1.0; float rr = 0.07 + t * 0.6, side = pow(max(0.0, t - 0.6) / 0.4, 2.0) * 0.12 * curl;
+          vec3 cl = vec3(dir.x * rr - dir.y * side, 0.1 - t * 0.09 + pow(max(0.0, t - 0.7) / 0.3, 2.0) * 0.12, dir.y * rr + dir.x * side), off = position - cl;
+          vec3 spread = transformed;
+          float w = sin(uFishT * 2.2 + aArm.y * 1.9 - t * 6.5); spread.xz += perp * w * 0.075 * t + dir * sin(uFishT * 1.3 + aArm.y * 2.3) * 0.035 * t;
+          spread.y += (0.5 + 0.5 * sin(uFishT * 1.7 + aArm.y * 1.3 - t * 4.0)) * 0.07 * t * t;
+          float rb = 0.1 * (1.0 - t * 0.55); vec3 tail = vec3(0.02 + t * 0.8, 0.2 - t * 0.05 + sin(ang) * rb, cos(ang) * rb * 1.2);
+          tail.y += sin(uFishT * 5.0 - t * 7.0 + aArm.y * 0.8) * 0.06 * t * t; tail.z += cos(uFishT * 4.0 - t * 6.0 + aArm.y * 1.3) * 0.05 * t * t;
+          transformed = mix(spread, tail + off * (1.0 - 0.1 * uB), uB); }
+        else if (t > -1.5){ float s = 1.0 + 0.07 * sin(uFishT * 1.9) + uB * 0.12 * sin(uFishT * 9.0); vec3 c0 = vec3(-0.14, 0.25, 0.0); transformed = c0 + (transformed - c0) * vec3(s, 1.0 + (s - 1.0) * 0.5, s); }
       }`); };
-  m.customProgramCacheKey = () => 'octo226'; return (OCTO.mat = m); }
-function makeOctopus(scale){ const fish = new THREE.Group(); fish.scale.setScalar((scale || 1) * 1.05); const m = new THREE.Mesh(octoGeo(), octoMat()); m.position.y = -0.32; m.castShadow = true; fish.add(m);   /* v229：往下移，腳貼在海底（以前浮在海底上面） */ fish.userData.tail = new THREE.Object3D(); return fish; }
+  m.customProgramCacheKey = () => 'octo1085'; m.userData.uB = uB; return m; }
+function makeOctopus(scale){ const fish = new THREE.Group(); fish.scale.setScalar((scale || 1) * 1.05); const om = octoMat(), m = new THREE.Mesh(octoGeo(), om); m.position.y = -0.32; m.castShadow = true; fish.add(m); fish.userData.octo = { uB: om.userData.uB, b: 0, jet: 0 };   /* v229：往下移，腳貼在海底（以前浮在海底上面） */ fish.userData.tail = new THREE.Object3D(); return fish; }
 /* v226 精緻魚模型（Meshy 付費方案生成）：一般的作法——減到約 5,000 面、從側面重新烘一張 1024×512 貼圖（左半邊右側身、右半邊左側身），
    頭朝 +x、長度跟原本的模型一樣；白化版在載入時把貼圖換成粉白色（保留明暗）。還沒載好的時候先用原本的模型，載好後換掉。
    要加新的魚：在 MFISH.defs 加一行 { file, scale（讓長度跟原本一樣）, alb（白化版的 id）}。 */
@@ -7373,8 +7380,8 @@ function updatePlayer(dt){
   if (Voy.board && voyBoardTick(dt)) return; if (Voy.hop && voyHopTick(dt)) return;   /* v679 上船、下船 */
   if (myBoat){ updateBoat(dt, ix, iz, L, locked); return; }
   if (bpxRiding()){ const p = peers.get(Bpx.host); if (p){ const f = p.fisher, S = (BOAT_SEATS[Bpx.kind] || [[0, -1]])[Bpx.seat] || [0, -1], r = f.rot, fx = Math.sin(r), fz = Math.cos(r); me.pos.x = f.pos.x + fx * S[1] + fz * S[0]; me.pos.z = f.pos.z + fz * S[1] - fx * S[0]; me.baseY = WATER_LEVEL + 0.18; Jump.gy = me.baseY; me.rot = r; me.sitting = true; } me.speed = 0; return; }   /* v982 坐在朋友的船上 */
-  if (paxRiding()){ const p = peers.get(Pax.host); if (p){ const f = p.fisher; me.pos.x = f.pos.x; me.pos.z = f.pos.z; me.baseY = f.baseY; Jump.gy = me.baseY; me.rot = f.rot; } me.speed = 0; return; }   /* v980 一起坐車：跟著叫車那個人的車走 */
-  if (taxiRiding()){ const c = Taxi.car; if (c){ me.pos.x = c.position.x; me.pos.z = c.position.z; me.baseY = c.position.y; Jump.gy = me.baseY; me.rot = c.rotation.y; } me.speed = 0; return; }   /* v962 坐潮搭Go：人跟著車走（人藏起來） */
+  if (paxRiding()){ const p = peers.get(Pax.host); if (p){ const f = p.fisher, c = p.carC || f.pos; const o = taxiSeatOff(f.rot, 2 + (Pax.seat || 0) % 2); me.pos.x = c.x + o.x; me.pos.z = c.z + o.z; me.baseY = groundHeight(c.x, c.z) + o.y - TAXI_SIT; Jump.gy = me.baseY; me.rot = f.rot; me.sitting = true; } me.speed = 0; return; }   /* v1085 坐在後座 */   /* v980 一起坐車：跟著叫車那個人的車走 */
+  if (taxiRiding()){ const c = Taxi.car; if (c){ taxiSeatAt(me, c, 1); Jump.gy = me.baseY; } me.speed = 0; return; }   /* v1085 坐在右前座（看得到人） */   /* v962 坐潮搭Go：人跟著車走（人藏起來） */
   if (Ride.out){ const h = Ride.out; h.t += dt; const k = Math.min(1, h.t / 0.42), e = k * k * (3 - 2 * k), gy = groundHeight(h.tx, h.tz); me.pos.x = h.x + (h.tx - h.x) * e; me.pos.z = h.z + (h.tz - h.z) * e; me.baseY = h.y + (gy - h.y) * e + Math.sin(k * Math.PI) * 0.32; Jump.gy = me.baseY; me.rot = lerpAngle(me.rot, Math.atan2(h.tx - h.x, h.tz - h.z), 1 - Math.exp(-14 * dt)); me.speed = 0; if (k >= 1){ Ride.out = null; me.baseY = gy; Jump.gy = gy; pushPresence(true); } return; }   /* v923 下小火車：從位子跨到月台上 */
   if (mySeat){
     if (mySeat.train){ w2RideSeat(); if (Ride.hop){ const h = Ride.hop, c = mySeat; h.t += dt; const k = Math.min(1, h.t / 0.45), e = k * k * (3 - 2 * k); me.pos.x = h.x + (c.x - h.x) * e; me.pos.z = h.z + (c.z - h.z) * e; me.baseY = h.y + (c.y - h.y) * e + Math.sin(k * Math.PI) * 0.38; Jump.gy = me.baseY; me.rot = lerpAngle(me.rot, Math.atan2(c.x - h.x, c.z - h.z), 1 - Math.exp(-14 * dt)); me.speed = 0; if (k >= 1){ Ride.hop = null; me.sitting = true; pushPresence(true); } return; } }   /* v923 小火車：位子跟著車走；剛上車的半秒是從月台跨上去 */
@@ -16691,7 +16698,7 @@ function paxUi(){ let e = Pax.el; if (!Pax.st || Pax.st === 'ride'){ if (e){ e.r
   if (Pax.st === 'invited'){ e.appendChild(el('span', 'tx', `👥 ${Pax.name} 邀你一起坐潮搭Go 去「${Pax.dest}」`)); const y = el('button', 'tbtn', '一起坐'); y.addEventListener('click', () => { Pax.st = 'joined'; txEmit({ a: 'join', to: Pax.host }); SFX.click(); paxUi(); }); e.appendChild(y); const n = el('button', 'tbtn ghost', '不用'); n.addEventListener('click', () => paxEnd()); e.appendChild(n); }
   else { e.appendChild(el('span', 'tx', `👥 等${Pax.name}上車，你就一起上車（待在車子附近）`)); const n = el('button', 'tbtn ghost', '不坐了'); n.addEventListener('click', () => { txEmit({ a: 'leave', to: Pax.host }); paxEnd(); }); e.appendChild(n); }
   function toastOnce(){} }
-function paxEnd(off){ const was = Pax.st; Pax.st = null; Pax.host = null; if (was === 'ride'){ poolMeVis(true); if (off){ const fx = Math.sin(off.h), fz = Math.cos(off.h), k = (off.i || 0) + 1, x = off.x + fz * 2.0 - fx * k * 1.1, z = off.z - fx * 2.0 - fz * k * 1.1; me.pos.x = x; me.pos.z = z; me.baseY = groundHeight(x, z); Jump.gy = me.baseY; me.rot = off.h; } pushPresence(true); } paxUi(); }
+function paxEnd(off){ const was = Pax.st; Pax.st = null; Pax.host = null; if (was === 'ride'){ poolMeVis(true); me.sitting = false; if (off){ const fx = Math.sin(off.h), fz = Math.cos(off.h), k = (off.i || 0) + 1, x = off.x + fz * 2.0 - fx * k * 1.1, z = off.z - fx * 2.0 - fz * k * 1.1; me.pos.x = x; me.pos.z = z; me.baseY = groundHeight(x, z); Jump.gy = me.baseY; me.rot = off.h; } pushPresence(true); } paxUi(); }
 /* ===== v994 好友語音（阿穎：「可以語音聊天」）=====
    只有互相加好友、又在同一個村子連線的人才打得通；兒童模式不能用，未滿 18 歲預設關（好友分頁可以打開）。
    按著「🎤 按著說話」才會送聲音，放開就停；對方隨時可以掛斷、靜音、檢舉。聲音是兩支手機直接連（WebRTC），不經過我們的伺服器、也不錄音。 */
@@ -16746,7 +16753,7 @@ function onTxMsg(m){ if (!m || m.sameTab || !m.data || isBlockedPeer(m.peer)) re
   if (d.a === 'call'){ if (d.to !== mine || Taxi.st !== 'idle' || Pax.st || !p || Math.hypot(p.fisher.pos.x - me.pos.x, p.fisher.pos.z - me.pos.z) > 25) return; Pax.st = 'invited'; Pax.host = m.peer; Pax.dest = String(d.dest || '').slice(0, 20); Pax.name = peerName(p); Pax.at = Date.now(); SFX.click(); paxUi(); return; }
   if (m.peer !== Pax.host) return;
   if (d.a === 'cancel'){ if (Pax.st !== 'ride') { toast(`${Pax.name}不坐了`); paxEnd(); } return; }
-  if (d.a === 'go' && Array.isArray(d.pax) && d.pax.includes(mine) && Pax.st === 'joined'){ if (!p || Math.hypot(p.fisher.pos.x - me.pos.x, p.fisher.pos.z - me.pos.z) > 35){ toast('離車子太遠，沒趕上這班車'); paxEnd(); return; } Pax.st = 'ride'; Pax.seat = d.pax.indexOf(mine); if (mySeat && !mySeat.train) standUp(); poolMeVis(false); SFX.click(); paxUi(); pushPresence(true); toast(`🚕 跟${Pax.name}一起坐車去「${Pax.dest}」`); return; }
+  if (d.a === 'go' && Array.isArray(d.pax) && d.pax.includes(mine) && Pax.st === 'joined'){ if (!p || Math.hypot(p.fisher.pos.x - me.pos.x, p.fisher.pos.z - me.pos.z) > 35){ toast('離車子太遠，沒趕上這班車'); paxEnd(); return; } Pax.st = 'ride'; Pax.seat = d.pax.indexOf(mine); if (mySeat && !mySeat.train) standUp(); SFX.click(); paxUi(); pushPresence(true); toast(`🚕 跟${Pax.name}一起坐車去「${Pax.dest}」`); return; }
   if (d.a === 'off' && Pax.st === 'ride'){ paxEnd({ x: +d.x, z: +d.z, h: +d.h, i: Pax.seat }); toast(`到「${Pax.dest}」了`); return; } }
 function paxTick(){ if (Pax.st === 'invited' && Date.now() - Pax.at > 120000) paxEnd(); if (Pax.st !== 'ride') return; const p = peers.get(Pax.host); if (!p || !p.pres || p.pres.cr !== 1){ if (!Pax.lost) Pax.lost = now(); if (now() - Pax.lost > 4){ Pax.lost = 0; paxEnd({ x: me.pos.x, z: me.pos.z, h: me.rot, i: 0 }); } return; } Pax.lost = 0; }
 function paxRiding(){ return Pax.st === 'ride'; }
@@ -19696,7 +19703,7 @@ function taxiLookInit(){ if (TAXI_LOOK.ok) return; TAXI_LOOK.ok = 1;
   TAXI_LOOK.head = new THREE.MeshBasicMaterial({ color: '#fff7d6', toneMapped: false }); TAXI_LOOK.tail = new THREE.MeshBasicMaterial({ color: '#d8343a', toneMapped: false });
   const gv = document.createElement('canvas'); gv.width = 64; gv.height = 128; const gg = gv.getContext('2d'), gr = gg.createRadialGradient(32, 18, 2, 32, 40, 70); gr.addColorStop(0, 'rgba(255,246,210,0.85)'); gr.addColorStop(0.5, 'rgba(255,240,190,0.35)'); gr.addColorStop(1, 'rgba(255,240,190,0)'); gg.fillStyle = gr; gg.fillRect(0, 0, 64, 128); gg.globalCompositeOperation = 'destination-in'; const hz = gg.createLinearGradient(0, 0, 64, 0); hz.addColorStop(0, 'rgba(0,0,0,0)'); hz.addColorStop(0.3, 'rgba(0,0,0,1)'); hz.addColorStop(0.7, 'rgba(0,0,0,1)'); hz.addColorStop(1, 'rgba(0,0,0,0)'); gg.fillStyle = hz; gg.fillRect(0, 0, 64, 128);   /* 兩邊也淡掉，不會是一塊方方的 */
   const gt = new THREE.CanvasTexture(gv); TAXI_LOOK.beam = new THREE.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false, opacity: 0, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4 }); }
-function taxiCar(){ const src = W2 && W2.ride && W2.ride.car; if (!src) return null; taxiLookInit(); const L = TAXI_LOOK, g = new THREE.Group(), c = src.clone(); c.scale.setScalar(2.0); c.rotation.y = Math.PI / 2; c.position.y = 0.9; g.add(c);
+function taxiCar(){ const src = W2 && W2.ride && W2.ride.car; if (!src) return null; taxiLookInit(); const L = TAXI_LOOK, g = new THREE.Group(), c = src.clone(); c.scale.setScalar(TAXI_K); c.rotation.y = Math.PI / 2; c.position.y = 0.45 * TAXI_K; g.add(c);
   if (src.userData.code){ const U = src.userData, hubs = [], hg = new THREE.CircleGeometry(U.hubR, 22);   /* v1083 程式做的車：不用換材質，只貼車門貼紙、輪框 */
     for (const sd of [1, -1]){ const lg = new THREE.Mesh(new THREE.PlaneGeometry(U.logo[3], U.logo[4]), L.logo); lg.position.set(U.logo[0], U.logo[1], sd * U.logo[2]); if (sd < 0) lg.rotation.y = Math.PI; c.add(lg); }
     for (const [hx, hy, hz] of U.hubs) for (const sd of [1, -1]){ const hb = new THREE.Mesh(hg, L.hub); hb.position.set(hx, hy, sd * hz); if (sd < 0) hb.rotation.y = Math.PI; hb.userData.sd = sd; c.add(hb); hubs.push(hb); }
@@ -19779,10 +19786,10 @@ function taxiCall(dest){ if (!dest) return; try { guideMark('taxi'); } catch(e){
   if (!P){ if (c && c !== Taxi.car) taxiSendBack(c, slot); tp(); return; }
   Taxi.dest = dest; Taxi.pick = pick; Taxi.drop = drop; Taxi.car = c; Taxi.slot = slot; Taxi.path = P; Taxi.s = 0; Taxi.v = Math.max(2, Taxi.v || 0); Taxi.t = 0; Taxi.st = 'come'; Taxi.pax = []; taxiPlace(); Taxi.inv = [];
   SFX.click(); taxiUi(); }
-function taxiEnd(quiet){ if (Taxi.st === 'ride') poolMeVis(true); if (Taxi.st !== 'idle' && Taxi.st !== 'ride') txEmit({ a: 'cancel' }); else if (Taxi.st === 'ride' && Taxi.car) txEmit({ a: 'off', x: Taxi.car.position.x, z: Taxi.car.position.z, h: Taxi.car.rotation.y }); taxiDrop(); Taxi.st = 'idle'; Taxi.dest = null; taxiUi(); pushPresence(true); if (!quiet) SFX.click(); }
+function taxiEnd(quiet){ if (Taxi.st === 'ride'){ poolMeVis(true); me.sitting = false; } if (Taxi.st !== 'idle' && Taxi.st !== 'ride') txEmit({ a: 'cancel' }); else if (Taxi.st === 'ride' && Taxi.car) txEmit({ a: 'off', x: Taxi.car.position.x, z: Taxi.car.position.z, h: Taxi.car.rotation.y }); taxiDrop(); Taxi.st = 'idle'; Taxi.dest = null; taxiUi(); pushPresence(true); if (!quiet) SFX.click(); }
 function taxiSkip(){ const d = Taxi.dest; taxiEnd(true); if (d) travelTo({ id: 'w2m:' + d.name, label: d.name, x: d.x, z: d.z, rot: d.rot != null ? d.rot : me.rot }); }
 function taxiGetOff(){ const d = Taxi.dest, c = Taxi.car, fx = Math.sin(c.rotation.y), fz = Math.cos(c.rotation.y), x = c.position.x + fz * 2.0, z = c.position.z - fx * 2.0;   /* 從右邊的車門下車（人行道那一邊） */
-  me.pos.x = x; me.pos.z = z; me.baseY = groundHeight(x, z); Jump.gy = me.baseY; me.rot = c.rotation.y; poolMeVis(true); txEmit({ a: 'off', x: c.position.x, z: c.position.z, h: c.rotation.y });
+  me.pos.x = x; me.pos.z = z; me.baseY = groundHeight(x, z); Jump.gy = me.baseY; me.rot = c.rotation.y; me.sitting = false; poolMeVis(true); txEmit({ a: 'off', x: c.position.x, z: c.position.z, h: c.rotation.y });
   Taxi.st = 'idle'; taxiDrop(); Taxi.dest = null; pushPresence(true); taxiUi(); toast('🚕 阿萬：「到了！下次再叫我～」');
   if (d && Math.hypot(d.x - x, d.z - z) > 14) setTimeout(() => navTo(d.name, d.x, d.z), 600); else if (d) toast(`到「${d.name}」了`); }
 /* v984 看得到司機阿萬：平常站在乘車處的遮雨棚下；車子開到你旁邊停好時，他下車站在駕駛座那邊跟你打招呼；你上車他就回到車裡。載完人車子開回乘車處停好，他又站回棚子下 */
@@ -19791,7 +19798,8 @@ function drvTick(dt, t){ const S = taxiStand(); if (!S) return; if (!Drv.f){ try
   const f = Drv.f; let x, z, r, vis = true;
   if ((Taxi.st === 'wait') && Taxi.car && !Taxi.atSlot){ const c = Taxi.car, h = c.rotation.y, fx = Math.sin(h), fz = Math.cos(h); x = c.position.x - fz * 1.5 + fx * 0.3; z = c.position.z + fx * 1.5 + fz * 0.3; r = Math.atan2(me.pos.x - x, me.pos.z - z); if (!Drv.hi){ Drv.hi = 1; f.say(`上車吧！去「${Taxi.dest ? Taxi.dest.name : ''}」對嗎？`, '', 5); } }
   else if (Taxi.st === 'idle' || Taxi.atSlot){ Drv.hi = 0; const q = S.slots[1], q0 = S.slots[0], nx = S.nIn[0], nz = S.nIn[1]; x = (q.x + q0.x) / 2 + nx * 1.5; z = (q.z + q0.z) / 2 + nz * 1.5; r = Math.atan2(nx, nz);   /* 站在兩台車中間、面向走過來的人，不躲在招牌後面 */ if (Taxi.st !== 'idle' && Taxi.atSlot && !Drv.hi2){ Drv.hi2 = 1; f.say('這邊這邊！走過來上車', '', 5); } if (Taxi.st === 'idle') Drv.hi2 = 0; if (Taxi.rets.length && Taxi.park && !Taxi.park.some(q2 => q2.car)) vis = false; }
-  else vis = false;   /* 在車上開車 */
+  else if (Taxi.car && Taxi.st !== 'idle'){ taxiSeatAt(f, Taxi.car, 0); f.update(dt, t); f.placeTag(); f.av.g.visible = true; if (f.tag) f.tag.style.display = 'none'; if (f.blob) f.blob.visible = false; return; }   /* v1085 坐在駕駛座開車（看得到） */
+  else vis = false;
   const hr = DayNight && DayNight.hour != null ? DayNight.hour : 12, off = Taxi.st === 'idle' && hr >= 19 && hr < 22;   /* v984 作者：「他之前都會跟我一起釣魚」→ 晚上收工後去港口棧橋釣魚（有人叫車一樣會開過來） */
   if (off){ const sp = W2.spotsAt && W2.spotsAt.harbor; if (sp){ x = sp.x + 18; z = sp.z - 3; r = 0; if (!f.fishing){ f.fishing = true; f.bobState = 'water'; f.bobPos.set(x, 0.12, z + 6); f.say('收工了～來甩兩竿', '', 5); } } }
   else if (f.fishing){ f.fishing = false; f.bobState = 'none'; }
@@ -19817,7 +19825,7 @@ function taxiTick(dt){ if (!W2) return; try { if (W2S.on) drvTick(dt, now()); el
   if (Taxi.st === 'come'){ if (drive(10)){ Taxi.st = 'wait'; Taxi.t = 0; taxiUi(); } else if (frameNo % 30 === 0) taxiUi(); }
   else if (Taxi.st === 'wait'){ if (frameNo % 30 === 0) taxiUi(); const c = Taxi.car, dd = Math.hypot(me.pos.x - c.position.x, me.pos.z - c.position.z); if (Taxi.t < 0.1 && dd > 8) navTo('潮搭Go', c.position.x, c.position.z, 3);
     if (dd < (Taxi.t < 0.1 ? 8 : 4.5) && !myBoat && !Dive.on && F.phase === 'idle'){ let P = null; if (Taxi.atSlot){ P = taxiOutPath(Taxi.slot, Taxi.drop); Taxi.atSlot = false; } else { const L = taxiRouteFwd(c.position.x, c.position.z, c.rotation.y, Taxi.drop); P = L && taxiLane(L, [[c.position.x, c.position.z]]); } if (!P){ taxiSkip(); return; }
-      Nav.t = null; if (mySeat && !mySeat.train) standUp(); poolMeVis(false); if (Taxi.pax && Taxi.pax.length) txEmit({ a: 'go', pax: Taxi.pax.slice(0, 3) }); Taxi.st = 'ride'; Taxi.path = P; Taxi.s = 0; Taxi.v = 0; Taxi.t = 0; SFX.click(); pushPresence(true); taxiUi(); }
+      Nav.t = null; if (mySeat && !mySeat.train) standUp(); if (Taxi.pax && Taxi.pax.length) txEmit({ a: 'go', pax: Taxi.pax.slice(0, 3) }); Taxi.st = 'ride'; Taxi.path = P; Taxi.s = 0; Taxi.v = 0; Taxi.t = 0; SFX.click(); pushPresence(true); taxiUi(); }
     else if (Taxi.t > 90){ toast('阿萬等太久先回乘車處了，要坐再叫一次'); taxiEnd(true); } }
   else if (Taxi.st === 'ride'){ if (drive(11)) taxiGetOff(); } }   /* v986 作者：坐車「一頓一頓的」→ 以前坐車時每 20 格就把車子附近還沒蓋的地一次全部蓋好（一次好幾塊，那一格就卡一下）；鏡頭跟著車，新主島本來就每格蓋一塊，夠用了 */
 /* v963 紅綠燈：車子開到路口前面，燈不是綠的就停在停止線前（大道上往圓環開看大道的燈；圓環上快到路口看圓環的燈） */
@@ -19833,6 +19841,12 @@ function w2RedHold(n, ox, oz){ const LT = W2 && W2.ride && W2.ride.lights; if (!
   const on = (x, z) => LT.list.some(J => { const rx = x - J.x, rz = z - J.z, along = rx * J.dx + rz * J.dz, lat = Math.abs(rx * -J.dz + rz * J.dx); return along > 3 && along < 9.5 && lat < 3.3; });
   if (on(n.pos.x, n.pos.z) && !on(ox, oz)){ n.pos.x = ox; n.pos.z = oz; n.speed = 0; n.redWait = 1; } }
 function taxiRiding(){ return Taxi.st === 'ride'; }
+/* v1085 作者：「沒有人」→ 車窗是透明的，坐車的人、司機阿萬都坐在車裡的位子上（以前人藏起來，車裡空空的）。
+   位子：0 阿萬（左前）、1 叫車的人（右前）、2、3 一起坐的朋友（後座）。h 是車的方向；回傳從車子中心到座位的位移（y 是座位離車底的高度）。 */
+const TAXI_SIT = 0.56, TAXI_K = 2.5;   /* 車子放大倍數（v1085 從 2 改 2.5：Q 版人頭大，坐進去頭才不會頂到車頂） */   /* 坐著的時候：屁股比人的腳底（baseY）高這麼多 */
+function taxiSeatOff(h, i){ const src = W2 && W2.ride && W2.ride.car, S = src && src.userData.seats; if (!S || !S[i]) return { x: 0, y: 0, z: 0 };
+  const q = S[i], gx = TAXI_K * q[2], gy = TAXI_K * (q[1] + 0.45), gz = -TAXI_K * q[0], c = Math.cos(h), sn = Math.sin(h); return { x: gx * c + gz * sn, y: gy, z: -gx * sn + gz * c }; }
+function taxiSeatAt(f, car, i){ const o = taxiSeatOff(car.rotation.y, i); f.pos.x = car.position.x + o.x; f.pos.z = car.position.z + o.z; f.baseY = car.position.y + o.y - TAXI_SIT; f.rot = car.rotation.y; f.speed = 0; f.sitting = true; }
 /* v984 檢查報告：換島後舊村子（約 1800 個物件）還一直掛在場景裡，每一格畫面都要逐個檢查要不要畫 → 人在新主島上時把整個在舊村子那一帶的東西先藏起來，離開新主島（坐船、潛水、上小島）就放回來。
    會動的東西（自己、別的玩家、村民、船、新主島本身）不藏；每次要藏之前重新量一次位置，不會藏到已經走到新主島的東西 */
 const W2CULL = { on: false, list: [] };
@@ -21946,7 +21960,7 @@ function applyPeer(pp){
   nameFrame(p.fisher.nm, typeof pr.nf === 'string' && (/^nf_\d{6}$/.test(pr.nf) || NFA_RE.test(pr.nf) || !!nffFish(pr.nf)) ? pr.nf : null);
   { const tb = Number.isInteger(pr.tb) ? TEAM_BADGE[pr.tb] : null; if ((p.fisher.nm.dataset.team || '') !== (tb || '')){ if (tb) p.fisher.nm.dataset.team = tb; else delete p.fisher.nm.dataset.team; } }
   { let ok = false; try { ok = typeof pr.ti === 'string' && ALL_TITLES.has(pr.ti); } catch(e){} const t = ok ? pr.ti : ''; if (t) p.fisher.nm.dataset.title = t; else delete p.fisher.nm.dataset.title; }
-  p.fisher.sitting = !!pr.bt || !!pr.st || !!pr.bk || !!pr.bp; p.fisher.bike = !!pr.bk; p.fisher.phone = !!pr.ph; p.tr = Array.isArray(pr.tr) && pr.tr.length === 2 && Number.isFinite(+pr.tr[0]) && Number.isFinite(+pr.tr[1]) ? [clamp(pr.tr[0] | 0, 0, 7), clamp(pr.tr[1] | 0, 0, 31)] : null;   /* v923 坐小火車 */
+  p.fisher.sitting = !!pr.bt || !!pr.st || !!pr.bk || !!pr.bp || !!pr.cr; p.fisher.bike = !!pr.bk; p.fisher.phone = !!pr.ph; p.tr = Array.isArray(pr.tr) && pr.tr.length === 2 && Number.isFinite(+pr.tr[0]) && Number.isFinite(+pr.tr[1]) ? [clamp(pr.tr[0] | 0, 0, 7), clamp(pr.tr[1] | 0, 0, 31)] : null;   /* v923 坐小火車 */
   if (pr.lie){ p.fisher.sitting = false; const lk = pr.lie === 2 ? 'sitdown' : 'sleep'; if (!p.fisher.emote || p.fisher.emote.k !== lk) startEmote(p.fisher, lk); p.wasLie = 1; } else if (p.wasLie){ p.wasLie = 0; if (p.fisher.emote && (p.fisher.emote.k === 'sleep' || p.fisher.emote.k === 'sitdown')) p.fisher.emote = null; }
   { const was = p.isle, now = typeof pr.is === 'string' ? pr.is : null; if (now && now !== was && Home.owner && now === Home.owner && homeMate(p.by) && onIsle && onIsle.owner === Home.owner && p.seenIsle) ticker(`🏠 <b>${esc(peerName(p))}</b> 回家了`); p.seenIsle = 1; }
   p.fisher.wsK = Array.isArray(pr.ws) && typeof pr.ws[0] === 'string' && pr.ws[0].length < 40 ? pr.ws[0] : null; p.fisher.wsM = p.fisher.wsK ? (+pr.ws[1] || 0) & 63 : 0;
@@ -21992,8 +22006,8 @@ function updatePeers(dt, t){
     f.baseY += (p.y - f.baseY) * Math.min(1, dt*10);
     if (p.tr && W2 && W2.train){ const q = W2.train.seat(p.tr[0], p.tr[1]); if (q && Math.hypot(q.x - p.target.x, q.z - p.target.z) < 40){ f.pos.x = q.x; f.pos.z = q.z; f.baseY = q.y; f.rot = q.face; f.speed = 0; f.onTr = 1; } } else f.onTr = 0;   /* v923 坐小火車的人：直接放在我這邊同一班車的同一個位子（車的位置大家算出來一樣），不用等他一直傳位置過來 */
     { const same = (p.isle || null) === (onIsle ? onIsle.owner : null) && (p.inHouse || 0) === (House.on ? (House.it ? House.it.id : 1) + (House.floor || 0) * 1000 : 0) && !!p.diving === Dive.on && !p.sub && !poolHides(f.pos.x, f.pos.z); if (f.av.g.visible !== same){ f.av.g.visible = same; f.tag.style.display = same ? '' : 'none'; if (f.blob) f.blob.visible = same; } }
-    if (p.pres && p.pres.cr === 2){ f.av.g.visible = false; if (f.blob) f.blob.visible = false; if (f.carMesh){ scene.remove(f.carMesh); f.carMesh = null; } }
-    else if (p.pres && p.pres.cr && W2 && W2.ride && W2.ride.car){ if (!f.carMesh) f.carMesh = taxiCar(); if (f.carMesh){ f.carMesh.position.set(f.pos.x, f.baseY, f.pos.z); f.carMesh.rotation.y = f.rot; taxiLookTick(f.carMesh); f.av.g.visible = false; if (f.blob) f.blob.visible = false; } } else if (f.carMesh){ scene.remove(f.carMesh); f.carMesh = null; }   /* v962 別人坐潮搭Go */
+    if (p.pres && p.pres.cr === 2){ if (f.blob) f.blob.visible = false; if (f.carMesh){ scene.remove(f.carMesh); f.carMesh = null; } }   /* v1085 一起坐的人：坐在後座，看得到 */
+    else if (p.pres && p.pres.cr && W2 && W2.ride && W2.ride.car){ if (!f.carMesh) f.carMesh = taxiCar(); if (f.carMesh){ const o = taxiSeatOff(f.rot, 1), cx = f.pos.x - o.x, cz = f.pos.z - o.z; f.carMesh.position.set(cx, groundHeight(cx, cz) + 0.02, cz); f.carMesh.rotation.y = f.rot; p.carC = f.carMesh.position; taxiLookTick(f.carMesh); f.av.g.visible = true; if (f.blob) f.blob.visible = false; } }   /* v1085 叫車的人坐在右前座：車子中心 = 他的位置往回推 */ else if (f.carMesh){ scene.remove(f.carMesh); f.carMesh = null; }   /* v962 別人坐潮搭Go */
     if (f.boatMesh){ f.boatMesh.position.set(f.pos.x, WATER_LEVEL + Math.sin(t * 1.6) * 0.04 + (WAVES.on ? waveH(f.pos.x, f.pos.z, now()) : 0), f.pos.z); f.boatMesh.rotation.y = f.rot; }   /* 別人的船也被同一圈浪晃 */
     f.dip = p.ph === 'bite' ? 3 + Math.sin(t*30)*0.15 : p.ph === 'reel' ? 0.5 + Math.sin(t*7)*0.2 : f.dip * Math.pow(0.05, dt);
     f.bend = p.ph === 'reel' ? 0.55 + Math.sin(t*5)*0.25 : f.bend * 0.9; f.tug = (f.tug || 0) + ((p.ph === 'reel' ? 0.7 + Math.sin(t * 2.3) * 0.25 : 0) - (f.tug || 0)) * Math.min(1, dt * 5);   /* v508 別人在拉魚／拉大魚：往後仰 */
@@ -25022,6 +25036,8 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+        "🚕 坐潮搭Go：你坐在右前座、阿萬開車，一起坐的朋友坐後座，從外面看得到車裡的人",
+        "🐙 潛水看章魚：章魚平常貼著海底一陣一陣地爬、爬累了會停下來；靠太近會噴一團墨、腳收成一束往後衝走。深海的大王魷魚也是腳拖在後面一縮一放往前衝，有時候會被抹香鯨追",
         "📣 好友頁按「去找他」直接到朋友旁邊，按「📣 叫他來」叫朋友過來你這裡",
       "🏮 淡水老街：從情人塔那一岸往東走，先經過河邊的「金色水岸」步道（大榕樹下有長椅可以看河），走到底就是老街牌樓，老街中間的石階可以走上山坡看紅毛城",
       "🏛️ 博物館：每個展示缸有 0～3 顆星，星星越多遊客越多；捐過魚的人每天可以跟館長領門票分紅",
@@ -25277,8 +25293,8 @@ function faiSteer(a, dt, speed, tx, tz){
 function faiPlace(a, dt, t){ if (a.tr.crawl){ const ty = WATER_LEVEL - Math.max(0.3, a.depth) + 0.05; a.pos.y += (ty - a.pos.y) * Math.min(1, dt * 3); a.m.position.copy(a.pos); const sp = Math.hypot(a.vel.x, a.vel.z);   /* 橫著走：身體跟走的方向垂直，走路時小小地晃 */
     if (sp > 0.02) a.m.rotation.y = lerpAngle(a.m.rotation.y, Math.atan2(-a.vel.z, a.vel.x) + Math.PI / 2, Math.min(1, dt * 4)); a.m.rotation.z = sp > 0.05 ? Math.sin(t * 14 + a.id * 9) * 0.06 : 0; a.m.rotation.x = 0; return; }
   const ty = a.state === 'forage' ? WATER_LEVEL - Math.min(0.7, Math.max(0.3, a.depth) - 0.1) : faiSurfaceY(a, a.depth); a.pos.y += (ty - a.pos.y) * Math.min(1, dt * 1.5);
-  const sp = Math.hypot(a.vel.x, a.vel.z); a.m.position.copy(a.pos); if (sp > 0.02) a.m.rotation.y = lerpAngle(a.m.rotation.y, Math.atan2(-a.vel.z, a.vel.x), Math.min(1, dt * 6));
-  a.m.rotation.z = a.state === 'forage' ? -0.35 : Math.sin(t * 2 + a.id * 9) * 0.05; }
+  const sp = Math.hypot(a.vel.x, a.vel.z), oc = a.m.userData.octo, jet = !!oc && a.state === 'flee'; a.m.position.copy(a.pos); if (sp > 0.02) a.m.rotation.y = lerpAngle(a.m.rotation.y, Math.atan2(-a.vel.z, a.vel.x) + (jet ? Math.PI : 0), Math.min(1, dt * (jet ? 10 : 6)));
+  a.m.rotation.z = oc ? 0 : a.state === 'forage' ? -0.35 : Math.sin(t * 2 + a.id * 9) * 0.05; if (oc) octoState(oc, jet, dt); }
 // ---- 岸上看得到的水裡：每一幀 ----
 /* v912 作者：「偶爾有魚冒出頭不錯，跳出水面也行」→ 水裡游的魚變少，改成偶爾（15～35 秒一次）在你前面的水面，有一條魚跳出水面畫一道弧、或探頭出來看一下又沉下去。
    魚用這片水常見的魚（圖鑑同一個模型），同時只有一條，手機很便宜也沒負擔。 */
@@ -25329,7 +25345,7 @@ function updateFishAI(dt0, t){
     // 感知玩家：跑過來、跳、太靠近會被嚇跑；好奇的魚在玩家站著不動時會靠過來
     if (splash && a.state !== 'flee' && Math.hypot(a.pos.x - splash.x, a.pos.z - splash.z) < 3.5){ faiSet(a, 'flee', 2); a.tgt.set(a.pos.x + (a.pos.x - splash.x) * 3, 0, a.pos.z + (a.pos.z - splash.z) * 3); }
     if (a.state !== 'flee'){ const scare = a.tr.curious ? 1.4 : 3.2;
-      if (dP < scare && (pSpeed > 1.2 || jump || dP < 1.1)){ faiSet(a, 'flee', 1.6 + Math.random()); a.tgt.set(a.pos.x + (a.pos.x - px) / (dP || 1) * 7, 0, a.pos.z + (a.pos.z - pz) / (dP || 1) * 7); }
+      if (dP < scare && (pSpeed > 1.2 || jump || dP < 1.1)){ faiSet(a, 'flee', 1.6 + Math.random()); a.tgt.set(a.pos.x + (a.pos.x - px) / (dP || 1) * 7, 0, a.pos.z + (a.pos.z - pz) / (dP || 1) * 7); if (a.m.userData.octo) inkPuff(scene, a.pos.x, a.pos.y, a.pos.z); }
       else if (a.tr.curious && a.state === 'wander' && dP < 7 && pSpeed < 0.2 && a.cd <= 0 && Math.random() < dt * 0.3){ faiSet(a, 'curious', 4 + Math.random() * 4); a.cd = 12; } }
     // 浮標、窩料會吸引附近的魚
     if (a.state === 'wander' && a.cd <= 0){ if (bob && Math.hypot(a.pos.x - bob.x, a.pos.z - bob.z) < 8 && Math.random() < dt * 0.5){ faiSet(a, 'bait', 5 + Math.random() * 5); a.cd = 10; }
@@ -25340,9 +25356,9 @@ function updateFishAI(dt0, t){
     if (a.tr.bottom && a.state === 'wander' && Math.random() < dt * 0.1) faiSet(a, 'forage', 2 + Math.random() * 3);
     // 狀態
     switch (a.state){
-      case 'wander': if (faiSteer(a, dt, V * 0.45, a.tgt.x, a.tgt.z) < 0.6) faiNewWander(a); break;
+      case 'wander': if (faiSteer(a, dt, a.m.userData.octo ? V * 0.3 * (0.15 + 0.85 * Math.pow(Math.max(0, Math.sin(t * 1.7 + a.id * 9)), 2)) : V * 0.45, a.tgt.x, a.tgt.z) < 0.6) faiNewWander(a); break;   /* 章魚：一陣一陣地爬 */
       case 'forage': faiSteer(a, dt, V * 0.12, a.pos.x + Math.cos(t + a.id) * 0.5, a.pos.z + Math.sin(t + a.id) * 0.5); if (a.st <= 0) faiSet(a, 'wander'); break;
-      case 'flee': faiSteer(a, dt, V * 1.9, a.tgt.x, a.tgt.z); if (a.st <= 0){ faiSet(a, 'wander'); a.home.copy(a.pos); faiNewWander(a); } break;
+      case 'flee': faiSteer(a, dt, a.m.userData.octo ? V * (1 + 3 * clamp(a.st - 0.8, 0, 1)) : V * 1.9, a.tgt.x, a.tgt.z); if (a.st <= 0){ faiSet(a, 'wander'); a.home.copy(a.pos); faiNewWander(a); } break;
       case 'curious': { const ang = Math.atan2(a.pos.z - pz, a.pos.x - px); faiSteer(a, dt, V * 0.4, px + Math.cos(ang) * 2.2, pz + Math.sin(ang) * 2.2); if (a.st <= 0) faiSet(a, 'wander'); break; }
       case 'bait': { const c = a.baitZ && a.baitZ.until > now() ? a.baitZ : bob; if (!c){ faiSet(a, 'wander'); break; } const ang = t * 0.9 + a.id * 6; faiSteer(a, dt, V * 0.55, c.x + Math.cos(ang) * 1.1, c.z + Math.sin(ang) * 1.1); if (a.st <= 0){ a.baitZ = null; faiSet(a, 'wander'); } break; }
       case 'chase': { const p = a.prey; if (!p || p.dead || a.st <= 0){ faiSet(a, 'wander'); break; } if (p.state !== 'flee'){ faiSet(p, 'flee', 3); p.tgt.set(p.pos.x + (p.pos.x - a.pos.x) * 3, 0, p.pos.z + (p.pos.z - a.pos.z) * 3); }
@@ -25351,7 +25367,7 @@ function updateFishAI(dt0, t){
     }
     faiPlace(a, dt, t);
   }
-  FAI.agents = FAI.agents.filter(a => !a.dead);
+  FAI.agents = FAI.agents.filter(a => !a.dead); inkTick(dt0);
   faiSchoolsUpdate(dt0, t, false);
   faiObserve(t);
 }
@@ -25438,6 +25454,18 @@ function faiDiveInit(){ Dive.bait = null; Dive.baitFx = null;
   Dive.aiOn = true; }
 function faiDiveWander(o){ const A = o.ai; for (let k = 0; k < 6; k++){ const ang = Math.random() * 6.283, r = 3 + Math.random() * 8, x = o.cx + Math.cos(ang) * r, z = o.cz + Math.sin(ang) * r; if (Math.hypot(x - DIVE.x, z - DIVE.z) > DIVE.r * 0.9) continue;
     const bed = Math.max(diveBed(x, z), rockLift(x, z, 0.3)); A.tgt.set(x, o.bottom ? bed + 0.3 : clamp(bed + 1 + Math.random() * 6, bed + 0.6, DIVE.y + DIVE.top - 1), z); return; } }
+/* v1085 章魚怎麼動（作者查的：平常用腳在海底爬、嚇到噴射逃走、有時划水）：
+   ・平常：貼著海底爬，一下伸腳拉過去、一下停住（一陣一陣的），爬一段會停下來休息
+   ・嚇到：噴一團墨，外套膜一縮，往反方向衝出去；衝的時候八隻腳收成一束拖在後面（頭在前面），衝完慢慢攤開沉回海底
+   ・偶爾：腳一張一合往上划一小段，換個地方 */
+const INK = [];
+function inkPuff(par, x, y, z, big){ if (!par) return; const g = new THREE.Group(); g.position.set(x, y, z); const n = big ? 7 : 5;
+  for (let i = 0; i < n; i++){ const m = new THREE.Mesh(INK.g || (INK.g = new THREE.SphereGeometry(1, 8, 6)), new THREE.MeshBasicMaterial({ color:'#1a1420', transparent:true, opacity:0.75, depthWrite:false })); m.position.set((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.3); m.scale.setScalar((0.08 + Math.random() * 0.08) * (big ? 6 : 1)); m.userData.v = new THREE.Vector3((Math.random() - 0.5) * 0.4, Math.random() * 0.15, (Math.random() - 0.5) * 0.4).multiplyScalar(big ? 5 : 1); g.add(m); }
+  par.add(g); INK.push({ g, t: 0, big: !!big }); }
+function inkTick(dt){ for (let i = INK.length - 1; i >= 0; i--){ const I = INK[i]; I.t += dt; const u = I.t / (I.big ? 4 : 3);
+    if (u >= 1 || !I.g.parent){ if (I.g.parent) I.g.parent.remove(I.g); for (const m of I.g.children) m.material.dispose(); INK.splice(i, 1); continue; }
+    for (const m of I.g.children){ m.position.addScaledVector(m.userData.v, dt); m.scale.multiplyScalar(1 + dt * 0.9); m.material.opacity = 0.75 * (1 - u) * (1 - u); } } }
+function octoState(oc, jet, dt){ const k = jet ? 7 : 1.2; oc.b += ((jet ? 1 : 0) - oc.b) * Math.min(1, dt * k); oc.uB.value = oc.b; }
 function faiDiveUpdate(dt, t){
   for (const s of Dive.schools){ if (!s.ball) continue; const a = t * s.sp + s.ph, cx = s.cx + Math.cos(a) * s.rad, cz = s.cz + Math.sin(a) * s.rad, cy = Math.max(diveBed(cx, cz) + s.y, rockLift(cx, cz, 2.2)); s.pos.set(cx, cy, cz);
     for (let i = 0; i < s.n; i++){ const q = s.off[i], rr = 0.8 + Math.abs(q[0]) * 1.5, an = t * (0.7 + Math.abs(q[2]) * 0.4) + q[3]; tankDummy.position.set(cx + Math.cos(an) * rr, cy + q[1] * 1.3, cz + Math.sin(an) * rr); tankDummy.rotation.set(0, -an, 0); tankDummy.scale.set(0.45, 0.45, 0.45); tankDummy.updateMatrix(); for (const im of s.ims) im.setMatrixAt(i, tankDummy.matrix); } for (const im of s.ims) im.instanceMatrix.needsUpdate = true;
@@ -25448,18 +25476,19 @@ function faiDiveUpdate(dt, t){
     const dP = Math.hypot(o.pos.x - me.pos.x, o.pos.y - py, o.pos.z - me.pos.z);
     if (A.state !== 'flee' && A.state !== 'hide' && A.state !== 'chase'){
       if (!tr.circle && dP < (tr.curious ? 1.6 : 3.5) && (pSpeed > 1.5 || dP < 1.2)){ const rock = (Dive.rocks || []).find(r => Math.hypot(r[0] - o.pos.x, r[1] - o.pos.z) < 8);
-        if (rock && !tr.pred){ A.state = 'hide'; A.st = 4 + Math.random() * 3; const ang = Math.atan2(rock[1] - me.pos.z, rock[0] - me.pos.x); A.tgt.set(rock[0] + Math.cos(ang) * (rock[2] + 0.6), Math.max(diveBed(rock[0], rock[1]) + 0.5, Math.min(rock[3] - 0.3, o.pos.y)), rock[1] + Math.sin(ang) * (rock[2] + 0.6)); }
-        else { A.state = 'flee'; A.st = 2; A.tgt.set(o.pos.x + (o.pos.x - me.pos.x) * 3, o.pos.y + 1, o.pos.z + (o.pos.z - me.pos.z) * 3); } }
+        if (rock && !tr.pred && !o.m.userData.octo){ A.state = 'hide'; A.st = 4 + Math.random() * 3; const ang = Math.atan2(rock[1] - me.pos.z, rock[0] - me.pos.x); A.tgt.set(rock[0] + Math.cos(ang) * (rock[2] + 0.6), Math.max(diveBed(rock[0], rock[1]) + 0.5, Math.min(rock[3] - 0.3, o.pos.y)), rock[1] + Math.sin(ang) * (rock[2] + 0.6)); }
+        else { A.state = 'flee'; A.st = 2; A.tgt.set(o.pos.x + (o.pos.x - me.pos.x) * 3, o.pos.y + 1, o.pos.z + (o.pos.z - me.pos.z) * 3); if (o.m.userData.octo){ A.st = 2.6; inkPuff(Dive.group, o.pos.x, o.pos.y + 0.2, o.pos.z); } } }
       else if (tr.circle && dP < 9 && A.state !== 'circle' && A.cd <= 0){ A.state = 'circle'; A.st = 8; A.cd = 20; }
       else if (tr.curious && dP < 8 && pSpeed < 0.3 && A.state === 'wander' && A.cd <= 0 && Math.random() < dt * 0.4){ A.state = 'curious'; A.st = 5; A.cd = 12; }
       else if (bait && A.state !== 'bait' && Math.hypot(bait.x - o.pos.x, bait.z - o.pos.z) < 14 && Math.random() < dt * 1.5){ A.state = 'bait'; A.st = bait.until - t; }
       else if (tr.pred && A.state === 'wander' && A.cd <= 0 && Math.random() < dt * 0.25){ const S = Dive.schools.filter(s => s.P && Math.hypot(s.lead.x - o.pos.x, s.lead.z - o.pos.z) < 18); if (S.length){ A.state = 'chase'; A.st = 8; A.cd = 20; A.prey = S[Math.floor(Math.random() * S.length)]; } }
       else if (A.state === 'wander' && A.cd <= 0 && Math.random() < dt * 0.08){ A.state = 'forage'; A.st = 3 + Math.random() * 3; A.cd = 10; } }
-    let speed = V * 0.45, tx = A.tgt.x, ty = A.tgt.y, tz = A.tgt.z;
+    let speed = V * 0.45, tx = A.tgt.x, ty = A.tgt.y, tz = A.tgt.z; const oc = o.m.userData.octo;
     switch (A.state){
-      case 'wander': if (Math.hypot(tx - o.pos.x, tz - o.pos.z) < 0.8) faiDiveWander(o); break;
+      case 'wander': if (Math.hypot(tx - o.pos.x, tz - o.pos.z) < 0.8){ faiDiveWander(o); if (oc && Math.random() < 0.35){ A.state = 'eat'; A.st = 3 + Math.random() * 4; } }   /* 章魚爬一段會停下來休息 */
+        if (oc){ speed = V * 0.32 * (0.15 + 0.85 * Math.pow(Math.max(0, Math.sin(t * 1.7 + A.id * 9)), 2)); if (A.swim > 0){ A.swim -= dt; ty = o.pos.y + 1.2; speed = V * 0.5 * (0.4 + 0.6 * Math.max(0, Math.sin(t * 3.2))); } else if (Math.random() < dt * 0.03) A.swim = 2.5; } break;
       case 'forage': { const bed = Math.max(diveBed(o.pos.x, o.pos.z), rockLift(o.pos.x, o.pos.z, 0.2)); tx = o.pos.x + Math.cos(t * 0.5 + A.id * 7) * 0.4; tz = o.pos.z + Math.sin(t * 0.5 + A.id * 7) * 0.4; ty = bed + 0.25; speed = V * 0.15; if (A.st <= 0){ A.state = 'wander'; faiDiveWander(o); } break; }
-      case 'flee': speed = V * 2; if (A.st <= 0){ A.state = 'wander'; faiDiveWander(o); } break;
+      case 'flee': speed = V * 2; if (oc){ speed = V * (0.8 + 4.2 * clamp(A.st - 1.2, 0, 1.4) / 1.4); ty = o.pos.y + 0.6; } if (A.st <= 0){ A.state = 'wander'; faiDiveWander(o); } break;   /* 章魚噴射：一開始很快、慢慢減速 */
       case 'hide': speed = V * 1.2; if (A.st <= 0){ A.state = 'wander'; faiDiveWander(o); } break;
       case 'curious': { const ang = Math.atan2(o.pos.z - me.pos.z, o.pos.x - me.pos.x); tx = me.pos.x + Math.cos(ang) * 1.8; tz = me.pos.z + Math.sin(ang) * 1.8; ty = py; speed = V * 0.4; if (A.st <= 0){ A.state = 'wander'; faiDiveWander(o); } break; }
       case 'circle': { const ang = t * 0.35 + A.id * 6; tx = me.pos.x + Math.cos(ang) * 5; tz = me.pos.z + Math.sin(ang) * 5; ty = py + 0.5; speed = V * 0.5; if (A.st <= 0){ A.state = 'wander'; faiDiveWander(o); } break; }
@@ -25472,12 +25501,12 @@ function faiDiveUpdate(dt, t){
     o.pos.addScaledVector(A.vel, dt);
     { const bed = Math.max(diveBed(o.pos.x, o.pos.z), rockLift(o.pos.x, o.pos.z, o.bottom ? 0.1 : 0.5)) + (o.bottom ? 0.15 : 0.35), top = DIVE.y + DIVE.top - 0.7; if (o.pos.y < bed){ o.pos.y = bed; A.vel.y = Math.abs(A.vel.y) * 0.3; } if (o.pos.y > top){ o.pos.y = top; A.vel.y = -Math.abs(A.vel.y) * 0.3; }
       const R = Math.hypot(o.pos.x - DIVE.x, o.pos.z - DIVE.z); if (R > DIVE.r * 0.95){ o.pos.x = DIVE.x + (o.pos.x - DIVE.x) * DIVE.r * 0.95 / R; o.pos.z = DIVE.z + (o.pos.z - DIVE.z) * DIVE.r * 0.95 / R; A.vel.multiplyScalar(-0.5); faiDiveWander(o); } }
-    o.m.position.copy(o.pos); const hs = Math.hypot(A.vel.x, A.vel.z); if (hs > 0.03) o.m.rotation.y = lerpAngle(o.m.rotation.y, Math.atan2(-A.vel.z, A.vel.x), Math.min(1, dt * 5));
-    o.m.rotation.z = A.state === 'forage' ? -0.4 : clamp(Math.atan2(A.vel.y, hs + 0.01) * 0.6, -0.5, 0.5);
+    o.m.position.copy(o.pos); const hs = Math.hypot(A.vel.x, A.vel.z), jet = !!oc && A.state === 'flee'; if (hs > 0.03) o.m.rotation.y = lerpAngle(o.m.rotation.y, Math.atan2(-A.vel.z, A.vel.x) + (jet ? Math.PI : 0), Math.min(1, dt * (jet ? 10 : 5)));   /* 噴射的時候頭在前面、腳拖在後面 */
+    o.m.rotation.z = oc ? (jet ? 0.25 : 0) : A.state === 'forage' ? -0.4 : clamp(Math.atan2(A.vel.y, hs + 0.01) * 0.6, -0.5, 0.5); if (oc) octoState(oc, jet || (A.swim > 0 && A.state === 'wander' && Math.sin(t * 3.2) > 0.3), dt);
     if (o.m.userData.tail) o.m.userData.tail.rotation.y = Math.sin(t * (6 + hs * 4) + o.ph) * 0.35; }
   // 撒魚餌：一小團飼料慢慢往下沉
   if (Dive.baitFx){ const b = Dive.bait; Dive.baitFx.visible = !!(b && b.until > t); if (Dive.baitFx.visible){ b.y = Math.max(diveBed(b.x, b.z) + 0.3, b.y - dt * 0.15); Dive.baitFx.position.set(b.x, b.y, b.z); Dive.baitFx.rotation.y += dt * 0.5; } }
-  faiObserve(t);
+  inkTick(dt); faiObserve(t);
 }
 function faiDiveBait(){ const t = now(); if (FAI.baitCd > now()){ toast(`魚餌還要 ${Math.ceil(FAI.baitCd - now())} 秒才能再撒`); return; } FAI.baitCd = now() + 12;
   const x = me.pos.x + Math.sin(me.rot) * 1.6, z = me.pos.z + Math.cos(me.rot) * 1.6; Dive.bait = { x, y: me.baseY + 1, z, until: t + 18 };
@@ -25841,7 +25870,7 @@ function subBuild(){
   try { subSeabed(g); } catch(e){ console.warn('subSeabed', e); }
   // 傳說：皇帶魚直直地立在岩壁中段（1000～1500 公尺）、大王魷魚在溝底、偶爾從頭頂游過的抹香鯨
   try { const of = fishModel(FISH_BY_ID.oarfish, 4.5); of.rotation.z = Math.PI / 2; const x = -14, z = subEdge(x) + 3.2; of.position.set(x, -44, z + 2.5); g.add(of); Sub.oar = { m:of, x, z: z + 2.5, y:-44, dy:0 }; } catch(e){}
-  try { const sq = fishModel(FISH_BY_ID.giantsquid, 7); const x = 6, z = subEdge(x) + subWidth(x) * 0.5; sq.position.set(x, -112, z); g.add(sq); Sub.squid = { m:sq, cx:x, cz:z }; } catch(e){}
+  try { const sq = fishModel(FISH_BY_ID.giantsquid, 7); const x = 6, z = subEdge(x) + subWidth(x) * 0.5; sq.position.set(x, -112, z); g.add(sq); Sub.squid = { m:sq, cx:x, cz:z, s:0, ink:0 }; try { const wh = fishModel(FISH_BY_ID.sperm, 9); wh.position.set(x - 40, -112, z); g.add(wh); Sub.squid.wh = wh; } catch(e){} } catch(e){}   /* v1085 抹香鯨偶爾追著大王魷魚游過去 */
   Sub.whale = null; Sub.whaleNext = 70 + Math.random() * 60;
   // v239 裂縫裡的生物變多：中層有一群群發光的深海燈籠魚；溝底有馬里亞納海溝真的有的生物——獅子魚、鼬鳚、小飛象章魚、游泳海參、
   // 一大群端足類圍著一具鯨魚骨頭（鯨落）、海底一顆顆像海綿的「巨型單細胞生物」（xenophyophore）；還有吸血鬼烏賊、鼠尾鱈、深海鮟鱇
@@ -25880,7 +25909,7 @@ function subDecoSwap(){ deepLoad().then(() => { const G = DEEP.geo, lam = new TH
   if (G.basalt) for (const P of Sub.pillars || []){ P.m.visible = false; P.m.userData.off = true; const k = P.h / 1.9; const m = add(G.basalt, lam, Sub.group, [Math.min(k, 4) * 1.1, k, Math.min(k, 4) * 1.1], 0, true); m.position.set(P.x, P.y + 0.95 * k - 0.4, P.z); m.rotation.y = P.x * 1.7; }
   if (G.wreck && Sub.wreck){ for (const c of Sub.wreck.g.children) c.visible = false; const m = add(G.wreck, lam, Sub.wreck.g, [6.5, 6.5, 6.5], 0.8 * 6.5 - 1.2, true); m.rotation.y = Math.PI / 2; }
   if (G.jelly){ const jm = new THREE.MeshBasicMaterial({ vertexColors:true, transparent:true, opacity:0.88 }); for (const j of Sub.jelly){ j.m.visible = false; j.m.userData.off = true; const m = new THREE.Mesh(G.jelly, jm); m.scale.setScalar(1.1); m.position.copy(j.m.position); Sub.group.add(m); Sub.cull.push(m); j.m = m; } }   /* 水母自己會發光，不用打光 */
-  for (const o of [Sub.oar && Sub.oar.m, Sub.squid && Sub.squid.m, ...Sub.shelfFish.map(f => f.m)]) if (o) Sub.cull.push(o); }); }
+  for (const o of [Sub.oar && Sub.oar.m, Sub.squid && Sub.squid.m, Sub.squid && Sub.squid.wh, ...Sub.shelfFish.map(f => f.m)]) if (o) Sub.cull.push(o); }); }
 function subCullCrit(P){ const R = Math.max(14 * (1 + (Sub.buddy || 0) * 0.45), (Sub.viewR || 0) + 4);   /* v909 跟霧一樣遠才藏（以前 14 公尺，霧還看得到就突然冒出來） */ for (const c of Sub.crit || []){ const dx = c.m.position.x - P.x, dy = c.m.position.y - P.y, dz = c.m.position.z - P.z; c.m.visible = dx * dx + dy * dy + dz * dz < R * R; } }   /* 小生物 22 公尺外就先不畫 */
 function subHud(){ let h = $('#subHud'); if (h) return h;
   h = document.createElement('div'); h.id = 'subHud';
@@ -26205,7 +26234,15 @@ function subFrame(dt, t){
   try { subBaitTick(dt); } catch(e){ console.warn('subBait', e); }
   for (const f of Sub.shelfFish){ const a = t * 0.35 + f.ph; f.m.position.set(f.cx + Math.cos(a) * f.r, f.y, f.cz + Math.sin(a) * f.r); f.m.rotation.y = Math.atan2(-Math.cos(a), -Math.sin(a)) + Math.PI / 2; }
   if (Sub.oar){ const O = Sub.oar, d = Math.hypot(P.x - O.x, P.y - O.m.position.y, P.z - O.z), lit = d < 12 && ((O.x - P.x) * fx + (O.z - P.z) * fz) > 0; O.dy += ((lit ? -1.2 : 0.15) - O.dy) * dt; O.m.position.y = clamp(O.m.position.y + O.dy * dt, -56, -34); O.m.position.x = O.x + Math.sin(t * 0.3) * 0.6; }   /* 被燈照到會慢慢往下躲 */
-  if (Sub.squid){ const S = Sub.squid, a = t * 0.06; S.m.position.set(S.cx + Math.cos(a) * 9, -112 + Math.sin(t * 0.4) * 1.5, S.cz + Math.sin(a) * 6); S.m.rotation.y = -a; }
+  if (Sub.squid){ const S = Sub.squid, RX = 22, RZ = 12, jp = Math.sin(t * 1.6);
+    /* v1085 大王魷魚：一縮一放往前衝（跟外套膜縮放同一個節奏），在裂縫上面繞大圈；頭（外套膜）在前、腳拖在後面 */
+    S.s += dt * (0.05 + 0.13 * Math.pow(Math.max(0, jp), 2)) * (S.flee || 1);
+    const P = s => [S.cx + Math.cos(s) * RX, S.cz + Math.sin(s) * RZ], [x, z] = P(S.s), tx = -Math.sin(S.s) * RX, tz = Math.cos(S.s) * RZ;
+    S.m.position.set(x, -112 + Math.sin(t * 0.4) * 1.5, z); S.m.rotation.y = Math.atan2(-tz, tx);
+    if (S.wh){ const cyc = (t % 150) / 150, near = cyc < 0.45 ? Math.sin(cyc / 0.45 * Math.PI) : 0, lag = 2.6 - 1.75 * near, [wx, wz] = P(S.s - lag), wtx = -Math.sin(S.s - lag) * RX, wtz = Math.cos(S.s - lag) * RZ;   /* 每 2 分半一輪：抹香鯨從後面追上來、追一段又被甩掉 */
+      S.wh.position.set(wx, -110 + Math.sin(t * 0.3) * 2, wz); S.wh.rotation.y = Math.atan2(-wtz, wtx); S.flee = 1 + near * 1.4;
+      if (near > 0.6 && t > S.ink){ S.ink = t + 6; try { inkPuff(S.m.parent, x, -112, z, true); } catch(e){} } }   /* 追得很近的時候噴一大團墨 */
+    try { inkTick(dt); } catch(e){} }
   // 抹香鯨從頭頂游過：擋住所有的光 10 秒（純演出）
   if (!Sub.whale && now() - Sub.t0 > Sub.whaleNext && depth < 1500 && !Sub.dark && subEvFree(t)){ subEvMark(t, 'whale'); try { const m = fishModel(FISH_BY_ID.sperm, 22); const a = Sub.yaw + Math.PI / 2; m.rotation.y = a - Math.PI / 2; Sub.group.add(m); Sub.whale = { m, t0:t, sx: P.x - Math.sin(a) * 30, sz: P.z - Math.cos(a) * 30, dx: Math.sin(a), dz: Math.cos(a), y: P.y + 7 }; whaleSong(0.9); setTimeout(() => { if (Sub.on) subSight('whale'); }, 4000); } catch(e){ Sub.whaleNext += 120; } }
   if (Sub.whale){ const W = Sub.whale, u = (t - W.t0) / 10; W.m.position.set(W.sx + W.dx * u * 60, W.y, W.sz + W.dz * u * 60); const dark = Math.sin(clamp(u, 0, 1) * Math.PI); Sub.light.intensity = SUB_LAMP * (1 - dark * 0.88); Sub.whaleDark = dark;
@@ -26492,6 +26529,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1085', d:'11/30', items:[['🚕','潮搭Go 車子放大、泡泡加高，裡面看得到人了：阿萬坐駕駛座開車、你坐右前座、一起坐的朋友坐後座，別人看你坐車也看得到你坐在裡面'], ['🐙','章魚照真的章魚動：平常貼著海底一陣一陣地爬、會停下來休息；嚇到會噴墨、八隻腳收成一束往後衝走。大王魷魚的腳收成一束拖得很長、一縮一放往前衝，深海裡偶爾會看到抹香鯨在後面追牠']] },
   { id:'u1084', d:'11/30', items:[['🚕','潮搭Go 改成駕艙車的樣子：低低長長的流線車身、一顆大泡泡玻璃罩從車頭蓋到車尾、前面兩輪後面一輪，從上面看是水滴形']] },
   { id:'u1083', d:'11/30', items:[['🚕','潮搭Go 的車子整台重做：車身一整塊、圓圓的，上面白色、下面淺藍，中間一道浪花線；大片透明車窗看得到裡面 4 個座位，4 個車門，晚上車頭燈帶會亮']] },
   { id:'u1082', d:'11/30', items:[['🚕','潮搭Go 的車子修好：以前車身凹凹的、貼圖有很多破洞，現在照你生的原檔重新做，車身是一整塊、平滑的']] },
