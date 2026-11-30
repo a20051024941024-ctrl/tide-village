@@ -910,7 +910,7 @@ function startStage(S) {
   $('#stgScr').hidden = true; $('#bt').hidden = false;
   $('#foeName').textContent = `${S.boss ? '👑' : '📜'} ${S.id} ${S.gen}`;
   $('#hpFo').style.background = NAT[foe].c;
-  setGround({ lon: S.lon, lat: S.lat }); PUFFS = []; WH = []; PILT = 0; PIL.visible = false;
+  setGround({ lon: S.lon, lat: S.lat }); PUFFS = []; WH = []; PILT = 0; PIL.visible = false; for (const m of [...DECAL, ...RINGS]) m.visible = false; DOME.visible = false;
   // 兩隊士兵：上下兩塊；五位武將站在前排
   stageSquads();
   B.prep = true; B.pick = L.gens.filter(k => C.gens[k]).slice(0, LUMAX); B.lu.gens = B.pick; B.garmy = 'g';
@@ -1350,7 +1350,7 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     let f, fallen = u.dead ? Math.min(1, u.dead * 3) : 0;
     if (u.dead) f = 16 + Math.min(3, Math.floor(fallen * 4)); else if (u.sw > 0) f = 8 + Math.min(5, Math.floor((1 - u.sw / 0.35) * 6)); else if (u.moving) f = Math.floor(((u.ph / 3) % (Math.PI * 2)) / (Math.PI * 2) * 8 + 8) % 8; else f = 14 + (Math.sin(u.ph * 0.3 + u.x) > 0.6 ? 1 : 0);
     const flip = Math.cos(u.dead ? u.fallYaw : u.yaw) > 0 ? 1 : 0;
-    d.P.setXYZ(i, u.x, u.y + (u.air || 0), u.z); d.D.setXYZW(i, f, flip, d.size * s, 0); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : 1));
+    d.P.setXYZ(i, u.x, u.y + (u.air || 0), u.z); d.D.setXYZW(i, f, flip, d.size * s, 0); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
     if (!u.dead && S.dn < MAX) { TM.position.set(u.x, u.y + 0.05, u.z); TM.scale.set(0.75 * s * (key === 'paladin' ? 1.5 : 1), 1, 0.55 * s); TM.updateMatrix(); DISK.setMatrixAt(S.dn, TM.matrix); DISK.setColorAt(S.dn++, TC.set(u.gen ? 0xffcc33 : col)); }
     return true;
   };
@@ -1445,7 +1445,7 @@ function startBattle(ri, att, def, defending, ai, from, cnt, F) {
   $('#foeName').textContent = `${NAT[foe].crest} ${NAT[foe].n}`;
   $('#hpFo').style.background = NAT[foe].c;
   const dn = defending ? me : foe, cap = dn !== 3 && C.regions.find(x => x.home === dn);
-  setGround(cap || reg); PUFFS = []; WH = []; PILT = 0; PIL.visible = false;   // 場地：守方國家的家鄉地形（豪族就照那塊地）
+  setGround(cap || reg); PUFFS = []; WH = []; PILT = 0; PIL.visible = false; for (const m of [...DECAL, ...RINGS]) m.visible = false; DOME.visible = false;   // 場地：守方國家的家鄉地形（豪族就照那塊地）
   // 你的軍隊：五位武將＋兩隊士兵，兩隊分開指揮
   B.lu = { gens: [] }; B.sq = []; deployArmies(ai, 0, true);
   { const S0 = C.slots[ai[0]]; B.prep = true; B.pick = S0.gens.slice(0, LUMAX); B.lu.gens = B.pick; B.garmy = 'g' + ai[0]; B.slot = ai[0]; }
@@ -1584,6 +1584,60 @@ $('#cards').addEventListener('pointerdown', e => {
   if (b.dataset.o) { B.order = b.dataset.o; herald(B.order === 'charge' ? '全軍衝鋒！' : '原地守住！', B.order === 'charge' ? '' : '弓兵繼續射，敵人靠近才打'); renderDeck(); sfx('horn2'); }
   else if (b.dataset.sk) { if ((B.en[b.dataset.sk] || 0) < 100) return; B.en[b.dataset.sk] = 0; useSkill(b.dataset.sk, 0, true); }
 });
+
+// ---------- 新技能特效：火攻、地裂、戰吼、鐵壁 ----------
+const DECAL = []; for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff6a1f, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; scene.add(m); DECAL.push(m); }
+const RINGS = []; for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.18, 6, 48), new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0, depthWrite: false })); m.rotation.x = Math.PI / 2; m.visible = false; scene.add(m); RINGS.push(m); }
+const DOME = new THREE.Group(); DOME.visible = false; scene.add(DOME);
+DOME.add(new THREE.Mesh(new THREE.SphereGeometry(1, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5ab8ff, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false })));
+DOME.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.01, 2), new THREE.MeshBasicMaterial({ color: 0x9ad8ff, wireframe: true, transparent: true, opacity: 0.45, depthWrite: false })));
+let DI = 0, RI = 0;
+const FIREC = [0xff4a1a, 0xff8a1f, 0xffc23a, 0xffe680];
+function ringFx(x, y, z, col, t) { const m = RINGS[RI++ % RINGS.length]; m.material.color.setHex(col); m.position.set(x, y, z); m.visible = true; (B.rings = B.rings || []).push({ m, t, t0: t }); }
+function allyCenter(side) { let x = 0, z = 0, n = 0; for (const v of B.U) if (v.side === side && !v.dead && !v.onWall) { x += v.x; z += v.z; n++; } return n ? [x / n, z / n] : [0, 0]; }
+const SKFX = {
+  fire(u, side) {   // 火攻：最近一群敵人腳下燒起一片火，站在上面一直掉血
+    const t = nearestFoe(u) || { x: u.x, z: u.z + (side === 0 ? -12 : 12) }, m = DECAL[DI++ % DECAL.length];
+    m.position.set(t.x, hgt(t.x, t.z) + 0.06, t.z); m.scale.setScalar(5.5); m.material.color.setHex(0xff5a1a); m.visible = true;
+    (B.zones = B.zones || []).push({ k: 'fire', x: t.x, z: t.z, r: 5.5, t: 5, t0: 5, side, m, tick: 0, dmg: 14 * (u.atk / TY[u.k].atk / 2.4) });
+    for (let i = 0; i < 50; i++) { const a = Math.random() * 6.28, r = Math.random() * 5; B.fx.push({ p: new V3(t.x + Math.cos(a) * r, 0.3, t.z + Math.sin(a) * r), v: new V3(0, 4 + Math.random() * 6, 0), t: 0.9, c: FIREC[i % 4], s: 4, g: -2 }); }
+    B.shake = 0.5; sfx('gate');
+  },
+  quake(u, side) {  // 地裂：往前一條直線一路炸開，路上的敵人全被震飛
+    const t = nearestFoe(u); let dx = 0, dz = side === 0 ? -1 : 1; if (t) { const d = Math.hypot(t.x - u.x, t.z - u.z) || 1; dx = (t.x - u.x) / d; dz = (t.z - u.z) / d; }
+    for (let i = 0; i < 14; i++) (B.later = B.later || []).push({ at: B.t + i * 0.06, fn: () => {
+      const x = u.x + dx * (2 + i * 1.6), z = u.z + dz * (2 + i * 1.6), y = hgt(x, z);
+      for (let j = 0; j < 7; j++) B.fx.push({ p: new V3(x + (Math.random() - .5) * 1.5, y + 0.2, z + (Math.random() - .5) * 1.5), v: new V3((Math.random() - .5) * 5, 7 + Math.random() * 7, (Math.random() - .5) * 5), t: 0.9, c: j % 3 ? 0x6a4a2a : 0x9a8a70, s: 4 + Math.random() * 3 });
+      puff(new V3(x, y + 0.5, z), 0xcbb89a, 3.4, 1.2); puff(new V3(x + (Math.random() - .5) * 2, y + 1.2, z), 0xb8a888, 2.6, 1); if (i % 3 === 0) B.shake = 0.35;
+      for (const v of B.U) if (!v.dead && B.hostile(side, v.side) && Math.hypot(v.x - x, v.z - z) < 2.4) { hit(v, 45 * (u.atk / TY[u.k].atk / 2.4), u); v.vy = 9 + Math.random() * 3; v.kx = dx * 4; v.kz = dz * 4; }
+    } });
+    sfx('gate');
+  },
+  roar(u, side) {   // 戰吼：我方全部變強 8 秒（攻擊 +35%），身上冒紅光
+    (B.buffs = B.buffs || {})[side] = Object.assign(B.buffs[side] || {}, { atk: B.t + 8 });
+    ringFx(u.x, u.y + 0.5, u.z, 0xff3b2f, 0.9); ringFx(u.x, u.y + 1.5, u.z, 0xff8a3a, 1.2);
+    for (const v of B.U) if (v.side === side && !v.dead) for (let j = 0; j < 4; j++) B.fx.push({ p: new V3(v.x + (Math.random() - .5), v.y + 0.3, v.z + (Math.random() - .5)), v: new V3(0, 5 + Math.random() * 4, 0), t: 0.8, c: j % 2 ? 0xff2a1f : 0xff7a3a, s: 2.6, g: 0 });
+    sfx('horn');
+  },
+  wall(u, side) {   // 鐵壁：藍色護罩罩住我方，受到的傷害減半 8 秒
+    (B.buffs = B.buffs || {})[side] = Object.assign(B.buffs[side] || {}, { def: B.t + 8 }); B.dome = { side, t: 8, t0: 8 }; DOME.visible = true;
+    for (const v of B.U) if (v.side === side && !v.dead) for (let j = 0; j < 3; j++) B.fx.push({ p: new V3(v.x + (Math.random() - .5), v.y + 0.5 + Math.random() * 2, v.z + (Math.random() - .5)), v: new V3(0, 2 + Math.random() * 2, 0), t: 0.9, c: j % 2 ? 0x3aa0ff : 0xd8f0ff, s: 2.4, g: 0 });
+    sfx('horn2');
+  },
+};
+function skfxTick(dt) {
+  if (B.later) { const now = B.later.filter(e => e.at <= B.t); B.later = B.later.filter(e => e.at > B.t); now.forEach(e => e.fn()); }
+  if (B.zones) { for (const z of B.zones) { z.t -= dt; z.tick -= dt; const k = Math.min(1, z.t / 0.6, (z.t0 - z.t) / 0.25 + 0.2); z.m.material.opacity = (0.55 + Math.sin(B.t * 18) * 0.08) * k; z.m.material.color.setHSL(0.03 + Math.sin(B.t * 9) * 0.015, 1, 0.5);
+      for (let i = 0; i < 9; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * z.r; B.fx.push({ p: new V3(z.x + Math.cos(a) * r, 0.2, z.z + Math.sin(a) * r), v: new V3((Math.random() - .5) * 0.6, 2.5 + Math.random() * 3.5, (Math.random() - .5) * 0.6), t: 0.6, c: FIREC[(Math.random() * 4) | 0], s: 3 + Math.random() * 2, g: -1.5 }); }
+      if (Math.random() < 0.25) puff(new V3(z.x + (Math.random() - .5) * z.r, 2.5, z.z + (Math.random() - .5) * z.r), 0x4a3a30, 1.8, 1.2);
+      if (z.tick <= 0) { z.tick = 0.3; for (const v of B.U) if (!v.dead && B.hostile(z.side, v.side) && Math.hypot(v.x - z.x, v.z - z.z) < z.r) hit(v, z.dmg, null); } }
+    for (const z of B.zones) if (z.t <= 0) z.m.visible = false; B.zones = B.zones.filter(z => z.t > 0); }
+  if (B.rings) { for (const r of B.rings) { r.t -= dt; const q = 1 - r.t / r.t0; r.m.scale.setScalar(1 + q * 16); r.m.material.opacity = Math.max(0, 0.85 * (1 - q * q)); if (r.t <= 0) r.m.visible = false; } B.rings = B.rings.filter(r => r.t > 0); }
+  if (B.dome) { const D = B.dome; D.t -= dt; const [cx, cz] = allyCenter(D.side); let rr = 6; for (const v of B.U) if (v.side === D.side && !v.dead && !v.onWall) rr = Math.max(rr, Math.hypot(v.x - cx, v.z - cz) + 2.5); rr = Math.min(rr, 22);
+    DOME.position.set(cx, hgt(cx, cz) - 0.2, cz); const grow = Math.min(1, (D.t0 - D.t) / 0.35); DOME.scale.set(rr * grow, rr * 0.55 * grow, rr * grow); DOME.children[1].rotation.y += dt * 0.4;
+    const f = Math.min(1, D.t / 0.6); DOME.children[0].material.opacity = 0.2 * f; DOME.children[1].material.opacity = (0.4 + Math.sin(B.t * 6) * 0.1) * f; if (D.t <= 0) { DOME.visible = false; B.dome = null; } }
+  if (B.buffs) for (const sd in B.buffs) if ((B.buffs[sd].atk || 0) > B.t && Math.random() < 0.5) { const al = B.U.filter(v => v.side == sd && !v.dead); const v = al[(Math.random() * al.length) | 0]; if (v) B.fx.push({ p: new V3(v.x, v.y + 0.5, v.z), v: new V3(0, 3, 0), t: 0.6, c: 0xff3a2a, s: 2, g: 0 }); }
+}
 function useSkill(k, side) {
   const u = B.U.find(v => v.gen && v.gen.id === k && !v.dead && v.side === side); if (!u) return;
   if (side !== 0 && (B.skillCd[k + side] || 0) > B.t) return;
@@ -1605,6 +1659,7 @@ function useSkill(k, side) {
 function nearestFoe(u) { const S = B.siege, wall = S && !S.broken && u.k !== 'arc'; let best = null, bd = 1e9; for (const v of B.U) { if (v.dead || !B.hostile(u.side, v.side)) continue; if (wall && (v.onWall || (v.z - S.z) * (u.z - S.z) < 0)) continue; const d = (v.x - u.x) ** 2 + (v.z - u.z) ** 2; if (d < bd) { bd = d; best = v; } } return best; }
 function hit(v, dmg, from) {
   if (from && from.t && v.t) dmg *= advMul(from, v);
+  if (B.buffs) { if (from && B.buffs[from.side] && B.buffs[from.side].atk > B.t) dmg *= 1.35; if (B.buffs[v.side] && B.buffs[v.side].def > B.t) dmg *= 0.5; }
   v.hp -= dmg; v.hitT = 0.12; dmgNum(v, dmg, from && from.gen);
   if (B.lu && from && from.side === 0 && !from.gen) { for (const k of B.lu.gens) B.en[k] = Math.min(100, (B.en[k] || 0) + 0.5); }
   else if (from && from.side === 0) { const g = B.U.find(w => w.gen && w.side === 0 && w.army === from.army); if (g) B.en[g.gen.id] = Math.min(100, (B.en[g.gen.id] || 0) + (from.gen ? 0 : 1.5)); } for (let i = 0; i < 3; i++) B.fx.push({ p: new V3(v.x, v.y + 1.1 * (v.sc || 1), v.z), v: new V3((Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4), t: 0.45 });
@@ -1613,7 +1668,7 @@ function hit(v, dmg, from) {
 function step(dt) {
   if (!B || B.over || B.prep) return;
   if (B.slow > 0) { B.slow -= dt; dt *= 0.3; }
-  B.t += dt;
+  B.t += dt; skfxTick(dt);
   if (B.t > 2.5) for (const u of B.U) if (u.gen && u.side === 0 && !u.dead) B.en[u.gen.id] = Math.min(100, (B.en[u.gen.id] || 0) + dt * 100 / 14);   // 14 秒集滿
   for (const u of B.U) if (u.hitT > 0) u.hitT -= dt;
   for (const u of B.U) if (u.vy || u.air) { u.vy = (u.vy || 0) - 22 * dt; u.air = Math.max(0, (u.air || 0) + u.vy * dt); if (!u.air && u.vy < 0) { u.vy = 0; } }
@@ -1920,13 +1975,13 @@ function perfTick(now, raw) {
 function frame(now) {
   const raw = now - last;
   const dt = Math.min(0.05, raw / 1000); last = now; perfTick(now, raw);
-  if (B) { const t0 = performance.now(); step(dt); camTick(dt); draw(); if (B.shake > 0) { B.shake -= dt; const a = B.shake * 0.9; cam.position.set(CAM0.x + (Math.random() - .5) * a, CAM0.y + (Math.random() - .5) * a, CAM0.z + (Math.random() - .5) * a); } else cam.position.copy(CAM0); R.render(scene, cam); hudT -= dt; if (hudT <= 0) { hudT = 0.2; hud(); labels(); } PERF.bt += performance.now() - t0; }
+  if (B) { const t0 = performance.now(); if (!window.__G || !__G.pause) step(dt); camTick(dt); draw(); if (B.shake > 0) { B.shake -= dt; const a = B.shake * 0.9; cam.position.set(CAM0.x + (Math.random() - .5) * a, CAM0.y + (Math.random() - .5) * a, CAM0.z + (Math.random() - .5) * a); } else cam.position.copy(CAM0); R.render(scene, cam); hudT -= dt; if (hudT <= 0) { hudT = 0.2; hud(); labels(); } PERF.bt += performance.now() - t0; }
   if (STARTED) mapTick(dt); else if (STAGEMODE && C) stageTick(dt);   // 世界一直在跑：打仗、開視窗都不會停
   if (MAPON) { const t0 = performance.now(); if (!B) { if (NEEDMAP) { NEEDMAP = false; drawMap(); MAPDIRTY = true; } if (MAPDIRTY || MA.length || AL) { mapFrame(); MAPDIRTY = false; } } PERF.map += performance.now() - t0; }
   requestAnimationFrame(frame);
 }
 lobby(); requestAnimationFrame(frame);
-window.__G = { SPR, scr: (x, z) => { const v = new V3(x, 0, z).project(cam), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
+window.__G = { SKFX, sk: (n, k) => { const u = B.U.find(v => v.gen && v.gen.id === k); if (u) { cutIn(u); SKFX[n](u, u.side); } }, pause: false, SPR, scr: (x, z) => { const v = new V3(x, 0, z).project(cam), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
 }
 </script>
 </body>
