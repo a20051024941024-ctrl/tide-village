@@ -278,6 +278,9 @@ const armyN = i => Object.entries(C.slots[i].u).reduce((a, [t, n]) => a + n * W8
 const busy = i => MA.some(a => a.me && a.ai.includes(i));
 const idleArmies = () => C.slots.map((s, i) => i).filter(i => !busy(i) && armyN(i) > 0);
 const gname = i => GEN_DEF[C.slots[i].g].s;
+// 守軍人數：電腦國家和豪族的每塊地都有，派兵出去打或當援軍會扣，慢慢會補回來（不再是無限）
+const gcap = r => 12 + r.def * 6 + (r.home !== undefined ? 10 : 0);
+function fixGar() { for (const r of C.regions) if (r.gar === undefined) r.gar = gcap(r); }
 const capIdx = () => Math.max(0, C.regions.findIndex(r => r.home === 0));
 function fixSlots() { for (const S of C.slots) if (S.at === undefined || !C.regions[S.at]) S.at = capIdx(); }
 const rdist = (a, b) => { const A = C.regions[a], Bb = C.regions[b]; return Math.hypot((A.lon - Bb.lon) * Math.cos((A.lat + Bb.lat) / 2 * Math.PI / 180), A.lat - Bb.lat); };
@@ -502,6 +505,7 @@ function mapTick(dt) {
   const mine = C.regions.filter(r => r.o === 0).length;
   C.gacc += dt * mine;   // 每塊地每秒 1 金
   if (C.gacc >= 1) { C.gold += Math.floor(C.gacc); C.gacc %= 1; }
+  if (!MP.on || MP.host) for (const r of C.regions) if (r.o !== 0) r.gar = Math.min(gcap(r), (r.gar ?? gcap(r)) + dt / 6);   // 每 6 秒補 1 人
   if (!MP.on || MP.host) for (const n of aiNats()) {
     aiT[n] -= dt; if (aiT[n] > 0) continue;
     aiT[n] = Math.max(12, 30 - day() * 0.6) + Math.random() * 14;
@@ -510,8 +514,10 @@ function mapTick(dt) {
     if (!opts.length) continue;
     // 比較喜歡打你
     const pick = opts.filter(i => C.regions[i].o === 0), pool = pick.length && Math.random() < 0.65 ? pick : opts, t = pool[Math.floor(Math.random() * pool.length)];
-    const from = [...ADJ[t]].find(j => C.regions[j].o === n);
-    MA.push({ o: n, from, to: t, t: 0, dur: 9 + Math.random() * 3 });
+    const from = [...ADJ[t]].filter(j => C.regions[j].o === n).sort((a, b) => C.regions[b].gar - C.regions[a].gar)[0];
+    if (from === undefined || C.regions[from].gar < 16) continue;   // 兵不夠，不出兵
+    const cnt = Math.min(16, Math.floor(C.regions[from].gar - 8)); C.regions[from].gar -= cnt;
+    MA.push({ o: n, from, to: t, t: 0, dur: 9 + Math.random() * 3, cnt }); MP.dirty = true;
   }
   for (const a of MA) a.t += dt;
   for (const a of MA.filter(a => a.t >= a.dur && (a.loc || !MP.on || MP.host))) {
@@ -527,9 +533,9 @@ function mapTick(dt) {
     if (a.rein) { if (B && B.ri === a.to && !B.over && B.foe === a.o) { foeRein(a); continue; } if (tr.o !== 0 || tr.o === a.o) continue; }   // 援軍沒趕上：如果地被你拿走，就直接打過來
     if (tr.o === a.o) continue;
     if (a.pid) { mpSend({ t: 'battle', to: a.pid, r: a.to, ai: a.ai }); continue; }          // 別的玩家的軍隊到了：叫他開打
-    if (tr.o === 0) { ALQ.push({ r: a.to, n: a.o, left: 15 }); continue; }
+    if (tr.o === 0) { ALQ.push({ r: a.to, n: a.o, left: 15, cnt: a.cnt || 12 }); continue; }
     const hp = mpPidOf(tr.o); if (hp) { mpSend({ t: 'alert', to: hp, r: a.to, n: G2L(a.o) }); MP.pend[a.to] = { n: a.o, until: C.time + 25 }; continue; }   // AI 打到別的玩家
-    const win = Math.random() < 0.5; if (win && tr.home === undefined) { tr.o = a.o; toast(`${NAT[a.o].crest} ${NAT[a.o].n}打下了${tr.n}`); drawMap(); MP.dirty = true; }
+    const cnt = a.cnt || 10, win = cnt * (0.6 + Math.random() * 0.8) > (tr.gar || 0) * (0.8 + tr.def * 0.1); if (!win) tr.gar = Math.max(0, (tr.gar || 0) - cnt * 0.6); if (win && tr.home === undefined) { tr.gar = cnt * 0.6; tr.o = a.o; toast(`${NAT[a.o].crest} ${NAT[a.o].n}打下了${tr.n}`); drawMap(); MP.dirty = true; }
   }
   // 房主：別的玩家一直沒回應的警報，照守軍自己擋處理
   if (MP.on && MP.host) for (const r in MP.pend) { const p = MP.pend[r]; if (C.time > p.until) { delete MP.pend[r]; const R = C.regions[r]; if (Math.random() > (R.home !== undefined ? 0.7 : 0.25 + R.def * 0.15)) { R.o = p.n; MP.dirty = true; drawMap(); } } }
@@ -547,7 +553,7 @@ function mapTick(dt) {
 function showAlert() { $('#alert').hidden = false; $('#sel').hidden = true; alertBtns(); }
 function autoDefend() {
   const r = C.regions[AL.r], here = hereArmies(AL.r), men = here.reduce((a, i) => a + armyN(i), 0);
-  const hold = Math.min(0.95, (r.home !== undefined ? 0.7 : 0.25 + r.def * 0.15) + men * 0.025);
+  const hold = Math.min(0.95, Math.max(0.05, (r.home !== undefined ? 0.7 : 0.25 + r.def * 0.15) + men * 0.025 - ((AL.cnt || 12) - 12) * 0.02));
   // 駐守的軍隊會折損一些人
   for (const i of here) for (const t in C.slots[i].u) C.slots[i].u[t] = Math.max(0, Math.round(C.slots[i].u[t] * (0.55 + Math.random() * 0.3)));
   if (Math.random() < hold) toast(`🛡 ${r.n}${men ? '的駐軍' : '的守軍'}擋住了`); else { r.o = AL.n; toast(`${r.n}被${NAT[AL.n].n}拿走了`); for (const i of here) C.slots[i].at = capIdx(); }
@@ -559,7 +565,7 @@ function alertBtns() {
   $('#aBtns').innerHTML = (ids.length ? pickHtml(ids, 'dg') : '') + '<button data-def="">讓守軍自己擋</button>';
   if (!ids.length) $('#aTxt').dataset.none = 1;
   $('[data-def]').onclick = () => { if (AL) autoDefend(); };
-  pickWire('dg', ai => { if (!AL) return; const a = AL; AL = null; $('#alert').hidden = true; startBattle(a.r, a.n, 0, true, ai); });
+  pickWire('dg', ai => { if (!AL) return; const a = AL; AL = null; $('#alert').hidden = true; startBattle(a.r, a.n, 0, true, ai, undefined, a.cnt); });
 }
 function mapFrame() {
   if (!C || !base.width) return;
@@ -606,7 +612,7 @@ function tapMap(e) {
   const third = thirdFor(r, 0);
   const sp = regionTypes(R.n).map(t => TY[t].n).join('、'), gl = Object.keys(GEN_DEF).filter(k => GEN_DEF[k].r === R.n).map(k => GEN_DEF[k].n).join('、');
   const extra = (sp ? `特色兵：${sp}。` : '') + (gl ? `武將：${gl}。` : '');
-  $('#sInfo').textContent = R.o === 0 ? `你的領地，每秒收 1 金。${R.bk ? (R.tr ? `兵營正在練 ${TY[R.tr.t].n} ×${R.tr.n}，還要 ${Math.ceil(R.tr.left)} 秒。` : '兵營空著，可以練兵。') : '還沒有兵營。'}${extra}` : `守軍 ${'★'.repeat(R.def)}。${extra}${canAttack(r) ? (third >= 0 ? `旁邊是${NAT[third].n}的地，打起來他們可能會插手。` : '可以出兵。') : '要先打下旁邊的地才能打這裡。'}`;
+  $('#sInfo').textContent = R.o === 0 ? `你的領地，每秒收 1 金。${R.bk ? (R.tr ? `兵營正在練 ${TY[R.tr.t].n} ×${R.tr.n}，還要 ${Math.ceil(R.tr.left)} 秒。` : '兵營空著，可以練兵。') : '還沒有兵營。'}${extra}` : `守軍 ${Math.round(R.gar ?? 0)} 人（${'★'.repeat(R.def)}）。${extra}${canAttack(r) ? (third >= 0 ? `旁邊是${NAT[third].n}的地，打起來他們可能會插手。` : '可以出兵。') : '要先打下旁邊的地才能打這裡。'}`;
   const ids = idleArmies();
   if (R.o === 0) {
     const here = hereArmies(r), mv = idleArmies().filter(i => C.slots[i].at !== r);
@@ -776,7 +782,7 @@ function aiNats() { const hs = MP.on ? humansLocal() : [0]; return [0, 1, 2, 4].
 function mpPidOf(lo) { if (!MP.on) return null; for (const [pid, p] of Object.entries(MP.players)) if (pid !== MP.id && p.nat !== undefined && G2L(p.nat) === lo) return pid; return null; }
 function mpSend(m) { if (!MP.ch) return; m.from = MP.id; try { MP.ch.send({ type: 'broadcast', event: 'm', payload: m }); } catch (e) {} }
 function mpResult(ri) { if (!MP.on) return; const R = C.regions[ri]; if (MP.host) { MP.dirty = true; return; } mpSend({ t: 'res', r: ri, o: G2L(R.o), d: R.def }); }
-function mpState() { return { t: 'st', o: C.regions.map(r => G2L(r.o)), d: C.regions.map(r => r.def), ma: MA.filter(a => !a.loc).map(a => ({ o: G2L(a.o), fr: a.from, to: a.to, t: +a.t.toFixed(2), dur: a.dur, pid: a.me ? MP.id : a.pid || null, ai: a.ai || null })), time: +C.time.toFixed(1) }; }
+function mpState() { return { t: 'st', o: C.regions.map(r => G2L(r.o)), d: C.regions.map(r => r.def), g: C.regions.map(r => Math.round(r.gar || 0)), ma: MA.filter(a => !a.loc).map(a => ({ o: G2L(a.o), fr: a.from, to: a.to, t: +a.t.toFixed(2), dur: a.dur, pid: a.me ? MP.id : a.pid || null, ai: a.ai || null })), time: +C.time.toFixed(1) }; }
 function mpTick(dt) {
   if (MP.host) { MP.syncT -= dt; if (MP.syncT <= 0 || (MP.dirty && MP.syncT < 0.75)) { MP.syncT = 1; MP.dirty = false; mpSend(mpState()); } }
   else if (MP.lastSt && performance.now() - MP.lastSt > 12000) { MP.lastSt = 0; toast('⚠ 跟房主斷線了…'); }
@@ -787,7 +793,7 @@ function mpOn(m) {
   if (!m || !MP.on || !C || m.from === MP.id || (m.to && m.to !== MP.id)) return;
   if (m.t === 'st' && !MP.host) {
     MP.lastSt = performance.now(); let ch = false;
-    m.o.forEach((g, i) => { const lo = G2L(g); if (C.regions[i].o !== lo) { C.regions[i].o = lo; ch = true; } C.regions[i].def = m.d[i]; });
+    m.o.forEach((g, i) => { const lo = G2L(g); if (C.regions[i].o !== lo) { C.regions[i].o = lo; ch = true; } C.regions[i].def = m.d[i]; if (m.g) C.regions[i].gar = m.g[i]; });
     MA = m.ma.map(a => ({ o: G2L(a.o), from: a.fr, to: a.to, t: a.t, dur: a.dur, pid: a.pid, me: a.pid === MP.id, ai: a.ai })).concat(MA.filter(a => a.loc));
     C.time = Math.max(C.time, m.time); if (ch) drawMap(); MAPDIRTY = true;
   } else if (m.t === 'hi' && MP.host) { MP.dirty = true; MP.syncT = 0; }
@@ -826,7 +832,7 @@ function newCampaignMP() {
   genMap(); const h = C.regions.find(r => r.home === 0); if (h) h.bk = 1;
 }
 let STARTED = false;
-function startGame() { STARTED = true; fixSlots(); closePanel(); buildGrid(); WKEY = ''; resize(); drawMap(); $('#bNew').hidden = MP.on; $('#mRoom').hidden = !MP.on; }
+function startGame() { STARTED = true; fixSlots(); fixGar(); closePanel(); buildGrid(); WKEY = ''; resize(); drawMap(); $('#bNew').hidden = MP.on; $('#mRoom').hidden = !MP.on; }
 // 開始畫面
 function lobby() {
   let nm = ''; try { nm = localStorage.getItem('baquan_nm') || ''; } catch (e) {}
@@ -957,12 +963,13 @@ const RING = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 6, 32), new THREE.M
 const SKN = { inf: '旋風斬', arc: '箭雨', cav: '鐵騎衝鋒' };
 let B = null;   // 這一場戰鬥
 // 敵人的兩隊：每隊 15 人，守軍越強、天數越多，兵越強；那塊地的特色兵也會出現
-function foeTeams(reg, str) {
+function foeTeams(reg, str, total) {
   const sp = reg ? regionTypes(reg.n) : [], mix = [['inf', 'inf', 'arc'], ['arc', 'cav', 'inf']];
-  return [0, 1].slice(0, str >= 1 ? 2 : 1).map(j => { const u = {}; let left = ARMYCAP; const ks = sp.length && j === 0 ? [sp[0], ...mix[j]] : mix[j];
-    ks.forEach((t, i) => { const n = i === ks.length - 1 ? left : Math.min(left, Math.floor(ARMYCAP / ks.length / W8(t)) * W8(t)); u[t] = (u[t] || 0) + Math.floor(n / W8(t)); left -= Math.floor(n / W8(t)) * W8(t); }); return u; });
+  total = Math.max(3, Math.round(total ?? ARMYCAP * 2)); const nt = total > ARMYCAP ? 2 : 1;
+  return [0, 1].slice(0, nt).map(j => { const u = {}; const cap0 = nt === 2 ? (j === 0 ? Math.ceil(total / 2) : Math.floor(total / 2)) : total; let left = cap0; const ks = sp.length && j === 0 ? [sp[0], ...mix[j]] : mix[j];
+    ks.forEach((t, i) => { const n = i === ks.length - 1 ? left : Math.min(left, Math.floor(cap0 / ks.length / W8(t)) * W8(t)); u[t] = (u[t] || 0) + Math.floor(n / W8(t)); left -= Math.floor(n / W8(t)) * W8(t); }); return u; });
 }
-function startBattle(ri, att, def, defending, ai, from) {
+function startBattle(ri, att, def, defending, ai, from, cnt) {
   closePanel(); $('#sel').hidden = true; $('#alert').hidden = true;
   const reg = C.regions[ri];
   const me = defending ? def : att, foe = defending ? att : def;
@@ -980,22 +987,23 @@ function startBattle(ri, att, def, defending, ai, from) {
   // 敵人的兩隊：那塊地還沒收服的武將來帶，沒有就用一般將領
   const local = Object.keys(GEN_DEF).filter(k => GEN_DEF[k].r === reg.n && !C.gens[k] && foe !== 0);
   const pre = foe === 3 ? '豪族' : NAT[foe].n.slice(0, 2);
-  deploy(1, foeTeams(foe === 3 || !defending ? reg : null, str).map((u, j) => { const k = local[j]; const g = k ? { id: 'e' + k, n: k, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind } : { id: 'f' + j, n: FOE_GEN[j][0].replace('赤獅', pre), sk: SKN[FOE_GEN[j][1]], kind: FOE_GEN[j][1] }; return { u, gen: g, gm: 1 }; }), B.diff);
+  B.foeN = defending ? (cnt || 12) : Math.max(4, Math.round(reg.gar ?? 30));
+  deploy(1, foeTeams(foe === 3 || !defending ? reg : null, str, Math.min(30, B.foeN)).map((u, j) => { const k = local[j]; const g = k ? { id: 'e' + k, n: k, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind } : { id: 'f' + j, n: FOE_GEN[j][0].replace('赤獅', pre), sk: SKN[FOE_GEN[j][1]], kind: FOE_GEN[j][1] }; return { u, gen: g, gm: 1 }; }), B.diff);
   B.start = [0, 1].map(s => armyHp(s));
   // 敵方援軍：打到一半可能殺進來（守軍越強越容易來、來越多波）
   // 敵方援軍：從旁邊敵人自己的地派過來，大地圖上看得到他們在路上
   B.from = from; B.str = str; B.local = local; B.pre = pre;
-  if (!MP.on || MP.host) { let k = 0; for (const j of [...ADJ[ri]].sort(() => Math.random() - .5)) { if (k >= 2 || C.regions[j].o !== foe || foe === 0) continue; if (Math.random() < (foe === 3 ? 0.3 : 0.6)) { MA.push({ o: foe, from: j, to: ri, t: 0, dur: 12 + rdist(j, ri) * 0.5 + Math.random() * 10, rein: true }); k++; } } }
+  if (!MP.on || MP.host) { let k = 0; for (const j of [...ADJ[ri]].sort(() => Math.random() - .5)) { if (k >= 2 || C.regions[j].o !== foe || foe === 0) continue; const J = C.regions[j]; if ((J.gar || 0) >= 14 && Math.random() < (foe === 3 ? 0.3 : 0.6)) { const c = Math.min(10, Math.floor(J.gar - 8)); J.gar -= c; MA.push({ o: foe, from: j, to: ri, t: 0, dur: 12 + rdist(j, ri) * 0.5 + Math.random() * 10, rein: true, cnt: c }); k++; } } }
   renderDeck(); resize();
-  herald(defending ? `守住${reg.n}！` : `進攻${reg.n}！`, '把對方兩隊都打光就贏了');
+  herald(defending ? `守住${reg.n}！` : `進攻${reg.n}！`, `敵人 ${Math.min(30, B.foeN)} 人，全部打光就贏了`);
 }
 // 援軍進場：敵人從右邊後面、你的從左邊後面
 function foeRein(a) {
   const n0 = B.U.length, g = B.local.find(k => !B.U.some(u => u.gen && u.gen.n === k));
-  deploy(1, [{ u: foeTeams(B.foe === 3 ? C.regions[B.ri] : null, B.str)[0], gen: g ? { id: 'e' + g, n: g, sk: GEN_DEF[g].sk, kind: GEN_DEF[g].kind } : null, gm: 1 }], B.diff);
+  deploy(1, [{ u: foeTeams(B.foe === 3 ? C.regions[B.ri] : null, B.str, a.cnt || 8)[0], gen: g ? { id: 'e' + g, n: g, sk: GEN_DEF[g].sk, kind: GEN_DEF[g].kind } : null, gm: 1 }], B.diff);
   for (const u of B.U.slice(n0)) { u.z -= 20; u.x += (Math.random() - .5) * 6; }
   B.start[1] = Math.max(B.start[1], armyHp(1));
-  herald(`⚠ ${NAT[B.foe].crest} 敵方援軍從${C.regions[a.from].n}殺到！`, g ? `${g} 帶兵` : ''); B.shake = 0.3; sfx('horn');
+  herald(`⚠ ${NAT[B.foe].crest} 敵方援軍從${C.regions[a.from].n}殺到！`, `${a.cnt || 8} 人${g ? `，${g} 帶兵` : ''}（${C.regions[a.from].n}的守軍變少了）`); B.shake = 0.3; sfx('horn');
 }
 function joinBattle(ai) {
   const n0 = B.U.length;
@@ -1075,7 +1083,8 @@ function step(dt) {
   if (ready) for (const u of B.U) if (u.gen && u.side !== 0 && !u.dead && (B.skillCd[u.gen.id + u.side] || 0) < B.t && B.U.some(v => B.hostile(u.side, v.side) && !v.dead && Math.hypot(v.x - u.x, v.z - u.z) < 12) && Math.random() < dt * 0.5) useSkill(u.gen.id, u.side);
   // 第三國
   if (B.third >= 0 && !B.thirdIn && B.t > 25) {
-    if (Math.random() < 0.7) {
+    const tj = [...ADJ[B.ri]].find(j => C.regions[j].o === B.third && (C.regions[j].gar || 0) >= 14);
+    if (tj !== undefined && Math.random() < 0.6) { C.regions[tj].gar -= 12;
       B.thirdIn = true; const r = Math.random();
       const mine = armyHp(0) / B.start[0], foes = armyHp(1) / B.start[1];
       B.thirdSide = r < 0.4 ? (mine < foes ? 0 : 1) : r < 0.7 ? (mine >= foes ? 0 : 1) : -1;
@@ -1140,11 +1149,11 @@ function endBattle(win) {
   const lost = before - B.ai.reduce((a, i) => a + armyN(i), 0);
   let msg;
   if (win) {
-    if (!B.defending) { reg.o = 0; reg.def = Math.max(1, reg.def - 1); }
+    if (!B.defending) { reg.o = 0; reg.def = Math.max(1, reg.def - 1); reg.gar = 0; }
     for (const k of B.ai.map(i => C.slots[i].g)) { const g = C.gens[k]; g.xp += 2; if (g.xp >= g.lv * 3) { g.xp = 0; g.lv++; } }
     C.gold += 60; msg = B.defending ? `守住了${reg.n}！得到 60 金。` : `打下了${reg.n}！得到 60 金，武將得到經驗。`;
     if (!B.defending) { const cand = Object.keys(GEN_DEF).filter(k => GEN_DEF[k].r === reg.n && !C.gens[k]); if (cand.length) { const k = cand[Math.floor(Math.random() * cand.length)]; C.gens[k] = { lv: 1, xp: 0 }; msg += `<br>🎖 <b>${k}</b>（${'★'.repeat(GEN_DEF[k].star)}）被你收服了！`; } const sp = regionTypes(reg.n); if (sp.length) msg += `<br>🏯 現在可以在兵營練「${sp.map(t => TY[t].n).join('、')}」了。`; }
-  } else { if (B.defending && reg.home === undefined) reg.o = B.foe; msg = B.defending ? `${reg.n}被${NAT[B.foe].n}拿走了。` : `進攻${reg.n}失敗了。`; }
+  } else { const left1 = B.U.filter(u => u.side === 1 && !u.dead && !u.gen).length; if (!B.defending) reg.gar = left1; else if (reg.home === undefined) { reg.o = B.foe; reg.gar = left1; } msg = B.defending ? `${reg.n}被${NAT[B.foe].n}拿走了。` : `進攻${reg.n}失敗了。`; }
   if (B.thirdIn === true && B.thirdSide < 0 && Math.random() < 0.5 && reg.home === undefined && !win) { reg.o = B.third; msg += `${NAT[B.third].n}趁亂佔走了${reg.n}！`; }
   msg += `<br>這一仗你折損了 ${lost} 個兵。到兵營練新兵補回來。`;
   mpResult(B.ri);
