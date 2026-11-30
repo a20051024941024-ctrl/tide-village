@@ -1448,6 +1448,11 @@ function waterY(x, z, t){ return 0.12 + Math.sin(x*0.6 + t*1.3)*0.035 + Math.cos
 const WAVES = Array.from({ length: 4 }, () => ({ x:0, z:0, t0:-99, a:0 })); WAVES.on = false;
 function addWave(x, z, a){ const w = WAVES.reduce((o, v) => v.t0 < o.t0 ? v : o, WAVES[0]); w.x = x; w.z = z; w.t0 = now(); w.a = a; WAVES.on = true; }
 function waveH(x, z, t){ let h = 0; for (const w of WAVES){ const age = t - w.t0; if (age < 0 || age > 15) continue; const d = Math.hypot(x - w.x, z - w.z), q = d - age * 6; if (q > 6 || q < -12) continue; const A = w.a * Math.exp(-age / 5) / (1 + d * 0.04); h += A * (Math.exp(-q * q / 6) - 0.45 * Math.exp(-(q + 3.5) * (q + 3.5) / 6)); } return h; }
+/* v1088 作者：「船在海上時能像影片這樣嗎」（船跟著浪點頭、左右晃，開過去留一條白色尾浪、看得到水下的魚）→ 平常的海也有一點湧浪：
+   swell 是水面的高低（約 ±0.12 公尺），boatTilt 照船頭、船身兩邊的高低差算出點頭和左右晃的角度；雨天浪大一點。只用在船上，不改海面本身。 */
+function swell(x, z, t){ const A = 0.11 * (WEATHERS[Env.wx] && WEATHERS[Env.wx].rain > 0 ? 1.7 : 1); return A * (0.6 * Math.sin(x * 0.7 + t * 1.3) + 0.4 * Math.sin(z * 0.55 - t * 1.05 + x * 0.2)); }
+function boatTilt(x, z, h, t, L){ const fx = Math.sin(h), fz = Math.cos(h), q = (L || 2) / 2, f = (a, b) => swell(a, b, t) + (WAVES.on ? waveH(a, b, t) : 0);
+  return { y: f(x, z), p: clamp(Math.atan((f(x + fx * q, z + fz * q) - f(x - fx * q, z - fz * q)) / (2 * q)), -0.35, 0.35), r: clamp(Math.atan((f(x + fz * 0.8, z - fx * 0.8) - f(x - fz * 0.8, z + fx * 0.8)) / 1.6), -0.35, 0.35) }; }
 
 // 小船（港口裝飾與可以划的船共用）
 function makeBoatMesh(color){
@@ -2604,8 +2609,8 @@ function voyDrive(dt){ const V = Voy, t = now(); V.t += dt; const u0 = clamp(V.t
   let i = 1; while (i < V.cum.length - 1 && V.cum[i] < s) i++; if (V.jump && !V.jumped && i > V.jump){ V.jumped = true; V.hd = null; const fx0 = $('#fadeFx'); if (fx0){ fx0.classList.add('on'); setTimeout(() => fx0.classList.remove('on'), 500); } }   /* v933 接到外島的航道那一下：畫面暗一下 */
   const a = V.P[i - 1], b = V.P[i], seg = V.cum[i] - V.cum[i - 1] || 1, k = clamp((s - V.cum[i - 1]) / seg, 0, 1), x = a[0] + (b[0] - a[0]) * k, z = a[1] + (b[1] - a[1]) * k, want = Math.atan2(b[0] - a[0], b[1] - a[1]);
   const prev = V.hd == null ? want : V.hd; V.hd = lerpAngle(prev, want, 1 - Math.exp(-1.8 * dt)); let dh = V.hd - prev; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); cam.yaw += dh;   /* 船轉彎，鏡頭跟著轉；玩家自己拖的角度會留著 */
-  const bob = Math.sin(t * 1.7) * 0.05, wh = WAVES.on ? waveH(x, z, t) : 0, fx = Math.sin(V.hd), fz = Math.cos(V.hd), sc = V.m.scale.x;
-  V.m.position.set(x, WATER_LEVEL - 0.25 * sc + bob + wh, z); V.m.rotation.set(Math.sin(t * 1.2) * 0.03, V.hd, Math.sin(t * 1.5) * 0.04);
+  const fx = Math.sin(V.hd), fz = Math.cos(V.hd), sc = V.m.scale.x, T = boatTilt(x, z, V.hd, t, 5 * sc), bob = Math.sin(t * 1.7) * 0.03, wh = T.y;
+  V.m.position.set(x, WATER_LEVEL - 0.25 * sc + bob + wh, z); V.m.rotation.order = 'YXZ'; V.m.rotation.set(-T.p * 0.8 - (u0 > 0.02 && u0 < 0.98 ? 0.02 : 0), V.hd, T.r * 0.8);   /* v1088 阿海的船也跟著湧浪點頭、晃 */
   me.pos.x = x - fx * 1.95 * sc; me.pos.z = z - fz * 1.95 * sc;   /* 站在駕駛艙後面、捲網機前面的甲板 */ me.baseY = WATER_LEVEL + (1.1 - 0.25) * sc + bob + wh; Jump.gy = me.baseY; me.rot = V.hd; me.speed = 0; me.sitting = false;
   if (u0 > 0.02 && u0 < 0.98 && Math.random() < dt * 14) ripple(x - fx * 3.2 * sc + (Math.random() - 0.5) * 1.2 * sc, z - fz * 3.2 * sc + (Math.random() - 0.5) * 1.2 * sc, Math.random() < 0.3);
   if (V.t >= V.dur) voyEnd(false); }
@@ -7074,6 +7079,45 @@ function boatSpot(){
   const id = waterSpotId(me.pos.x, me.pos.z);
   return Object.assign({}, SPOT_BY_ID[id], { pos: me.pos.clone(), dir: new THREE.Vector2(Math.sin(me.rot), Math.cos(me.rot)), shore: true, legendBoost: 1 });
 }
+/* v1088 船開過去：船尾拖一條白色尾浪（越後面越寬、越淡）、開快的時候船頭濺水花；坐在船上的時候，船底下看得到游過去的魚群影子，偶爾有一條大魚的影子從船下經過。
+   自己的船、阿海的船、別人的船都有尾浪（別人的船用他移動的速度算）。 */
+const WAKE = { list: new Map() }, SHAD = { g: null, im: null, big: null, a: 0, bigAt: 0, bigT: -1 };
+function wakeFor(o, L, W){ let w = WAKE.list.get(o); if (w) return w; const N = 48, g = new THREE.BufferGeometry(), idx = [];
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3 * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 3 * 4), 4));
+  for (let i = 0; i < N - 1; i++){ const a = i * 3, b = a + 3; idx.push(a, b, a + 1, a + 1, b, b + 1, a + 1, b + 1, a + 2, a + 2, b + 1, b + 2); } g.setIndex(idx);   /* 橫的三個點：兩邊淡、中間白，邊緣才不會硬硬的 */
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = 3; scene.add(m);
+  w = { pts: [], last: null, m, N, L, W, acc: 0, v: 0 }; WAKE.list.set(o, w); return w; }
+function wakeStep(o, w, dt, t){ const x = o.position.x, z = o.position.z, h = o.rotation.y, fx = Math.sin(h), fz = Math.cos(h);
+  if (w.last && dt > 0){ const d = Math.hypot(x - w.last[0], z - w.last[1]); w.v += ((d < 8 ? d / dt : 0) - w.v) * Math.min(1, dt * 4); } w.last = [x, z];
+  const sx = x - fx * w.L / 2, sz = z - fz * w.L / 2, k = clamp(w.v / 4, 0, 1); w.acc += dt;
+  if (w.v > 0.5 && w.acc > 0.05){ w.acc = 0; w.pts.unshift({ x: sx, z: sz, t, s: k }); if (w.pts.length > w.N - 1) w.pts.pop(); }
+  while (w.pts.length && t - w.pts[w.pts.length - 1].t > 2.4) w.pts.pop();
+  if (w.v > 2.2 && Math.random() < dt * 10){ const bx = x + fx * w.L * 0.45, bz = z + fz * w.L * 0.45, sd = Math.random() < 0.5 ? 1 : -1; try { FX.emit(bx + fz * sd * w.W * 0.4, WATER_LEVEL + 0.15, bz - fx * sd * w.W * 0.4, 2, '#ffffff', 0.5 * k, 1.1, 0.55); } catch(e){} }   /* 船頭濺水花 */
+  const P = w.m.geometry.attributes.position, C = w.m.geometry.attributes.color, y = WATER_LEVEL + 0.035, L = [{ x: sx, z: sz, t, s: k }, ...w.pts], n = L.length;
+  for (let i = 0; i < w.N; i++){ const q = L[Math.min(i, n - 1)], A = L[Math.max(0, Math.min(i, n - 1) - 1)], B = L[Math.min(n - 1, i + 1)];
+    let dx = A.x - B.x, dz = A.z - B.z, dl = Math.hypot(dx, dz); if (dl < 1e-4){ dx = fx; dz = fz; dl = 1; } const px = dz / dl, pz = -dx / dl;   /* 照前後兩點的方向算橫的方向，轉彎才會順 */
+    const a = t - q.t, hw = w.W * 0.45 + a * 0.8 * q.s, al = i < n ? 0.75 * q.s * Math.pow(Math.max(0, 1 - a / 2.4), 1.4) : 0;
+    P.setXYZ(i * 3, q.x + px * hw, y, q.z + pz * hw); P.setXYZ(i * 3 + 1, q.x, y + 0.005, q.z); P.setXYZ(i * 3 + 2, q.x - px * hw, y, q.z - pz * hw);
+    C.setXYZW(i * 3, 1, 1, 1, al * 0.15); C.setXYZW(i * 3 + 1, 1, 1, 1, al); C.setXYZW(i * 3 + 2, 1, 1, 1, al * 0.15); }
+  P.needsUpdate = true; C.needsUpdate = true; w.m.visible = n > 1; }
+function shadowFishGeo(){ const b = new THREE.SphereGeometry(0.5, 10, 6); b.scale(1, 0.22, 0.36); const tl = new THREE.ConeGeometry(0.22, 0.34, 4); tl.rotateZ(Math.PI / 2); tl.scale(1, 0.25, 1); tl.translate(-0.6, 0, 0); return mergeGeometries([b.toNonIndexed(), tl.toNonIndexed()]); }
+function boatShadowTick(dt, t, on, bx, bz){ if (!on){ if (SHAD.g) SHAD.g.visible = false; return; }
+  if (!SHAD.g){ SHAD.g = new THREE.Group(); scene.add(SHAD.g); const geo = shadowFishGeo(), m = new THREE.MeshBasicMaterial({ color: '#0b2236', transparent: true, opacity: 0.38, depthWrite: false });
+    SHAD.im = new THREE.InstancedMesh(geo, m, 14); SHAD.im.frustumCulled = false; SHAD.g.add(SHAD.im); SHAD.off = Array.from({ length: 14 }, (_, i) => [(Math.random() - 0.5) * 3.2, (Math.random() - 0.5) * 2.2, Math.random() * 6.28, 0.7 + Math.random() * 0.5]);
+    SHAD.big = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#081a2a', transparent: true, opacity: 0.32, depthWrite: false })); SHAD.big.visible = false; SHAD.g.add(SHAD.big); SHAD.bigAt = t + 20 + Math.random() * 30; }
+  SHAD.g.visible = true; SHAD.a += dt * 0.18; const R = 7 + 2.5 * Math.sin(t * 0.13), cx = bx + Math.cos(SHAD.a) * R, cz = bz + Math.sin(SHAD.a) * R, hd = Math.atan2(-Math.cos(SHAD.a), -Math.sin(SHAD.a)), y = WATER_LEVEL - 0.75;   /* 一群小魚繞著船游 */
+  const d = new THREE.Object3D(), c = Math.cos(hd), sn = Math.sin(hd);
+  SHAD.off.forEach(([ox, oz, ph, sc], i) => { const wx = ox + Math.sin(t * 1.3 + ph) * 0.25, wz = oz + Math.cos(t * 1.1 + ph) * 0.2; d.position.set(cx + wx * c + wz * sn, y - (i % 3) * 0.15, cz - wx * sn + wz * c); d.rotation.set(0, hd + Math.sin(t * 6 + ph) * 0.15, 0); d.scale.setScalar(sc); d.updateMatrix(); SHAD.im.setMatrixAt(i, d.matrix); });
+  SHAD.im.instanceMatrix.needsUpdate = true;
+  /* 偶爾一條大魚（4～6 公尺）的影子從船底下慢慢經過 */
+  if (SHAD.bigT < 0 && t > SHAD.bigAt){ const a = Math.random() * 6.28; SHAD.bigT = 0; SHAD.bigA = a; SHAD.bigS = 4 + Math.random() * 2; SHAD.bigX = bx; SHAD.bigZ = bz; }
+  if (SHAD.bigT >= 0){ SHAD.bigT += dt; const u = SHAD.bigT / 16, L = 40, ax = Math.cos(SHAD.bigA), az = Math.sin(SHAD.bigA); SHAD.big.visible = u < 1; SHAD.big.scale.setScalar(SHAD.bigS); SHAD.big.position.set(SHAD.bigX + ax * (u - 0.5) * L, WATER_LEVEL - 1.6, SHAD.bigZ + az * (u - 0.5) * L); SHAD.big.rotation.y = Math.atan2(-az, ax) + Math.sin(t * 2) * 0.06; SHAD.big.material.opacity = 0.32 * Math.min(1, Math.sin(Math.min(1, u) * Math.PI) * 3);
+    if (u >= 1){ SHAD.bigT = -1; SHAD.bigAt = t + 35 + Math.random() * 45; } } }
+function boatFxTick(dt){ const t = now(), want = new Set(), go = (o, L, W) => { if (!o || !o.parent || !o.visible) return; want.add(o); wakeStep(o, wakeFor(o, L, W), dt, t); };
+  if (myBoat && myBoat.m) go(myBoat.m, 2.4, 1.1); if (Voy.on && Voy.m) go(Voy.m, 5 * Voy.m.scale.x, 1.8 * Voy.m.scale.x);
+  try { for (const p of peers.values()){ const f = p.fisher; if (f && f.boatMesh && Math.hypot(f.pos.x - me.pos.x, f.pos.z - me.pos.z) < 80) go(f.boatMesh, 2.4, 1.1); } } catch(e){}
+  for (const [o, w] of WAKE.list) if (!want.has(o)){ scene.remove(w.m); w.m.geometry.dispose(); w.m.material.dispose(); WAKE.list.delete(o); }
+  const onB = (!!myBoat || Voy.on) && !Dive.on && !(typeof Sub !== 'undefined' && Sub.on); boatShadowTick(dt, t, onB, me.pos.x, me.pos.z); }
 function updateBoat(dt, ix, iz, L, locked){
   let speed = 0; const t = now(); me.sitting = true; if (me.swim && !Dive.on) me.setSwim(false);   /* v454 在船上就是坐著（不管之前是什麼狀態） */
   if (L > 0.08 && !locked){
@@ -7090,9 +7134,9 @@ function updateBoat(dt, ix, iz, L, locked){
   me.speed = 0;
   const bob = Math.sin(t * 1.6) * 0.04;
   me.baseY = WATER_LEVEL + (myBoat.m.userData.sitY != null ? myBoat.m.userData.sitY : -0.08) + bob;
-  let wh = 0, wp = 0, wr = 0; if (WAVES.on){ const tn = now(), x = me.pos.x, z = me.pos.z, fx = Math.sin(me.rot), fz = Math.cos(me.rot); wh = waveH(x, z, tn); wp = clamp(Math.atan((waveH(x + fx, z + fz, tn) - waveH(x - fx, z - fz, tn)) / 2), -0.35, 0.35); wr = clamp(Math.atan((waveH(x + fz, z - fx, tn) - waveH(x - fz, z + fx, tn)) / 2), -0.35, 0.35); }   /* v269 浪來的時候船跟著起伏、依坡度傾斜（最多 20 度，不會翻） */
+  let wh = 0, wp = 0, wr = 0; { const T = boatTilt(me.pos.x, me.pos.z, me.rot, now(), 2.4); wh = T.y; wp = T.p + clamp(speed, 0, 8) * 0.012; wr = T.r; }   /* v1088 平常也跟著湧浪點頭、左右晃；開快的時候船頭微微抬起來 */   /* v269 浪來的時候船跟著起伏、依坡度傾斜（最多 20 度，不會翻） */
   me.baseY += wh; OW.boatSpd = speed; OW.still = speed > 0.2 ? 0 : (OW.still || 0) + dt;
-  myBoat.m.position.set(me.pos.x, WATER_LEVEL + bob + wh, me.pos.z); myBoat.m.rotation.set(Math.sin(t * 1.1) * 0.02 - wp, me.rot, Math.sin(t * 1.3) * 0.03 + wr);
+  myBoat.m.position.set(me.pos.x, WATER_LEVEL + bob + wh, me.pos.z); myBoat.m.rotation.order = 'YXZ'; myBoat.m.rotation.set(Math.sin(t * 1.1) * 0.02 - wp, me.rot, Math.sin(t * 1.3) * 0.03 + wr);
   if (frameNo % 10 === 0) sailCompass();
   if (myBoat.m.userData.paddle){ KJ.ub = frameNo; kayakDrive(me, myBoat.m, dt); }   /* v459 槳直接在「船的更新」裡動，這一段確定每一格都會跑（船會前進就是它在跑） */
   const oar = myBoat.m.userData.oars; if (oar){ const k = speed > 0.3 ? Math.sin(t * 6) * 0.6 : 0; oar[0].rotation.y = k; oar[1].rotation.y = -k; }
@@ -22008,7 +22052,7 @@ function updatePeers(dt, t){
     { const same = (p.isle || null) === (onIsle ? onIsle.owner : null) && (p.inHouse || 0) === (House.on ? (House.it ? House.it.id : 1) + (House.floor || 0) * 1000 : 0) && !!p.diving === Dive.on && !p.sub && !poolHides(f.pos.x, f.pos.z); if (f.av.g.visible !== same){ f.av.g.visible = same; f.tag.style.display = same ? '' : 'none'; if (f.blob) f.blob.visible = same; } }
     if (p.pres && p.pres.cr === 2){ if (f.blob) f.blob.visible = false; if (f.carMesh){ scene.remove(f.carMesh); f.carMesh = null; } }   /* v1085 一起坐的人：坐在後座，看得到 */
     else if (p.pres && p.pres.cr && W2 && W2.ride && W2.ride.car){ if (!f.carMesh) f.carMesh = taxiCar(); if (f.carMesh){ const o = taxiSeatOff(f.rot, 1), cx = f.pos.x - o.x, cz = f.pos.z - o.z; f.carMesh.position.set(cx, groundHeight(cx, cz) + 0.02, cz); f.carMesh.rotation.y = f.rot; p.carC = f.carMesh.position; taxiLookTick(f.carMesh); f.av.g.visible = true; if (f.blob) f.blob.visible = false; } }   /* v1085 叫車的人坐在右前座：車子中心 = 他的位置往回推 */ else if (f.carMesh){ scene.remove(f.carMesh); f.carMesh = null; }   /* v962 別人坐潮搭Go */
-    if (f.boatMesh){ f.boatMesh.position.set(f.pos.x, WATER_LEVEL + Math.sin(t * 1.6) * 0.04 + (WAVES.on ? waveH(f.pos.x, f.pos.z, now()) : 0), f.pos.z); f.boatMesh.rotation.y = f.rot; }   /* 別人的船也被同一圈浪晃 */
+    if (f.boatMesh){ const T = boatTilt(f.pos.x, f.pos.z, f.rot, now(), 2.4); f.boatMesh.position.set(f.pos.x, WATER_LEVEL + Math.sin(t * 1.6) * 0.04 + T.y, f.pos.z); f.boatMesh.rotation.order = 'YXZ'; f.boatMesh.rotation.set(-T.p, f.rot, T.r); }   /* 別人的船也被同一圈浪晃 */
     f.dip = p.ph === 'bite' ? 3 + Math.sin(t*30)*0.15 : p.ph === 'reel' ? 0.5 + Math.sin(t*7)*0.2 : f.dip * Math.pow(0.05, dt);
     f.bend = p.ph === 'reel' ? 0.55 + Math.sin(t*5)*0.25 : f.bend * 0.9; f.tug = (f.tug || 0) + ((p.ph === 'reel' ? 0.7 + Math.sin(t * 2.3) * 0.25 : 0) - (f.tug || 0)) * Math.min(1, dt * 5);   /* v508 別人在拉魚／拉大魚：往後仰 */
     { const rf = p.ph === 'reel' && f.av.g.visible && camera.position.distanceTo(f.pos) < 35 ? p.reelFish : null;   /* 別人上鉤的魚在浮標那裡掙扎、偶爾跳出水面 */
@@ -25036,6 +25080,7 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+        "🚤 開船的時候往船底下看：會有魚群的影子繞著船游，偶爾有大魚的影子從船下經過",
         "🧭 畫面：右上一排是活動、任務、成就、好友、☰ 選單（設定、訊息、拍照……都在選單裡），頭像下面一排是地圖、背包、商店、圖鑑",
         "🚕 坐潮搭Go：你坐在右前座、阿萬開車，一起坐的朋友坐後座，從外面看得到車裡的人",
         "🐙 潛水看章魚：章魚平常貼著海底一陣一陣地爬、爬累了會停下來；靠太近會噴一團墨、腳收成一束往後衝走。深海的大王魷魚也是腳拖在後面一縮一放往前衝，有時候會被抹香鯨追",
@@ -26431,7 +26476,7 @@ function frame(){
   if (window.__sportFx && !inIndoor() && Math.abs(me.pos.x - 26) < 60 && Math.abs(me.pos.z + 4) < 60){ const t2 = performance.now() / 1000; for (const f of window.__sportFx) f(t2); }
   if (window.__quayLamp){ const nt = 0.35 + 0.65 * (DayNight.lamp || 0); window.__quayLamp.material.emissiveIntensity = (performance.now() % 2400 < 700 ? 2.6 : 0.25) * nt; }
   if (W2 && W2.trainStep){ try { const tt = bossNow() / 1000; if (Ride.clk == null || Math.abs(tt - Ride.clk) > 3) Ride.clk = tt; else { Ride.clk += dt; Ride.clk += (tt - Ride.clk) * Math.min(1, dt * 0.6); } W2.trainStep(Ride.clk, dt); }   /* v938 作者：「火車運行起來看起來不順暢」→ 小火車用自己的時鐘一格一格往前走，跟伺服器對時的小跳動慢慢追上，不會一下跳過去 */ catch(e){ if (!W2.terr){ W2.terr = 1; console.warn('w2train', e); } } }   /* v923 新主島的小火車：位置只看共用的時間（跟伺服器對過的），所以每個人畫面上的車都在同一個地方；要在移動玩家之前算，坐車的人才不會慢車子一格 */
-  updatePlayer(dt); try { fishStandTick(); } catch(e){} try { bikeTick(dt); kayakTick(dt); } catch(e){} try { toyTick(dt, t); if (ART2){ lwTick(dt, t); art2Tick(t); } try { chumHotTick(); chumHotPlace(); cafeTerTick(); } catch(e){} try { fkTick(dt); fkPeersTick(t); } catch(e){ if (!fkTick.err){ fkTick.err = 1; console.warn('fk', e); } } try { wildTick(dt, t); } catch(e){ if (!wildTick.e){ wildTick.e = 1; console.warn('wild', e); } } } catch(e){} try { if (FishActs.length) fishActTick(dt); } catch(e){} updateFishing(dt, t); try { autoFishTick(dt, t); } catch(e){ if (!autoFishTick.w){ autoFishTick.w = 1; console.warn('autofish', e); } } try { updateBiteFish(dt, t); } catch(e){} me.update(dt, t); if (myBoat && !Dive.on){ try { KJ.ikR = kayakIK(me, myBoat.m); KJ.ml = frameNo; } catch(e){ KJ.err2 = String(e && e.stack || e); } try { } catch(e){} } if (CatchMo.off){ camera.position.sub(CatchMo.off); CatchMo.off = null; } updateCamera(dt); if (CatchMo.t0 && !CatchMo.fp) try { catchMoCam(); } catch(e){} camera.updateMatrixWorld(); me.placeTag();   /* v984 作者：食堂坐著時「玩家名字那排」一直跳 → 名字用的是上一格的鏡頭角度，鏡頭被牆擋住重新對準的那幾格就會跳；先把這一格的鏡頭算好再放名字 */
+  updatePlayer(dt); try { boatFxTick(dt); } catch(e){ if (!boatFxTick.w){ boatFxTick.w = 1; console.warn('boatfx', e); } } try { fishStandTick(); } catch(e){} try { bikeTick(dt); kayakTick(dt); } catch(e){} try { toyTick(dt, t); if (ART2){ lwTick(dt, t); art2Tick(t); } try { chumHotTick(); chumHotPlace(); cafeTerTick(); } catch(e){} try { fkTick(dt); fkPeersTick(t); } catch(e){ if (!fkTick.err){ fkTick.err = 1; console.warn('fk', e); } } try { wildTick(dt, t); } catch(e){ if (!wildTick.e){ wildTick.e = 1; console.warn('wild', e); } } } catch(e){} try { if (FishActs.length) fishActTick(dt); } catch(e){} updateFishing(dt, t); try { autoFishTick(dt, t); } catch(e){ if (!autoFishTick.w){ autoFishTick.w = 1; console.warn('autofish', e); } } try { updateBiteFish(dt, t); } catch(e){} me.update(dt, t); if (myBoat && !Dive.on){ try { KJ.ikR = kayakIK(me, myBoat.m); KJ.ml = frameNo; } catch(e){ KJ.err2 = String(e && e.stack || e); } try { } catch(e){} } if (CatchMo.off){ camera.position.sub(CatchMo.off); CatchMo.off = null; } updateCamera(dt); if (CatchMo.t0 && !CatchMo.fp) try { catchMoCam(); } catch(e){} camera.updateMatrixWorld(); me.placeTag();   /* v984 作者：食堂坐著時「玩家名字那排」一直跳 → 名字用的是上一格的鏡頭角度，鏡頭被牆擋住重新對準的那幾格就會跳；先把這一格的鏡頭算好再放名字 */
   updatePeers(dt, t); try { tapTick(dt); } catch(e){ if (!tapTick.w){ tapTick.w = 1; console.warn('tap', e); } } try { bbTick(dt); } catch(e){} try { updatePets(dt, t); } catch(e){} try { updateBoss(dt, t); } catch(e){} try { updateFest(dt, t); } catch(e){} updateNpcs(dt, t); updateCustomers(dt, t); updateQuestNpcs(dt, t); updateChum(dt, t); updateSecrets(t); updateFerry(dt, t); updateIsle(t); updateIsleHelpers(dt, t); updateFrost(dt, t); updateFar(dt, t); try { updateFishAI(dt, t); } catch(e){ if (!FAI.err){ FAI.err = String(e && e.stack || e).slice(0, 300); console.warn('fishAI', e); } } updateMangrove(dt, t); updateCanal(dt, t); updateReef(dt, t); updateNests(t); checkIsle(); tagTick(); updateJumpers(dt, t); try { updateBuildLots(); } catch(e){ if (!updateBuildLots.e){ updateBuildLots.e = 1; console.warn('lots', e); } } updateTank(t); updateDive(dt, t); updateVenues(dt, t);
   // water
   if (frameNo % TIERS[Quality.tier].waterEvery === 0) for (const w of animWater){ const pos = w.m.geometry.attributes.position; const a = pos.array; const ox = w.m.position.x, oz = w.m.position.z; for (let i = 0; i < a.length; i += 3) a[i+1] = waterY(a[i] + ox, a[i+2] + oz, t) - 0.01; pos.needsUpdate = true; if (frameNo % 2 === 0) w.m.geometry.computeVertexNormals(); }
@@ -26542,6 +26587,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1088', d:'11/30', items:[['🚤','船在海上更像真的：自己的船、阿海的船、別人的船都會跟著浪點頭、左右晃，開快的時候船頭抬起來、濺水花，船尾拖一條白色尾浪；坐船的時候看得到船底下游過去的魚群影子，偶爾還有大魚的影子從船下經過']] },
   { id:'u1087', d:'11/30', items:[['🧭','畫面重新排過，變得比較整齊：右上一排是活動、任務、成就、好友、選單（手機裡的全部東西都在選單），頭像下面一排是地圖、背包、商店、圖鑑，上面中間是金幣、愛海點數和魚收集了幾種；「今天」改成任務按鈕上的數字。釣魚的時候搖桿會留著，拉魚的招式照樣能用']] },
   { id:'u1086', d:'11/30', items:[['🎣','釣魚的時候畫面變乾淨：拋竿、等魚、拉魚（掛著釣也一樣）的時候，頭像、上面一排按鈕、天氣、搖桿先收起來，只留釣魚按鈕、張力條和提示，看得到整片海；釣完就回來']] },
   { id:'u1085', d:'11/30', items:[['🚕','潮搭Go 車子放大、泡泡加高，裡面看得到人了：阿萬坐駕駛座開車、你坐右前座、一起坐的朋友坐後座，別人看你坐車也看得到你坐在裡面'], ['🐙','章魚照真的章魚動：平常貼著海底一陣一陣地爬、會停下來休息；嚇到會噴墨、八隻腳收成一束往後衝走。大王魷魚的腳收成一束拖得很長、一縮一放往前衝，深海裡偶爾會看到抹香鯨在後面追牠']] },
