@@ -280,7 +280,27 @@ const idleArmies = () => C.slots.map((s, i) => i).filter(i => !busy(i) && armyN(
 const gname = i => GEN_DEF[C.slots[i].g].s;
 // 守軍人數：電腦國家和豪族的每塊地都有，派兵出去打或當援軍會扣，慢慢會補回來（不再是無限）
 const gcap = r => 12 + r.def * 6 + (r.home !== undefined ? 10 : 0);
-function fixGar() { for (const r of C.regions) if (r.gar === undefined) r.gar = gcap(r); }
+function fixGar() { for (const r of C.regions) { if (r.gar === undefined) r.gar = gcap(r); if (r.home !== undefined && r.bk === undefined) r.bk = 1; } }
+// 電腦國家：每塊地每秒 1 金；有兵營的地花錢練兵（一批 5 人、20 金、15 秒），練好送到最需要的前線；錢夠就在前線多蓋兵營
+function aiEconomy(dt) {
+  C.aig = C.aig || {};
+  for (const n of aiNats()) {
+    const mine = C.regions.map((r, i) => i).filter(i => C.regions[i].o === n); if (!mine.length) continue;
+    C.aig[n] = (C.aig[n] || 0) + mine.length * dt;
+    const front = mine.filter(i => [...ADJ[i]].some(j => C.regions[j].o !== n));
+    for (const i of mine) { const r = C.regions[i];
+      if (r.tr) { r.tr.left -= dt; if (r.tr.left > 0) continue;
+        const cnt = r.tr.n; r.tr = null;
+        const tgt = (front.length ? front : mine).slice().sort((a, b) => C.regions[a].gar / gcap(C.regions[a]) - C.regions[b].gar / gcap(C.regions[b]))[0];
+        if (C.regions[tgt].gar >= gcap(C.regions[tgt]) * 1.6) continue;
+        if (tgt === i) r.gar = (r.gar || 0) + cnt; else MA.push({ o: n, from: i, to: tgt, t: 0, dur: marchDur(i, tgt), kind: 'aimove', cnt });
+        MP.dirty = true; continue; }
+      if (r.bk && C.aig[n] >= 20) { C.aig[n] -= 20; r.tr = { t: 'mix', n: 5, left: 15, o: n }; }
+    }
+    const nb = mine.filter(i => C.regions[i].bk).length;
+    if (C.aig[n] >= 260 && nb < Math.ceil(mine.length / 3)) { const c = front.find(i => !C.regions[i].bk) ?? mine.find(i => !C.regions[i].bk); if (c !== undefined) { C.aig[n] -= 200; C.regions[c].bk = 1; MP.dirty = true; } }
+  }
+}
 const capIdx = () => Math.max(0, C.regions.findIndex(r => r.home === 0));
 function fixSlots() { for (const S of C.slots) if (S.at === undefined || !C.regions[S.at]) S.at = capIdx(); }
 const rdist = (a, b) => { const A = C.regions[a], Bb = C.regions[b]; return Math.hypot((A.lon - Bb.lon) * Math.cos((A.lat + Bb.lat) / 2 * Math.PI / 180), A.lat - Bb.lat); };
@@ -505,7 +525,7 @@ function mapTick(dt) {
   const mine = C.regions.filter(r => r.o === 0).length;
   C.gacc += dt * mine;   // 每塊地每秒 1 金
   if (C.gacc >= 1) { C.gold += Math.floor(C.gacc); C.gacc %= 1; }
-  if (!MP.on || MP.host) for (const r of C.regions) if (r.o !== 0) r.gar = Math.min(gcap(r), (r.gar ?? gcap(r)) + dt / 6);   // 每 6 秒補 1 人
+  if (!MP.on || MP.host) aiEconomy(dt);   // 電腦國家也要賺錢、蓋兵營、練兵，兵才會變多（豪族不會練兵）
   if (!MP.on || MP.host) for (const n of aiNats()) {
     aiT[n] -= dt; if (aiT[n] > 0) continue;
     aiT[n] = Math.max(12, 30 - day() * 0.6) + Math.random() * 14;
@@ -522,6 +542,7 @@ function mapTick(dt) {
   for (const a of MA) a.t += dt;
   for (const a of MA.filter(a => a.t >= a.dur && (a.loc || !MP.on || MP.host))) {
     const tr = C.regions[a.to];
+    if (a.kind === 'aimove') { MA.splice(MA.indexOf(a), 1); if (tr.o === a.o) tr.gar = (tr.gar || 0) + a.cnt; else if (tr.o === 0) ALQ.push({ r: a.to, n: a.o, left: 15, cnt: a.cnt }); continue; }
     if (a.me && a.kind === 'move') { MA.splice(MA.indexOf(a), 1); a.ai.forEach(i => C.slots[i].at = a.to); toast(`🛡 ${a.ai.map(gname).join('、')}到${tr.n}駐守了`); drawMap(); continue; }
     if (a.me) {
       if (B) { if (B.ri === a.to && !B.over && !MP.on) { MA.splice(MA.indexOf(a), 1); joinBattle(a.ai); } continue; }   // 打仗中：同一塊地就加入，不然等打完
@@ -542,7 +563,8 @@ function mapTick(dt) {
   if (MP.on) mpTick(dt);
   // 兵營訓練
   for (const r of C.regions) {
-    if (r.o !== 0) { r.bk = 0; r.tr = null; continue; }
+    if (r.tr && (r.tr.o ?? 0) !== r.o) r.tr = null;   // 地換人了，練到一半的兵沒了（兵營留著，誰打下就是誰的）
+    if (r.o !== 0) continue;
     if (r.tr) { r.tr.left -= dt; if (r.tr.left <= 0) { C.reserve[r.tr.t] = (C.reserve[r.tr.t] || 0) + r.tr.n; const mv = autoFill(); toast(`🏯 ${r.n}練好了 ${TY[r.tr.t].n} ×${r.tr.n}${mv ? '，已經編進軍隊' : '，軍隊都滿了，先放後備'}`); r.tr = null; } }
   }
   // 警報：有人打到你的地
@@ -575,7 +597,7 @@ function mapFrame() {
     const [x0, y0] = rpx(a.from), [x1, y1] = rpx(a.to), k = Math.min(1, a.t / a.dur), x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k - 8 * d;
     mx.setLineDash([6 * d, 5 * d]); mx.strokeStyle = NAT[a.o].c; mx.lineWidth = 2.5 * d; mx.beginPath(); mx.moveTo(x, y); mx.lineTo(x1, y1 - 8 * d); mx.stroke(); mx.setLineDash([]);
     mx.fillStyle = NAT[a.o].c; mx.strokeStyle = '#fff'; mx.lineWidth = 2 * d; mx.beginPath(); mx.arc(x, y, 13 * d, 0, 6.28); mx.fill(); mx.stroke();
-    mx.font = `${15 * d}px serif`; mx.textAlign = 'center'; mx.textBaseline = 'middle'; mx.fillText(a.kind === 'move' ? '🛡' : a.rein ? '援' : '⚔', x, y + 1); mx.textBaseline = 'alphabetic';
+    mx.font = `${15 * d}px serif`; mx.textAlign = 'center'; mx.textBaseline = 'middle'; mx.fillText(a.kind === 'move' || a.kind === 'aimove' ? '🛡' : a.rein ? '援' : '⚔', x, y + 1); mx.textBaseline = 'alphabetic';
   }
   if (AL) { const [x, y] = rpx(AL.r), p = 0.5 + 0.5 * Math.sin(performance.now() / 150); mx.strokeStyle = `rgba(230,40,30,${0.4 + p * 0.6})`; mx.lineWidth = 5 * d; mx.beginPath(); mx.arc(x, y - 8 * d, (26 + p * 6) * d, 0, 6.28); mx.stroke(); }
   pills();
@@ -612,7 +634,7 @@ function tapMap(e) {
   const third = thirdFor(r, 0);
   const sp = regionTypes(R.n).map(t => TY[t].n).join('、'), gl = Object.keys(GEN_DEF).filter(k => GEN_DEF[k].r === R.n).map(k => GEN_DEF[k].n).join('、');
   const extra = (sp ? `特色兵：${sp}。` : '') + (gl ? `武將：${gl}。` : '');
-  $('#sInfo').textContent = R.o === 0 ? `你的領地，每秒收 1 金。${R.bk ? (R.tr ? `兵營正在練 ${TY[R.tr.t].n} ×${R.tr.n}，還要 ${Math.ceil(R.tr.left)} 秒。` : '兵營空著，可以練兵。') : '還沒有兵營。'}${extra}` : `守軍 ${Math.round(R.gar ?? 0)} 人（${'★'.repeat(R.def)}）。${extra}${canAttack(r) ? (third >= 0 ? `旁邊是${NAT[third].n}的地，打起來他們可能會插手。` : '可以出兵。') : '要先打下旁邊的地才能打這裡。'}`;
+  $('#sInfo').textContent = R.o === 0 ? `你的領地，每秒收 1 金。${R.bk ? (R.tr ? `兵營正在練 ${TY[R.tr.t].n} ×${R.tr.n}，還要 ${Math.ceil(R.tr.left)} 秒。` : '兵營空著，可以練兵。') : '還沒有兵營。'}${extra}` : `守軍 ${Math.round(R.gar ?? 0)} 人（${'★'.repeat(R.def)}）。${R.bk ? (R.tr ? '兵營正在練兵。' : '有兵營。') : R.o === 3 ? '豪族不會練兵，打掉就沒了。' : ''}${extra}${canAttack(r) ? (third >= 0 ? `旁邊是${NAT[third].n}的地，打起來他們可能會插手。` : '可以出兵。') : '要先打下旁邊的地才能打這裡。'}`;
   const ids = idleArmies();
   if (R.o === 0) {
     const here = hereArmies(r), mv = idleArmies().filter(i => C.slots[i].at !== r);
@@ -667,7 +689,7 @@ function barracks() {
     $('#bkUp').onclick = () => { if (C.gold < bup) return; C.gold -= bup; C.bkLv = bkLv() + 1; save(); pills(); toast(`🏯 兵營升到 Lv.${C.bkLv}`); barracks(); };
     const sx0 = $('#bkw').scrollLeft;
     document.querySelectorAll('[data-tu]').forEach(b => b.onclick = () => { const t = b.dataset.tu, c = upCost(t); if (C.gold < c) return; C.gold -= c; C.tyLv = C.tyLv || {}; C.tyLv[t] = tyLv(t) + 1; save(); pills(); toast(`⬆ ${TY[t].n} 升到 +${C.tyLv[t]}`); barracks(); $('#bkw').scrollLeft = sx0; });
-    document.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const t = b.dataset.tr, T = TY[t], n = t === 'elephant' ? 1 : 5, c = n * T.cost, R = C.regions.find(r => r.o === 0 && r.bk && !r.tr); if (C.gold < c || !R || stockOf(t) + n > stockCap()) return; C.gold -= c; R.tr = { t, n, left: trainTime(t) }; save(); pills(); toast(`🏯 ${R.n}開始徵兵：${T.n} ×${n}`); barracks(); $('#bkw').scrollLeft = sx0; });
+    document.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const t = b.dataset.tr, T = TY[t], n = t === 'elephant' ? 1 : 5, c = n * T.cost, R = C.regions.find(r => r.o === 0 && r.bk && !r.tr); if (C.gold < c || !R || stockOf(t) + n > stockCap()) return; C.gold -= c; R.tr = { t, n, left: trainTime(t), o: 0 }; save(); pills(); toast(`🏯 ${R.n}開始徵兵：${T.n} ×${n}`); barracks(); $('#bkw').scrollLeft = sx0; });
   });
 }
 $('#bTrain').onclick = () => barracks();
@@ -782,7 +804,7 @@ function aiNats() { const hs = MP.on ? humansLocal() : [0]; return [0, 1, 2, 4].
 function mpPidOf(lo) { if (!MP.on) return null; for (const [pid, p] of Object.entries(MP.players)) if (pid !== MP.id && p.nat !== undefined && G2L(p.nat) === lo) return pid; return null; }
 function mpSend(m) { if (!MP.ch) return; m.from = MP.id; try { MP.ch.send({ type: 'broadcast', event: 'm', payload: m }); } catch (e) {} }
 function mpResult(ri) { if (!MP.on) return; const R = C.regions[ri]; if (MP.host) { MP.dirty = true; return; } mpSend({ t: 'res', r: ri, o: G2L(R.o), d: R.def }); }
-function mpState() { return { t: 'st', o: C.regions.map(r => G2L(r.o)), d: C.regions.map(r => r.def), g: C.regions.map(r => Math.round(r.gar || 0)), ma: MA.filter(a => !a.loc).map(a => ({ o: G2L(a.o), fr: a.from, to: a.to, t: +a.t.toFixed(2), dur: a.dur, pid: a.me ? MP.id : a.pid || null, ai: a.ai || null })), time: +C.time.toFixed(1) }; }
+function mpState() { return { t: 'st', o: C.regions.map(r => G2L(r.o)), d: C.regions.map(r => r.def), g: C.regions.map(r => Math.round(r.gar || 0)), b: C.regions.map(r => r.bk ? 1 : 0), ma: MA.filter(a => !a.loc).map(a => ({ o: G2L(a.o), fr: a.from, to: a.to, t: +a.t.toFixed(2), dur: a.dur, kind: a.kind, rein: a.rein, pid: a.me ? MP.id : a.pid || null, ai: a.ai || null })), time: +C.time.toFixed(1) }; }
 function mpTick(dt) {
   if (MP.host) { MP.syncT -= dt; if (MP.syncT <= 0 || (MP.dirty && MP.syncT < 0.75)) { MP.syncT = 1; MP.dirty = false; mpSend(mpState()); } }
   else if (MP.lastSt && performance.now() - MP.lastSt > 12000) { MP.lastSt = 0; toast('⚠ 跟房主斷線了…'); }
@@ -793,8 +815,8 @@ function mpOn(m) {
   if (!m || !MP.on || !C || m.from === MP.id || (m.to && m.to !== MP.id)) return;
   if (m.t === 'st' && !MP.host) {
     MP.lastSt = performance.now(); let ch = false;
-    m.o.forEach((g, i) => { const lo = G2L(g); if (C.regions[i].o !== lo) { C.regions[i].o = lo; ch = true; } C.regions[i].def = m.d[i]; if (m.g) C.regions[i].gar = m.g[i]; });
-    MA = m.ma.map(a => ({ o: G2L(a.o), from: a.fr, to: a.to, t: a.t, dur: a.dur, pid: a.pid, me: a.pid === MP.id, ai: a.ai })).concat(MA.filter(a => a.loc));
+    m.o.forEach((g, i) => { const lo = G2L(g); if (C.regions[i].o !== lo) { C.regions[i].o = lo; ch = true; } C.regions[i].def = m.d[i]; if (m.g) C.regions[i].gar = m.g[i]; if (m.b && C.regions[i].o !== 0) C.regions[i].bk = m.b[i]; });
+    MA = m.ma.map(a => ({ o: G2L(a.o), from: a.fr, to: a.to, t: a.t, dur: a.dur, kind: a.kind, rein: a.rein, pid: a.pid, me: a.pid === MP.id, ai: a.ai })).concat(MA.filter(a => a.loc));
     C.time = Math.max(C.time, m.time); if (ch) drawMap(); MAPDIRTY = true;
   } else if (m.t === 'hi' && MP.host) { MP.dirty = true; MP.syncT = 0; }
   else if (m.t === 'march' && MP.host) { const p = MP.players[m.from]; if (!p) return; MA.push({ o: G2L(p.nat), from: m.fr, to: m.r, t: 0, dur: m.dur || 4, ai: m.ai, pid: m.from }); MP.dirty = true; }
