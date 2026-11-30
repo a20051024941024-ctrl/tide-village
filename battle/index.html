@@ -276,7 +276,9 @@ for (const [n, from, r, kind, star, sk] of GLIST) GEN_DEF[n] = { n, s: n, i: KIN
 for (const k in GEN_DEF) GEN_DEF[k].skd = SKD[GEN_DEF[k].kind];
 // 武將自己的圖（ChatGPT 照築城守土畫風生的，一張切四位）；沒有圖的還是用小圖示
 const GIMG = { luyuan: 'luyuan', baiyu: 'baiyu', huoqi: 'huoqi', '關羽': 'guanyu' };
-const gSrc = k => GIMG[k] ? `img/g_${GIMG[k]}.png?v=1` : null;
+const gSrc = k => GIMG[k] ? `img/g_${GIMG[k]}.png?v=2` : null;
+const GATK = new Set(['luyuan', 'baiyu', 'huoqi', '關羽']);   // 有攻擊動作圖的武將
+const gAtkSrc = k => GATK.has(k) && GIMG[k] ? `img/g_${GIMG[k]}_atk.png?v=2` : null;
 const gArt = k => gSrc(k) ? `<img src="${gSrc(k)}" alt="" style="max-width:92%;max-height:92%;object-fit:contain;display:block;margin:auto">` : GEN_DEF[k].i;
 const gFace = (k, px) => gSrc(k) ? `<i class="gface" style="width:${px}px;height:${px}px;background-image:url('${gSrc(k)}');${GEN_DEF[k].kind === 'cav' ? 'background-position:38% 4%;background-size:230% auto' : ''}"></i>` : GEN_DEF[k].i;
 // 武將養成：星級＝原本的星＋升星（用將魂），最多 6 星；技能等級 1～5
@@ -1294,9 +1296,16 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     S.ok = true;
   }
   // 武將：一張站姿圖，自動把腳切成左右兩塊，走路時輪流抬腳（騎馬的改成上下顛）
-  function genAtlas(im, cav) {
+  // 腳的中心（最下面幾排不透明的平均位置），站姿和攻擊圖用這個對齊，人才不會跳來跳去
+  function footX(im) { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); let a; try { a = x.getImageData(0, Math.floor(im.height * 0.9), im.width, im.height - Math.floor(im.height * 0.9)).data; } catch (e) { return im.width / 2; }
+    let sx = 0, n = 0; for (let i = 3; i < a.length; i += 4) if (a[i] > 60) { sx += ((i - 3) / 4) % im.width; n++; } return n ? sx / n : im.width / 2; }
+  function genAtlas(im, cav, atk) {
     const cv = document.createElement('canvas'); cv.width = CELL * GX; cv.height = CELL * GY; const g = cv.getContext('2d');
-    const W = im.width, H = im.height, sc = Math.min(CELL * 0.84 / H, CELL * 0.92 / W), w = W * sc, h = H * sc;
+    const W = im.width, H = im.height, f0 = footX(im), fa = atk ? footX(atk) : 0, ox = 0;
+    // 以腳為中心，左右都要放得下（攻擊時武器伸很長也不會被切掉）；縮小多少，場上的板子就放大多少，人看起來一樣高
+    const half = Math.max(f0, W - f0, atk ? fa + W * 0.12 : 0, atk ? atk.width - fa + W * 0.16 : 0), sc = Math.min(CELL * 0.84 / Math.max(H, atk ? atk.height : 0), CELL * 0.48 / half), w = W * sc, h = H * sc;
+    cv.grow = (CELL * 0.84 / H) / sc;
+    const pose = (dx) => g.drawImage(atk, -fa * sc + dx + ox, -atk.height * sc, atk.width * sc, atk.height * sc);
     let R = null;
     if (!cav) { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(im, 0, 0); let a = null; try { a = x.getImageData(0, 0, W, H).data; } catch (e) {}
       if (a) {   // 找兩隻腳：最下面幾排有東西的地方分成幾段，取最靠中間的兩段；兩腳中間往上找到合起來的地方當屁股
@@ -1311,19 +1320,24 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
           R = { y0, body, L: mk(L0, L1), Lx: L0, Rr: mk(R0, R1), Rx: R0 };
         } } }
     const cell = (i, fn) => { g.save(); g.translate((i % GX) * CELL + CELL / 2, Math.floor(i / GX) * CELL + CELL * 0.94); g.beginPath(); g.rect(-CELL / 2, -CELL * 0.94, CELL, CELL); g.clip(); fn(); g.restore(); };
-    const whole = () => g.drawImage(im, -w / 2, -h, w, h);
+    const whole = () => g.drawImage(im, -f0 * sc + ox, -h, w, h);
     for (let i = 0; i < 8; i++) cell(i, () => { const p = i / 8 * PI * 2, sn = Math.sin(p);
       if (cav || !R) { g.translate(0, -Math.abs(Math.sin(p)) * h * 0.05); g.rotate(Math.sin(p) * 0.045); whole(); return; }
-      g.translate(0, -Math.abs(sn) * h * 0.03); const hy = -h + R.y0 * sc;
+      g.translate(-f0 * sc + ox + w / 2, -Math.abs(sn) * h * 0.03); const hy = -h + R.y0 * sc;
       const leg = (c, x0, ang, lift) => { const px = -w / 2 + (x0 + c.width / 2) * sc; g.save(); g.translate(px, hy); g.rotate(ang); g.translate(0, -lift * h * 0.04); g.drawImage(c, -c.width / 2 * sc, -2 * sc, c.width * sc, (c.height + 2) * sc); g.restore(); };
       leg(R.L, R.Lx, sn * 0.3, Math.max(0, sn)); leg(R.Rr, R.Rx, -sn * 0.3, Math.max(0, -sn)); g.rotate(sn * 0.02); g.drawImage(R.body, -w / 2, -h, w, h); });
-    for (let i = 0; i < 6; i++) cell(8 + i, () => { const s1 = Math.sin((i + 0.5) / 6 * PI); g.translate(s1 * w * 0.12, 0); g.rotate(s1 * 0.16); g.scale(1 + s1 * 0.06, 1 - s1 * 0.05); whole(); });
+    if (atk) {   // 有攻擊圖：先往後蓄力 → 換攻擊動作往前 → 收回
+      const A = [[-0.06, -0.05, 0], [-0.1, -0.08, 0], [0.1, 0, 1], [0.14, 0, 1], [0.07, 0, 1], [0.02, 0, 0]];
+      A.forEach(([dx, rot, on], i) => cell(8 + i, () => { if (on) pose(dx * w); else { g.translate(dx * w, 0); g.rotate(rot); whole(); } }));
+    } else for (let i = 0; i < 6; i++) cell(8 + i, () => { const s1 = Math.sin((i + 0.5) / 6 * PI); g.translate(s1 * w * 0.12, 0); g.rotate(s1 * 0.16); g.scale(1 + s1 * 0.06, 1 - s1 * 0.05); whole(); });
     cell(14, whole); cell(15, () => { g.scale(1.012, 0.985); whole(); });
     for (let i = 0; i < 4; i++) cell(16 + i, () => { const q = (i + 1) / 4; g.translate(-q * w * 0.15, 0); g.rotate(-q * 1.2); whole(); });
     return cv;
   }
   S.gm = {}; S.gload = {};
-  S.gen = k => { const src = gSrc(k); if (!src || S.gload[k]) return; S.gload[k] = 1; const im = new Image(); im.onload = () => { const cav = GEN_DEF[k].kind === 'cav'; S.gm[k] = mkMesh(genAtlas(im, cav), cav ? 5.4 : 4.1, 4); S.cnt['g:' + k] = 0; }; im.src = src; };
+  S.gen = k => { const src = gSrc(k); if (!src || S.gload[k]) return; S.gload[k] = 1; const im = new Image(), as = gAtkSrc(k), at = as ? new Image() : null; let n = as ? 2 : 1;
+    const done = () => { if (--n) return; const cav = GEN_DEF[k].kind === 'cav'; const cvs = genAtlas(im, cav, at && at.width ? at : null); S.gm[k] = mkMesh(cvs, (cav ? 5.4 : 4.1) * Math.min(1.9, cvs.grow || 1), 4); S.cnt['g:' + k] = 0; };
+    im.onload = done; if (at) { at.onload = done; at.onerror = () => { at.width = 0; done(); }; at.src = as; } im.src = src; };
   // 腳下的影子和隊伍顏色圈
   const DISK = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.42, depthWrite: false }), MAX); DISK.frustumCulled = false; DISK.count = 0; DISK.renderOrder = -1; scene.add(DISK);
   const TM = new THREE.Object3D(), TC = new THREE.Color();
