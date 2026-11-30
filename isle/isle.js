@@ -2,6 +2,7 @@
 // 地形（可以挖）、河、白天晚上、撿砍敲、零件蓋房子（支撐、倒塌）、走出來的路、地圖、存在手機裡。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { makeWater, WC } from './water.js?v=2';
 import { makeVox, MAT, MATINFO, VS as VOXS, CW as VOXCW } from './vox.js?v=5';
 
 const VERSION = 'v0.0.1';
@@ -668,9 +669,10 @@ function addPiece(t, m, x, y, z, r, hp, open, data) {
   if (pc.obj.userData.flame) FLAMES.push(pc);
   pc.data = data || (t === 'chest' ? { s: new Array(18).fill(null) } : t === 'furnace' ? { fuel: 0, q: [], out: {}, t: 0 } : null);
   if (t === 'furnace') { const gl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.05), new THREE.MeshBasicMaterial({ color: 0xff8a2a })); gl.position.set(0, 0.42, 0.68); gl.visible = false; pc.obj.add(gl); pc.obj.userData.glow = gl; }
-  PCS.push(pc); return pc;
+  PCS.push(pc); if (WATER) WATER.touch(x, z, 2); return pc;
 }
 function removePiece(pc) {
+  if (WATER) WATER.touch(pc.x, pc.z, 2);
   const i = PCS.indexOf(pc); if (i >= 0) PCS.splice(i, 1);
   const f = FLAMES.indexOf(pc); if (f >= 0) FLAMES.splice(f, 1);
 }
@@ -830,7 +832,9 @@ let VIEW = 'fp', fpPitch = -0.1;   // fp = 第一人稱（預設）、tp = 第�
 let hour = 7.5, day = 1, dirty = false;
 const BUILD = { t: 'floor', m: 'wood', r: 0, lv: 0, del: false, spot: null };
 let digFill = false;
-let VOX = null;
+let VOX = null, WATER = null;
+// 天氣：會下雨
+const WX = { rain: false, t: 0, next: 6 };
 
 function canPay(c) { for (const k in c) if ((INV[k] || 0) < c[k]) return false; return true; }
 function pay(c) { for (const k in c) removeItem(k, c[k]); renderBar(); }
@@ -995,7 +999,7 @@ $('#pBody').addEventListener('click', e => {
     const hi = SLOTS.slice(0, NH).findIndex(x => x && x.id === r.id && (!DUR[r.id] || x.dur === DUR[r.id])); if (hi >= 0) HB = hi;
     syncInv(); STAT.crafted[r.id] = (STAT.crafted[r.id] || 0) + 1; renderBar(); refreshHeld(); renderBag(); toast(`做好了：${info(r.id)[1]}，在${hi >= 0 ? '快捷欄' : '背包'}裡`); sfx('ok'); dirty = true; checkGuide();
   }
-  if (b.id === 'mReset') { if (b.dataset.sure) { try { localStorage.removeItem(SAVE_KEY); } catch (x) {} saving = false; const r = indexedDB.deleteDatabase('isle_vox'); r.onsuccess = r.onerror = r.onblocked = () => location.reload(); } else { b.dataset.sure = 1; b.textContent = '真的要重來？再點一次'; } }
+  if (b.id === 'mReset') { if (b.dataset.sure) { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem('isle_water'); } catch (x) {} saving = false; const r = indexedDB.deleteDatabase('isle_vox'); r.onsuccess = r.onerror = r.onblocked = () => location.reload(); } else { b.dataset.sure = 1; b.textContent = '真的要重來？再點一次'; } }
   if (b.id === 'mHelp') showHelp();
   if (b.id === 'mView') { setView(VIEW === 'fp' ? 'tp' : 'fp'); renderMenu(); }
   if (b.id === 'mGuide') { guideOff = !guideOff; checkGuide(); renderMenu(); dirty = true; }
@@ -1003,6 +1007,7 @@ $('#pBody').addEventListener('click', e => {
 function showHelp() {
   openPanel(`<h3>怎麼玩</h3><div class="help">
   <p>🕹️ 左邊拖曳走路，右邊拖曳看四周，畫面中間的點就是你瞄準的地方。電腦：WASD 走、Shift 跑、空白鍵跳、E 動作、1～9 換快捷欄、G 收東西、I 打開背包。</p>
+  <p>💧 水照現實流動：挖一條溝接到河或海，水就會流進來，可以做水道、護城河、池塘。下雨會積在低的地方，沒有水源的水會慢慢滲進土裡。牆和地板擋得住水。水深的地方會游泳。</p>
   <p>🔥 熔爐：放煤或木頭當燃料，可以把銅礦、鐵礦煉成錠（做銅、鐵工具，更快更耐用），黏土燒成磚，沙燒成玻璃。儲物箱放 18 格，大家都能開。床晚上睡覺直接天亮。</p>
   <p>🔺 燧石：撿小石頭、挖碎石和岩石偶爾會拿到，可以做石刀，割草叢拿更多草和樹葉。</p>
   <p>🎒 右上「背包」：27 格背包＋9 格快捷欄（畫面下方那排），一格最多疊 100 個。點一格再點另一格就能搬。工具用久了會壞。</p>
@@ -1459,6 +1464,7 @@ function digAction(rockTool) {
   for (const o of RES) if (Math.abs(o.x - pt.x) < 1.5 && Math.abs(o.z - pt.z) < 1.5) { o.y = groundAt(o.x, o.z, o.y + 0.5); setRes(o); }
   for (const o of DROPS) if (Math.abs(o.x - pt.x) < 1.5 && Math.abs(o.z - pt.z) < 1.5) { o.y = groundAt(o.x, o.z, o.y + 0.5); o.obj.position.y = o.y; }
   VOX.update(P.pos.x, P.pos.z, 8);
+  WATER.touch(pt.x, pt.z, 1.2);
   GR.again = true;
   checkGuide();
   if (PCS.some(p => Math.abs(p.x - pt.x) < 4 && Math.abs(p.z - pt.z) < 4)) recomputeSupport();
@@ -1580,12 +1586,13 @@ function updSky() {
   sun.intensity = lerp(a[2], b[2], t);
   sun.color.set(day ? (hour < 7.5 || hour > 17.5 ? 0xffc890 : 0xfff1d6) : 0x9fb4ff);
   hemi.intensity = lerp(a[3], b[3], t);
+  if (WX.rain) { sun.intensity *= 0.45; hemi.intensity *= 0.75; scene.fog.color.lerp(_c2.set(0x8a96a3), 0.6); scene.background = scene.fog.color.clone(); }
   hemi.color.set(day ? 0xdff3ff : 0x8fa4d8);
   const night = 1 - smooth(5, 6.5, hour) + smooth(19, 20.5, hour);
   stars.material.opacity = clamp(night, 0, 1); stars.position.copy(camera.position);
   seaMat.color.setScalar(lerp(1, 0.5, clamp(night, 0, 1)));
   const hh = Math.floor(hour), mm = Math.floor((hour - hh) * 6) * 10;
-  $('#clock').textContent = `${day ? '☀️' : '🌙'} 第 ${dayNum()} 天 ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  $('#clock').textContent = `${WX.rain ? '🌧️' : day ? '☀️' : '🌙'} 第 ${dayNum()} 天 ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 function dayNum() { return day; }
 const lights = [];
@@ -1620,10 +1627,11 @@ async function loadVox() {
 }
 function save() {
   if (voxDirty) { voxDirty = false; saveVox(); }
+  try { localStorage.setItem('isle_water', JSON.stringify(WATER.serialize())); } catch (e) {}
   const dh = []; for (let k = 0; k < H.length; k++) { const d = H[k] - H0[k]; if (Math.abs(d) > 0.004) dh.push(k, Math.round(d * 100)); }
   const w = new Uint8Array(WEAR.length); for (let k = 0; k < WEAR.length; k++) w[k] = Math.round(WEAR[k] * 255);
   const data = {
-    v: 1, hour, day, digacc: DIGACC, fillc: fillCredit, drops: DROPS.map(o => [o.id, o.n, o.dur || 0, +o.x.toFixed(2), +o.y.toFixed(2), +o.z.toFixed(2)]), p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2), +P.yaw.toFixed(2)], cam: [+camYaw.toFixed(2), +camPitch.toFixed(2)],
+    v: 1, hour, day, wx: [WX.rain ? 1 : 0, +WX.t.toFixed(2), +WX.next.toFixed(2)], digacc: DIGACC, fillc: fillCredit, drops: DROPS.map(o => [o.id, o.n, o.dur || 0, +o.x.toFixed(2), +o.y.toFixed(2), +o.z.toFixed(2)]), p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2), +P.yaw.toFixed(2)], cam: [+camYaw.toFixed(2), +camPitch.toFixed(2)],
     slots: SLOTS.map(x => x ? [x.id, x.n, x.dur || 0] : 0), hb: HB, view: VIEW, fpp: +fpPitch.toFixed(2), stat: STAT, gi, guideOff, dh, wear: b64(w),
     res: RES.map((o, i) => o.gone || o.hp < RDEF[o.type].hp ? [i, o.gone, o.hp] : null).filter(Boolean),
     pcs: PCS.map(p => [p.t, p.m, p.x, +p.y.toFixed(3), p.z, p.r, p.hp, p.open ? 1 : 0, p.data || 0]),
@@ -1639,6 +1647,7 @@ function load() {
   else if (d.slots) { for (const x of d.slots) if (x && (ITEM[x[0]] || DUR[x[0]])) addItem(x[0], x[1], x[2] || undefined); }
   else { for (const t of d.owned || []) if (DUR[t]) addItem(t, 1); for (const k in d.inv || {}) if (d.inv[k] > 0 && ITEM[k]) addItem(k, d.inv[k]); }   // 舊存檔搬進格子
   if (d.view) VIEW = d.view; if (d.fpp !== undefined) fpPitch = d.fpp;
+  if (d.wx) { WX.rain = !!d.wx[0]; WX.t = d.wx[1]; WX.next = d.wx[2]; }
   Object.assign(STAT, d.stat); Object.assign(DIGACC, d.digacc || {}); fillCredit = d.fillc || 0;
   for (const x of d.drops || []) dropItem(x[0], x[1], x[2] || undefined, x[3], x[5], x[4]); gi = d.gi; guideOff = !!d.guideOff;
   P.pos.set(d.p[0], d.p[1], d.p[2]); P.yaw = d.p[3]; if (d.cam) { camYaw = d.cam[0]; camPitch = d.cam[1]; }
@@ -1651,6 +1660,24 @@ addEventListener('visibilitychange', () => { if (document.hidden && saving) save
 addEventListener('pagehide', () => { if (saving) save(); });
 
 // ---------------- 主迴圈 ----------------
+let waterAcc = 0, rainAcc = 0, soakAcc = 0;
+// ---------- 下雨 ----------
+const rainGeo = new THREE.BufferGeometry(); { const a = new Float32Array(1400 * 6); rainGeo.setAttribute('position', new THREE.BufferAttribute(a, 3)); }
+const rainLines = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xbfd8ee, transparent: true, opacity: 0.5 })); rainLines.frustumCulled = false; rainLines.visible = false; scene.add(rainLines);
+const rainDrops = Array.from({ length: 1400 }, () => [Math.random() * 60 - 30, Math.random() * 25, Math.random() * 60 - 30]);
+function weatherTick(dt) {
+  const gh = dt * (hour >= 6 && hour < 19 ? 13 / 840 : 11 / 360);   // 遊戲裡過了幾小時
+  WX.t += gh;
+  if (WX.t >= WX.next) { WX.t = 0; if (WX.rain) { WX.rain = false; WX.next = 4 + Math.random() * 10; } else if (Math.random() < 0.45) { WX.rain = true; WX.next = 1.5 + Math.random() * 3; toast('🌧️ 開始下雨了'); } else WX.next = 3 + Math.random() * 6; dirty = true; }
+  rainLines.visible = WX.rain;
+  if (WX.rain) {
+    const a = rainGeo.attributes.position.array, cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+    for (let k = 0; k < rainDrops.length; k++) { const d = rainDrops[k]; d[1] -= dt * 22; if (d[1] < -8) { d[0] = Math.random() * 60 - 30; d[1] = 18 + Math.random() * 6; d[2] = Math.random() * 60 - 30; } const o = k * 6; a[o] = cx + d[0]; a[o + 1] = cy + d[1]; a[o + 2] = cz + d[2]; a[o + 3] = cx + d[0] + 0.05; a[o + 4] = cy + d[1] - 0.7; a[o + 5] = cz + d[2]; }
+    rainGeo.attributes.position.needsUpdate = true;
+    rainAcc += dt; if (rainAcc > 1) { rainAcc = 0; WATER.rain(P.pos.x, P.pos.z, 0.00005); }
+  }
+  soakAcc += dt; if (soakAcc > 10) { soakAcc = 0; WATER.soak(WX.rain ? 0.0002 : 0.002); }   // 沒有水源的水慢慢滲進土裡
+}
 let lastT = performance.now() / 1000, wearAcc = 0, wearTimer = 0, colTimer = 0, regrowTimer = 0, saveTimer = 0, tgtTimer = 0;
 const _lp = new V3();
 function stampWear(x, z) {
@@ -1676,7 +1703,7 @@ function tick(dt) {
   const ml = Math.min(1, Math.hypot(mx, mz));
   const fw = camFwd(), rt = new V3(Math.cos(camYaw), 0, -Math.sin(camYaw));
   const mv = new V3().addScaledVector(fw, -mz).addScaledVector(rt, mx);
-  const inWater = hAt(P.pos.x, P.pos.z) < -0.6 && h0At(P.pos.x, P.pos.z) < 0.3;
+  const wl = WATER.levelAt(P.pos.x, P.pos.z), inWater = wl - groundAt(P.pos.x, P.pos.z, P.pos.y) > 0.9 && P.pos.y < wl - 0.4;
   let sp = (inWater ? 2.6 : (input.keys.shift ? 7.5 : 5.2)) * ml;
   if (ml > 0.08) {
     mv.normalize();
@@ -1697,7 +1724,7 @@ function tick(dt) {
   if (input.jump && P.ground) { P.vy = 6.2; P.ground = false; }
   P.vy -= 20 * dt; P.pos.y += P.vy * dt;
   if (P.vy > 0 && VOX.isCol(P.pos.x, P.pos.z) && VOX.solidAt(P.pos.x, P.pos.y + 1.8, P.pos.z)) P.vy = 0;
-  const floor = inWater ? Math.max(g, -0.95) : g;
+  const floor = inWater ? Math.max(g, wl - 1.25) : g;
   if (P.pos.y <= floor) { P.pos.y = floor; P.vy = 0; P.ground = true; } else if (P.pos.y - floor > 0.08) P.ground = false;
   // 人物動作
   const ud = me.userData;
@@ -1744,6 +1771,9 @@ function tick(dt) {
   // 地形顏色、路長回來
   if (VOX.update(P.pos.x, P.pos.z, 2)) GR.again = true;
   furnaceTick(dt);
+  waterAcc += dt; let ws = 0; while (waterAcc >= 0.05 && ws < 3) { waterAcc -= 0.05; for (let q = 0; q < 4; q++) WATER.step(); ws++; } if (waterAcc > 0.2) waterAcc = 0;
+  WATER.draw(3);
+  weatherTick(dt);
   if (usingPc && !$('#panel').hidden && Math.hypot(usingPc.x - P.pos.x, usingPc.z - P.pos.z) > 5) { closePanel(); usingPc = null; }   // 走開超過 5 公尺就關掉
   digPreviewTick(dt); dropLabels();
   colTimer -= dt; if (colTimer <= 0) { colTimer = 0.4; let any = false; for (const c of chunks) if (c.dirtyC || c.dirtyG) { updChunk(c, c.dirtyG); any = true; } if (any) GR.again = true; }
@@ -1790,7 +1820,7 @@ function frame() {
   if (VIEW === 'fp') { renderer.clearDepth(); vm.position.copy(camera.position); vm.quaternion.copy(camera.quaternion); vmHemi.intensity = hemi.intensity; vmSun.intensity = sun.intensity * 0.8; vmSun.color.copy(sun.color); renderer.render(vmScene, camera); }
   requestAnimationFrame(frame);
 }
-const I = window.__I = { manual: false, P, INV, PCS, RES, BUILD, STAT, owned, tick, input, setHeld: (id, n = 1) => { if (id === 'hand') { const e = SLOTS.slice(0, NH).findIndex(x => !x); selectHB(e < 0 ? NH - 1 : e); return; } if (!SLOTS.some(x => x && x.id === id)) addItem(id, n); let i = SLOTS.slice(0, NH).findIndex(x => x && x.id === id); if (i < 0) { const j = SLOTS.findIndex(x => x && x.id === id); [SLOTS[NH - 1], SLOTS[j]] = [SLOTS[j], SLOTS[NH - 1]]; i = NH - 1; } selectHB(i); }, addItem, takePiece, get target() { return target; }, SLOTS, get view() { return VIEW; }, set view(v) { setView(v); }, set fp(v) { fpPitch = v; }, aim: () => AIM, get hour() { return hour; }, set hour(v) { hour = v; }, set cam(v) { [camYaw, camPitch, camDist] = v; }, doAction, save, recomputeSupport, DROPS, dropItem, get VOX() { return VOX; }, digAction, DIGACC, saveVox, loadVox, set digFill(v) { digFill = v; }, addPiece, hAt, WEAR, stampWear, gain };
+const I = window.__I = { manual: false, P, INV, PCS, RES, BUILD, STAT, owned, tick, input, setHeld: (id, n = 1) => { if (id === 'hand') { const e = SLOTS.slice(0, NH).findIndex(x => !x); selectHB(e < 0 ? NH - 1 : e); return; } if (!SLOTS.some(x => x && x.id === id)) addItem(id, n); let i = SLOTS.slice(0, NH).findIndex(x => x && x.id === id); if (i < 0) { const j = SLOTS.findIndex(x => x && x.id === id); [SLOTS[NH - 1], SLOTS[j]] = [SLOTS[j], SLOTS[NH - 1]]; i = NH - 1; } selectHB(i); }, addItem, takePiece, get target() { return target; }, SLOTS, get view() { return VIEW; }, set view(v) { setView(v); }, set fp(v) { fpPitch = v; }, aim: () => AIM, get hour() { return hour; }, set hour(v) { hour = v; }, set cam(v) { [camYaw, camPitch, camDist] = v; }, doAction, save, recomputeSupport, get WATER() { return WATER; }, WX, get RIVER() { return RIVER; }, DROPS, dropItem, get VOX() { return VOX; }, digAction, DIGACC, saveVox, loadVox, set digFill(v) { digFill = v; }, addPiece, hAt, WEAR, stampWear, gain };
 
 // ---------------- 開始 ----------------
 resize();
@@ -1806,10 +1836,25 @@ VOX = makeVox({
   onMask() { for (const k of VOX.cols) { const [cx, cz] = k.split(',').map(Number); if (cx >= 0 && cz >= 0 && cx < MASKN && cz < MASKN) maskData[(cz * MASKN + cx) * 4] = 255; } maskTex.needsUpdate = true; },
 });
 genRes();
+// 水：海和河是水源
+function waterGround(x, z) {
+  let g = VOX.isCol(x, z) ? VOX.groundBelow(x, z, hAt(x, z) + 6) : hAt(x, z);
+  for (const pc of PCS) {   // 牆、地板會擋水（可以做水壩、蓋屋頂的地方不會淋到雨）
+    if (Math.abs(pc.x - x) > 2.5 || Math.abs(pc.z - z) > 2.5) continue;
+    const sfc = pieceSurface(pc, x, z); if (sfc > g) g = sfc;
+    for (const b of pc.cols) if (x > b[0] && x < b[3] && z > b[2] && z < b[5] && b[4] > g) g = b[4];
+  }
+  return g;
+}
+const RSRC = new Float32Array((N / WC) ** 2).fill(NaN);
+{ const M = N / WC; for (const p of RIVER) { const lv = Math.max(p.bed + 1.2, 0.02); for (let j = Math.floor((p.z - 3.6) / WC); j <= (p.z + 3.6) / WC; j++) for (let i = Math.floor((p.x - 3.6) / WC); i <= (p.x + 3.6) / WC; i++) { if (i < 0 || j < 0 || i >= M || j >= M) continue; const x = (i + 0.5) * WC, z = (j + 0.5) * WC; if (Math.hypot(x - p.x, z - p.z) > 3.5 || hAt(x, z) > lv + 0.05) continue; const c = j * M + i; if (Number.isNaN(RSRC[c]) || RSRC[c] < lv) RSRC[c] = lv; } } }
+WATER = makeWater({ N, scene, material: seaMat, ground: waterGround,
+  srcLevel(x, z) { if (h0At(x, z) < 0.3) return 0; const M = N / WC, i = Math.floor(x / WC), j = Math.floor(z / WC); return RSRC[j * M + i]; } });
 const had = load();
 if (had) for (const c of chunks) updChunk(c, true);
 else { const s = spawnPoint(); P.pos.set(s.x, hAt(s.x, s.z), s.z); P.yaw = Math.PI; camYaw = 0; }
-loadVox().then(n => { if (n) { VOX.update(P.pos.x, P.pos.z, 60); GR.again = true; P.pos.y = Math.max(P.pos.y, groundAt(P.pos.x, P.pos.z, P.pos.y + 1)); } if (had) recomputeSupport(); });
+try { const wa = JSON.parse(localStorage.getItem('isle_water') || '[]'); if (wa.length) WATER.restore(wa); } catch (e) {}
+loadVox().then(n => { if (n) { for (const k of VOX.cols) { const [cx, cz] = k.split(',').map(Number); WATER.touch((cx + 0.5) * VOXCW, (cz + 0.5) * VOXCW, VOXCW / 2 + 1); } VOX.update(P.pos.x, P.pos.z, 60); GR.again = true; P.pos.y = Math.max(P.pos.y, groundAt(P.pos.x, P.pos.z, P.pos.y + 1)); } if (had) recomputeSupport(); });
 syncInv(); setView(VIEW); renderBar(); refreshHeld(); checkGuide(); updSky(); fsBtn();
 camera.position.set(P.pos.x, P.pos.y + 5, P.pos.z + 8);
 setTimeout(() => { $('#loading').classList.add('off'); if (!had) showHelp(); }, 300);
