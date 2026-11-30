@@ -507,6 +507,7 @@ function toolMesh(id) {
   if (k === 'axe') parts.push(handle(), bx(0.06, 0.26, 0.3, 0, 0.3, 0.14, hc), bx(0.07, 0.1, 0.1, 0, 0.3, 0, 0x5a7a3a));
   if (k === 'pick') parts.push(handle(), bx(0.07, 0.09, 0.66, 0, 0.32, 0, hc, 0.22), bx(0.08, 0.1, 0.1, 0, 0.32, 0, 0x5a7a3a));
   if (k === 'shovel') parts.push(handle(1.0), bx(0.3, 0.36, 0.05, 0, -0.62, 0.02, TOOLKIND[id] && TOOLKIND[id][1] > 1 ? hc : 0xb98a55));
+  if (k === 'bow') { const g2 = new THREE.TorusGeometry(0.42, 0.025, 5, 16, Math.PI * 0.9); parts.push(prep(g2, 0x7a4e2c, mat(0, 0.1, 0, 0, 0, -Math.PI * 0.45)), bx(0.008, 0.78, 0.008, 0.085, 0.1, 0, 0xeeeeee)); }
   if (k === 'knife') parts.push(bx(0.07, 0.3, 0.07, 0, -0.1, 0, 0x7a4e2c), bx(0.03, 0.32, 0.09, 0, 0.2, 0, 0x3c3a40), bx(0.09, 0.06, 0.09, 0, 0.05, 0, 0x5a7a3a));
   if (id === 'hammer') parts.push(handle(0.7), bx(0.16, 0.16, 0.36, 0, 0.27, 0, 0x8c8c8c));
   if (!parts.length) return null;
@@ -524,7 +525,7 @@ const PDEF = {
   pillar: { n: '柱子', box: [-0.17, 0, -0.17, 0.17, 2.5, 0.17], snap: 'corner', vert: 1, cost: { wood: { wood: 1 }, stone: { stone: 2 } } },
   stairs: { n: '樓梯', box: [-1, 0, -1, 1, 2.5, 1], snap: 'cell', cost: { wood: { wood: 4 }, stone: { stone: 5 } } },
   roof: { n: '斜屋頂', box: [-1, 0, -1, 1, 1.3, 1], snap: 'cell', cost: { wood: { wood: 2 }, stone: { stone: 3 } } },
-  fire: { n: '營火', box: [-0.6, 0, -0.6, 0.6, 0.45, 0.6], snap: 'free', one: 1, cost: { any: { wood: 3, stone: 4 } } },
+  fire: { n: '營火', box: [-0.6, 0, -0.6, 0.6, 0.45, 0.6], snap: 'free', one: 1, use: 1, cost: { any: { wood: 3, stone: 4 } } },
   bench: { n: '工作台', box: [-0.8, 0, -0.45, 0.8, 0.95, 0.45], snap: 'free', one: 1, cost: { any: { stick: 6, stone: 3, fiber: 2 } } },
   torch: { n: '火把', box: [-0.1, 0, -0.1, 0.1, 1.6, 0.1], snap: 'free', one: 1, cost: { any: { stick: 1, fiber: 1 } } },
   gwin: { n: '玻璃窗', box: [-1, 0, -0.12, 1, 2.5, 0.12], snap: 'edge', vert: 1, cost: { wood: { wood: 3, glass: 2 } } },
@@ -667,7 +668,7 @@ function addPiece(t, m, x, y, z, r, hp, open, data) {
   if (pc.obj.userData.panel && pc.open) pc.obj.userData.panel.rotation.y = -1.45;
   pc.cols = pieceColliders(pc);
   if (pc.obj.userData.flame) FLAMES.push(pc);
-  pc.data = data || (t === 'chest' ? { s: new Array(18).fill(null) } : t === 'furnace' ? { fuel: 0, q: [], out: {}, t: 0 } : null);
+  pc.data = data || (t === 'chest' ? { s: new Array(18).fill(null) } : t === 'furnace' || t === 'fire' ? { fuel: 0, q: [], out: {}, t: 0 } : null);
   if (t === 'furnace') { const gl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.05), new THREE.MeshBasicMaterial({ color: 0xff8a2a })); gl.position.set(0, 0.42, 0.68); gl.visible = false; pc.obj.add(gl); pc.obj.userData.glow = gl; }
   PCS.push(pc); if (WATER) WATER.touch(x, z, 2); return pc;
 }
@@ -749,17 +750,18 @@ function fellTree(o, fromX, fromZ) {
 }
 
 // ---------------- 遊戲狀態 ----------------
-const INV = { stick: 0, stone: 0, wood: 0, fiber: 0, dirt: 0, sand: 0, clay: 0, gravel: 0, coal: 0, copper: 0, iron: 0, bark: 0, leaves: 0, flint: 0, rope: 0, cuIngot: 0, feIngot: 0, brick: 0, glass: 0 };   // 各種材料加起來有幾個（從格子算出來的）
+const INV = { stick: 0, stone: 0, wood: 0, fiber: 0, dirt: 0, sand: 0, clay: 0, gravel: 0, coal: 0, copper: 0, iron: 0, bark: 0, leaves: 0, flint: 0, rope: 0, cuIngot: 0, feIngot: 0, brick: 0, glass: 0, meat: 0, cooked: 0, hide: 0, bone: 0, arrow: 0 };   // 各種材料加起來有幾個（從格子算出來的）
 const ITEM = { stick: ['🌿', '樹枝'], stone: ['🪨', '石頭'], wood: ['🪵', '木頭'], fiber: ['🌾', '草繩'], dirt: ['🟫', '泥土'], sand: ['🟨', '沙'], clay: ['🟧', '黏土'], gravel: ['⚪', '碎石'], coal: ['⚫', '煤'], copper: ['🟠', '銅礦'], iron: ['🔩', '鐵礦'],
-  bark: ['🟤', '樹皮'], leaves: ['🍃', '樹葉'], flint: ['🔺', '燧石'], rope: ['🪢', '繩子'], cuIngot: ['🥉', '銅錠'], feIngot: ['🔘', '鐵錠'], brick: ['🟥', '磚'], glass: ['🔷', '玻璃'] };
+  bark: ['🟤', '樹皮'], leaves: ['🍃', '樹葉'], flint: ['🔺', '燧石'], rope: ['🪢', '繩子'], cuIngot: ['🥉', '銅錠'], feIngot: ['🔘', '鐵錠'], brick: ['🟥', '磚'], glass: ['🔷', '玻璃'],
+  meat: ['🥩', '生肉'], cooked: ['🍖', '烤肉'], hide: ['🧤', '獸皮'], bone: ['🦴', '骨頭'], arrow: ['🪶', '箭'] };
 const TOOLS = { hand: ['✋', '手'], axe: ['🪓', '石斧'], pick: ['⛏️', '石鎬'], shovel: ['🪏', '木鏟'], knife: ['🔪', '石刀'],
-  axe_cu: ['🪓', '銅斧'], pick_cu: ['⛏️', '銅鎬'], shovel_cu: ['🪏', '銅鏟'], axe_fe: ['🪓', '鐵斧'], pick_fe: ['⛏️', '鐵鎬'], shovel_fe: ['🪏', '鐵鏟'] };
+  axe_cu: ['🪓', '銅斧'], pick_cu: ['⛏️', '銅鎬'], shovel_cu: ['🪏', '銅鏟'], axe_fe: ['🪓', '鐵斧'], pick_fe: ['⛏️', '鐵鎬'], shovel_fe: ['🪏', '鐵鏟'], bow: ['🏹', '弓'] };
 // 工具是哪一種、第幾級（1 石／木、2 銅、3 鐵）
-const TOOLKIND = { axe: ['axe', 1], pick: ['pick', 1], shovel: ['shovel', 1], knife: ['knife', 1], axe_cu: ['axe', 2], pick_cu: ['pick', 2], shovel_cu: ['shovel', 2], axe_fe: ['axe', 3], pick_fe: ['pick', 3], shovel_fe: ['shovel', 3] };
+const TOOLKIND = { axe: ['axe', 1], pick: ['pick', 1], shovel: ['shovel', 1], knife: ['knife', 1], axe_cu: ['axe', 2], pick_cu: ['pick', 2], shovel_cu: ['shovel', 2], axe_fe: ['axe', 3], pick_fe: ['pick', 3], shovel_fe: ['shovel', 3], bow: ['bow', 1] };
 let heldId = 'hand', tier = 1;
 const PICON = { floor: '🟫', wall: '🧱', door: '🚪', window: '🪟', pillar: '🏛️', stairs: '🪜', roof: '🛖', fire: '🔥', torch: '🕯️', bench: '🛠️', gwin: '🪟', furnace: '♨️', chest: '🧰', bed: '🛏️' };
-const STACK = { stick: 100, stone: 100, wood: 100, fiber: 100, dirt: 100 };   // 一格最多疊幾個（零件一格 20）
-const DUR = { axe: 250, pick: 250, shovel: 200, knife: 150, axe_cu: 500, pick_cu: 500, shovel_cu: 450, axe_fe: 900, pick_fe: 900, shovel_fe: 800 };             // 工具用幾次會壞
+const STACK = { stick: 100, stone: 100, wood: 100, fiber: 100, dirt: 100, arrow: 50, meat: 50, cooked: 50 };   // 規格書：食物、箭一格 50   // 一格最多疊幾個（零件一格 20）
+const DUR = { axe: 250, pick: 250, shovel: 200, knife: 150, axe_cu: 500, pick_cu: 500, shovel_cu: 450, axe_fe: 900, pick_fe: 900, shovel_fe: 800, bow: 300 };             // 工具用幾次會壞
 // 照規格書：0～8 是下面的快捷欄（9 格），9～35 是背包（27 格），背包不算重量
 const NH = 9, NS = 36;
 const SLOTS = new Array(NS).fill(null); let HB = 0;
@@ -811,7 +813,9 @@ const RECIPES = [
   { id: 'p:torch', need: { stick: 1, fiber: 1 }, d: '插在地上照亮四周', hand: 1, g: '隨地' },
   { id: 'rope', need: { fiber: 3 }, d: '草搓成的繩子，綁工具、做箱子和床', hand: 1, g: '隨地' },
   { id: 'knife', need: { flint: 1, stick: 1, rope: 1 }, d: '割草叢拿到更多草和樹葉', hand: 1, g: '隨地' },
+  { id: 'arrow', n: 4, need: { stick: 2, flint: 1, leaves: 1 }, d: '一次做 4 支。射出去沒斷的可以撿回來', hand: 1, g: '隨地' },
   { id: 'axe', need: { stick: 3, stone: 2, fiber: 2 }, d: '砍樹、砍木頭零件', g: '工具' },
+  { id: 'bow', need: { stick: 3, rope: 2, wood: 1 }, d: '打獵用，拉開射箭', g: '工具' },
   { id: 'pick', need: { stick: 3, stone: 3, fiber: 2 }, d: '敲大石頭、挖岩石', g: '工具' },
   { id: 'shovel', need: { stick: 2, wood: 2, fiber: 1 }, d: '挖泥土、沙土，填土', g: '工具' },
   { id: 'axe_cu', need: { cuIngot: 3, stick: 2, rope: 1 }, d: '砍樹快 2 倍', g: '銅、鐵工具（熔爐煉錠）' },
@@ -978,7 +982,7 @@ function craftHTML() {
   for (const r of RECIPES) {
     if (r.g !== g0) { g0 = r.g; html += `<div class="rg">${g0}${!r.hand && !nb ? '<span>（要站在工作台旁邊）</span>' : ''}</div>`; }
     const ok = canPay(r.need) && (r.hand || nb), n = SLOTS.reduce((a, x) => a + (x && x.id === r.id ? x.n : 0), 0), [ic, nm] = info(r.id);
-    html += `<div class="rec"><div class="ic">${ic}</div><div class="tx"><b>${nm}</b>${n ? `<span class="have">（有 ${n}）</span>` : ''}${r.d ? `<br>${r.d}${DUR[r.id] ? `，可以用 ${DUR[r.id]} 次` : ''}` : ''}<br>${Object.keys(r.need).map(k => `<span class="need${INV[k] < r.need[k] ? ' no' : ''}">${ITEM[k][0]}${INV[k]}/${r.need[k]}</span>`).join('　')}</div><button data-c="${r.id}" ${ok ? '' : 'disabled'}>做</button></div>`;
+    html += `<div class="rec"><div class="ic">${ic}</div><div class="tx"><b>${nm}${r.n > 1 ? ` ×${r.n}` : ''}</b>${n ? `<span class="have">（有 ${n}）</span>` : ''}${r.d ? `<br>${r.d}${DUR[r.id] ? `，可以用 ${DUR[r.id]} 次` : ''}` : ''}<br>${Object.keys(r.need).map(k => `<span class="need${INV[k] < r.need[k] ? ' no' : ''}">${ITEM[k][0]}${INV[k]}/${r.need[k]}</span>`).join('　')}</div><button data-c="${r.id}" ${ok ? '' : 'disabled'}>做</button></div>`;
   }
   return html;
 }
@@ -989,13 +993,14 @@ $('#pBody').addEventListener('click', e => {
   if (b.dataset.cs !== undefined) { chestTap(true, +b.dataset.cs); return; }
   if (b.dataset.s !== undefined && $('.chestw')) { chestTap(false, +b.dataset.s); return; }
   if (b.dataset.fuel) { const k = b.dataset.fuel; if (!INV[k]) return; removeItem(k, 1); usingPc.data.fuel += k === 'coal' ? 4 : 1; sfx('tick'); renderBar(); renderFurnace(); dirty = true; return; }
+  if (b.dataset.cook !== undefined) { const r = COOK[+b.dataset.cook]; if (!canPay(r.in)) return; pay(r.in); usingPc.data.q.push({ out: r.out, t: r.t }); sfx('place'); renderFurnace(); dirty = true; return; }
   if (b.dataset.smelt !== undefined) { const r = SMELT[+b.dataset.smelt]; if (!canPay(r.in)) return; pay(r.in); usingPc.data.q.push({ out: r.out, t: r.t }); sfx('place'); renderFurnace(); dirty = true; if (!usingPc.data.fuel) toast('記得放燃料'); return; }
   if (b.dataset.take) { const F = usingPc.data; for (const k of Object.keys(F.out)) { const left = addItem(k, F.out[k]); if (left) F.out[k] = left; else delete F.out[k]; feed(`${info(k)[0]} ${info(k)[1]}`); } renderBar(); renderFurnace(); dirty = true; return; }
   if (b.dataset.s !== undefined) { bagTap(+b.dataset.s); return; }
   if (b.id === 'bDrop' && BAGSEL !== null) { if (b.dataset.sure) { const it = SLOTS[BAGSEL]; SLOTS[BAGSEL] = null; BAGSEL = null; syncInv(); renderBar(); refreshHeld(); dropFront(it.id, it.n, it.dur); toast(`${info(it.id)[1]} 放在地上了，誰都可以撿`); renderBag(); dirty = true; } else { b.dataset.sure = 1; b.textContent = '確定放到地上？'; } return; }
   if (b.dataset.c) {
     const r = RECIPES.find(x => x.id === b.dataset.c); if (!r.hand && !nearBench()) { toast('要走到工作台旁邊'); return; } if (!canPay(r.need)) return;
-    pay(r.need); if (addItem(r.id, 1)) { toast('背包滿了'); gain(r.need); return; }
+    pay(r.need); { const left = addItem(r.id, r.n || 1); if (left) dropFront(r.id, left); }
     const hi = SLOTS.slice(0, NH).findIndex(x => x && x.id === r.id && (!DUR[r.id] || x.dur === DUR[r.id])); if (hi >= 0) HB = hi;
     syncInv(); STAT.crafted[r.id] = (STAT.crafted[r.id] || 0) + 1; renderBar(); refreshHeld(); renderBag(); toast(`做好了：${info(r.id)[1]}，在${hi >= 0 ? '快捷欄' : '背包'}裡`); sfx('ok'); dirty = true; checkGuide();
   }
@@ -1007,6 +1012,7 @@ $('#pBody').addEventListener('click', e => {
 function showHelp() {
   openPanel(`<h3>怎麼玩</h3><div class="help">
   <p>🕹️ 左邊拖曳走路，右邊拖曳看四周，畫面中間的點就是你瞄準的地方。電腦：WASD 走、Shift 跑、空白鍵跳、E 動作、1～9 換快捷欄、G 收東西、I 打開背包。</p>
+  <p>🦌 島上有兔子、鹿、野豬。兔子和鹿看到你會跑，慢慢走靠近比較不會嚇到牠們；野豬被打會衝過來撞你。用弓射比較打得到。倒下的動物對著按「剝」拿肉、皮、骨頭，用刀子剝拿得比較多。生肉放在營火上烤。</p>
   <p>💧 水照現實流動：挖一條溝接到河或海，水就會流進來，可以做水道、護城河、池塘。下雨會積在低的地方，沒有水源的水會慢慢滲進土裡。牆和地板擋得住水。水深的地方會游泳。</p>
   <p>🔥 熔爐：放煤或木頭當燃料，可以把銅礦、鐵礦煉成錠（做銅、鐵工具，更快更耐用），黏土燒成磚，沙燒成玻璃。儲物箱放 18 格，大家都能開。床晚上睡覺直接天亮。</p>
   <p>🔺 燧石：撿小石頭、挖碎石和岩石偶爾會拿到，可以做石刀，割草叢拿更多草和樹葉。</p>
@@ -1038,6 +1044,151 @@ function renderMap() {
   x.save(); x.translate(P.pos.x, P.pos.z); x.rotate(-P.yaw + Math.PI); x.fillStyle = '#e63946'; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -8); x.lineTo(6, 6); x.lineTo(-6, 6); x.closePath(); x.stroke(); x.fill(); x.restore();
 }
 
+// ---------------- 野生動物（真的住在島上：會吃草、走來走去、看到人會跑；野豬被打會衝過來） ----------------
+const ADEF = {
+  rabbit: { n: '兔子', hp: 6, walk: 1.6, run: 7.5, flee: 7, size: 0.32, drop: { meat: 1, hide: 1 }, count: 16 },
+  deer: { n: '鹿', hp: 24, walk: 1.4, run: 8.5, flee: 13, size: 0.9, drop: { meat: 4, hide: 3, bone: 2 }, count: 10 },
+  boar: { n: '野豬', hp: 34, walk: 1.2, run: 6.8, flee: 0, size: 0.7, drop: { meat: 5, hide: 2, bone: 2 }, count: 7 },
+};
+const ANIMALS = [];
+function animalModel(type) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const legs = [];
+  const leg = (x, z, h, w, col) => { const p2 = new THREE.Group(); p2.position.set(x, h, z); p2.add(new THREE.Mesh(bx(w, h, w, 0, -h / 2, 0, col), vcFlat)); body.add(p2); legs.push(p2); };
+  if (type === 'rabbit') {
+    body.add(new THREE.Mesh(mergeGeometries([prep(new THREE.SphereGeometry(0.2, 10, 8), 0xb59a7a, mat(0, 0.2, 0, 0, 0, 0, 1)), prep(new THREE.SphereGeometry(0.13, 10, 8), 0xbfa585, mat(0, 0.32, 0.18)), prep(new THREE.CylinderGeometry(0.035, 0.03, 0.2, 5), 0xbfa585, mat(-0.05, 0.48, 0.15, 0.2)), prep(new THREE.CylinderGeometry(0.035, 0.03, 0.2, 5), 0xbfa585, mat(0.05, 0.48, 0.15, 0.2)), prep(new THREE.SphereGeometry(0.06, 6, 5), 0xf4efe6, mat(0, 0.24, -0.2)), prep(new THREE.SphereGeometry(0.022, 5, 4), 0x222222, mat(-0.06, 0.35, 0.29)), prep(new THREE.SphereGeometry(0.022, 5, 4), 0x222222, mat(0.06, 0.35, 0.29))]), vcFlat));
+    leg(-0.09, 0.1, 0.1, 0.06, 0xa88d6d); leg(0.09, 0.1, 0.1, 0.06, 0xa88d6d); leg(-0.1, -0.1, 0.1, 0.08, 0xa88d6d); leg(0.1, -0.1, 0.1, 0.08, 0xa88d6d);
+  } else if (type === 'deer') {
+    body.add(new THREE.Mesh(mergeGeometries([
+      prep(new THREE.CapsuleGeometry(0.28, 0.75, 4, 8), 0xa46a3c, mat(0, 0.95, 0, Math.PI / 2)),
+      prep(new THREE.CylinderGeometry(0.11, 0.15, 0.55, 7), 0xa46a3c, mat(0, 1.25, 0.5, -0.5)),
+      prep(new THREE.SphereGeometry(0.17, 9, 7), 0xae7444, mat(0, 1.5, 0.68, 0, 0, 0, 1)), prep(new THREE.ConeGeometry(0.09, 0.22, 6), 0xae7444, mat(0, 1.45, 0.86, Math.PI / 2)),
+      prep(new THREE.SphereGeometry(0.03, 5, 4), 0x1c1c1c, mat(-0.1, 1.55, 0.78)), prep(new THREE.SphereGeometry(0.03, 5, 4), 0x1c1c1c, mat(0.1, 1.55, 0.78)),
+      prep(new THREE.ConeGeometry(0.06, 0.16, 5), 0xa46a3c, mat(-0.15, 1.66, 0.62, 0, 0, 0.7)), prep(new THREE.ConeGeometry(0.06, 0.16, 5), 0xa46a3c, mat(0.15, 1.66, 0.62, 0, 0, -0.7)),
+      bx(0.03, 0.35, 0.03, -0.1, 1.82, 0.62, 0xd9c9a0, 0, 0, 0.25), bx(0.03, 0.35, 0.03, 0.1, 1.82, 0.62, 0xd9c9a0, 0, 0, -0.25), bx(0.03, 0.15, 0.03, -0.17, 1.9, 0.66, 0xd9c9a0, 0.4, 0, 0.8), bx(0.03, 0.15, 0.03, 0.17, 1.9, 0.66, 0xd9c9a0, 0.4, 0, -0.8),
+      prep(new THREE.SphereGeometry(0.08, 6, 5), 0xf4efe6, mat(0, 1.0, -0.62)),
+    ]), vcFlat));
+    for (const [x, z] of [[-0.16, 0.38], [0.16, 0.38], [-0.16, -0.38], [0.16, -0.38]]) leg(x, z, 0.75, 0.08, 0x8a5a33);
+  } else {
+    body.add(new THREE.Mesh(mergeGeometries([
+      prep(new THREE.CapsuleGeometry(0.33, 0.55, 4, 8), 0x5a4636, mat(0, 0.62, 0, Math.PI / 2)),
+      prep(new THREE.SphereGeometry(0.27, 8, 7), 0x4e3c2e, mat(0, 0.65, 0.52, 0, 0, 0, 1)), prep(new THREE.CylinderGeometry(0.1, 0.13, 0.2, 7), 0x7a6252, mat(0, 0.58, 0.78, Math.PI / 2)),
+      prep(new THREE.ConeGeometry(0.03, 0.14, 5), 0xf0e8d6, mat(-0.12, 0.62, 0.8, -0.9)), prep(new THREE.ConeGeometry(0.03, 0.14, 5), 0xf0e8d6, mat(0.12, 0.62, 0.8, -0.9)),
+      prep(new THREE.SphereGeometry(0.03, 5, 4), 0x111111, mat(-0.13, 0.75, 0.68)), prep(new THREE.SphereGeometry(0.03, 5, 4), 0x111111, mat(0.13, 0.75, 0.68)),
+      prep(new THREE.ConeGeometry(0.07, 0.14, 5), 0x4e3c2e, mat(-0.15, 0.92, 0.45, 0, 0, 0.5)), prep(new THREE.ConeGeometry(0.07, 0.14, 5), 0x4e3c2e, mat(0.15, 0.92, 0.45, 0, 0, -0.5)),
+      bx(0.1, 0.12, 0.6, 0, 0.98, 0.0, 0x3c2e24),
+    ]), vcFlat));
+    for (const [x, z] of [[-0.17, 0.28], [0.17, 0.28], [-0.17, -0.28], [0.17, -0.28]]) leg(x, z, 0.38, 0.1, 0x3c2e24);
+  }
+  g.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  g.userData = { body, legs };
+  return g;
+}
+function animalSpot(far) {
+  for (let k = 0; k < 60; k++) {
+    const x = 20 + Math.random() * (N - 40), z = 20 + Math.random() * (N - 40), h = hAt(x, z);
+    if (h < 2.6 || h > 16) continue;
+    if (far && Math.hypot(x - P.pos.x, z - P.pos.z) < 60) continue;
+    if (WATER && WATER.levelAt(x, z) > h) continue;
+    return { x, z };
+  }
+  return null;
+}
+function spawnAnimal(type, far) {
+  const sp = animalSpot(far); if (!sp) return;
+  const a = { type, x: sp.x, z: sp.z, y: hAt(sp.x, sp.z), yaw: Math.random() * 6.28, hp: ADEF[type].hp, st: 'idle', tm: Math.random() * 3, tx: sp.x, tz: sp.z, ph: Math.random() * 6, flash: 0, obj: animalModel(type), dead: 0 };
+  a.obj.position.set(a.x, a.y, a.z); scene.add(a.obj); ANIMALS.push(a);
+}
+function initAnimals() { for (const t in ADEF) for (let i = 0; i < ADEF[t].count; i++) spawnAnimal(t, false); }
+let respawnT = 0;
+function animalTick(dt) {
+  const px = P.pos.x, pz = P.pos.z;
+  for (const a of ANIMALS) {
+    const D = ADEF[a.type], dx = a.x - px, dz = a.z - pz, dist = Math.hypot(dx, dz);
+    a.obj.visible = dist < 110;
+    if (a.dead) { a.dead += dt; if (a.dead > 300) { scene.remove(a.obj); a.gone = true; } continue; }
+    if (dist > 110) continue;
+    a.tm -= dt; a.flash = Math.max(0, a.flash - dt);
+    // 看到人：兔子、鹿會跑
+    if (D.flee && dist < D.flee && a.st !== 'flee' && !(held === 'hand' && dist > D.flee * 0.6 && P.speed < 1)) { a.st = 'flee'; a.tm = 4 + Math.random() * 2; }
+    let sp = 0, ty = null;
+    if (a.st === 'flee') { sp = D.run; ty = Math.atan2(dx, dz) + Math.sin(a.ph * 2) * 0.4; if (a.tm < 0 && dist > D.flee * 1.5) { a.st = 'idle'; a.tm = 2; } }
+    else if (a.st === 'charge') {
+      sp = D.run; ty = Math.atan2(-dx, -dz);
+      if (dist < 1.3 && a.hitCd <= 0) { // 撞到人：把人撞飛
+        a.hitCd = 1.4; const l = dist || 1; P.vy = 5.5; P.ground = false; P.kx = -dx / l * 7; P.kz = -dz / l * 7; shake = 0.4; sfx('thud'); toast(`${D.n}撞到你了！`);
+      }
+      a.hitCd = (a.hitCd || 0) - dt;
+      if (a.tm < 0) { a.st = 'idle'; a.tm = 3; }
+    }
+    else if (a.st === 'walk') { sp = D.walk; ty = Math.atan2(a.tx - a.x, a.tz - a.z); if (Math.hypot(a.tx - a.x, a.tz - a.z) < 0.5 || a.tm < 0) { a.st = 'idle'; a.tm = 2 + Math.random() * 5; } }
+    else { if (a.tm < 0) { a.st = 'walk'; a.tm = 8; const r = 4 + Math.random() * 10, an = Math.random() * 6.28; a.tx = a.x + Math.cos(an) * r; a.tz = a.z + Math.sin(an) * r; } }
+    if (ty !== null) { let d2 = ty - a.yaw; while (d2 > Math.PI) d2 -= Math.PI * 2; while (d2 < -Math.PI) d2 += Math.PI * 2; a.yaw += d2 * Math.min(1, dt * 6); }
+    if (sp > 0) {
+      const nx = clamp(a.x + Math.sin(a.yaw) * sp * dt, 5, N - 5), nz = clamp(a.z + Math.cos(a.yaw) * sp * dt, 5, N - 5);
+      const gh = groundAt(nx, nz, a.y + 0.5), wl = WATER.levelAt(nx, nz);
+      const blocked = gh - a.y > 0.7 || wl - gh > 0.45 || PCS.some(pc => pc.cols.some(b => nx > b[0] - 0.2 && nx < b[3] + 0.2 && nz > b[2] - 0.2 && nz < b[5] + 0.2 && b[4] > a.y + 0.4 && b[1] < a.y + 1));
+      if (blocked) { a.yaw += 1.6 + Math.random(); if (a.st === 'walk') { a.st = 'idle'; a.tm = 1; } }
+      else { a.x = nx; a.z = nz; a.y += (gh - a.y) * Math.min(1, dt * 12); }
+      a.ph += dt * sp * (a.type === 'rabbit' ? 3 : 2.2);
+    }
+    // 動畫
+    const u = a.obj.userData, run = Math.min(1, sp / 3);
+    if (a.type === 'rabbit') { u.body.position.y = Math.abs(Math.sin(a.ph)) * 0.18 * run; u.legs.forEach((l, i) => l.rotation.x = Math.sin(a.ph + (i < 2 ? 0 : Math.PI)) * 0.8 * run); }
+    else { u.legs.forEach((l, i) => l.rotation.x = Math.sin(a.ph + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.6 * Math.min(1, sp / 1.2)); u.body.position.y = Math.abs(Math.sin(a.ph)) * 0.04 * run; if (!sp) u.body.rotation.x = a.st === 'idle' ? Math.sin(a.tm * 0.7) * 0.05 + 0.08 : 0; else u.body.rotation.x = 0; }
+    a.obj.position.set(a.x, a.y, a.z); a.obj.rotation.y = a.yaw;
+    if (a.flash > 0) a.obj.position.x += Math.sin(a.flash * 60) * 0.04;
+  }
+  for (let i = ANIMALS.length - 1; i >= 0; i--) if (ANIMALS[i].gone) ANIMALS.splice(i, 1);
+  // 被打光了，過一陣子遠處會再出現
+  respawnT -= dt; if (respawnT <= 0) { respawnT = 30; for (const t in ADEF) if (ANIMALS.filter(a => a.type === t && !a.dead).length < ADEF[t].count) spawnAnimal(t, true); }
+}
+const ADMG = { hand: 2, knife: 6, axe: 8, pick: 6, shovel: 4 };
+function hitAnimal(a, dmg) {
+  const D = ADEF[a.type];
+  a.hp -= dmg; a.flash = 0.3; sfx('chop'); particles(a.x, a.y + D.size, a.z, 0xb03a2e, 5);
+  if (a.hp <= 0) { a.dead = 0.01; a.obj.rotation.z = Math.PI / 2; a.obj.position.y = a.y + D.size * 0.35; a.obj.userData.legs.forEach(l => l.rotation.x = 0.3); toast(`${D.n}倒下了，對著牠按「剝」可以拿肉和皮`); return; }
+  if (a.type === 'boar') { a.st = 'charge'; a.tm = 7; a.hitCd = 0.6; } else { a.st = 'flee'; a.tm = 6; }
+}
+function butcher(a) {
+  const D = ADEF[a.type], c = {};
+  for (const k in D.drop) c[k] = held === 'knife' ? D.drop[k] : Math.max(1, Math.floor(D.drop[k] / 2));
+  if (held === 'knife') useTool();
+  gain(c, held === 'knife' ? `剝好了` : `用手剝只拿到一半，用刀子會比較多`);
+  particles(a.x, a.y + 0.3, a.z, 0xb03a2e, 8); scene.remove(a.obj); a.gone = true; sfx('chop');
+}
+// ---------- 弓箭 ----------
+const ARROWS = [];
+const arrowGeo = mergeGeometries([bx(0.02, 0.02, 0.7, 0, 0, 0, 0x9a6a3c), prep(new THREE.ConeGeometry(0.03, 0.08, 4), 0x3c3a40, mat(0, 0, 0.38, Math.PI / 2)), bx(0.005, 0.06, 0.12, 0, 0, -0.3, 0xe8e2d0)]);
+function shoot() {
+  if (!INV.arrow) { toast('沒有箭了，用樹枝、燧石、樹葉做'); sfx('no'); return; }
+  removeItem('arrow', 1); renderBar(); useTool();
+  const dir = new V3(0, 0, -1).applyQuaternion(camera.quaternion);
+  if (VIEW !== 'fp') dir.set(Math.sin(P.yaw), 0.08, Math.cos(P.yaw)).normalize();
+  const o = new THREE.Mesh(arrowGeo, vcFlat); const pos = (VIEW === 'fp' ? camera.position.clone() : P.pos.clone().add(new V3(0, 1.4, 0))).addScaledVector(dir, 0.6);
+  o.position.copy(pos); scene.add(o);
+  ARROWS.push({ o, p: pos, v: dir.multiplyScalar(34), t: 0 });
+  sfx('tick');
+}
+function arrowTick(dt) {
+  for (let i = ARROWS.length - 1; i >= 0; i--) {
+    const A = ARROWS[i]; A.t += dt; A.v.y -= 9.8 * dt * 0.7;
+    // 箭飛很快：一小段一小段檢查，才不會穿過去
+    const steps = Math.max(1, Math.ceil(A.v.length() * dt / 0.2));
+    let np = A.p.clone(), hit = null, ground = false, wall = false;
+    for (let q = 0; q < steps && !hit && !ground && !wall; q++) {
+      np.addScaledVector(A.v, dt / steps);
+      for (const a of ANIMALS) { if (a.dead || a.gone) continue; const D = ADEF[a.type]; if (Math.abs(a.x - np.x) > 2 || Math.abs(a.z - np.z) > 2) continue; const c = new V3(a.x, a.y + D.size * 0.9, a.z); if (c.distanceTo(np) < D.size * 0.8 + 0.12) { hit = a; break; } }
+      ground = VOX.solidAt(np.x, np.y, np.z);
+      wall = PCS.some(pc => np.x > pc.box[0] && np.x < pc.box[3] && np.y > pc.box[1] && np.y < pc.box[4] && np.z > pc.box[2] && np.z < pc.box[5] && pc.t !== 'floor');
+    }
+    A.o.position.copy(np); A.o.lookAt(np.clone().add(A.v));
+    A.p = np;
+    if (hit) { hitAnimal(hit, 14); scene.remove(A.o); ARROWS.splice(i, 1); if (Math.random() < 0.6) dropItem('arrow', 1, undefined, hit.x, hit.z); continue; }
+    if (ground || wall || A.t > 5) { scene.remove(A.o); ARROWS.splice(i, 1); if (A.t <= 5 && Math.random() < 0.8) dropItem('arrow', 1, undefined, np.x, np.z); continue; }
+  }
+}
+
 // ---------------- 熔爐、儲物箱、床 ----------------
 const SMELT = [
   { in: { copper: 2 }, out: 'cuIngot', t: 8, n: '銅礦 2 → 銅錠 1' },
@@ -1055,7 +1206,7 @@ function usePiece(pc) {
     return;
   }
   if (pc.t === 'chest') return renderChest();
-  if (pc.t === 'furnace') return renderFurnace();
+  if (pc.t === 'furnace' || pc.t === 'fire') return renderFurnace();
 }
 function renderChest() {
   const pc = usingPc, S = pc.data.s;
@@ -1076,8 +1227,14 @@ function chestTap(isChest, i) {
   }
   sfx('tick'); renderBar(); refreshHeld(); renderChest(); dirty = true;
 }
+const COOK = [{ in: { meat: 1 }, out: 'cooked', t: 6, n: '生肉 1 → 烤肉 1' }];
 function renderFurnace() {
   const pc = usingPc, F = pc.data;
+  if (pc.t === 'fire') {   // 營火：一直燒著，不用另外放燃料
+    const q = F.q.map((j, i) => `<div class="fq">${info(j.out)[0]} ${info(j.out)[1]} ${i === 0 ? `<span class="nb"><i style="width:${Math.min(100, F.t / j.t * 100)}%"></i></span>` : '（排隊）'}</div>`).join('');
+    const outs = Object.keys(F.out).map(k => `${info(k)[0]} ${info(k)[1]} ×${F.out[k]}`).join('、');
+    return openPanel(`<h3>🔥 營火</h3><div class="help">${COOK.map((r, i) => `<div class="rec"><div class="tx"><b>${r.n}</b>　烤 ${r.t} 秒</div><button data-cook="${i}" ${canPay(r.in) ? '' : 'disabled'}>放上去</button></div>`).join('')}<p>${q || '架子上沒東西'}</p>${outs ? `<p>烤好了：${outs} <button class="sm" data-take="1">拿起來</button></p>` : ''}</div>`);
+  }
   const q = F.q.map((j, i) => `<div class="fq">${info(j.out)[0]} ${info(j.out)[1]} ${i === 0 ? `<span class="nb"><i style="width:${Math.min(100, F.t / j.t * 100)}%"></i></span>` : '（排隊）'}</div>`).join('');
   const outs = Object.keys(F.out).map(k => `${info(k)[0]} ${info(k)[1]} ×${F.out[k]}`).join('、');
   openPanel(`<h3>🔥 熔爐</h3><div class="help"><p>燃料：<b>${F.fuel}</b> 次（1 塊煤 = 4 次、1 塊木頭 = 1 次）<button class="sm" data-fuel="coal" ${INV.coal ? '' : 'disabled'}>放煤</button><button class="sm" data-fuel="wood" ${INV.wood ? '' : 'disabled'}>放木頭</button></p>
@@ -1086,12 +1243,12 @@ function renderFurnace() {
 }
 function furnaceTick(dt) {
   for (const pc of PCS) {
-    if (pc.t !== 'furnace') continue;
-    const F = pc.data, j = F.q[0], burning = !!(j && F.fuel > 0);
+    if (pc.t !== 'furnace' && pc.t !== 'fire') continue;
+    const F = pc.data, j = F.q[0], burning = !!(j && (F.fuel > 0 || pc.t === 'fire'));
     if (pc.obj.userData.glow) pc.obj.userData.glow.visible = burning;
     if (!burning) continue;
     F.t += dt;
-    if (F.t >= j.t) { F.t = 0; F.fuel--; F.q.shift(); F.out[j.out] = (F.out[j.out] || 0) + 1; dirty = true; if (usingPc === pc && !$('#panel').hidden) renderFurnace(); else if (Math.hypot(pc.x - P.pos.x, pc.z - P.pos.z) < 12) feed(`🔥 熔爐燒好了 ${info(j.out)[1]}`); }
+    if (F.t >= j.t) { F.t = 0; if (pc.t === 'furnace') F.fuel--; F.q.shift(); F.out[j.out] = (F.out[j.out] || 0) + 1; dirty = true; if (usingPc === pc && !$('#panel').hidden) renderFurnace(); else if (Math.hypot(pc.x - P.pos.x, pc.z - P.pos.z) < 12) feed(`🔥 熔爐燒好了 ${info(j.out)[1]}`); }
     else if (usingPc === pc && !$('#panel').hidden && Math.random() < dt * 4) renderFurnace();
   }
 }
@@ -1266,6 +1423,7 @@ function aimUpdate() {
     if (t !== null && t < bt) { bt = t; best = { kind: 'res', o }; }
   }
   for (const o of DROPS) { if (Math.abs(o.x - _ro.x) > 5 || Math.abs(o.z - _ro.z) > 5) continue; const t = raySphere(o.x, o.y + 0.25, o.z, 0.45); if (t !== null && t < bt) { bt = t; best = { kind: 'drop', o }; } }
+  for (const a of ANIMALS) { if (a.gone || Math.abs(a.x - _ro.x) > 6 || Math.abs(a.z - _ro.z) > 6) continue; const D = ADEF[a.type]; const t = raySphere(a.x, a.y + D.size * (a.dead ? 0.3 : 0.9), a.z, D.size * 0.9 + 0.1); if (t !== null && t < bt) { bt = t; best = { kind: 'ani', o: a }; } }
   let pt = 1e9;
   for (const pc of PCS) {
     if (Math.abs(pc.x - _ro.x) > 9 || Math.abs(pc.z - _ro.z) > 9) continue;
@@ -1300,6 +1458,7 @@ function findTarget() {
     if (sc < bs) { bs = sc; best = { kind: 'res', o }; }
   }
   for (const o of DROPS) { const d = Math.hypot(o.x - px, o.z - pz); if (d < 1.8 && d - 0.4 < bs) { bs = d - 0.4; best = { kind: 'drop', o }; } }
+  for (const a of ANIMALS) { if (a.gone) continue; const d = Math.hypot(a.x - px, a.z - pz) - ADEF[a.type].size; if (d < 1.6 && d - 0.5 < bs) { bs = d - 0.5; best = { kind: 'ani', o: a }; } }
   const cy = P.pos.y + 1;
   for (const pc of PCS) {
     const b = pc.box; if (Math.abs(pc.x - px) > 4 || Math.abs(pc.z - pz) > 4) continue;
@@ -1316,6 +1475,8 @@ function findTarget() {
 function actLabel() {
   if (held === 'place') return '放';
   if (target && target.kind === 'drop') return '撿';
+  if (held === 'bow') return '射';
+  if (target && target.kind === 'ani') return target.o.dead ? '剝' : held === 'axe' ? '砍' : '打';
   if (held === 'shovel') return digFill ? '填' : '挖';
   if (!target) return (held === 'pick' || held === 'hand') && (VIEW !== 'fp' || AIM.ground) ? '挖' : '—';
   const o = target.o;
@@ -1331,6 +1492,8 @@ function doAction() {
   P.swing = 0.32;
   if (held === 'place') return buildAction();
   if (target && target.kind === 'drop') return pickDrop(target.o);
+  if (held === 'bow') return shoot();
+  if (target && target.kind === 'ani') { const a = target.o; if (a.dead) return butcher(a); hitAnimal(a, (ADMG[held] || 2) * tier); if (held !== 'hand') useTool(); return; }
   if (held === 'shovel') return digAction(false);
   if (!target) { if (held === 'pick') digAction(true); else if (held === 'hand') digAction(false); return; }
   const o = target.o;
@@ -1722,6 +1885,7 @@ function tick(dt) {
   // 重力
   const g = groundAt(P.pos.x, P.pos.z, P.pos.y);
   if (input.jump && P.ground) { P.vy = 6.2; P.ground = false; }
+  if (P.kx || P.kz) { const [kx2, kz2] = moveCollide(P.pos.x + (P.kx || 0) * dt, P.pos.z + (P.kz || 0) * dt); P.pos.x = clamp(kx2, 3, N - 3); P.pos.z = clamp(kz2, 3, N - 3); P.kx *= Math.max(0, 1 - dt * 4); P.kz *= Math.max(0, 1 - dt * 4); if (Math.abs(P.kx) + Math.abs(P.kz) < 0.2) P.kx = P.kz = 0; }
   P.vy -= 20 * dt; P.pos.y += P.vy * dt;
   if (P.vy > 0 && VOX.isCol(P.pos.x, P.pos.z) && VOX.solidAt(P.pos.x, P.pos.y + 1.8, P.pos.z)) P.vy = 0;
   const floor = inWater ? Math.max(g, wl - 1.25) : g;
@@ -1756,11 +1920,12 @@ function tick(dt) {
   if (showT) {
     const o = target.o;
     if (target.kind === 'drop') marker.position.set(o.x, o.y + 1.0, o.z);
+    else if (target.kind === 'ani') marker.position.set(o.x, o.y + ADEF[o.type].size * 2 + 0.4, o.z);
     else if (target.kind === 'res') marker.position.set(o.x, o.y + (o.type === 'tree' ? 4.6 * o.s : o.type === 'rock' ? 1.6 * o.s : 0.9), o.z);
     else marker.position.set((o.box[0] + o.box[3]) / 2, o.box[4] + 0.5, (o.box[2] + o.box[5]) / 2);
     marker.position.y += Math.sin(t * 5) * 0.08; marker.rotation.y = t * 2;
-    const name = target.kind === 'drop' ? `${info(o.id)[1]}${o.n > 1 ? ' × ' + o.n : ''}` : target.kind === 'res' ? RDEF[o.type].n : `${PDEF[o.t].one ? '' : MATN[o.m]}${PDEF[o.t].n}`;
-    const hp = target.kind === 'drop' ? -1 : target.kind === 'res' ? (o.type === 'tree' || o.type === 'rock' ? o.hp / RDEF[o.type].hp : -1) : o.hp / o.mx;
+    const name = target.kind === 'ani' ? ADEF[o.type].n + (o.dead ? '（倒下了）' : '') : target.kind === 'drop' ? `${info(o.id)[1]}${o.n > 1 ? ' × ' + o.n : ''}` : target.kind === 'res' ? RDEF[o.type].n : `${PDEF[o.t].one ? '' : MATN[o.m]}${PDEF[o.t].n}`;
+    const hp = target.kind === 'ani' ? (o.dead ? -1 : o.hp / ADEF[o.type].hp) : target.kind === 'drop' ? -1 : target.kind === 'res' ? (o.type === 'tree' || o.type === 'rock' ? o.hp / RDEF[o.type].hp : -1) : o.hp / o.mx;
     $('#tgt').classList.add('on'); $('#tgtN').textContent = name;
     $('#tgtHp').classList.toggle('no', hp < 0); $('#tgtHp').firstChild.style.width = Math.max(0, hp * 100) + '%';
   } else $('#tgt').classList.remove('on');
@@ -1770,7 +1935,7 @@ function tick(dt) {
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t += dt; f.upd(dt); if (f.t >= f.life) { f.end && f.end(); FX.splice(i, 1); } }
   // 地形顏色、路長回來
   if (VOX.update(P.pos.x, P.pos.z, 2)) GR.again = true;
-  furnaceTick(dt);
+  furnaceTick(dt); animalTick(dt); arrowTick(dt);
   waterAcc += dt; let ws = 0; while (waterAcc >= 0.05 && ws < 3) { waterAcc -= 0.05; for (let q = 0; q < 4; q++) WATER.step(); ws++; } if (waterAcc > 0.2) waterAcc = 0;
   WATER.draw(3);
   weatherTick(dt);
@@ -1820,7 +1985,7 @@ function frame() {
   if (VIEW === 'fp') { renderer.clearDepth(); vm.position.copy(camera.position); vm.quaternion.copy(camera.quaternion); vmHemi.intensity = hemi.intensity; vmSun.intensity = sun.intensity * 0.8; vmSun.color.copy(sun.color); renderer.render(vmScene, camera); }
   requestAnimationFrame(frame);
 }
-const I = window.__I = { manual: false, P, INV, PCS, RES, BUILD, STAT, owned, tick, input, setHeld: (id, n = 1) => { if (id === 'hand') { const e = SLOTS.slice(0, NH).findIndex(x => !x); selectHB(e < 0 ? NH - 1 : e); return; } if (!SLOTS.some(x => x && x.id === id)) addItem(id, n); let i = SLOTS.slice(0, NH).findIndex(x => x && x.id === id); if (i < 0) { const j = SLOTS.findIndex(x => x && x.id === id); [SLOTS[NH - 1], SLOTS[j]] = [SLOTS[j], SLOTS[NH - 1]]; i = NH - 1; } selectHB(i); }, addItem, takePiece, get target() { return target; }, SLOTS, get view() { return VIEW; }, set view(v) { setView(v); }, set fp(v) { fpPitch = v; }, aim: () => AIM, get hour() { return hour; }, set hour(v) { hour = v; }, set cam(v) { [camYaw, camPitch, camDist] = v; }, doAction, save, recomputeSupport, get WATER() { return WATER; }, WX, get RIVER() { return RIVER; }, DROPS, dropItem, get VOX() { return VOX; }, digAction, DIGACC, saveVox, loadVox, set digFill(v) { digFill = v; }, addPiece, hAt, WEAR, stampWear, gain };
+const I = window.__I = { manual: false, P, INV, PCS, RES, BUILD, STAT, owned, tick, input, setHeld: (id, n = 1) => { if (id === 'hand') { const e = SLOTS.slice(0, NH).findIndex(x => !x); selectHB(e < 0 ? NH - 1 : e); return; } if (!SLOTS.some(x => x && x.id === id)) addItem(id, n); let i = SLOTS.slice(0, NH).findIndex(x => x && x.id === id); if (i < 0) { const j = SLOTS.findIndex(x => x && x.id === id); [SLOTS[NH - 1], SLOTS[j]] = [SLOTS[j], SLOTS[NH - 1]]; i = NH - 1; } selectHB(i); }, addItem, takePiece, get target() { return target; }, SLOTS, get view() { return VIEW; }, set view(v) { setView(v); }, set fp(v) { fpPitch = v; }, aim: () => AIM, get hour() { return hour; }, set hour(v) { hour = v; }, set cam(v) { [camYaw, camPitch, camDist] = v; }, doAction, save, recomputeSupport, ANIMALS, hitAnimal, get WATER() { return WATER; }, WX, get RIVER() { return RIVER; }, DROPS, dropItem, get VOX() { return VOX; }, digAction, DIGACC, saveVox, loadVox, set digFill(v) { digFill = v; }, addPiece, hAt, WEAR, stampWear, gain };
 
 // ---------------- 開始 ----------------
 resize();
@@ -1851,6 +2016,7 @@ const RSRC = new Float32Array((N / WC) ** 2).fill(NaN);
 WATER = makeWater({ N, scene, material: seaMat, ground: waterGround,
   srcLevel(x, z) { if (h0At(x, z) < 0.3) return 0; const M = N / WC, i = Math.floor(x / WC), j = Math.floor(z / WC); return RSRC[j * M + i]; } });
 const had = load();
+initAnimals();
 if (had) for (const c of chunks) updChunk(c, true);
 else { const s = spawnPoint(); P.pos.set(s.x, hAt(s.x, s.z), s.z); P.yaw = Math.PI; camYaw = 0; }
 try { const wa = JSON.parse(localStorage.getItem('isle_water') || '[]'); if (wa.length) WATER.restore(wa); } catch (e) {}
