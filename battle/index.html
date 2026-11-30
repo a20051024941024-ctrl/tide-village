@@ -116,6 +116,7 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
 #gacha{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle,#3fb8c0 0%,#126a80 70%,#08384a 100%)}
 #gacha .rays{position:absolute;width:220vmax;height:220vmax;left:50%;top:50%;margin:-110vmax 0 0 -110vmax;background:repeating-conic-gradient(#ffffff22 0 8deg,transparent 8deg 20deg);animation:spin 14s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+@keyframes conf{to{top:105%;transform:rotate(720deg) translateX(40px)}}
 #gacha .row{position:relative;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:96vw}
 .gc{width:clamp(120px,26vmin,190px);aspect-ratio:2/3;perspective:800px;position:relative}
 .gc.sm{width:clamp(70px,15vmin,110px)}
@@ -188,6 +189,7 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
   <div id="herald"></div>
   <div id="deck"><div id="cards"></div></div>
 </div>
+<button id="bSnd" style="position:fixed;right:max(8px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 6px);z-index:9;min-height:36px;padding:2px 9px;font-size:18px">🔊</button>
 <div id="perf" style="position:fixed;left:6px;bottom:2px;z-index:9;font:11px sans-serif;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none"></div>
 <div id="err" hidden style="position:fixed;left:8px;right:8px;top:8px;z-index:20;background:#fee;border:2px solid #c00;border-radius:8px;padding:8px;font:12px sans-serif;color:#600"></div>
 <div class="panel" id="pan" hidden><div class="card" id="panC"></div></div>
@@ -748,7 +750,7 @@ function showGacha(got) {
   got.forEach((g, i) => { const c = el.querySelector(`[data-i="${i}"]`); c.querySelector('b').textContent = g.k; c.querySelector('small').textContent = g.isNew ? `${GEN_DEF[g.k].from}・${GEN_DEF[g.k].sk}` : `已經有了 → 升到 Lv ${C.gens[g.k].lv}`; });
   document.body.appendChild(el);
   let opened = false;
-  const openAll = () => { opened = true; el.querySelectorAll('.gc').forEach((c, i) => setTimeout(() => { c.classList.add('open'); sfx(got[i].st >= 5 ? 'horn' : 'horn2'); }, i * 180)); el.querySelector('p').textContent = got.some(g => g.st === 5) ? '✨ 出現五星神將！點一下回去' : '點一下回去'; };
+  const openAll = () => { opened = true; el.querySelectorAll('.gc').forEach((c, i) => setTimeout(() => { c.classList.add('open'); sfx('card'); if (got[i].st >= 5) setTimeout(() => sfx('skill'), 200); }, i * 180)); el.querySelector('p').textContent = got.some(g => g.st === 5) ? '✨ 出現五星神將！點一下回去' : '點一下回去'; };
   el.onclick = () => { unlockAudio(); if (!opened) openAll(); else { el.remove(); $('#bGen').onclick(); } };
 }
 // ================== 副本：一章一章的關卡（像《無雙兵團》），打完拿星星、金幣、武將 ==================
@@ -801,13 +803,13 @@ function startStage(S, ai) {
   $('#stgScr').hidden = true; $('#bt').hidden = false;
   $('#foeName').textContent = `${S.boss ? '👑' : '📜'} ${S.id} ${S.gen}`;
   $('#hpFo').style.background = NAT[foe].c;
-  setGround({ lon: S.lon, lat: S.lat });
+  setGround({ lon: S.lon, lat: S.lat }); PUFFS = []; WH = []; PILT = 0; PIL.visible = false;
   deploy(0, ai.map(i => { const k = C.slots[i].g; return { u: C.slots[i].u, army: i, gen: { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, gm: genMul(k) }; }), 1);
   const reg = { n: S.rn }, g = S.gen, side2 = Object.keys(GEN_DEF).find(k => GEN_DEF[k].r === S.rn && k !== g && S.boss);
   deploy(1, foeTeams(reg, 2, S.men).map((u, j) => { const k = j === 0 ? g : side2; return { u, gen: k ? { id: 'e' + k, n: k, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind } : null, gm: k ? (S.boss ? 1.15 : 1) : 1 }; }), B.diff);
   if (S.boss) setupSiege(1, Math.round(700 + S.k * 45));
   B.start = [0, 1].map(s => armyHp(s)); B.men0 = B.U.filter(u => u.side === 0 && !u.gen && !u.onWall).length;
-  renderDeck(); resize();
+  renderDeck(); resize(); music(S.boss ? 'boss' : 'battle');
   herald(`${S.boss ? '👑 頭目關 ' : ''}${S.id}　${S.rn}`, `敵將 ${g}・敵人 ${S.men} 人`);
 }
 function endStage(win) {
@@ -818,7 +820,7 @@ function endStage(win) {
   let msg = '';
   if (win) {
     C.stg = C.stg || {}; C.stg[S.id] = Math.max(stStars(S.id), stars);
-    const gold = first ? S.gold : Math.round(S.gold / 3); C.gold += gold; msg += `💰 +${gold}`;
+    const gold = first ? S.gold : Math.round(S.gold / 3); C.gold += gold; msg += `💰 +${gold}`; setTimeout(() => sfx('coin'), 900);
     if (first && S.boss) { if (C.gens[S.gen]) { C.gens[S.gen].lv++; msg += `<br>🎖 ${S.gen} 升一級！`; } else { C.gens[S.gen] = { lv: 1, xp: 0 }; msg += `<br>🎖 收服了 <b>${S.gen}</b>！`; } }
     for (const k of B.ai.map(i => C.slots[i].g)) { const g = C.gens[k]; g.xp += 1; if (g.xp >= g.lv * 3) { g.xp = 0; g.lv++; } }
   }
@@ -827,7 +829,7 @@ function endStage(win) {
   const next = STAGES[S.k + 1];
   panel(`<h2 style="text-align:center">${win ? '勝利！' : '戰敗'}</h2><p style="text-align:center;font-size:40px;margin:4px 0;color:#e0a010;letter-spacing:4px">${'★'.repeat(stars)}<span style="color:#0002">${'★'.repeat(3 - stars)}</span></p><p style="text-align:center">${msg}</p>
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button id="sgBack">📜 回副本</button>${win && next ? `<button id="sgNext" style="background:#2f6fd6;color:#fff">下一關 ${next.id}</button>` : ''}<button id="sgAgain">再打一次</button></div>`, () => {
-    const leave = () => { closePanel(); B = null; WALL.visible = false; $('#bt').hidden = true; $('#stgScr').hidden = false; stageMap(); };
+    const leave = () => { closePanel(); B = null; music('map'); WALL.visible = false; $('#bt').hidden = true; $('#stgScr').hidden = false; stageMap(); };
     $('#sgBack').onclick = () => { STGC = S.ci; leave(); };
     $('#sgAgain').onclick = () => { leave(); stageInfo(S); };
     const nx = $('#sgNext'); if (nx) nx.onclick = () => { leave(); STGC = next.ci; stageInfo(next); };
@@ -959,7 +961,7 @@ function newCampaignMP() {
   genMap(); const h = C.regions.find(r => r.home === 0); if (h) h.bk = 1;
 }
 let STARTED = false;
-function startGame() { STARTED = true; fixSlots(); fixGar(); closePanel(); buildGrid(); WKEY = ''; resize(); drawMap(); $('#bNew').hidden = MP.on; $('#mRoom').hidden = !MP.on; }
+function startGame() { music('map'); STARTED = true; fixSlots(); fixGar(); closePanel(); buildGrid(); WKEY = ''; resize(); drawMap(); $('#bNew').hidden = MP.on; $('#mRoom').hidden = !MP.on; }
 // 開始畫面
 function lobby() {
   let nm = ''; try { nm = localStorage.getItem('baquan_nm') || ''; } catch (e) {}
@@ -1098,7 +1100,25 @@ im('hlegs', new THREE.BoxGeometry(0.6, 0.65, 1.5).translate(0, 0.32, 0), lm(0xff
 im('cape', new THREE.BoxGeometry(0.7, 0.75, 0.06).translate(0, 0.62, -0.3), lm(0xffffff));
 im('plume', new THREE.ConeGeometry(0.12, 0.5, 6).translate(0, 2.0, 0), lm(0xffffff));
 const ARROW = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.05, 0.8), lm(0x3a2a1a), 500); ARROW.frustumCulled = false; scene.add(ARROW);
-const FX = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), new THREE.MeshBasicMaterial({ color: 0xffffff }), 400); FX.frustumCulled = false; scene.add(FX);
+const FX = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), new THREE.MeshBasicMaterial({ color: 0xffffff }), 600); FX.frustumCulled = false; scene.add(FX);
+// 煙、塵土（半透明的球）
+const PUFF = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.5, 0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false }), 220); PUFF.frustumCulled = false; scene.add(PUFF);
+let PUFFS = [];
+function puff(p, c, s, t) { if (PUFFS.length < 220) PUFFS.push({ p, c, s: s * 0.5, grow: s, t, t0: t }); }
+function burst(p, c, n, sp) { for (let i = 0; i < n; i++) B.fx.push({ p: p.clone(), v: new V3((Math.random() - .5) * sp, 1 + Math.random() * sp, (Math.random() - .5) * sp), t: 0.4, c, s: 1.2 }); }
+// 刀光：打到時閃一下的白色弧形
+const SLASH = [], WHG = new THREE.TorusGeometry(1, 0.06, 4, 18, Math.PI * 0.9);
+for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(WHG, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; scene.add(m); SLASH.push(m); }
+let WH = [], SLI = 0;
+function slash(u, v) { if (Math.random() < 0.6) return; const m = SLASH[SLI++ % SLASH.length]; m.position.set((u.x + v.x) / 2, v.y + 1.1, (u.z + v.z) / 2); m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); m.scale.setScalar(0.6 + Math.random() * 0.3); WH.push({ m, t: 0.18, t0: 0.18 }); }
+// 旋風斬：幾道白色刀光繞著武將轉
+function whirl(u) { for (let i = 0; i < 5; i++) { const m = SLASH[SLI++ % SLASH.length]; m.position.set(u.x, u.y + 0.8 + i * 0.25, u.z); m.rotation.set(Math.PI / 2, 0, i * 1.3); m.scale.setScalar(2.2 + i * 0.5); WH.push({ m, t: 0.7, t0: 0.7, spin: 14 - i }); } for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; puff(new V3(u.x + Math.cos(a) * 2.5, u.y + 0.3, u.z + Math.sin(a) * 2.5), 0xe8e2d0, 1.3, 0.7); } }
+// 五星武將大招：金色光柱
+const PIL = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 26, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); PIL.visible = false; scene.add(PIL);
+let PILT = 0;
+function pillar(u) { PIL.position.set(u.x, u.y + 13, u.z); PILT = 1.2; PIL.visible = true; for (let i = 0; i < 30; i++) B.fx.push({ p: new V3(u.x + (Math.random() - .5) * 2, u.y + Math.random() * 2, u.z + (Math.random() - .5) * 2), v: new V3((Math.random() - .5) * 2, 6 + Math.random() * 8, (Math.random() - .5) * 2), t: 1, c: 0xffe066, s: 1.4, g: 0 }); }
+// 勝利：灑金色碎片
+function confetti() { const el = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden'; for (let i = 0; i < 70; i++) { const c = document.createElement('i'); const x = Math.random() * 100, d = 1.6 + Math.random() * 1.6; c.style.cssText = `position:absolute;left:${x}%;top:-20px;width:${6 + Math.random() * 6}px;height:${10 + Math.random() * 8}px;background:${['#ffd84a', '#ffb020', '#fff3a0', '#e63946', '#2f6fd6'][i % 5]};transform:rotate(${Math.random() * 360}deg);animation:conf ${d}s ${Math.random() * 0.6}s ease-in forwards`; el.appendChild(c); } document.body.appendChild(el); setTimeout(() => el.remove(), 4000); }
 const RING = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 6, 32), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.8 })); RING.rotation.x = Math.PI / 2; RING.visible = false; scene.add(RING);
 
 const SKN = { inf: '旋風斬', arc: '箭雨', cav: '鐵騎衝鋒' };
@@ -1123,7 +1143,7 @@ function startBattle(ri, att, def, defending, ai, from, cnt) {
   $('#foeName').textContent = `${NAT[foe].crest} ${NAT[foe].n}`;
   $('#hpFo').style.background = NAT[foe].c;
   const dn = defending ? me : foe, cap = dn !== 3 && C.regions.find(x => x.home === dn);
-  setGround(cap || reg);   // 場地：守方國家的家鄉地形（豪族就照那塊地）
+  setGround(cap || reg); PUFFS = []; WH = []; PILT = 0; PIL.visible = false;   // 場地：守方國家的家鄉地形（豪族就照那塊地）
   // 你的兩隊
   deploy(0, ai.map(i => { const k = C.slots[i].g; return { u: C.slots[i].u, army: i, gen: { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, gm: genMul(k) }; }), 1);
   // 敵人的兩隊：那塊地還沒收服的武將來帶，沒有就用一般將領
@@ -1137,7 +1157,7 @@ function startBattle(ri, att, def, defending, ai, from, cnt) {
   // 敵方援軍：從旁邊敵人自己的地派過來，大地圖上看得到他們在路上
   B.from = from; B.str = str; B.local = local; B.pre = pre;
   if (!MP.on || MP.host) { let k = 0; for (const j of [...ADJ[ri]].sort(() => Math.random() - .5)) { if (k >= 2 || C.regions[j].o !== foe || foe === 0) continue; const J = C.regions[j]; if ((J.gar || 0) >= 14 && Math.random() < (foe === 3 ? 0.3 : 0.6)) { const c = Math.min(10, Math.floor(J.gar - 8)); J.gar -= c; MA.push({ o: foe, from: j, to: ri, t: 0, dur: 12 + rdist(j, ri) * 0.5 + Math.random() * 10, rein: true, cnt: c }); k++; } } }
-  renderDeck(); resize();
+  renderDeck(); resize(); music(B.siege ? 'boss' : 'battle');
   herald(defending ? `守住${reg.n}！` : `進攻${reg.n}！`, `敵人 ${Math.min(30, B.foeN)} 人，全部打光就贏了`);
 }
 // 攻城戰：def 是守方（0 你、1 敵人），城牆在守方前面
@@ -1153,7 +1173,8 @@ function setupSiege(def, hp) {
 function gateHit(dmg) {
   const S = B.siege; if (!S || S.broken) return;
   S.hp -= dmg; for (let i = 0; i < 2; i++) B.fx.push({ p: new V3((Math.random() - .5) * 4, 1.5 + Math.random() * 2, S.z), v: new V3((Math.random() - .5) * 5, 2 + Math.random() * 3, (Math.random() - .5) * 3), t: 0.5 });
-  if (S.hp <= 0) { S.broken = true; WALL.userData.gate.visible = false; herald('💥 城門破了！', S.def === 0 ? '敵人要衝進來了' : '全軍殺進城！'); B.shake = 0.5; sfx('horn'); }
+  for (let i = 0; i < 3; i++) B.fx.push({ p: new V3((Math.random() - .5) * 5, 1 + Math.random() * 2.5, S.z), v: new V3((Math.random() - .5) * 6, 3 + Math.random() * 4, (Math.random() - .5) * 6), t: 0.8, c: 0x8a5a33, s: 1.6 });
+  if (S.hp <= 0) { S.broken = true; WALL.userData.gate.visible = false; herald('💥 城門破了！', S.def === 0 ? '敵人要衝進來了' : '全軍殺進城！'); B.shake = 0.8; sfx('gate'); for (let i = 0; i < 40; i++) B.fx.push({ p: new V3((Math.random() - .5) * 6, Math.random() * 3, S.z), v: new V3((Math.random() - .5) * 10, 3 + Math.random() * 7, (Math.random() - .5) * 10), t: 1.2, c: i % 3 ? 0x8a5a33 : 0x6b4a2a, s: 2 }); for (let i = 0; i < 14; i++) puff(new V3((Math.random() - .5) * 7, 1 + Math.random() * 2, S.z + (Math.random() - .5) * 2), 0xc8bfae, 2.4, 1.6); }
 }
 // 援軍進場：敵人從右邊後面、你的從左邊後面
 function foeRein(a) {
@@ -1208,26 +1229,25 @@ function useSkill(k, side) {
   const u = B.U.find(v => v.gen && v.gen.id === k && !v.dead && v.side === side); if (!u) return;
   if (side !== 0 && (B.skillCd[k + side] || 0) > B.t) return;
   B.skillCd[k + side] = B.t + 12;
-  cutIn(u); B.slow = 0.55; B.shake = 0.45;
+  cutIn(u); B.slow = 0.55; B.shake = 0.45; sfx('skill'); if ((GEN_DEF[u.gen.id] || GEN_DEF[String(u.gen.id).slice(1)] || {}).star >= 5) pillar(u);
   const kind = u.gen.kind || u.k;
-  sfx('horn');
   const fw = side === 0 ? -1 : side === 1 ? 1 : 0;
   if (kind === 'inf') { // 旋風斬
     for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && Math.hypot(v.x - u.x, v.z - u.z) < 5) { hit(v, 60 * (u.atk / TY.inf.atk / 2.4), u); const d = Math.hypot(v.x - u.x, v.z - u.z) || 1; v.kx = (v.x - u.x) / d * 9; v.kz = (v.z - u.z) / d * 9; v.vy = 7 + Math.random() * 3; }
-    RING.visible = true; RING.position.set(u.x, u.y + 0.6, u.z); RING.scale.setScalar(0.5); B.ring = 0.5;
+    RING.visible = true; RING.position.set(u.x, u.y + 0.6, u.z); RING.scale.setScalar(0.5); B.ring = 0.5; whirl(u);
   } else if (kind === 'arc') { // 箭雨：落在最近的一群敵人身上
     const t = nearestFoe(u) || { x: u.x, z: u.z + fw * 14 };
-    for (let i = 0; i < 60; i++) { const x = t.x + (Math.random() - .5) * 12, z = t.z + (Math.random() - .5) * 10; B.arrows.push({ p: new V3(x, 24 + Math.random() * 8, z), v: new V3(0, -20, 0), side: u.side, life: 3, from: u, dmg: 28 }); }
+    for (let i = 0; i < 60; i++) { const x = t.x + (Math.random() - .5) * 12, z = t.z + (Math.random() - .5) * 10; B.arrows.push({ p: new V3(x, 24 + Math.random() * 8, z), v: new V3(0, -20, 0), side: u.side, life: 3, from: u, dmg: 28, fire: true }); }
   } else { // 鐵騎衝鋒
     const t = nearestFoe(u); let dx = 0, dz = fw || 1; if (t) { const d = Math.hypot(t.x - u.x, t.z - u.z) || 1; dx = (t.x - u.x) / d; dz = (t.z - u.z) / d; }
-    u.dash = 1.2; u.dashX = dx; u.dashZ = dz; u.hitSet = new Set();
+    u.dash = 1.2; u.dashX = dx; u.dashZ = dz; u.hitSet = new Set(); sfx('hoof'); setTimeout(() => sfx('hoof'), 300); setTimeout(() => sfx('hoof'), 600);
   }
 }
 function nearestFoe(u) { const S = B.siege, wall = S && !S.broken && u.k !== 'arc'; let best = null, bd = 1e9; for (const v of B.U) { if (v.dead || !B.hostile(u.side, v.side)) continue; if (wall && (v.onWall || (v.z - S.z) * (u.z - S.z) < 0)) continue; const d = (v.x - u.x) ** 2 + (v.z - u.z) ** 2; if (d < bd) { bd = d; best = v; } } return best; }
 function hit(v, dmg, from) {
   v.hp -= dmg; dmgNum(v, dmg, from && from.gen);
   if (from && from.side === 0) { const g = B.U.find(w => w.gen && w.side === 0 && w.army === from.army); if (g) B.en[g.gen.id] = Math.min(100, (B.en[g.gen.id] || 0) + (from.gen ? 0 : 1.5)); } for (let i = 0; i < 3; i++) B.fx.push({ p: new V3(v.x, v.y + 1.1 * (v.sc || 1), v.z), v: new V3((Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4), t: 0.45 });
-  if (v.hp <= 0 && !v.dead) { v.dead = 0.001; v.fallYaw = from ? Math.atan2(v.x - from.x, v.z - from.z) : v.yaw; if (v.gen) { herald(`${v.gen.n} 倒下了！`, v.side === 0 ? '武將會在下一場回來' : '敵方士氣大跌'); if (v.side !== 0) for (const w of B.U) if (w.side === v.side && !w.dead) w.atk *= 0.85; renderDeck(); } }
+  if (v.hp <= 0 && !v.dead) { v.dead = 0.001; for (let i = 0; i < 3; i++) puff(new V3(v.x + (Math.random() - .5) * 0.6, v.y + 0.6, v.z + (Math.random() - .5) * 0.6), 0xeeeeee, 1, 1.1); v.fallYaw = from ? Math.atan2(v.x - from.x, v.z - from.z) : v.yaw; if (v.gen) { herald(`${v.gen.n} 倒下了！`, v.side === 0 ? '武將會在下一場回來' : '敵方士氣大跌'); if (v.side !== 0) for (const w of B.U) if (w.side === v.side && !w.dead) w.atk *= 0.85; renderDeck(); } }
 }
 function step(dt) {
   if (!B || B.over) return;
@@ -1259,7 +1279,7 @@ function step(dt) {
     const T = TY[u.t];
     if (u.onWall) { u.kx = u.kz = 0; u.vy = 0; u.air = 0; }
     if (u.kx) { u.x += u.kx * dt; u.z += u.kz * dt; u.kx *= 0.9; u.kz *= 0.9; if (Math.abs(u.kx) + Math.abs(u.kz) < 0.3) u.kx = u.kz = 0; }
-    if (u.dash > 0) { u.dash -= dt; u.x += u.dashX * 16 * dt; u.z += u.dashZ * 16 * dt; u.moving = true; u.yaw = Math.atan2(u.dashX, u.dashZ); for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && !u.hitSet.has(v) && Math.hypot(v.x - u.x, v.z - u.z) < 2.2) { u.hitSet.add(v); hit(v, 45 * (u.atk / TY.cav.atk / 2.4), u); v.kx = u.dashX * 8 + (v.x - u.x) * 3; v.kz = u.dashZ * 8 + (v.z - u.z) * 3; v.vy = 6 + Math.random() * 3; } u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-34, Math.min(34, u.z)); u.y = hgt(u.x, u.z); if (B.siege && u.ws && Math.sign(u.z - B.siege.z) !== u.ws && !(B.siege.broken && Math.abs(u.x) < 3)) { u.z = B.siege.z + u.ws * 0.9; u.dash = 0; } u.ph += dt * 14; continue; }
+    if (u.dash > 0) { if (Math.random() < 0.8) { puff(new V3(u.x, u.y + 0.3, u.z), 0xd9c8a0, 1.2, 0.8); B.fx.push({ p: new V3(u.x + (Math.random() - .5), u.y + 1.5 + Math.random(), u.z), v: new V3(0, 0.5, 0), t: 0.4, c: 0xffe9a0, s: 1.6, g: 0 }); } u.dash -= dt; u.x += u.dashX * 16 * dt; u.z += u.dashZ * 16 * dt; u.moving = true; u.yaw = Math.atan2(u.dashX, u.dashZ); for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && !u.hitSet.has(v) && Math.hypot(v.x - u.x, v.z - u.z) < 2.2) { u.hitSet.add(v); hit(v, 45 * (u.atk / TY.cav.atk / 2.4), u); v.kx = u.dashX * 8 + (v.x - u.x) * 3; v.kz = u.dashZ * 8 + (v.z - u.z) * 3; v.vy = 6 + Math.random() * 3; } u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-34, Math.min(34, u.z)); u.y = hgt(u.x, u.z); if (B.siege && u.ws && Math.sign(u.z - B.siege.z) !== u.ws && !(B.siege.broken && Math.abs(u.x) < 3)) { u.z = B.siege.z + u.ws * 0.9; u.dash = 0; } u.ph += dt * 14; continue; }
     if (!ready) { u.moving = false; continue; }
     u.rt = (u.rt || 0) - dt;
     if (u.rt <= 0 || !u.tgt || u.tgt.dead) { u.rt = 0.4; u.tgt = nearestFoe(u); }
@@ -1274,8 +1294,8 @@ function step(dt) {
         u.x += mx2 * sp * dt; u.z += mz2 * sp * dt; if (u.k === 'cav' && d > 7) u.charge = 2; }
       else if (d <= rng && u.cd <= 0) {
         u.cd = T.cd * (0.8 + Math.random() * 0.4); u.sw = 0.35;
-        if (u.k === 'arc') B.arrows.push(arrowTo(u, u.tgt.x, u.tgt.z));
-        else { hit(u.tgt, u.atk * u.charge * (0.8 + Math.random() * 0.4), u); u.charge = 1; sfx('clang'); }
+        if (u.k === 'arc') { B.arrows.push(arrowTo(u, u.tgt.x, u.tgt.z)); sfx('bow'); }
+        else { hit(u.tgt, u.atk * u.charge * (0.8 + Math.random() * 0.4), u); if (u.charge > 1) sfx('hoof'); u.charge = 1; sfx(Math.random() < 0.6 ? 'clang' : 'hit'); slash(u, u.tgt); }
       }
       u.yaw = Math.atan2(dx, dz);
     } else if (B.siege && !B.siege.broken && u.side !== B.siege.def && u.k !== 'arc' && !u.onWall) {
@@ -1286,6 +1306,7 @@ function step(dt) {
       u.yaw = Math.atan2(0, S.z - u.z);
     }
     u.moving = sp > 0; u.ph += dt * (sp + 0.5) * 3;
+    if (sp > 4.5 && Math.random() < dt * 6) puff(new V3(u.x, u.y + 0.2, u.z), 0xcdbb94, 0.8, 0.6);
     if (!u.onWall) for (const v of B.U) { if (v === u || v.dead || v.onWall) continue; const ex = u.x - v.x, ez = u.z - v.z, d2 = ex * ex + ez * ez, rr = 0.85 * ((u.sc || 1) + (v.sc || 1)) / 2 * (u.k === 'cav' || v.k === 'cav' ? 1.5 : 1); if (d2 < rr * rr && d2 > 1e-4) { const dd = Math.sqrt(d2), k = (rr - dd) / dd * 0.5; u.x += ex * k; u.z += ez * k; } }
     u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-34, Math.min(34, u.z)); u.y = hgt(u.x, u.z);
     if (B.siege && !u.onWall) { const S = B.siege, sd = Math.sign(u.z - S.z) || u.ws || 1; if (u.ws === undefined) u.ws = sd; if (sd !== u.ws) { if (S.broken && Math.abs(u.x) < 3) u.ws = sd; else u.z = S.z + u.ws * 0.9; } }
@@ -1293,13 +1314,16 @@ function step(dt) {
   }
   B.U = B.U.filter(u => !(u.dead > 3.5));
   for (const a of B.arrows) {
+    if (a.fire && !a.stuck && Math.random() < 0.5) B.fx.push({ p: a.p.clone(), v: new V3(0, 1, 0), t: 0.25, c: Math.random() < 0.5 ? 0xffb030 : 0xff5a20, s: 1.2, g: 0 });
     a.life -= dt; a.v.y -= 9.8 * dt; a.p.addScaledVector(a.v, dt);
-    if (a.p.y < hgt(a.p.x, a.p.z)) { a.life = Math.min(a.life, 0.5); a.stuck = true; a.v.set(0, 0, 0); continue; }
+    if (a.p.y < hgt(a.p.x, a.p.z)) { a.life = Math.min(a.life, 0.5); a.stuck = true; a.v.set(0, 0, 0); if (a.fire) burst(a.p, 0xff9a30, 6, 4); else if (Math.random() < 0.3) sfx('thunk'); continue; }
     if (a.stuck) continue;
     for (const v of B.U) { if (v.dead || !B.hostile(a.side, v.side)) continue; if (Math.abs(v.x - a.p.x) < 0.55 && Math.abs(v.z - a.p.z) < 0.55 && a.p.y > v.y && a.p.y < v.y + 2 * (v.sc || 1)) { hit(v, (a.dmg || TY.arc.atk) * (0.8 + Math.random() * 0.4), a.from); a.life = -1; break; } }
   }
   B.arrows = B.arrows.filter(a => a.life > 0); if (B.arrows.length > 480) B.arrows.splice(0, B.arrows.length - 480);
-  for (const f of B.fx) { f.t -= dt; f.v.y -= 12 * dt; f.p.addScaledVector(f.v, dt); } B.fx = B.fx.filter(f => f.t > 0);
+  for (const f of B.fx) { f.t -= dt; f.v.y -= (f.g ?? 12) * dt; f.p.addScaledVector(f.v, dt); }
+  for (const f of PUFFS) { f.t -= dt; f.p.y += dt * 0.8; f.s += dt * f.grow; } PUFFS = PUFFS.filter(f => f.t > 0);
+  for (const w of WH) w.t -= dt; WH = WH.filter(w => w.t > 0); if (PILT > 0) { PILT -= dt; if (PILT <= 0) PIL.visible = false; } B.fx = B.fx.filter(f => f.t > 0);
   if (B.ring !== undefined) { B.ring += dt * 12; RING.scale.setScalar(B.ring); RING.material.opacity = Math.max(0, 1 - B.ring / 5); if (B.ring > 5) { RING.visible = false; B.ring = undefined; } }
   // 勝負：哪一邊整支軍隊被打光
   const tl = 150 - B.t, meLeft = alive(0), foeLeft = alive(1) + (B.thirdSide === 1 || (B.thirdIn === true && B.thirdSide < 0) ? alive(2) : 0);
@@ -1314,6 +1338,7 @@ function arrowTo(u, tx, tz) {
   return { p, v: new V3((tx - u.x) / tf + (Math.random() - .5), (1 - 1.4) / tf + 4.9 * tf, (tz - u.z) / tf + (Math.random() - .5)), side: u.side, life: tf + 1, from: u };
 }
 function endBattle(win) {
+  sfx(win ? 'win' : 'lose'); if (win) confetti();
   if (B.stage) return endStage(win);
   const reg = C.regions[B.ri];
   // 活下來的兵回到你的軍隊
@@ -1332,7 +1357,7 @@ function endBattle(win) {
   mpResult(B.ri);
   save();
   const allMine = C.regions.every(r => r.o === 0), none = !C.regions.some(r => r.o === 0);
-  panel(`<h2>${win ? '勝利！' : '戰敗'}</h2><p>${msg}</p>${allMine ? '<p><b>👑 你統一了天下！</b></p>' : none ? '<p><b>你的國家滅亡了。</b></p>' : ''}<button id="pOk">回到地圖</button>`, () => { $('#pOk').onclick = () => { closePanel(); B = null; $('#bt').hidden = true; $('#map').hidden = false; if (AL) showAlert(); if ((allMine || none) && !MP.on) newCampaign(), buildGrid(); drawMap(); }; });
+  panel(`<h2>${win ? '勝利！' : '戰敗'}</h2><p>${msg}</p>${allMine ? '<p><b>👑 你統一了天下！</b></p>' : none ? '<p><b>你的國家滅亡了。</b></p>' : ''}<button id="pOk">回到地圖</button>`, () => { $('#pOk').onclick = () => { closePanel(); B = null; music('map'); WALL.visible = false; $('#bt').hidden = true; $('#map').hidden = false; if (AL) showAlert(); if ((allMine || none) && !MP.on) newCampaign(), buildGrid(); drawMap(); }; });
 }
 // ---------- 畫 ----------
 const WHITE = new THREE.Color(0xffffff), TMP = new THREE.Object3D(), CL = new THREE.Color(), _b = new THREE.Object3D(), _t = new THREE.Object3D(), _body = new THREE.Object3D(), _arm = new THREE.Object3D(), _l = new THREE.Object3D(), _h = new THREE.Object3D();
@@ -1366,7 +1391,10 @@ function draw() {
   }
   for (const k in IM) { IM[k].count = Math.min(cnt[k], MAXU); IM[k].instanceMatrix.needsUpdate = true; if (IM[k].instanceColor) IM[k].instanceColor.needsUpdate = true; }
   let ai = 0; if (B) for (const a of B.arrows) { if (ai >= 500) break; TMP.position.copy(a.p); TMP.scale.setScalar(1); if (a.v.lengthSq() > 0.1) TMP.lookAt(a.p.x + a.v.x, a.p.y + a.v.y, a.p.z + a.v.z); TMP.updateMatrix(); ARROW.setMatrixAt(ai++, TMP.matrix); } ARROW.count = ai; ARROW.instanceMatrix.needsUpdate = true;
-  let fi = 0; if (B) for (const f of B.fx) { if (fi >= 400) break; TMP.position.copy(f.p); TMP.rotation.set(0, 0, 0); TMP.scale.setScalar(f.t * 2.2); TMP.updateMatrix(); FX.setMatrixAt(fi, TMP.matrix); FX.setColorAt(fi++, CL.set(0xfff2c0)); } FX.count = fi; FX.instanceMatrix.needsUpdate = true; if (FX.instanceColor) FX.instanceColor.needsUpdate = true;
+  let fi = 0; if (B) for (const f of B.fx) { if (fi >= 600) break; TMP.position.copy(f.p); TMP.rotation.set(0, 0, 0); TMP.scale.setScalar(Math.min(1, f.t * 2.2) * (f.s || 1)); TMP.updateMatrix(); FX.setMatrixAt(fi, TMP.matrix); FX.setColorAt(fi++, CL.set(f.c ?? 0xfff2c0)); } FX.count = fi; FX.instanceMatrix.needsUpdate = true; if (FX.instanceColor) FX.instanceColor.needsUpdate = true;
+  let pi = 0; for (const f of PUFFS) { TMP.position.copy(f.p); TMP.rotation.set(0, 0, 0); TMP.scale.setScalar(f.s * Math.min(1, f.t / f.t0 * 1.5)); TMP.updateMatrix(); PUFF.setMatrixAt(pi, TMP.matrix); PUFF.setColorAt(pi++, CL.set(f.c)); } PUFF.count = pi; PUFF.instanceMatrix.needsUpdate = true; if (PUFF.instanceColor) PUFF.instanceColor.needsUpdate = true;
+  for (const m of SLASH) m.visible = false; for (const w of WH) { w.m.visible = true; w.m.material.opacity = Math.max(0, w.t / w.t0) * 0.9; if (w.spin) w.m.rotation.z += w.spin * 0.016; }
+  if (PILT > 0) { PIL.material.opacity = Math.max(0, Math.min(0.55, PILT * 0.6)); PIL.scale.set(1 + (1.2 - PILT) * 0.4, 1, 1 + (1.2 - PILT) * 0.4); PIL.visible = PILT > 0; }
   const now = performance.now() / 300; for (const c of [campMe, campFo]) c.userData.flag.rotation.y = Math.sin(now) * 0.2;
 }
 // 武將頭上的名字和血條
@@ -1404,9 +1432,97 @@ function dmgNum(v, dmg, big) {
 // ---------- 宣告、聲音 ----------
 let hT = null;
 function herald(t, s) { const h = $('#herald'); h.textContent = ''; const d = document.createElement('div'); d.textContent = t; h.appendChild(d); if (s) { const sm = document.createElement('small'); sm.textContent = s; h.appendChild(sm); } h.classList.add('on'); clearTimeout(hT); hT = setTimeout(() => h.classList.remove('on'), 3000); }
-let AC = null, lastS = 0;
-function unlockAudio() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
-function sfx(k) { try { if (!AC) return; const t = AC.currentTime; if (k === 'clang' && t - lastS < 0.07) return; if (k === 'clang') lastS = t; const o = AC.createGain(); o.connect(AC.destination); const b = AC.createBuffer(1, AC.sampleRate * 0.2, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); const s = AC.createBufferSource(); s.buffer = b; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = { clang: 2700, horn: 280, horn2: 420, thud: 140 }[k] || 900; s.connect(f); f.connect(o); o.gain.value = k === 'clang' ? 0.1 : 0.35; s.start(t); } catch (e) {} }
+// ================== 聲音：背景音樂和音效（全部用程式合成，沒有版權問題） ==================
+let AC = null, MG = null, SG = null, lastS = {}, NOISE = null;
+let SND = 2; try { SND = +(localStorage.getItem('baquan_snd') ?? 2); } catch (e) {}   // 2 全開、1 只有音效、0 全關
+function unlockAudio() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  const comp = AC.createDynamicsCompressor(); comp.connect(AC.destination);
+  MG = AC.createGain(); MG.gain.value = SND === 2 ? 0.32 : 0; MG.connect(comp);
+  SG = AC.createGain(); SG.gain.value = SND ? 0.8 : 0; SG.connect(comp);
+  NOISE = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = NOISE.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  musStart();
+}
+function setSnd(v) { SND = v; try { localStorage.setItem('baquan_snd', v); } catch (e) {} if (MG) { MG.gain.value = v === 2 ? 0.32 : 0; SG.gain.value = v ? 0.8 : 0; } $('#bSnd').textContent = ['🔇', '🔉', '🔊'][v]; }
+// 小零件
+function env(g, t, a, peak, d, end = 0.0001) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(end, t + a + d); }
+function tone(out, type, f, t, a, peak, d, f2) { const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + a + d); env(g, t, a, peak, d); o.connect(g); g.connect(out); o.start(t); o.stop(t + a + d + 0.05); return o; }
+function noise(out, t, a, peak, d, ft, ff, q = 1, ff2) { const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = NOISE; f.type = ft; f.frequency.setValueAtTime(ff, t); if (ff2) f.frequency.exponentialRampToValueAtTime(ff2, t + a + d); f.Q.value = q; env(g, t, a, peak, d); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random() * 0.5); s.stop(t + a + d + 0.05); }
+const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+// ---------- 音效 ----------
+function sfx(k) {
+  if (!AC || !SND) return; const t = AC.currentTime;
+  const gap = { clang: 0.06, bow: 0.08, thunk: 0.07, hoof: 0.12, hit: 0.05 }[k] || 0; if (gap && t - (lastS[k] || 0) < gap) return; lastS[k] = t;
+  try {
+    if (k === 'clang') { const b = 1800 + Math.random() * 900; for (const [r, v] of [[1, 0.06], [2.76, 0.04], [5.4, 0.025]]) tone(SG, 'sine', b * r, t, 0.002, v, 0.18 + Math.random() * 0.1); noise(SG, t, 0.001, 0.08, 0.05, 'highpass', 3000); }
+    else if (k === 'hit') { noise(SG, t, 0.002, 0.12, 0.08, 'bandpass', 900, 1.2); tone(SG, 'sine', 160, t, 0.002, 0.12, 0.08, 70); }
+    else if (k === 'bow') { noise(SG, t, 0.01, 0.05, 0.18, 'bandpass', 1800, 2, 4500); tone(SG, 'triangle', 220, t, 0.002, 0.03, 0.06, 140); }
+    else if (k === 'thunk') noise(SG, t, 0.001, 0.05, 0.06, 'lowpass', 900);
+    else if (k === 'hoof') for (let i = 0; i < 4; i++) { tone(SG, 'sine', 120 + Math.random() * 30, t + i * 0.07, 0.002, 0.05, 0.06, 60); noise(SG, t + i * 0.07, 0.001, 0.03, 0.04, 'lowpass', 600); }
+    else if (k === 'thud') { tone(SG, 'sine', 90, t, 0.003, 0.35, 0.35, 40); noise(SG, t, 0.002, 0.18, 0.2, 'lowpass', 500); noise(SG, t + 0.02, 0.001, 0.06, 0.08, 'bandpass', 2400, 3); }
+    else if (k === 'gate') { noise(SG, t, 0.02, 0.5, 1.6, 'lowpass', 900, 0.7, 120); tone(SG, 'sine', 70, t, 0.01, 0.4, 1.2, 30); for (let i = 0; i < 6; i++) noise(SG, t + Math.random() * 0.6, 0.001, 0.12, 0.06, 'bandpass', 1500 + Math.random() * 1500, 4); }
+    else if (k === 'skill') { // 大招：鑼聲＋呼嘯
+      for (const [r, v] of [[1, 0.22], [1.48, 0.1], [2.2, 0.07], [3.1, 0.05]]) tone(SG, 'sine', 140 * r, t, 0.005, v, 2.2);
+      noise(SG, t, 0.05, 0.25, 0.7, 'bandpass', 500, 1.5, 3000); tone(SG, 'sawtooth', 110, t, 0.02, 0.06, 0.5, 220);
+    }
+    else if (k === 'horn' || k === 'horn2') { const f0 = k === 'horn' ? 196 : 262; const o = tone(SG, 'sawtooth', f0, t, 0.08, 0.09, 0.7); const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; tone(SG, 'sawtooth', f0 * 1.5, t + 0.05, 0.08, 0.04, 0.6); }
+    else if (k === 'win') { [0, 4, 7, 12, 7, 12, 16].forEach((n, i) => { tone(SG, 'triangle', mf(62 + n), t + i * 0.13, 0.01, 0.12, i === 6 ? 1.2 : 0.18); tone(SG, 'square', mf(50 + n), t + i * 0.13, 0.01, 0.025, 0.15); }); for (let i = 0; i < 4; i++) tone(SG, 'sine', 70, t + i * 0.26, 0.003, 0.35, 0.25, 40); }
+    else if (k === 'lose') { [7, 5, 3, 0].forEach((n, i) => tone(SG, 'triangle', mf(57 + n), t + i * 0.35, 0.02, 0.12, 0.5)); tone(SG, 'sine', 55, t, 0.05, 0.25, 1.8); }
+    else if (k === 'coin') { tone(SG, 'square', 1320, t, 0.002, 0.04, 0.06); tone(SG, 'square', 1760, t + 0.07, 0.002, 0.04, 0.18); }
+    else if (k === 'card') { noise(SG, t, 0.005, 0.12, 0.25, 'bandpass', 1200, 1, 5000); [0, 7, 12, 19].forEach((n, i) => tone(SG, 'triangle', mf(74 + n), t + 0.15 + i * 0.07, 0.005, 0.07, 0.4)); }
+  } catch (e) {}
+}
+// ---------- 背景音樂：一個小小的編曲機 ----------
+// 音階：D 小調五聲（D F G A C）
+const PENT = [0, 3, 5, 7, 10];
+const pn = (deg, base = 62) => base + PENT[((deg % 5) + 5) % 5] + 12 * Math.floor(deg / 5);
+const SONGS = {
+  map: { bpm: 78, chords: [[62, 65, 69], [58, 62, 65], [65, 69, 72], [60, 64, 67]], drum: 'soft',
+    mel: [4, -1, 5, 6, -1, 5, 4, 2, 3, -1, 2, 1, 0, -1, -1, -1, 2, -1, 3, 4, -1, 3, 2, 0, 1, -1, 0, -2, -1, -1, -1, -1] },
+  battle: { bpm: 128, chords: [[50, 57, 62], [50, 57, 62], [46, 53, 58], [48, 55, 60]], drum: 'taiko',
+    mel: [5, -1, 5, 7, 8, -1, 7, 5, 6, -1, 5, 4, 5, -1, -1, -1, 5, -1, 5, 7, 9, -1, 8, 7, 6, 7, 6, 5, 4, -1, -1, -1] },
+  boss: { bpm: 146, chords: [[50, 57, 62], [49, 56, 61], [46, 53, 58], [45, 52, 57]], drum: 'heavy',
+    mel: [7, 7, 9, 7, 10, -1, 9, 7, 8, 8, 7, 5, 7, -1, -1, -1, 10, 9, 10, 12, 11, 10, 9, 7, 8, 9, 8, 7, 5, -1, 5, -1] },
+};
+const MUS = { want: 'map', cur: null, step: 0, next: 0, timer: null };
+function music(name) { MUS.want = name; }
+function musStart() { if (MUS.timer) return; MUS.next = AC.currentTime + 0.1; MUS.timer = setInterval(musTick, 30); }
+function musTick() {
+  if (!AC || AC.state !== 'running') return;
+  if (MUS.cur !== MUS.want) { MUS.cur = MUS.want; MUS.step = 0; MUS.next = Math.max(MUS.next, AC.currentTime + 0.05); }
+  const S = SONGS[MUS.cur]; if (!S) return;
+  const sp = 60 / S.bpm / 4;   // 一格 = 16 分音符
+  while (MUS.next < AC.currentTime + 0.25) { if (SND === 2) playStep(S, MUS.step, MUS.next, sp); MUS.next += sp; MUS.step = (MUS.step + 1) % 256; }
+}
+function playStep(S, st, t, sp) {
+  const bar = Math.floor(st / 16) % 4, b = st % 16, ch = S.chords[bar];
+  // 和弦墊底（每小節第一拍）
+  if (b === 0) for (const m of ch) { const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter(); o.type = o2.type = 'sawtooth'; o.frequency.value = mf(m); o2.frequency.value = mf(m) * 1.006; f.type = 'lowpass'; f.frequency.value = S.drum === 'soft' ? 900 : 1300; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(S.drum === 'soft' ? 0.028 : 0.022, t + sp * 4); g.gain.linearRampToValueAtTime(0.0001, t + sp * 16); o.connect(f); o2.connect(f); f.connect(g); g.connect(MG); o.start(t); o2.start(t); o.stop(t + sp * 16 + 0.05); o2.stop(t + sp * 16 + 0.05); }
+  // 撥弦琶音（像古箏）
+  if (S.drum === 'soft' ? b % 2 === 0 : b % 4 === 2) { const m = ch[(b / 2) % 3 | 0] + 12; tone(MG, 'triangle', mf(m), t, 0.003, 0.05, sp * 5); tone(MG, 'sine', mf(m) * 2, t, 0.002, 0.015, sp * 2); }
+  // 低音
+  if (S.drum !== 'soft' && b % 2 === 0) { const m = ch[0] - (S.drum === 'heavy' && b % 8 === 4 ? 0 : 12) ; tone(MG, 'triangle', mf(m), t, 0.005, 0.12, sp * 1.6); }
+  // 旋律（像號角／二胡），八分音符
+  const md = b % 2 === 0 ? S.mel[(st >> 1) % 32] : -1;
+  if (md >= 0) {
+    const m = pn(md, 62), dur = sp * (S.drum === 'soft' ? 3.5 : 1.8);
+    const o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter(), lfo = AC.createOscillator(), lg = AC.createGain();
+    o.type = S.drum === 'soft' ? 'triangle' : 'sawtooth'; o.frequency.value = mf(m); lfo.frequency.value = 5.5; lg.gain.value = mf(m) * 0.008; lfo.connect(lg); lg.connect(o.frequency);
+    f.type = 'lowpass'; f.frequency.value = S.drum === 'soft' ? 2200 : 1800; env(g, t, 0.03, S.drum === 'soft' ? 0.06 : 0.045, dur);
+    o.connect(f); f.connect(g); g.connect(MG); o.start(t); lfo.start(t); o.stop(t + dur + 0.1); lfo.stop(t + dur + 0.1);
+  }
+  // 鼓
+  const D = S.drum;
+  const taiko = (v) => { tone(MG, 'sine', 95, t, 0.003, v, 0.35, 45); noise(MG, t, 0.002, v * 0.4, 0.12, 'lowpass', 400); };
+  if (D === 'soft') { if (b === 0 || b === 8) taiko(0.12); if (b === 12) noise(MG, t, 0.002, 0.03, 0.08, 'bandpass', 2500, 2); }
+  else if (D === 'taiko') { if ([0, 6, 8, 11].includes(b)) taiko(b === 0 ? 0.3 : 0.2); if (b === 4 || b === 12) noise(MG, t, 0.002, 0.09, 0.12, 'bandpass', 1800, 1); if (b % 2 === 1) noise(MG, t, 0.001, 0.015, 0.03, 'highpass', 7000); }
+  else { if (b % 4 === 0 || b === 10 || b === 14) taiko(0.32); if (b === 4 || b === 12) { noise(MG, t, 0.002, 0.12, 0.14, 'bandpass', 1600, 1); tone(MG, 'sine', 180, t, 0.002, 0.08, 0.1, 120); } noise(MG, t, 0.001, 0.02, 0.025, 'highpass', 7000); }
+}
+$('#bSnd').onclick = () => { unlockAudio(); setSnd((SND + 2) % 3); toast(['已關掉聲音', '只有音效（沒有音樂）', '音樂和音效都開'][SND]); };
+$('#bSnd').textContent = ['🔇', '🔉', '🔊'][SND];
+// 一按就開聲音（手機規定要先碰畫面）
+addEventListener('pointerdown', unlockAudio, { capture: true }); addEventListener('pointerup', unlockAudio, { capture: true });
 // ---------- 鏡頭 ----------
 const CAM0 = new V3();
 function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const port = h > w; cam.position.set(port ? 58 : 33, port ? 48 : 25, 0); cam.lookAt(4, 0, 0); CAM0.copy(cam.position); if (!$('#map').hidden) drawMap(); }
