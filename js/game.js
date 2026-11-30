@@ -25036,6 +25036,7 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+        "🧭 畫面：右上一排是活動、任務、成就、好友、☰ 選單（設定、訊息、拍照……都在選單裡），頭像下面一排是地圖、背包、商店、圖鑑",
         "🚕 坐潮搭Go：你坐在右前座、阿萬開車，一起坐的朋友坐後座，從外面看得到車裡的人",
         "🐙 潛水看章魚：章魚平常貼著海底一陣一陣地爬、爬累了會停下來；靠太近會噴一團墨、腳收成一束往後衝走。深海的大王魷魚也是腳拖在後面一縮一放往前衝，有時候會被抹香鯨追",
         "📣 好友頁按「去找他」直接到朋友旁邊，按「📣 叫他來」叫朋友過來你這裡",
@@ -26511,11 +26512,23 @@ function ui3Tabs(){ if (!UI3.on) return; const T = $('#tabs'); if (!T) return; c
   if (g) UI3.last[g.k] = curTab;
   if (T._g !== key){ T._g = key; T.innerHTML = ''; if (g) for (const [tab, lab] of g.tabs){ const b = document.createElement('button'); b.setAttribute('role', 'tab'); b.dataset.tab = tab; b.textContent = lab; b.addEventListener('click', () => { ui3Open(tab); curTab = tab; renderTab(); }); T.appendChild(b); } }
   T.hidden = !g || g.tabs.length < 2 || (curTab === 'pets' && Pets.turtle); }   /* v986 作者：烏龜屋「最上面那排不相干的直接不要」→ 從店裡打開時不顯示背包那排分頁 */
+/* v1087 作者：「整體太亂了」（貼了一張排得很清楚的設計圖）→ 照那張的規則重排，底部不加按鈕：
+   右上一排：活動、任務、成就、好友、≡ 選單（手機裡的全部東西）；左邊一直排：地圖、背包、商店、圖鑑；上面中間：金幣、愛海點數、魚收集了幾種。
+   所有按鈕同一種樣子（圓的、立體、白邊）；「今天」那塊大面板拿掉，改成「任務」按鈕上的數字。 */
+const UI3_TOP = [['events', '🎪', '活動', '#ff9f43'], ['quest', '📋', '任務', '#4fb07a'], ['ach', '🏆', '成就', '#f2b532'], ['people', '👫', '好友', '#e86a8a'], ['ph', '☰', '選單', '#3f6fd0']];
+const UI3_SIDE = [['map', '🗺️', '地圖', '#3fa0d0'], ['bag', '🎒', '背包', '#e0713f'], ['island', '🛒', '商店', '#8e6bd0'], ['dex', '📖', '圖鑑', '#2fb0a8']];
+function ui3Btn(k, ic, lab, col, fn){ const b = document.createElement('button'); b.className = 'mbtn panel g3'; b.dataset.group = k; b.setAttribute('aria-label', lab); b.style.setProperty('--ic', col);
+  b.innerHTML = `<span class="g3i">${ic}</span><span class="g3l">${i18nT(lab)}</span>`; b.addEventListener('click', () => { SFX.click(); fn(); }); return b; }
 function ui3Menu(){ const M = $('#menu'); if (!M) return; M.innerHTML = '';
-  /* v581 作者：上面只留 地圖、背包、手機，其他都收進 📱 手機 */
-  for (const g of [UI_GROUPS.find(x => x.k === 'map'), UI_GROUPS.find(x => x.k === 'bag'), { k:'ph', ic:'📱', lab:'手機', tabs:[] }]){ const b = document.createElement('button'); b.className = 'mbtn panel g3'; b.dataset.group = g.k; b.dataset.tabs = g.tabs.map(t => t[0]).join(' '); b.setAttribute('aria-label', g.lab);
-    b.innerHTML = `<span class="g3i">${g.ic}</span><span class="g3l">${g.lab}</span>`; b.addEventListener('click', () => { if (g.k === 'ph') phoneOpen(); else ui3OpenGroup(g.k); }); M.appendChild(b); }
-  if (!LS.get('tide.phTold', false)) setTimeout(() => { LS.set('tide.phTold', true); toast('圖鑑、排行榜、玩家、造型、設定……都搬進右上角的「手機」了'); }, 4000); }
+  for (const [k, ic, lab, col] of UI3_TOP) M.appendChild(ui3Btn(k, ic, lab, col, () => k === 'ph' ? phoneOpen() : phoneGo(k)));
+  let S = $('#side3'); if (!S){ S = document.createElement('div'); S.id = 'side3'; document.body.appendChild(S); } S.innerHTML = '';
+  for (const [k, ic, lab, col] of UI3_SIDE) S.appendChild(ui3Btn(k, ic, lab, col, () => k === 'island' ? phoneGo('island') : ui3OpenGroup(k)));
+  let C = $('#cur3'); if (!C){ C = document.createElement('div'); C.id = 'cur3'; document.body.appendChild(C); }
+  for (const id of ['coins', 'love3']){ const e = document.getElementById(id); if (e && e.parentNode !== C) C.appendChild(e); }
+  let fc = $('#fish3c'); if (!fc){ fc = document.createElement('span'); fc.id = 'fish3c'; fc.title = '圖鑑收集了幾種魚'; fc.addEventListener('click', () => ui3OpenGroup('dex')); C.appendChild(fc); } }
+function ui3Cur(){ const C = $('#cur3'); if (!C) return; for (const id of ['coins', 'love3']){ const e = document.getElementById(id); if (e && e.parentNode !== C) C.appendChild(e); }
+  const fc = $('#fish3c'); if (fc){ let n = 0, tot = 0; for (const f of FISH){ if (f.fest || f.rs) continue; tot++; if (rec.count[f.id]) n++; } const t = `🐟 ${n}/${tot}`; if (fc.textContent !== t) fc.textContent = t; }
+  const q = $('#menu .mbtn[data-group="quest"]'); if (q){ let n = 0; try { n = todayItems().filter(it => !it.done).length; } catch(e){} let d = $('.rdot', q); if (!n){ if (d) d.remove(); } else { if (!d){ d = document.createElement('i'); d.className = 'rdot'; q.appendChild(d); } const tt = n > 9 ? '9+' : String(n); if (d.textContent !== tt) d.textContent = tt; } } }
 
 /* ===== v581 📱 遊戲裡的手機（作者：「我想要手機與社群」「大部分都能放進手機裡」「玩家用手機時有動作」）
    手機主畫面＝所有選單頁面的入口；新的「🔔 快訊」＝正在發生的事＋跑馬燈飄過去的消息（存在這支手機，留 24 小時）。
@@ -26529,6 +26542,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1087', d:'11/30', items:[['🧭','畫面重新排過，變得比較整齊：右上一排是活動、任務、成就、好友、選單（手機裡的全部東西都在選單），頭像下面一排是地圖、背包、商店、圖鑑，上面中間是金幣、愛海點數和魚收集了幾種；「今天」改成任務按鈕上的數字。釣魚的時候搖桿會留著，拉魚的招式照樣能用']] },
   { id:'u1086', d:'11/30', items:[['🎣','釣魚的時候畫面變乾淨：拋竿、等魚、拉魚（掛著釣也一樣）的時候，頭像、上面一排按鈕、天氣、搖桿先收起來，只留釣魚按鈕、張力條和提示，看得到整片海；釣完就回來']] },
   { id:'u1085', d:'11/30', items:[['🚕','潮搭Go 車子放大、泡泡加高，裡面看得到人了：阿萬坐駕駛座開車、你坐右前座、一起坐的朋友坐後座，別人看你坐車也看得到你坐在裡面'], ['🐙','章魚照真的章魚動：平常貼著海底一陣一陣地爬、會停下來休息；嚇到會噴墨、八隻腳收成一束往後衝走。大王魷魚的腳收成一束拖得很長、一縮一放往前衝，深海裡偶爾會看到抹香鯨在後面追牠']] },
   { id:'u1084', d:'11/30', items:[['🚕','潮搭Go 改成駕艙車的樣子：低低長長的流線車身、一顆大泡泡玻璃罩從車頭蓋到車尾、前面兩輪後面一輪，從上面看是水滴形']] },
@@ -27184,10 +27198,11 @@ if (!NEWBIE) setTimeout(function nwait(){ if (!Boot.done) return setTimeout(nwai
 function ui3Init(){ if (!UI3.on) return; if (NEWBIE && !LS.get('tide.welcomed', false)){ const wt = () => { if (!Boot.done) return setTimeout(wt, 250); setTimeout(() => { if (!LS.get('tide.welcomed', false)) welcomeOpen(); }, 600); }; wt(); }   /* 進入畫面掀開以後才出現，背景才看得到村子 */ document.body.classList.add('ui3'); ui3Menu(); ui3Mini(); ui3Chat(); ui3Brand(); ui3Today(); ui3Pet(); ui3Bike();
   const Bd = $('#brand'); if (Bd) Bd.addEventListener('click', () => setTimeout(ui3Place, 30));
   /* 紅點改到新的按鈕上 */
-  setInterval(() => { try { document.body.classList.toggle('fish3', F.phase !== 'idle');   /* v1086 釣魚中（掛著釣也算）：上面一排、搖桿、天氣先收起來 */ document.body.classList.toggle('f3', F.phase !== 'idle' && !(typeof AutoF !== 'undefined' && AutoF.on && (F.phase === 'waiting' || F.phase === 'result')));   /* v1016 作者：「釣的時候下面那一排被聊天擋住」→ 掛著釣只有等魚的時候顯示聊天，拉魚時照樣收起來 */   /* v1003 作者：「怎麼聊天？」→ 掛著釣的時候聊天列、聊天紀錄照樣顯示 */ document.body.classList.toggle('nav3', !!(typeof Nav !== 'undefined' && Nav.t)); ui3Brand(); ui3Today(); ui3Pet(); ui3Bike(); ui3ChatFit(); orderBtn(); const n = (Fr.gifts || []).length + (Fr.req || []).length + phoneUnread() + dmUnreadN(); try { dmTick(); } catch(e){} const b = $('#menu .mbtn[data-group="ph"]'); if (b){ let d = $('.rdot', b); if (!n){ if (d) d.remove(); } else { if (!d){ d = document.createElement('i'); d.className = 'rdot'; b.appendChild(d); } d.textContent = n > 9 ? '9+' : String(n); } } } catch(e){} }, 1000);
+  setInterval(() => { try { document.body.classList.toggle('fish3', F.phase !== 'idle');   /* v1086 釣魚中（掛著釣也算）：上面一排、搖桿、天氣先收起來 */ document.body.classList.toggle('f3', F.phase !== 'idle' && !(typeof AutoF !== 'undefined' && AutoF.on && (F.phase === 'waiting' || F.phase === 'result')));   /* v1016 作者：「釣的時候下面那一排被聊天擋住」→ 掛著釣只有等魚的時候顯示聊天，拉魚時照樣收起來 */   /* v1003 作者：「怎麼聊天？」→ 掛著釣的時候聊天列、聊天紀錄照樣顯示 */ document.body.classList.toggle('nav3', !!(typeof Nav !== 'undefined' && Nav.t)); ui3Brand(); ui3Cur(); ui3Today(); ui3Pet(); ui3Bike(); ui3ChatFit(); orderBtn(); const n = (Fr.gifts || []).length + (Fr.req || []).length + phoneUnread() + dmUnreadN(); try { dmTick(); } catch(e){} const b = $('#menu .mbtn[data-group="ph"]'); if (b){ /* ☰ 選單：好友邀請、快訊、私訊的數字 */ let d = $('.rdot', b); if (!n){ if (d) d.remove(); } else { if (!d){ d = document.createElement('i'); d.className = 'rdot'; b.appendChild(d); } d.textContent = n > 9 ? '9+' : String(n); } } } catch(e){} }, 1000);
   (function loop(){ try { if (frameNo % 6 === 0) ui3Place(); if (frameNo % 12 === 0) ui3ChatFit(); } catch(e){} requestAnimationFrame(loop); })(); }
 /* v339 左上的東西排成一直列，不會疊在一起：頭像（打開也算）→ 指引卡 →「今天」 */
-function ui3Place(){ const P = $('#today3'); if (!P) return; let y = 0; for (const id of ['brand', 'guideCard', 'menu']){ const e = document.getElementById(id); if (!e || e.hidden || !e.offsetParent && getComputedStyle(e).position !== 'fixed') continue; const r = e.getBoundingClientRect(); if (r.height && r.left < innerWidth / 2) y = Math.max(y, r.bottom); }
+function ui3Place(){ const P = $('#today3'); if (!P) return; let y = 0;
+  { const S = $('#side3'), B = $('#brand'); if (S && B && getComputedStyle(S).display !== 'none'){ const tt = Math.round(B.getBoundingClientRect().bottom + 4) + 'px'; if (S.style.top !== tt) S.style.top = tt; const G = $('#guideCard'); if (G && !G.hidden){ const t2 = Math.round(S.getBoundingClientRect().bottom + 6) + 'px'; if (G.style.top !== t2) G.style.top = t2; } } }   /* v1087 頭像下面一排：地圖、背包、商店、圖鑑；新手指引卡接在下面 */ for (const id of ['brand', 'guideCard', 'menu']){ const e = document.getElementById(id); if (!e || e.hidden || !e.offsetParent && getComputedStyle(e).position !== 'fixed') continue; const r = e.getBoundingClientRect(); if (r.height && r.left < innerWidth / 2) y = Math.max(y, r.bottom); }
   /* v397 玩家回報：小島上左上角「我的小島」那排把「今天」壓在下面。現在小島列、參觀列、船列也排進同一欄，「今天」接在它們下面 */
   P.dataset.bar = ''; for (const id of ['isleBar', 'visitBar', 'ferryBar', 'diveHud']){ const e = document.getElementById(id); if (!e || e.hidden || getComputedStyle(e).display === 'none') continue; const tt = Math.round(y + 8) + 'px'; if (e.style.top !== tt) e.style.top = tt; y = Math.max(y, e.getBoundingClientRect().bottom); P.dataset.bar = 1; }
   const t = Math.round(y + 8) + 'px'; if (P.style.top !== t) P.style.top = t;

@@ -307,7 +307,7 @@
  "耐壓": "Pressure rating",
  "聳肩": "Shrug",
  "聽說": "I heard",
- "背包": "Backpack",
+ "背包": "Bag",
  "背心": "Vest",
  "背面": "Back",
  "脫掉": "Take off",
@@ -6631,7 +6631,7 @@
  "格局": "Layout",
  "蓋好": "Built",
  "領養": "Adopt",
- "商店": "Shops",
+ "商店": "Shop",
  "划了": "Rowed",
  "好運": "Lucky",
  "買到": "Bought",
@@ -6662,7 +6662,7 @@
  "直線": "Line",
  "圖鑑": "Fishdex",
  "讀第": "Read chapter",
- "任務": "Quests",
+ "任務": "Tasks",
  "音效": "Sound",
  "登入": "Log in",
  "通知": "Notifications",
@@ -10424,5 +10424,8 @@
  "章魚照真的章魚動：平常貼著海底一陣一陣地爬、會停下來休息；嚇到會噴墨、八隻腳收成一束往後衝走。大王魷魚的腳收成一束拖得很長、一縮一放往前衝，深海裡偶爾會看到抹香鯨在後面追牠": "Octopuses now move like real ones: they crawl along the seabed in short bursts and stop to rest; when startled they squirt ink, pull all eight arms into a bundle and jet away. The giant squid trails its arms in a long bundle and surges forward in pulses, and in the deep sea you may spot a sperm whale chasing it",
  "🐙 潛水看章魚：章魚平常貼著海底一陣一陣地爬、爬累了會停下來；靠太近會噴一團墨、腳收成一束往後衝走。深海的大王魷魚也是腳拖在後面一縮一放往前衝，有時候會被抹香鯨追": "🐙 Watch octopuses while diving: they crawl along the seabed in short bursts and stop when tired; get too close and they squirt ink, bundle their arms and jet away. The giant squid in the deep sea also trails its arms and surges forward in pulses, and sometimes a sperm whale chases it",
  "🚕 坐潮搭Go：你坐在右前座、阿萬開車，一起坐的朋友坐後座，從外面看得到車裡的人": "🚕 Riding Tide Go: you sit in the front passenger seat while Awan drives, friends riding along sit in the back, and people outside can see who is in the car",
- "釣魚的時候畫面變乾淨：拋竿、等魚、拉魚（掛著釣也一樣）的時候，頭像、上面一排按鈕、天氣、搖桿先收起來，只留釣魚按鈕、張力條和提示，看得到整片海；釣完就回來": "A cleaner screen while fishing: while casting, waiting and reeling (auto-fishing too), your profile, the top buttons, the weather and the joystick are tucked away, leaving only the fishing button, tension bar and tips so you can see the whole sea; they come back when you finish"
+ "釣魚的時候畫面變乾淨：拋竿、等魚、拉魚（掛著釣也一樣）的時候，頭像、上面一排按鈕、天氣、搖桿先收起來，只留釣魚按鈕、張力條和提示，看得到整片海；釣完就回來": "A cleaner screen while fishing: while casting, waiting and reeling (auto-fishing too), your profile, the top buttons, the weather and the joystick are tucked away, leaving only the fishing button, tension bar and tips so you can see the whole sea; they come back when you finish",
+ "畫面重新排過，變得比較整齊：右上一排是活動、任務、成就、好友、選單（手機裡的全部東西都在選單），頭像下面一排是地圖、背包、商店、圖鑑，上面中間是金幣、愛海點數和魚收集了幾種；「今天」改成任務按鈕上的數字。釣魚的時候搖桿會留著，拉魚的招式照樣能用": "The screen has been rearranged to be tidier: the top-right row has Events, Tasks, Achievements, Friends and Menu (everything from the phone is in Menu), the row under your profile has Map, Bag, Shop and Fishdex, and the top middle shows coins, ocean love points and how many kinds of fish you have collected; \"Today\" is now the number on the Tasks button. The joystick stays while fishing so your reeling moves still work",
+ "🧭 畫面：右上一排是活動、任務、成就、好友、☰ 選單（設定、訊息、拍照……都在選單裡），頭像下面一排是地圖、背包、商店、圖鑑": "🧭 Screen: the top-right row has Events, Tasks, Achievements, Friends and ☰ Menu (settings, messages, photos… are all in Menu), and the row under your profile has Map, Bag, Shop and Fishdex",
+ "圖鑑收集了幾種魚": "Kinds of fish collected"
 }

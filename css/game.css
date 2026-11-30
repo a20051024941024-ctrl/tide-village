@@ -2963,5 +2963,29 @@ body.ui3 #sheet.boxonly #tabs:not([hidden]), #sheet.boxonly #tabs{display:none!i
 .sidebox .sidet{font-size:14px;line-height:1.6;color:#4a3a2a;margin:4px 0 6px}
 .sidebox .tbtn{margin-top:4px}
 .sidebox .sidet::before{content:'「'}.sidebox .sidet::after{content:'」'}
-/* v1086 作者貼了別的遊戲「釣魚時跟平常的時候」：釣魚的時候畫面只留釣魚要用的（釣魚按鈕、張力條、提示、掛著釣），頭像、上面一排按鈕、天氣、搖桿、跑馬燈都先收起來，看得到整片海 */
-body.fish3 #top, body.fish3 #joy, body.fish3 #joyZone, body.fish3 #ticker, body.fish3 #evChip, body.fish3 #menu, body.ui3.fish3 #mini3, body.ui3.fish3 #today3{display:none!important}
+/* v1087 作者：「移動鍵也被移掉了我要怎麼弄招式」→ 搖桿留著（拉魚的招式要用）。v1086 作者貼了別的遊戲「釣魚時跟平常的時候」：釣魚的時候畫面只留釣魚要用的（釣魚按鈕、張力條、提示、掛著釣），頭像、上面一排按鈕、天氣、搖桿、跑馬燈都先收起來，看得到整片海 */
+body.fish3 #top, body.fish3 #ticker, body.fish3 #evChip, body.fish3 #menu, body.ui3.fish3 #mini3, body.ui3.fish3 #today3{display:none!important}
+/* ===== v1087 畫面重排（作者：「整體太亂了」）：右上一排、左邊一直排、上面中間的金幣列，全部同一種圓形立體按鈕 ===== */
+body.ui3 #menu{grid-template-columns:repeat(5,auto);gap:4px}
+#side3{position:fixed;left:calc(var(--gl) + 4px);top:70px;z-index:5;display:none;flex-direction:row;gap:6px;pointer-events:none}
+body.ui3 #side3{display:flex}
+#side3 .mbtn.g3{pointer-events:auto;width:60px;height:auto;padding:0;background:transparent;box-shadow:none;border:0;display:flex;flex-direction:column;align-items:center;gap:1px;position:relative}
+#side3 .mbtn.g3::after{content:none!important}
+#side3 .mbtn.g3:active .g3i{transform:translateY(2px)}
+#side3 .mbtn.g3 span{display:block!important}
+#side3 .g3i{font-size:34px!important}
+body.ui3 #today3{display:none!important}
+#cur3{position:fixed;top:calc(var(--gt) + 4px);left:50%;transform:translateX(-50%);z-index:5;display:none;gap:6px;align-items:center;pointer-events:auto}
+body.ui3 #cur3{display:flex}
+#cur3 > *{display:inline-flex!important;align-items:center;gap:4px;height:30px;padding:0 12px 0 6px;margin:0!important;border-radius:999px;background:linear-gradient(#ffffff,#e9f4fb);box-shadow:inset 0 0 0 2px #bfe0f2,0 3px 0 rgba(24,51,74,.18);font-weight:900;font-size:14px;color:#18334a;white-space:nowrap}
+#cur3 #coins{color:#7a4a00;background:linear-gradient(#fff8dc,#ffe7a0);box-shadow:inset 0 0 0 2px #f0c050,0 3px 0 rgba(24,51,74,.18)}
+#cur3 #coins .coin-ic{width:22px;height:22px}
+#cur3 #love3{color:#2f6fb5}
+#cur3 #fish3c{cursor:pointer;padding-left:10px}
+body.ui3 #act.idle{background:linear-gradient(#ffd27a,#ff9a2e)!important;border-color:#b85d00!important;text-shadow:0 2px 0 #a04e00,0 0 3px #a04e00;box-shadow:inset 0 4px 0 rgba(255,255,255,.55),0 6px 0 #b85d00,0 10px 20px rgba(0,0,0,.25)!important}
+body.ui3 #act.idle small{color:#fff4e0!important;text-shadow:0 1px 0 #a04e00}
+body.photo #side3, body.photo #cur3, body.fish3 #side3, body.fish3 #cur3, body.subcine #side3, body.subcine #cur3, body.welcomeOn #side3, body.welcomeOn #cur3{display:none!important}
+@media (orientation:landscape) and (max-height:540px){
+  #side3 .mbtn.g3{width:54px} #side3 .g3i{width:42px!important;height:42px!important;font-size:30px!important}
+  #cur3 > *{height:26px;font-size:12px} #cur3 #coins .coin-ic{width:18px;height:18px}
+}
