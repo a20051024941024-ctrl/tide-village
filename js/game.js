@@ -12333,7 +12333,7 @@ function mySeaList(){   /* v652 一起住的人共用：島主＋一起住的人
   if (owner === meId && !people.some(p => p.id === meId)) people = [{ id: meId, name: '你', list: mine }].concat(people);
   if (!people.some(p => p.id === meId) && typeof canEditIsle === 'function' && canEditIsle(owner) && mine.length) people.push({ id: meId, name: '你', list: mine });   /* 一起住、伺服器還沒回來：先放自己的 */
   return { people }; }
-function mySeaBuild(){ const P = mySeaList().people, cap = 60, srt = l => l.slice().filter(x => FISH_BY_ID[x.f]).sort((a, b) => (RARITY_ORDER[FISH_BY_ID[b.f].rarity] - RARITY_ORDER[FISH_BY_ID[a.f].rarity]) || b.w - a.w);
+function mySeaBuild(){ const P = mySeaList().people, cap = Quality.tier === 'low' ? 60 : 100,   /* v1091 上限加到 100；便宜手機最多畫 60 條 */ srt = l => l.slice().filter(x => FISH_BY_ID[x.f]).sort((a, b) => (RARITY_ORDER[FISH_BY_ID[b.f].rarity] - RARITY_ORDER[FISH_BY_ID[a.f].rarity]) || b.w - a.w);
   const Q = P.map(p => ({ p, l: srt(p.list) })), list = []; for (let k = 0; list.length < cap && Q.some(q => q.l.length > k); k++) for (const q of Q){ if (list.length >= cap) break; const x = q.l[k]; if (x) list.push(Object.assign({ who: q.p.name }, x)); }   /* 超過 60 條：每個人輪流放一條（最稀有、最重的先），不會被一個人佔滿 */
   const key = (onIsle && onIsle.owner || '') + ':' + list.map(x => x.t).join(','); if (key === MySea.key && MySea.g) return; MySea.key = key;
   if (MySea.g){ MySea.g.parent && MySea.g.parent.remove(MySea.g); } MySea.fish = []; const g = MySea.g = new THREE.Group(); Dive.group.add(g);
@@ -20956,14 +20956,14 @@ function afterSell(got, n){ if (got > 0) SFX.coin();
 function emptyRec(){ return { gear:{}, owned:[], island:{ v:2, items:[] }, dishes:[], total:0, bestW:0, bestFish:null, best:{}, count:{}, tank:[], show:[], legend:0, updatedAt:0, coins:0, rod:'bamboo', rods:['bamboo'], bait:{}, baitOn:null, sold:0, earned:0, love:0, released:0, dive:[], photos:[] }; }
 const SHOW_MAX = 100, KEEP_MAX = 200, FAV_MAX = 100;
 /* v650 我的海：放進小島海底的魚（用原本「展示」的清單 rec.show）。起始 30 條，海底花園每一株長到一半以上的珊瑚 +2，最多 60 條（作者選的） */
-function mySeaCap(){ let k = null; try { if (onIsle && typeof canEditIsle === 'function' && canEditIsle(onIsle.owner) && Farm && Farm.plots && Farm.owner === onIsle.owner){ k = 0; for (const key in Farm.plots){ const p = Farm.plots[key]; if (Number(key) >= 100 && p.c === 'coral' && farmProg(p) >= 0.5) k++; } LS.set('tide.seaCoral', k); } } catch(e){} if (k == null) k = LS.get('tide.seaCoral', 0) | 0; return Math.min(60, 30 + k * 2); }
+function mySeaCap(){ let k = null; try { if (onIsle && typeof canEditIsle === 'function' && canEditIsle(onIsle.owner) && Farm && Farm.plots && Farm.owner === onIsle.owner){ k = 0; for (const key in Farm.plots){ const p = Farm.plots[key]; if (Number(key) >= 100 && p.c === 'coral' && farmProg(p) >= 0.5) k++; } LS.set('tide.seaCoral', k); } } catch(e){} if (k == null) k = LS.get('tide.seaCoral', 0) | 0; return Math.min(100, 60 + k * 2); }   /* v1091 作者：「我的海，我覺得上限太少」→ 一開始 60 條（以前 30），多種珊瑚每株 +2，最多 100（伺服器本來就收到 100） */
 /* v653 作者：一起住的人「共用」一個上限 → 整個家的海加起來 30～60 條（照住的那座島的珊瑚）。別人放了幾條用 home_sea 算（快取 20 秒） */
 const HomeSea = { at:0, others:0, busy:false };
 function homeShared(){ return !!(Home && Home.owner && Array.isArray(Home.people) && Home.people.length > 1); }
 function homeSeaRefresh(){ if (!Cloud.sb || !homeShared() || HomeSea.busy || Date.now() - HomeSea.at < 20000) return; HomeSea.busy = true;
   Cloud.sb.rpc('home_sea', { p_owner: Home.owner }).then(({ data }) => { HomeSea.busy = false; HomeSea.at = Date.now(); if (Array.isArray(data)) HomeSea.others = data.filter(p => p.id !== myIdOrMe()).reduce((a, p) => a + (Array.isArray(p.fish) ? p.fish.length : 0), 0); if (curTab === 'tank' && !$('#sheet').hidden) renderTab(); }, () => { HomeSea.busy = false; }); }
 function mySeaUsed(){ homeSeaRefresh(); return (rec.show || []).length + (homeShared() ? HomeSea.others : 0); }
-function mySeaFull(){ const cap = mySeaCap(); if (mySeaUsed() >= cap){ toast(`${homeShared() ? '你們家的海' : '我的海'}最多放 ${cap} 條${cap < 60 ? '（海底花園多種珊瑚，可以放更多）' : ''}，先拿出一條再放`); return true; } return false; }
+function mySeaFull(){ const cap = mySeaCap(); if (mySeaUsed() >= cap){ toast(`${homeShared() ? '你們家的海' : '我的海'}最多放 ${cap} 條${cap < 100 ? '（海底花園多種珊瑚，可以放更多）' : ''}，先拿出一條再放`); return true; } return false; }
 // 箱網養殖（參考澎湖的圓形箱網；伺服器 041）：一個人一個箱網、最多 6 條；每天餵一次（20 金幣），每條魚往最大重量長 12%
 var CAGE = { x:-17.6, z:92.8, max:6, feed:20, k:0.12, pos:[[-15.6, 90.6], [-15.6, 95.0], [-20.0, 90.6], [-20.0, 95.0]], r:1.7 };
 const FARM = new Set(['grouper','amberjack','blackbream','girella','rabbitfish','lethrinus','milkfish','tilapia','mullet','barramundi','scat','mangsnapper','trevally']);   /* FAV：打星號收藏的魚（不能賣、不會被擠掉；伺服器 039） */
@@ -26587,6 +26587,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1091', d:'11/30', items:[['🌊','「我的海」可以放更多魚：一開始 60 條（以前 30 條），海底花園每多種一株珊瑚再 +2，最多 100 條']] },
   { id:'u1090', d:'11/30', items:[['📅','「今天」和「活動」合在一起：右上角的「今天」（選單裡也是）打開後，上面有「今天」「活動」兩個分頁']] },
   { id:'u1089', d:'11/30', items:[['👫','好友和訊息合在一起：選單裡按「好友」，上面有「好友」「訊息」兩個分頁，新訊息的數字也算在好友上。從選單打開的頁面（像魚缸）最上面只留它自己，不會再跑出背包那一排']] },
   { id:'u1088', d:'11/30', items:[['🚤','船在海上更像真的：自己的船、阿海的船、別人的船都會跟著浪點頭、左右晃，開快的時候船頭抬起來、濺水花，船尾拖一條白色尾浪；坐船的時候看得到船底下游過去的魚群影子，偶爾還有大魚的影子從船下經過']] },
