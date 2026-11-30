@@ -886,8 +886,8 @@ function startStage(S) {
   setGround({ lon: S.lon, lat: S.lat }); PUFFS = []; WH = []; PILT = 0; PIL.visible = false;
   // 兩隊士兵：上下兩塊；五位武將站在前排
   B.sq = L.sq.slice(0, 2).map((q, i) => q && sqN(L, i) ? { t: q.t, ut: q.sk && unlocked(q.sk) ? q.sk : q.t, n: sqN(L, i), mode: q.mode, army: 's' + i } : null).filter(Boolean);
-  B.sq.forEach((q, i) => { const cx = (i - (B.sq.length - 1) / 2) * 14, base = TY[q.t].base, z = base === 'arc' ? 16 : 11; for (let k = 0; k < q.n; k++) mkUnit(0, q.ut, cx + (k % 4 - 1.5) * 1.35, z + Math.floor(k / 4) * 1.4, 1, null, q.army); });
-  L.gens.forEach((k, i) => mkUnit(0, GEN_DEF[k].kind, (i - (L.gens.length - 1) / 2) * 5, 8, genMul(k), { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, 'g'));
+  B.sq.forEach((q, i) => { const cx = (i - (B.sq.length - 1) / 2) * 14, base = TY[q.t].base, z = base === 'arc' ? 31 : 25; for (let k = 0; k < q.n; k++) mkUnit(0, q.ut, cx + (k % 4 - 1.5) * 1.35, z + Math.floor(k / 4) * 1.4, 1, null, q.army); });
+  B.gq = L.gens.map(k => ({ k, army: 'g' }));   // 武將先在後面待命，按頭像才出陣
   const g = S.gen, F = stageFoePlan(S);
   deploy(1, F.teams.map((u, j) => ({ u, gen: F.gens[j], gm: F.gens[j] ? (S.boss ? 1.15 : 1) : 1 })), B.diff);
   if (S.boss) setupSiege(1, Math.round(700 + S.k * 45));
@@ -1149,7 +1149,7 @@ function setGround(reg) {
   scene.background.set(g.sky); scene.fog.color.set(g.sky);
   const M = new THREE.Matrix4(); let t = 0, l = 0, pn = 0, rk = 0; seed = 11;
   for (let k = 0; k < g.n; k++) {
-    let x, z; do { x = rnd() * 200 - 100; z = rnd() * 200 - 100; } while (Math.abs(x) < 28 && Math.abs(z) < 36);
+    let x, z; do { x = rnd() * 200 - 100; z = rnd() * 200 - 100; } while (Math.abs(x) < 30 && Math.abs(z) < 52);
     const sc = 0.8 + rnd() * 0.7, y = hgt(x, z), kind = g.tree === 'mix' ? (rnd() < 0.5 ? 'pine' : 'leaf') : g.tree;
     if (kind === 'leaf') { M.makeScale(sc, sc, sc).setPosition(x, y + 1.5 * sc, z); TRK.setMatrixAt(t++, M); M.makeScale(sc, sc * (bio === 'jungle' ? 1.4 : 1.1), sc).setPosition(x, y + 4.2 * sc, z); LEAF.setMatrixAt(l, M); LEAF.setColorAt(l++, new THREE.Color(g.leaf).offsetHSL(0, 0, (rnd() - 0.5) * 0.08)); }
     else if (kind === 'pine') { M.makeScale(sc, sc, sc).setPosition(x, y + 1 * sc, z); TRK.setMatrixAt(t++, M); M.makeScale(sc, sc, sc).setPosition(x, y + 4 * sc, z); PINE.setMatrixAt(pn, M); PINE.setColorAt(pn++, new THREE.Color(g.snowy && rnd() < 0.5 ? 0xe8eef2 : g.leaf)); }
@@ -1320,7 +1320,7 @@ function startBattle(ri, att, def, defending, ai, from, cnt, F) {
 }
 // 攻城戰：def 是守方（0 你、1 敵人），城牆在守方前面
 function setupSiege(def, hp) {
-  const z = def === 1 ? -6.5 : 6.5;
+  const z = def === 1 ? -17 : 17;
   B.siege = { def, z, hp, max: hp, broken: false };
   WALL.visible = true; WALL.position.set(0, hgt(0, z) - 0.3, z); WALL.userData.gate.visible = true;
   const n0 = B.U.length;
@@ -1336,26 +1336,35 @@ function gateHit(dmg) {
 }
 function deployArmies(ai, back) {
   ai.forEach((i, ai2) => { const S = C.slots[i], off = back + ai2 * 6;
-    sqOf(S).slice(0, 2).forEach((q, j) => { const army = `${i}:${j}`, cx = (j - 0.5) * 14, z = (TY[q.t].base === 'arc' ? 16 : 11) + off, ut = q.sk && unlocked(q.sk) ? q.sk : q.t; B.sq.push({ t: q.t, ut, n: q.n, mode: q.mode || 'atk', army, slot: i, j }); for (let k = 0; k < q.n; k++) mkUnit(0, ut, cx + (k % 4 - 1.5) * 1.35, z + Math.floor(k / 4) * 1.4, 1, null, army); });
-    S.gens.forEach((k, n) => { B.lu.gens.push(k); mkUnit(0, GEN_DEF[k].kind, (n - (S.gens.length - 1) / 2) * 5, 8 + off, genMul(k), { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, 'g' + i); });
+    sqOf(S).slice(0, 2).forEach((q, j) => { const army = `${i}:${j}`, cx = (j - 0.5) * 14, z = (TY[q.t].base === 'arc' ? 31 : 25) + off, ut = q.sk && unlocked(q.sk) ? q.sk : q.t; B.sq.push({ t: q.t, ut, n: q.n, mode: q.mode || 'atk', army, slot: i, j }); for (let k = 0; k < q.n; k++) mkUnit(0, ut, cx + (k % 4 - 1.5) * 1.35, z + Math.floor(k / 4) * 1.4, 1, null, army); });
+    S.gens.forEach(k => { B.lu.gens.push(k); (B.gq = B.gq || []).push({ k, army: 'g' + i }); });
   });
+}
+function deployGen(k) {
+  const q = (B.gq || []).find(x => x.k === k); if (!q) return;
+  B.gq = B.gq.filter(x => x !== q);
+  const x = (Math.random() - .5) * 14, u = mkUnit(0, GEN_DEF[k].kind, x, 36, genMul(k), { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, q.army);
+  u.ws = B.siege ? Math.sign(u.z - B.siege.z) : undefined;
+  for (let i = 0; i < 14; i++) B.fx.push({ p: new V3(u.x + (Math.random() - .5) * 2, u.y + Math.random() * 2, u.z), v: new V3((Math.random() - .5) * 3, 3 + Math.random() * 4, (Math.random() - .5) * 3), t: 0.7, c: 0xffe066, s: 1.3 });
+  B.en[k] = Math.max(B.en[k] || 0, 30);
+  herald(`${GEN_DEF[k].n} 出陣！`); sfx('horn'); renderDeck();
 }
 // 援軍進場：敵人從右邊後面、你的從左邊後面
 function foeRein(a) {
   const n0 = B.U.length, g = B.local.find(k => !B.U.some(u => u.gen && u.gen.n === k));
   deploy(1, [{ u: foeTeams(B.foe === 3 ? C.regions[B.ri] : null, B.str, a.cnt || 8)[0], gen: g ? { id: 'e' + g, n: g, sk: GEN_DEF[g].sk, kind: GEN_DEF[g].kind } : null, gm: 1 }], B.diff);
-  for (const u of B.U.slice(n0)) { u.z -= 20; u.x += (Math.random() - .5) * 6; }
+  for (const u of B.U.slice(n0)) { u.z -= 12; u.x += (Math.random() - .5) * 6; }
   B.start[1] = Math.max(B.start[1], armyHp(1));
   herald(`⚠ ${NAT[B.foe].crest} 敵方援軍從${C.regions[a.from].n}殺到！`, `${a.cnt || 8} 人${g ? `，${g} 帶兵` : ''}（${C.regions[a.from].n}的守軍變少了）`); B.shake = 0.3; sfx('horn');
 }
 function joinBattle(ai) {
-  deployArmies(ai, 20);
+  deployArmies(ai, 12);
   B.ai.push(...ai); B.start[0] = Math.max(B.start[0], armyHp(0)); renderDeck();
   herald(`📯 我方援軍到了！`, ai.map(gname).join('、') + '加入戰場'); sfx('horn');
 }
 // 陣形（從側面看：你在左、敵人在右）。兩隊上下排開；每隊步兵在前、弓兵在後、騎兵在兩翼，武將站最前面
 function deploy(side, teams, mult) {
-  const fz = side === 0 ? 1 : -1, front = 9, back = 14;
+  const fz = side === 0 ? 1 : -1, front = 24, back = 30;
   teams.forEach((tm, j) => {
     const cx = (j - (teams.length - 1) / 2) * 15;
     const by = { inf: [], arc: [], cav: [] };
@@ -1381,7 +1390,7 @@ function renderDeck() {
   if (B.lu) {
     const MODE = { atk: ['出擊', '防禦'], def: ['防禦', '出擊'], all: ['群攻', '單攻'], one: ['單攻', '群攻'] };
     const sq = B.sq.map((q, i) => { const n = B.U.filter(u => u.army === q.army && !u.dead).length; return `<button class="sqc" data-sq="${i}"><span class="md">${MODE[q.mode][0]}</span><span class="fc">${TY[q.ut || q.t].i}</span><b>${TY[q.ut || q.t].n} ${n}</b></button>`; }).join('');
-    const gs = B.lu.gens.map(k => { const d = GEN_DEF[k], on = B.U.find(u => u.gen && u.gen.id === k && !u.dead && u.side === 0); return `<button class="pt" data-sk="${k}" ${on ? '' : 'disabled'}><i class="hpb"></i><span class="fc">${on ? d.i : '💀'}</span><span class="st">${'★'.repeat(d.star)}</span><b>${d.s}</b><small style="font-size:10px">${d.sk}</small><i class="en"></i></button>`; }).join('');
+    const gs = B.lu.gens.map(k => { const d = GEN_DEF[k], on = B.U.find(u => u.gen && u.gen.id === k && !u.dead && u.side === 0); if ((B.gq || []).some(x => x.k === k)) return `<button class="pt" data-dp="${k}" style="background:linear-gradient(#e8f4ff,#9cc3e0)"><span class="fc">${d.i}</span><span class="st">${'★'.repeat(starOf(k))}</span><b>${d.s}</b><small style="font:900 12px 'Noto Sans TC';color:#c8312b">▶ 出陣</small></button>`; return `<button class="pt" data-sk="${k}" ${on ? '' : 'disabled'}><i class="hpb"></i><span class="fc">${on ? d.i : '💀'}</span><span class="st">${'★'.repeat(d.star)}</span><b>${d.s}</b><small style="font-size:10px">${d.sk}</small><i class="en"></i></button>`; }).join('');
     $('#cards').innerHTML = `<div style="display:flex;gap:4px">${sq}</div><span style="width:8px"></span>` + gs; return;
   }
   const ord = `<div style="display:flex;flex-direction:column;gap:4px"><button class="ord ${B.order === 'charge' ? 'on' : ''}" data-o="charge"><i>⚔</i>衝鋒</button><button class="ord ${B.order === 'hold' ? 'on' : ''}" data-o="hold"><i>🛡</i>守住</button></div>`;
@@ -1390,6 +1399,7 @@ function renderDeck() {
 }
 $('#cards').addEventListener('pointerdown', e => {
   const b = e.target.closest('button'); if (!b || !B || B.over || b.disabled) return; e.preventDefault(); unlockAudio();
+  if (b.dataset.dp) { deployGen(b.dataset.dp); return; }
   if (b.dataset.sq !== undefined) { const q = B.sq[+b.dataset.sq], sw = { atk: 'def', def: 'atk', all: 'one', one: 'all' }; q.mode = sw[q.mode]; herald(`${TY[q.ut || q.t].n}：${{ atk: '出擊！', def: '原地防禦', all: '群攻：各打各的', one: '單攻：集中射同一個敵人' }[q.mode]}`); renderDeck(); sfx('horn2'); return; }
   if (b.dataset.o) { B.order = b.dataset.o; herald(B.order === 'charge' ? '全軍衝鋒！' : '原地守住！', B.order === 'charge' ? '' : '弓兵繼續射，敵人靠近才打'); renderDeck(); sfx('horn2'); }
   else if (b.dataset.sk) { if ((B.en[b.dataset.sk] || 0) < 100) return; B.en[b.dataset.sk] = 0; useSkill(b.dataset.sk, 0, true); }
@@ -1430,7 +1440,7 @@ function step(dt) {
   if (!B.go && ready) { B.go = true; herald('開戰！'); sfx('horn'); }
   // 敵方武將放技能
   if (ready) for (const u of B.U) if (u.gen && u.side !== 0 && !u.dead && (B.skillCd[u.gen.id + u.side] || 0) < B.t && B.U.some(v => B.hostile(u.side, v.side) && !v.dead && Math.hypot(v.x - u.x, v.z - u.z) < 12) && Math.random() < dt * 0.5) useSkill(u.gen.id, u.side);
-  if (B.srein) for (const R of B.srein) if (!R.done && B.t > R.at && alive(1) > 0) { R.done = true; const n0 = B.U.length; deploy(1, [{ u: foeTeams({ n: B.stage.rn }, 2, R.cnt)[0], gen: null, gm: 1 }], B.diff); for (const u of B.U.slice(n0)) { u.z -= 20; u.x += (Math.random() - .5) * 6; } B.start[1] = Math.max(B.start[1], armyHp(1)); herald('⚠ 敵方援軍殺到！', `${R.cnt} 人`); B.shake = 0.3; sfx('horn'); }
+  if (B.srein) for (const R of B.srein) if (!R.done && B.t > R.at && alive(1) > 0) { R.done = true; const n0 = B.U.length; deploy(1, [{ u: foeTeams({ n: B.stage.rn }, 2, R.cnt)[0], gen: null, gm: 1 }], B.diff); for (const u of B.U.slice(n0)) { u.z -= 12; u.x += (Math.random() - .5) * 6; } B.start[1] = Math.max(B.start[1], armyHp(1)); herald('⚠ 敵方援軍殺到！', `${R.cnt} 人`); B.shake = 0.3; sfx('horn'); }
   // 第三國
   if (B.third >= 0 && !B.thirdIn && B.t > 25) {
     const tj = [...ADJ[B.ri]].find(j => C.regions[j].o === B.third && (C.regions[j].gar || 0) >= 14);
@@ -1450,7 +1460,7 @@ function step(dt) {
     const T = TY[u.t];
     if (u.onWall) { u.kx = u.kz = 0; u.vy = 0; u.air = 0; }
     if (u.kx) { u.x += u.kx * dt; u.z += u.kz * dt; u.kx *= 0.9; u.kz *= 0.9; if (Math.abs(u.kx) + Math.abs(u.kz) < 0.3) u.kx = u.kz = 0; }
-    if (u.dash > 0) { if (Math.random() < 0.8) { puff(new V3(u.x, u.y + 0.3, u.z), 0xd9c8a0, 1.2, 0.8); B.fx.push({ p: new V3(u.x + (Math.random() - .5), u.y + 1.5 + Math.random(), u.z), v: new V3(0, 0.5, 0), t: 0.4, c: 0xffe9a0, s: 1.6, g: 0 }); } u.dash -= dt; u.x += u.dashX * 16 * dt; u.z += u.dashZ * 16 * dt; u.moving = true; u.yaw = Math.atan2(u.dashX, u.dashZ); for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && !u.hitSet.has(v) && Math.hypot(v.x - u.x, v.z - u.z) < 2.2) { u.hitSet.add(v); hit(v, 45 * (u.atk / TY.cav.atk / 2.4) * (u.side === 0 ? 1 + (skLv(u.gen.id) - 1) * 0.2 : 1), u); v.kx = u.dashX * 8 + (v.x - u.x) * 3; v.kz = u.dashZ * 8 + (v.z - u.z) * 3; v.vy = 6 + Math.random() * 3; } u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-34, Math.min(34, u.z)); u.y = hgt(u.x, u.z); if (B.siege && u.ws && Math.sign(u.z - B.siege.z) !== u.ws && !(B.siege.broken && Math.abs(u.x) < 3)) { u.z = B.siege.z + u.ws * 0.9; u.dash = 0; } u.ph += dt * 14; continue; }
+    if (u.dash > 0) { if (Math.random() < 0.8) { puff(new V3(u.x, u.y + 0.3, u.z), 0xd9c8a0, 1.2, 0.8); B.fx.push({ p: new V3(u.x + (Math.random() - .5), u.y + 1.5 + Math.random(), u.z), v: new V3(0, 0.5, 0), t: 0.4, c: 0xffe9a0, s: 1.6, g: 0 }); } u.dash -= dt; u.x += u.dashX * 16 * dt; u.z += u.dashZ * 16 * dt; u.moving = true; u.yaw = Math.atan2(u.dashX, u.dashZ); for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && !u.hitSet.has(v) && Math.hypot(v.x - u.x, v.z - u.z) < 2.2) { u.hitSet.add(v); hit(v, 45 * (u.atk / TY.cav.atk / 2.4) * (u.side === 0 ? 1 + (skLv(u.gen.id) - 1) * 0.2 : 1), u); v.kx = u.dashX * 8 + (v.x - u.x) * 3; v.kz = u.dashZ * 8 + (v.z - u.z) * 3; v.vy = 6 + Math.random() * 3; } u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-46, Math.min(46, u.z)); u.y = hgt(u.x, u.z); if (B.siege && u.ws && Math.sign(u.z - B.siege.z) !== u.ws && !(B.siege.broken && Math.abs(u.x) < 3)) { u.z = B.siege.z + u.ws * 0.9; u.dash = 0; } u.ph += dt * 14; continue; }
     if (!ready) { u.moving = false; continue; }
     u.rt = (u.rt || 0) - dt;
     if (u.rt <= 0 || !u.tgt || u.tgt.dead) { u.rt = 0.4; const q = B.lu && u.side === 0 && B.sq.find(x => x.army === u.army);
@@ -1481,7 +1491,7 @@ function step(dt) {
     u.moving = sp > 0; u.ph += dt * (sp + 0.5) * 3;
     if (sp > 4.5 && Math.random() < dt * 6) puff(new V3(u.x, u.y + 0.2, u.z), 0xcdbb94, 0.8, 0.6);
     if (!u.onWall) for (const v of B.U) { if (v === u || v.dead || v.onWall) continue; const ex = u.x - v.x, ez = u.z - v.z, d2 = ex * ex + ez * ez, rr = 0.85 * ((u.sc || 1) + (v.sc || 1)) / 2 * (u.k === 'cav' || v.k === 'cav' ? 1.5 : 1); if (d2 < rr * rr && d2 > 1e-4) { const dd = Math.sqrt(d2), k = (rr - dd) / dd * 0.5; u.x += ex * k; u.z += ez * k; } }
-    u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-34, Math.min(34, u.z)); u.y = hgt(u.x, u.z);
+    u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-46, Math.min(46, u.z)); u.y = hgt(u.x, u.z);
     if (B.siege && !u.onWall) { const S = B.siege, sd = Math.sign(u.z - S.z) || u.ws || 1; if (u.ws === undefined) u.ws = sd; if (sd !== u.ws) { if (S.broken && Math.abs(u.x) < 3) u.ws = sd; else u.z = S.z + u.ws * 0.9; } }
     if (u.onWall) u.y += WALLH;
   }
@@ -1499,7 +1509,7 @@ function step(dt) {
   for (const w of WH) w.t -= dt; WH = WH.filter(w => w.t > 0); if (PILT > 0) { PILT -= dt; if (PILT <= 0) PIL.visible = false; } B.fx = B.fx.filter(f => f.t > 0);
   if (B.ring !== undefined) { B.ring += dt * 12; RING.scale.setScalar(B.ring); RING.material.opacity = Math.max(0, 1 - B.ring / 5); if (B.ring > 5) { RING.visible = false; B.ring = undefined; } }
   // 勝負：哪一邊整支軍隊被打光
-  const tl = 150 - B.t, meLeft = alive(0), foeLeft = alive(1) + (B.thirdSide === 1 || (B.thirdIn === true && B.thirdSide < 0) ? alive(2) : 0);
+  const tl = 180 - B.t, meLeft = alive(0) + (B.gq || []).length, foeLeft = alive(1) + (B.thirdSide === 1 || (B.thirdIn === true && B.thirdSide < 0) ? alive(2) : 0);
   if (B.go && (meLeft === 0 || foeLeft === 0 || tl <= 0)) {
     B.over = true; const win = foeLeft === 0 && meLeft > 0 || (tl <= 0 && armyHp(0) / B.start[0] > armyHp(1) / B.start[1]);
     herald(win ? '勝利！' : '戰敗…');
@@ -1583,7 +1593,7 @@ function hud() {
   const m = armyHp(0) / B.start[0], f = armyHp(1) / B.start[1];
   $('#hpMe').style.width = Math.max(0, m * 100) + '%'; $('#hpMeT').textContent = alive(0) + ' 人';
   $('#hpFo').style.width = Math.max(0, f * 100) + '%'; $('#hpFoT').textContent = alive(1) + ' 人';
-  const tl = Math.max(0, 150 - B.t); $('#btime').textContent = `⏳ ${Math.floor(tl / 60)}:${String(Math.floor(tl % 60)).padStart(2, '0')}`;
+  const tl = Math.max(0, 180 - B.t); $('#btime').textContent = `⏳ ${Math.floor(tl / 60)}:${String(Math.floor(tl % 60)).padStart(2, '0')}`;
   if (B.lu) document.querySelectorAll('#cards [data-sq]').forEach(b => { const q = B.sq[+b.dataset.sq]; b.querySelector('b').textContent = `${TY[q.ut || q.t].n} ${B.U.filter(u => u.army === q.army && !u.dead).length}`; });
   document.querySelectorAll('#cards [data-sk]').forEach(b => { const k = b.dataset.sk, e = B.en[k] || 0, u = B.U.find(v => v.gen && v.gen.id === k && v.side === 0); b.querySelector('.en').style.width = e + '%'; b.querySelector('.hpb').style.width = (u ? Math.max(0, u.hp / u.max * 100) : 0) + '%'; b.classList.toggle('ready', e >= 100 && !b.disabled); });
 }
@@ -1700,7 +1710,19 @@ $('#bSnd').textContent = ['🔇', '🔉', '🔊'][SND];
 addEventListener('pointerdown', unlockAudio, { capture: true }); addEventListener('pointerup', unlockAudio, { capture: true });
 // ---------- 鏡頭 ----------
 const CAM0 = new V3();
-function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const port = h > w; cam.position.set(port ? 58 : 33, port ? 48 : 25, 0); cam.lookAt(4, 0, 0); CAM0.copy(cam.position); if (!$('#map').hidden) drawMap(); }
+const CAMB = new V3(); let CAMZ = 0, CAMDRAG = null;
+function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const port = h > w; CAMB.set(port ? 58 : 34, port ? 48 : 26, 0); CAMZ = 0; placeCam(); if (!$('#map').hidden) drawMap(); }
+function placeCam() { cam.position.set(CAMB.x, CAMB.y, CAMZ); cam.lookAt(4, 0, CAMZ); CAM0.copy(cam.position); }
+// 鏡頭：自動跟著打得最兇的地方；手指左右拖可以自己看
+function camTick(dt) {
+  if (!B) return;
+  if (!CAMDRAG || performance.now() - CAMDRAG > 2500) { let sz = 0, n = 0; for (const u of B.U) if (!u.dead && !u.onWall) { sz += u.z; n++; } const tz = n ? sz / n : 0; CAMZ += (Math.max(-26, Math.min(26, tz)) - CAMZ) * Math.min(1, dt * 1.5); }
+  placeCam();
+}
+let camPX = null;
+cv.addEventListener('pointerdown', e => { camPX = e.clientX; });
+cv.addEventListener('pointermove', e => { if (camPX === null || !B) return; const dx = e.clientX - camPX; camPX = e.clientX; CAMZ = Math.max(-34, Math.min(34, CAMZ + dx * 0.08)); CAMDRAG = performance.now(); });
+addEventListener('pointerup', () => { camPX = null; });
 addEventListener('resize', resize);
 let last = performance.now(), hudT = 0;
 // 📊 畫面順不順：每秒算一次
@@ -1714,7 +1736,7 @@ function perfTick(now, raw) {
 function frame(now) {
   const raw = now - last;
   const dt = Math.min(0.05, raw / 1000); last = now; perfTick(now, raw);
-  if (B) { const t0 = performance.now(); step(dt); draw(); if (B.shake > 0) { B.shake -= dt; const a = B.shake * 0.9; cam.position.set(CAM0.x + (Math.random() - .5) * a, CAM0.y + (Math.random() - .5) * a, CAM0.z + (Math.random() - .5) * a); } else cam.position.copy(CAM0); R.render(scene, cam); hudT -= dt; if (hudT <= 0) { hudT = 0.2; hud(); labels(); } PERF.bt += performance.now() - t0; }
+  if (B) { const t0 = performance.now(); step(dt); camTick(dt); draw(); if (B.shake > 0) { B.shake -= dt; const a = B.shake * 0.9; cam.position.set(CAM0.x + (Math.random() - .5) * a, CAM0.y + (Math.random() - .5) * a, CAM0.z + (Math.random() - .5) * a); } else cam.position.copy(CAM0); R.render(scene, cam); hudT -= dt; if (hudT <= 0) { hudT = 0.2; hud(); labels(); } PERF.bt += performance.now() - t0; }
   if (STARTED) mapTick(dt); else if (STAGEMODE && C) stageTick(dt);   // 世界一直在跑：打仗、開視窗都不會停
   if (MAPON) { const t0 = performance.now(); if (!B) { if (NEEDMAP) { NEEDMAP = false; drawMap(); MAPDIRTY = true; } if (MAPDIRTY || MA.length || AL) { mapFrame(); MAPDIRTY = false; } } PERF.map += performance.now() - t0; }
   requestAnimationFrame(frame);
