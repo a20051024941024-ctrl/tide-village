@@ -492,7 +492,7 @@ function isl2TCore(i, j){ return Math.hypot(i * 4, j * 4) <= 22 || (i >= -9 && i
 function isl2TOk(i, j){ return Math.abs(i) <= 14 && Math.abs(j) <= 14 && !isl2TCore(i, j) && isl2In(i * 4, j * 4) >= 5 && !ISL2.karst.some(k => Math.hypot(i * 4 - k[0], j * 4 - k[1]) < k[2] + 2.5); }
 function isl2TSet(){ const a = onIsle ? (Array.isArray(onIsle.tiles) ? onIsle.tiles : []) : (rec && Array.isArray(rec.isleTiles) ? rec.isleTiles : []); if (ISL2.tsrc !== a){ ISL2.tsrc = a; ISL2.tset = new Set(a.map(Number)); } return ISL2.tset; }
 function isl2TKey(){ return isl2TSet().size + ':' + [...isl2TSet()].reduce((h, v) => (h * 31 + v) % 1000003, 7); }
-function isl2TMine(i, j){ return isl2TCore(i, j) || isl2TSet().has(isl2TId(i, j)); }
+function isl2TMine(i, j){ return isl2TCore(i, j) || isl2TOk(i, j) || isl2TSet().has(isl2TId(i, j)); }   /* v1095 作者：「小島我覺得就沒有限制」→ 整座島的地都可以用，不用一格一格開 */
 function isl2Owned(dx, dz){ if (Math.hypot(dx, dz) < ISLE.r + 1.5) return true; const [i, j] = isl2TileOf(dx, dz); return isl2TMine(i, j); }
 function isl2Garden(x, z, pad){ return Math.abs(x - GARDEN.x) <= GARDEN.hx + pad && Math.abs(z - GARDEN.z) <= Math.max(GARDEN.hz, 9) + pad; }
 function isl2Dock(dx, dz){ return Math.abs(dx) < 3.2 && dz > ISLE.r - 2; }
@@ -10225,7 +10225,7 @@ function renderSeaMgr(body){ const mine = onIsle && onIsle.owner === myIdOrMe();
     b.addEventListener('click', () => { if (mySeaFull()) return; if (!rec.show) rec.show = []; rec.show.push(x.t); save(); }); grid.appendChild(b); }
   if (!C.length) grid.appendChild(el('p', 'tk2-none', '魚簍是空的，去釣魚吧！')); body.appendChild(grid); }
 function renderIsleApp(body){ const head = el('div', 'shophead'); head.innerHTML = `<b>⛵ 我的島</b><span class="coinpill">🪙 ${rec.coins.toLocaleString()}</span>`; body.appendChild(head);
-  { const seg = el('div', 'seg'); [['isle', '⛵ 島上'], ['home', '🏠 我的家' + (Home.invites.length ? ' 🔴' : '')], ['visit', '🌏 逛別人的島'], ['sea', '🌊 我的海'], ['land', '🌳 島的大小']].forEach(([k, l]) => { const b = el('button', '', l); b.setAttribute('aria-pressed', String(IA_TAB === k)); b.addEventListener('click', () => { IA_TAB = k; renderTab(); }); seg.appendChild(b); }); body.appendChild(seg); }
+  { const seg = el('div', 'seg'); [['isle', '⛵ 島上'], ['home', '🏠 我的家' + (Home.invites.length ? ' 🔴' : '')], ['visit', '🌏 逛別人的島'], ['sea', '🌊 我的海']].forEach(([k, l]) => { const b = el('button', '', l); b.setAttribute('aria-pressed', String(IA_TAB === k)); b.addEventListener('click', () => { IA_TAB = k; renderTab(); }); seg.appendChild(b); }); body.appendChild(seg); }
   if (IA_TAB === 'sea'){ renderSeaMgr(body); return; }   /* v1094 作者：「我的海，要去小島自己處理」 */
   if (IA_TAB !== 'isle'){ renderIsleSub(body, IA_TAB); return; }
   if (!onIsle){ body.appendChild(el('p', 'sub', '你現在在村子裡。上了島，這裡會有建造、信箱、人氣排行、回村。'));
@@ -25109,6 +25109,7 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+        "🔨 在自己的小島上，按右上「今天」旁邊的「建造」就能蓋東西，整座島都可以用",
         "🌊 我的海：在自己的小島上打開「手機 → 我的島 → 🌊 我的海」，從魚簍把魚放進海裡或拿出來",
         "🐠 家裡的魚缸：家具店買小魚缸、方形魚缸或大水族箱擺在家裡，走到前面按「🐟 放魚」，從魚簍挑魚放進去",
         "🚤 開船的時候往船底下看：會有魚群的影子繞著船游，偶爾有大魚的影子從船下經過",
@@ -26591,18 +26592,20 @@ function ui3Tabs(){ if (!UI3.on) return; const T = $('#tabs'); if (!T) return; c
 /* v1087 作者：「整體太亂了」（貼了一張排得很清楚的設計圖）→ 照那張的規則重排，底部不加按鈕：
    右上一排：活動、任務、成就、好友、≡ 選單（手機裡的全部東西）；左邊一直排：地圖、背包、商店、圖鑑；上面中間：金幣、愛海點數、魚收集了幾種。
    所有按鈕同一種樣子（圓的、立體、白邊）；「今天」那塊大面板拿掉，改成「任務」按鈕上的數字。 */
-const UI3_TOP = [['quest', '📋', '今天', '#4fb07a'], ['ach', '🏆', '成就', '#f2b532'], ['people', '👫', '好友', '#e86a8a'], ['ph', '☰', '選單', '#3f6fd0']];
+const UI3_TOP = [['quest', '📋', '今天', '#4fb07a'], ['build', '🔨', '建造', '#e0713f'], ['ach', '🏆', '成就', '#f2b532'], ['people', '👫', '好友', '#e86a8a'], ['ph', '☰', '選單', '#3f6fd0']];
 const UI3_SIDE = [['map', '🗺️', '地圖', '#3fa0d0'], ['bag', '🎒', '背包', '#e0713f'], ['island', '🛒', '商店', '#8e6bd0'], ['dex', '📖', '圖鑑', '#2fb0a8']];
 function ui3Btn(k, ic, lab, col, fn){ const b = document.createElement('button'); b.className = 'mbtn panel g3'; b.dataset.group = k; b.setAttribute('aria-label', lab); b.style.setProperty('--ic', col);
   b.innerHTML = `<span class="g3i">${ic}</span><span class="g3l">${i18nT(lab)}</span>`; b.addEventListener('click', () => { SFX.click(); fn(); }); return b; }
 function ui3Menu(){ const M = $('#menu'); if (!M) return; M.innerHTML = '';
-  for (const [k, ic, lab, col] of UI3_TOP) M.appendChild(ui3Btn(k, ic, lab, col, () => k === 'ph' ? phoneOpen() : phoneGo(k)));
+  for (const [k, ic, lab, col] of UI3_TOP) M.appendChild(ui3Btn(k, ic, lab, col, () => k === 'ph' ? phoneOpen() : k === 'build' ? ui3Build() : phoneGo(k)));
   let S = $('#side3'); if (!S){ S = document.createElement('div'); S.id = 'side3'; document.body.appendChild(S); } S.innerHTML = '';
   for (const [k, ic, lab, col] of UI3_SIDE) S.appendChild(ui3Btn(k, ic, lab, col, () => k === 'island' ? phoneGo('island') : ui3OpenGroup(k)));
   let C = $('#cur3'); if (!C){ C = document.createElement('div'); C.id = 'cur3'; document.body.appendChild(C); }
   for (const id of ['coins', 'love3']){ const e = document.getElementById(id); if (e && e.parentNode !== C) C.appendChild(e); }
   let fc = $('#fish3c'); if (!fc){ fc = document.createElement('span'); fc.id = 'fish3c'; fc.title = '圖鑑收集了幾種魚'; fc.addEventListener('click', () => ui3OpenGroup('dex')); C.appendChild(fc); } }
-function ui3Cur(){ const C = $('#cur3'); if (!C) return; for (const id of ['coins', 'love3']){ const e = document.getElementById(id); if (e && e.parentNode !== C) C.appendChild(e); }
+/* v1095 作者：「多一個建造按鈕在那個今天的旁邊」→ 在自己（或一起住）的小島上，「今天」旁邊多一顆 🔨 建造，再按一次就完成 */
+function ui3Build(){ if (!onIsle || !canEditIsle()) return; if (Build.on){ stopBuild(); } else { if (House.on){ toast('在屋子裡擺家具，用左上的「擺家具」'); return; } if (onIsle.owner !== myIdOrMe()) loadIsleP(); Build.on = true; isleUnbatch(isleGroup); renderBuildBar(); isleRefresh(); } ui3Cur(); }
+function ui3Cur(){ { const bb = $('#menu .mbtn[data-group="build"]'); if (bb){ const on = !!onIsle && canEditIsle() && !House.on; if (bb.hidden === on) bb.hidden = !on; const lab = Build.on ? '完成' : '建造', l = bb.querySelector('.g3l'); if (l && l.textContent !== i18nT(lab)) l.textContent = i18nT(lab); } } const C = $('#cur3'); if (!C) return; for (const id of ['coins', 'love3']){ const e = document.getElementById(id); if (e && e.parentNode !== C) C.appendChild(e); }
   const fc = $('#fish3c'); if (fc){ let n = 0, tot = 0; for (const f of FISH){ if (f.fest || f.rs) continue; tot++; if (rec.count[f.id]) n++; } const t = `🐟 ${n}/${tot}`; if (fc.textContent !== t) fc.textContent = t; }
   const q = $('#menu .mbtn[data-group="quest"]'); if (q){ let n = 0; try { n = todayItems().filter(it => !it.done).length; } catch(e){} let d = $('.rdot', q); if (!n){ if (d) d.remove(); } else { if (!d){ d = document.createElement('i'); d.className = 'rdot'; q.appendChild(d); } const tt = n > 9 ? '9+' : String(n); if (d.textContent !== tt) d.textContent = tt; } } }
 
@@ -26618,6 +26621,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1095', d:'11/30', items:[['🔨','小島沒有地的限制了：整座島都可以蓋、可以種，不用再一格一格開地。在自己的小島上，右上「今天」旁邊多一顆 🔨 建造，按了就進建造模式，再按一次「完成」']] },
   { id:'u1094', d:'11/30', items:[['🧺','魚簍只放魚簍裡的魚：放在「我的海」的魚不會出現在魚簍；我的海改到小島處理（手機 → 我的島 → 🌊 我的海，在自己的小島上放進去、拿出來）。魚簍裡的繁殖、配種缸先拿掉']] },
   { id:'u1093', d:'11/30', items:[['🧺','魚簍畫面重新整理：左邊一格一格的魚（下面寫重量），上面切全部、我的海、收藏；右邊是選到的那條魚的大圖、名字和四個按鈕；繁殖、配種缸在右下角']] },
   { id:'u1092', d:'11/30', items:[['🐠','魚缸變成家具：原本的「魚缸」改叫「🧺 魚簍」，釣到的魚都先放這裡，只游你選的那一條。家具店有小魚缸（4 條）、方形魚缸（8 條）、大水族箱（15 條），擺在家裡，走到前面按「🐟 放魚」，從魚簍挑魚放進去，魚簍就少一條，魚會在家裡的魚缸游；按「拿出來」就回到魚簍']] },

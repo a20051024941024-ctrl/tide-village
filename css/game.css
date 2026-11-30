@@ -3013,3 +3013,4 @@ body.photo #side3, body.photo #cur3, body.fish3 #side3, body.fish3 #cur3, body.s
 .tk3-side .tk2-signs{height:auto;justify-content:flex-start;margin-top:auto;padding-top:6px}
 .tk3-side .tk2-sign{top:0;border-radius:999px;height:32px;padding:0 12px}
 .tk3-side .tk2-sign::before,.tk3-side .tk2-sign::after{content:none}
+body.ui3 #menu .mbtn.g3[hidden]{display:none!important}
