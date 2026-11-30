@@ -259,7 +259,14 @@ function genMap() { C.regions = RDEF.map(d => { const r = { n: d[0], lon: d[1], 
 function buildGrid() {
   DG = null;
   GRID = new Int8Array(GW * GH).fill(-1); ADJ = C.regions.map(() => new Set());
-  if (!LANDG) { LANDG = new Uint8Array(GW * GH); for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const lon = LON0 + x + 0.5, lat = LAT0 - y - 0.5; let L = false; for (const k in LANDP) if (inPoly(lon, lat, LANDP[k])) { L = true; break; } if (L) for (const k in SEAP) if (inPoly(lon, lat, SEAP[k])) { L = false; break; } LANDG[y * GW + x] = L ? 1 : 0; } }
+  if (!LANDG) {
+    // 先用外框篩掉不可能的多邊形，手機才不會一開始卡很久
+    const bb = P => P.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [999, 999, -999, -999]);
+    const LP = Object.values(LANDP).map(p => [p, bb(p)]), SP = Object.values(SEAP).map(p => [p, bb(p)]);
+    const hit = (L, lon, lat) => L.some(([p, b]) => lon >= b[0] && lon <= b[2] && lat >= b[1] && lat <= b[3] && inPoly(lon, lat, p));
+    LANDG = new Uint8Array(GW * GH);
+    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const lon = LON0 + x + 0.5, lat = LAT0 - y - 0.5; LANDG[y * GW + x] = hit(LP, lon, lat) && !hit(SP, lon, lat) ? 1 : 0; }
+  }
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
     if (!LANDG[y * GW + x]) continue;
     const lon = LON0 + x + 0.5, lat = LAT0 - y - 0.5, cl = Math.cos(lat * Math.PI / 180);
@@ -309,15 +316,18 @@ const RIVERS = [
   [[84, 52], [82, 56], [78, 60], [69, 62], [66, 66.5]], [[92, 52], [92.5, 56], [89, 62], [86, 67]],
 ];
 let BIOG = null, DG = null;
-function drawMap() {
-  const W = mc.width = innerWidth * devicePixelRatio, H = mc.height = innerHeight * devicePixelRatio;
-  const G = geo(), { cs, d } = G;
+// 地圖底圖（海岸、地形、國界、河）只在有變的時候畫一次，拖曳縮放時直接貼圖，不然手機會卡
+let WIMG = null, WKEY = '';
+const WK = 9;   // 底圖一個地圖單位幾個像素
+function renderWorld() {
+  WIMG = WIMG || document.createElement('canvas');
+  const cw = Math.ceil(UW * WK), ch = Math.ceil(VH * WK);
+  if (WIMG.width !== cw || WIMG.height !== ch) { WIMG.width = cw; WIMG.height = ch; }
+  const mx = WIMG.getContext('2d'); mx.clearRect(0, 0, cw, ch);
+  const G = { ox: 0, oy: 0, cs: WK, d: 1.3 }, { cs, d } = G;
   const P = (lon, lat) => [sx(G, lon - LON0), sy(G, LAT0 - lat)];
   if (!BIOG) { BIOG = []; for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) BIOG.push(biome(LON0 + x + 0.5, LAT0 - y - 0.5)); }
   if (!DG) { DG = Int8Array.from(GRID); for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) if (GRID[y * GW + x] < 0) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const X = x + a, Y = y + b; if (X >= 0 && Y >= 0 && X < GW && Y < GH && GRID[Y * GW + X] >= 0) { DG[y * GW + x] = GRID[Y * GW + X]; break; } } }
-  // 海
-  const sea = mx.createLinearGradient(0, 0, 0, H); sea.addColorStop(0, '#3b78a3'); sea.addColorStop(1, '#2f6690'); mx.fillStyle = sea; mx.fillRect(0, 0, W, H);
-  mx.strokeStyle = '#ffffff16'; mx.lineWidth = 1.5 * d; for (let y = 0; y < H; y += 22 * d) { mx.beginPath(); for (let x = 0; x < W; x += 10) mx.lineTo(x, y + Math.sin(x * 0.03 + y) * 3); mx.stroke(); }
   // 陸地的形狀（真的海岸線）
   const land = new Path2D();
   for (const k in LANDP) { const poly = LANDP[k]; poly.forEach((p, i) => { const [x, y] = P(p[0], p[1]); i ? land.lineTo(x, y) : land.moveTo(x, y); }); land.closePath(); }
@@ -330,8 +340,8 @@ function drawMap() {
     const x0 = sx(G, x), y0 = sy(G, y), w = sx(G, x + 1) - x0 + 0.6, h = sy(G, y + 1) - y0 + 0.6;
     mx.fillStyle = BIO[BIOG[c]]; mx.fillRect(x0, y0, w, h);
     if (r < 0) continue;
-    const o = C.regions[r].o; if (o === 3 && r !== selR) continue;
-    mx.fillStyle = NAT[o].c; mx.globalAlpha = r === selR ? 0.7 : 0.45; mx.fillRect(x0, y0, w, h); mx.globalAlpha = 1;
+    const o = C.regions[r].o; if (o === 3) continue;
+    mx.fillStyle = NAT[o].c; mx.globalAlpha = 0.45; mx.fillRect(x0, y0, w, h); mx.globalAlpha = 1;
   }
   // 山
   mx.fillStyle = '#6e5c45'; mx.strokeStyle = '#f4f1ea';
@@ -351,6 +361,17 @@ function drawMap() {
   for (const rv of RIVERS) { mx.beginPath(); rv.forEach((p, i) => { const [x, y] = P(p[0], p[1]); i ? mx.lineTo(x, y) : mx.moveTo(x, y); }); mx.stroke(); }
   // 海岸線
   mx.strokeStyle = '#5a4630'; mx.lineWidth = 1.2 * d; mx.stroke(land);
+}
+function drawMap() {
+  const W = innerWidth * devicePixelRatio | 0, H = innerHeight * devicePixelRatio | 0;
+  if (mc.width !== W || mc.height !== H) { mc.width = W; mc.height = H; }
+  const G = geo(), { cs, d } = G;
+  const key = C.regions.map(r => r.o).join('');
+  if (key !== WKEY || !WIMG) { renderWorld(); WKEY = key; }
+  // 海
+  const sea = mx.createLinearGradient(0, 0, 0, H); sea.addColorStop(0, '#3b78a3'); sea.addColorStop(1, '#2f6690'); mx.fillStyle = sea; mx.fillRect(0, 0, W, H);
+  mx.strokeStyle = '#ffffff16'; mx.lineWidth = 1.5 * d; for (let y = 0; y < H; y += 22 * d) { mx.beginPath(); for (let x = 0; x < W; x += 16) mx.lineTo(x, y + Math.sin(x * 0.03 + y) * 3); mx.stroke(); }
+  mx.imageSmoothingEnabled = true; mx.drawImage(WIMG, G.ox, G.oy, UW * cs, VH * cs);
   // 海上航線
   mx.setLineDash([3 * d, 4 * d]); mx.strokeStyle = '#ffffffaa'; mx.lineWidth = 1.5 * d;
   for (const [p, q] of SEALINK) { const a = C.regions.findIndex(r => r.n === p), b = C.regions.findIndex(r => r.n === q); const [x0, y0] = rpx(a), [x1, y1] = rpx(b); mx.beginPath(); mx.moveTo(x0, y0); mx.lineTo(x1, y1); mx.stroke(); }
@@ -358,6 +379,7 @@ function drawMap() {
   const fs = Math.max(10, Math.min(15, cs / d * 2.6));
   C.regions.forEach((r, i) => {
     const [px, py] = rpx(i);
+    if (i === selR) { mx.fillStyle = '#ffffff55'; mx.strokeStyle = '#fff'; mx.lineWidth = 3.5 * d; mx.beginPath(); mx.arc(px, py - 4 * d, fs * 1.6 * d, 0, 6.28); mx.fill(); mx.stroke(); }
     if (canAttack(i)) { mx.strokeStyle = '#ffd166'; mx.lineWidth = 2.5 * d; mx.beginPath(); mx.arc(px, py - 4 * d, fs * 1.35 * d, 0, 6.28); mx.stroke(); }
     mx.textAlign = 'center';
     mx.font = `${(r.home !== undefined ? fs * 1.5 : fs * 1.1) * d}px serif`; mx.fillText(r.home !== undefined ? '🏰' : '⛺', px, py);
@@ -365,10 +387,12 @@ function drawMap() {
     mx.font = `900 ${fs * d}px "Noto Serif TC",serif`; mx.lineWidth = 3.5 * d; mx.strokeStyle = '#f3e6c4'; mx.strokeText(r.n, px, py + fs * 1.15 * d); mx.fillStyle = '#2b1d10'; mx.fillText(r.n, px, py + fs * 1.15 * d);
     mx.font = `700 ${fs * 0.75 * d}px sans-serif`; mx.fillText('★'.repeat(r.def), px, py + fs * 1.95 * d);
   });
-  base.width = W; base.height = H; bx.drawImage(mc, 0, 0);
+  if (base.width !== W || base.height !== H) { base.width = W; base.height = H; }
+  const bx2 = base.getContext('2d'); bx2.clearRect(0, 0, W, H); bx2.drawImage(mc, 0, 0);
   pills();
 }
-function pills() { $('#mGold').textContent = `💰 ${C.gold}`; $('#mTurn').textContent = `第 ${day()} 天・你有 ${C.regions.filter(r => r.o === 0).length} 塊地`; }
+let PILL = '';
+function pills() { const a = `💰 ${C.gold}`, b = `第 ${day()} 天・你有 ${C.regions.filter(r => r.o === 0).length} 塊地`; if (a + b === PILL) return; PILL = a + b; $('#mGold').textContent = a; $('#mTurn').textContent = b; }
 const base = document.createElement('canvas'), bx = base.getContext('2d');
 function rpx(i) { const G = geo(), r = C.regions[i]; return [sx(G, r.lon - LON0), sy(G, LAT0 - r.lat)]; }
 // ---------- 即時：時間一直走 ----------
@@ -539,11 +563,11 @@ function closePanel() { $('#pan').hidden = true; }
 // ================== 戰場（3D） ==================
 const cv = $('#cv');
 const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
-R.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75)); R.shadowMap.enabled = true;
+R.setPixelRatio(Math.min(devicePixelRatio || 1, 1.4)); R.shadowMap.enabled = true;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9cc3e0); scene.fog = new THREE.Fog(0x9cc3e0, 80, 200);
 const cam = new THREE.PerspectiveCamera(48, 1, 0.5, 500);
 scene.add(new THREE.HemisphereLight(0xe8f2ff, 0x5a7a3a, 0.95));
-const sun = new THREE.DirectionalLight(0xfff0d0, 1.05); sun.position.set(-40, 70, 30); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, far: 200 }); scene.add(sun);
+const sun = new THREE.DirectionalLight(0xfff0d0, 1.05); sun.position.set(-40, 70, 30); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, far: 200 }); scene.add(sun);
 let HILL = 1;
 const hgt = (x, z) => (Math.sin(x * 0.07) * 0.6 + Math.cos(z * 0.06 + 1) * 0.5 + Math.sin(x * 0.15 + z * 0.1) * 0.25) * HILL + (HILL > 1.5 ? Math.max(0, Math.abs(z) - 30) * 0.25 : 0);
 // 戰場：地形跟著打仗的地區換（沙漠、雪地、草原、森林、雨林、高山）
@@ -597,9 +621,9 @@ function campModel(color) {
 }
 const campMe = campModel(0x2f6fd6), campFo = campModel(0xc8312b); campMe.visible = campFo.visible = false; scene.add(campMe, campFo);
 // 士兵（Q 版：大頭）
-const MAXU = 400, IM = {};
+const MAXU = 160, IM = {};
 const lm = c => new THREE.MeshLambertMaterial({ color: c });
-function im(name, geo, m) { const x = new THREE.InstancedMesh(geo, m, MAXU); x.castShadow = true; x.frustumCulled = false; scene.add(x); IM[name] = x; return x; }
+function im(name, geo, m) { const x = new THREE.InstancedMesh(geo, m, MAXU); x.castShadow = !['eyes', 'tip', 'plume', 'bow', 'spear', 'tusk', 'trunk', 'legL', 'legR'].includes(name); x.frustumCulled = false; scene.add(x); IM[name] = x; return x; }
 im('tunic', new THREE.BoxGeometry(0.62, 0.55, 0.46).translate(0, 0.72, 0), lm(0xffffff));
 im('head', new THREE.SphereGeometry(0.4, 12, 10).translate(0, 1.38, 0), lm(0xf0c8a0));
 im('helm', new THREE.SphereGeometry(0.43, 12, 6, 0, Math.PI * 2, 0, 1.35).translate(0, 1.46, 0), lm(0xffffff));
