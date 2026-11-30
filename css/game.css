@@ -2989,3 +2989,12 @@ body.photo #side3, body.photo #cur3, body.fish3 #side3, body.fish3 #cur3, body.s
   #side3 .mbtn.g3{width:54px} #side3 .g3i{width:42px!important;height:42px!important;font-size:30px!important}
   #cur3 > *{height:26px;font-size:12px} #cur3 #coins .coin-ic{width:18px;height:18px}
 }
+/* v1092 魚缸家具：放魚、拿出來 */
+.ft-in{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.ft-it{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 8px;border-radius:14px;background:#eaf6fd;box-shadow:inset 0 0 0 2px #bfe0f2;min-width:96px;font-size:12px;font-weight:700;color:#18334a}
+.ft-it .tbtn{padding:3px 10px;font-size:12px}
+.ft-it small{color:#6a8aa0}
+.ft-h{margin:6px 0 4px;font-size:15px;color:#18334a}
+.ft-grid{max-height:none!important;overflow:visible!important}
+.ft-grid .tk2-tok:disabled{opacity:.45}
+.ft-grid .tk2-none{grid-column:1/-1}

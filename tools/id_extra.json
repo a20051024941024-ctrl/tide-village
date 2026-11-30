@@ -2893,7 +2893,7 @@
  "魚沒力氣了，一口氣拉上來！": "Ikannya kehabisan tenaga, tarik sekaligus!",
  "魚的體力": "Stamina ikan",
  "魚種通": "Ahli jenis ikan",
- "魚簍": "Keranjang ikan",
+ "魚簍": "Keranjang Ikan",
  "魚線上掛著一隻": "Di senar tergantung seekor",
  "魚缸、箱網、水族館裡的魚不會互相吃，放心養。走近看魚（潛水時更明顯）畫面下方會告訴你牠正在做什麼。": "Ikan di akuarium, keramba, dan museum tidak saling memakan, tenang saja. Dekati ikan (lebih jelas saat menyelam), bawah layar memberi tahu apa yang sedang dilakukannya.",
  "魚缸裡沒有了": "Akuarium sudah kosong",
@@ -10160,5 +10160,16 @@
  "👫 好友": "👫 Teman",
  "「今天」和「活動」合在一起：右上角的「今天」（選單裡也是）打開後，上面有「今天」「活動」兩個分頁": "\"Hari Ini\" dan \"Acara\" sekarang digabung: buka Hari Ini dari kanan atas (atau dari Menu) lalu pilih tab Hari Ini atau Acara di atas",
  "📅 今天": "📅 Hari Ini",
- "「我的海」可以放更多魚：一開始 60 條（以前 30 條），海底花園每多種一株珊瑚再 +2，最多 100 條": "\"Lautku\" bisa menampung lebih banyak ikan: 60 di awal (dulu 30), +2 untuk setiap karang di taman dasar laut, sampai 100"
+ "「我的海」可以放更多魚：一開始 60 條（以前 30 條），海底花園每多種一株珊瑚再 +2，最多 100 條": "\"Lautku\" bisa menampung lebih banyak ikan: 60 di awal (dulu 30), +2 untuk setiap karang di taman dasar laut, sampai 100",
+ "魚缸變成家具：原本的「魚缸」改叫「🧺 魚簍」，釣到的魚都先放這裡，只游你選的那一條。家具店有小魚缸（4 條）、方形魚缸（8 條）、大水族箱（15 條），擺在家裡，走到前面按「🐟 放魚」，從魚簍挑魚放進去，魚簍就少一條，魚會在家裡的魚缸游；按「拿出來」就回到魚簍": "Akuarium sekarang jadi perabot: \"Akuarium\" lama sekarang bernama \"🧺 Keranjang Ikan\", tempat semua ikan tangkapanmu, dan hanya ikan yang kamu pilih yang berenang di sana. Toko perabot punya Akuarium Kecil (4 ikan), Akuarium Kotak (8) dan Akuarium Besar (15); letakkan di rumah, dekati lalu ketuk \"🐟 Masukkan ikan\" untuk memindahkan ikan dari keranjang, dan ikan akan berenang di akuarium rumahmu; ketuk \"Keluarkan\" untuk mengembalikannya ke keranjang",
+ "🐠 家裡的魚缸：家具店買小魚缸、方形魚缸或大水族箱擺在家裡，走到前面按「🐟 放魚」，從魚簍挑魚放進去": "🐠 Akuarium di rumah: beli Akuarium Kecil, Kotak atau Besar di toko perabot, letakkan di rumah, dekati lalu ketuk \"🐟 Masukkan ikan\" untuk memindahkan ikan dari keranjang",
+ "🧺 魚簍": "🧺 Keranjang Ikan",
+ "放魚": "Masukkan ikan",
+ "🐠 魚缸": "🐠 Akuarium",
+ "小魚缸（放 4 條）": "Akuarium Kecil (4 ikan)",
+ "方形魚缸（放 8 條）": "Akuarium Kotak (8 ikan)",
+ "大水族箱（放 15 條）": "Akuarium Besar (15 ikan)",
+ "朋友放的": "Milik teman",
+ "魚缸裡還有魚，先把魚拿出來才能收掉": "Masih ada ikan di akuarium. Keluarkan dulu sebelum menyimpannya",
+ "魚缸還是空的，從下面的魚簍挑幾條放進來吧": "Akuarium masih kosong. Pilih beberapa ikan dari keranjang di bawah"
 }

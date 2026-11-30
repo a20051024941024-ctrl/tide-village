@@ -10150,7 +10150,7 @@ function goMyIsle(){ goIsle(myIdOrMe(), myDisplayName() === '你' ? '我' : myDi
 async function visitIsle(id, name){
   if (!Cloud.sb){ toast('要連上雲端才能參觀別人的島'); return; }
   if (id === myIdOrMe()){ closeSheet(); goMyIsle(); return; }
-  try { const { data } = await Cloud.sb.rpc('visit_isle', { p_id: id }); if (!data){ toast('找不到這位玩家的島'); return; } closeSheet(); Cloud.sb.rpc('log_visit', { p_owner: id, p_kind: 'isle' }).then(() => {}, () => {}); goIsle(id, data.nickname || name, data.island, { likes: data.likes || 0, tank: data.tank, show: data.show, land: +data.land || 0, tiles: Array.isArray(data.tiles) ? data.tiles : [], plush: data.plush && typeof data.plush === 'object' ? data.plush : {}, bag: data.bag && typeof data.bag === 'object' ? data.bag : null }); if (room && room.connected()) room.emit('isle', { to:id }).catch(() => {}); }
+  try { const { data } = await Cloud.sb.rpc('visit_isle', { p_id: id }); if (!data){ toast('找不到這位玩家的島'); return; } closeSheet(); Cloud.sb.rpc('log_visit', { p_owner: id, p_kind: 'isle' }).then(() => {}, () => {}); goIsle(id, data.nickname || name, data.island, { likes: data.likes || 0, tank: data.tank, show: data.show, land: +data.land || 0, tiles: Array.isArray(data.tiles) ? data.tiles : [], plush: data.plush && typeof data.plush === 'object' ? data.plush : {}, ftank: data.ftank && typeof data.ftank === 'object' ? data.ftank : {}, bag: data.bag && typeof data.bag === 'object' ? data.bag : null }); if (room && room.connected()) room.emit('isle', { to:id }).catch(() => {}); }
   catch(e){ toast('暫時連不上雲端'); }
 }
 function leaveIsle(){ if (!onIsle) return; if (House.on) exitHouse(true); stopBuild(); if (Blk.on) blkStop(); onIsle = null; Room.list = []; roomDraw(); roomGapShow(null); Homes.list = []; homesDraw(); clearNeighbors(); renderIsleBar(); travelTo(TRAVEL.find(t => t.id === 'harborsq') || TRAVEL[0]); pushPresence(true); }
@@ -10353,6 +10353,29 @@ async function homeClaim(on){ const it = House.it; if (!it || !Cloud.on || !Clou
   catch(e){ toast(cloudErrMsg(e)); } }
 /* ===== v889 床上的娃娃（伺服器 249）：作者拍了自己床上的娃娃說「比如床可以放自己的娃娃嗎」→ 原創的娃娃：釣過的魚、養過的寵物。每張床最多 3 隻，躺下來會抱著第一隻 ===== */
 const Plush = { bed: null, pick: [], tab: 'f' };
+function ftKey(o){ return (House.it ? House.it.id : 0) + ':' + o.id; }
+function ftankMap(){ return onIsle && onIsle.owner && onIsle.owner !== myIdOrMe() ? (onIsle.ftank || {}) : (rec.isleTank || {}); }
+const FTank = { o: null, key: '', busy: false };
+function ftCap(o){ return o && o.t === 'tank15' ? 15 : o && o.t === 'tank8' ? 8 : 4; }
+async function ftankDo(put, x){ if (FTank.busy) return; const owner = onIsle && onIsle.owner, other = owner && owner !== myIdOrMe(), key = FTank.key;
+  if (!Cloud.on || !Cloud.sb){ if (other){ toast('要連上雲端才能放魚'); return; } const M = rec.isleTank = rec.isleTank || {}, L = M[key] = M[key] || [];
+    if (put){ if (L.length >= ftCap(FTank.o)) return toast('這個魚缸放滿了'); const i = rec.tank.findIndex(y => y.t === x.t); if (i < 0) return; rec.tank.splice(i, 1); L.push(x); }
+    else { const i = L.findIndex(y => y.t === x.t); if (i < 0) return; L.splice(i, 1); rec.tank.unshift(x); if (!L.length) delete M[key]; }
+    saveRecLocal(); }
+  else { FTank.busy = true; try { const { data, error } = await Cloud.sb.rpc(put ? 'isle_tank_put' : 'isle_tank_take', { p_owner: other ? owner : null, p_key: key, p_t: x.t }); if (error) throw error;
+      if (data && data.player) adoptRow(data.player); if (other) onIsle.ftank = (data && data.ftank) || {}; else rec.isleTank = (data && data.ftank) || {}; }
+    catch(e){ toast(String(e.message || '現在連不上，等一下再試').slice(0, 60)); } FTank.busy = false; }
+  SFX.plop(); try { buildTank(); } catch(e){} if (House.on && House.it) rebuildHouseRoom(House.it); if (curTab === 'ftank') renderTab(); }
+function renderFtank(body){ const o = FTank.o; if (!o){ body.appendChild(el('p', 'sub', '走到家裡的魚缸前面按「放魚」')); return; } const cap = ftCap(o), L = (ftankMap()[FTank.key] || []).filter(x => FISH_BY_ID[x.f]), meId = myIdOrMe(), owner = (onIsle && onIsle.owner) || meId;
+  body.appendChild(el('p', 'sub', `${FURN[o.t] ? FURN[o.t].name : '魚缸'}：現在 ${L.length} / ${cap} 條。從魚簍挑魚放進來，魚簍就少一條；拿出來會回到放的人的魚簍。`));
+  const box = el('div', 'ft-in'); if (!L.length) box.appendChild(el('p', 'tk2-none', '魚缸還是空的，從下面的魚簍挑幾條放進來吧'));
+  for (const x of L){ const b = el('div', 'ft-it'); b.appendChild(fishCanvas(gpyFish(x), true, 64, 40)); b.appendChild(el('span', '', `${x.n || fishNameOf(x)} ${x.w.toFixed(2)}kg`)); const mine = !x.by || x.by === meId || owner === meId;
+    if (mine){ const k = el('button', 'tbtn ghost', '拿出來'); k.addEventListener('click', () => ftankDo(false, x)); b.appendChild(k); } else b.appendChild(el('small', '', '朋友放的')); box.appendChild(b); }
+  body.appendChild(box);
+  body.appendChild(el('h3', 'ft-h', `🐟 我的魚簍（${rec.tank.length} 條）`)); const show = new Set(rec.show || []), C = rec.tank.filter(x => FISH_BY_ID[x.f] && !show.has(x.t) && !BIG_FISH.has(x.f)).sort((a, b) => (RARITY_ORDER[FISH_BY_ID[b.f].rarity] - RARITY_ORDER[FISH_BY_ID[a.f].rarity]) || b.w - a.w);
+  const grid = el('div', 'tk2-grid ft-grid'); for (const x of C.slice(0, 120)){ const f = FISH_BY_ID[x.f], b = el('button', 'tk2-tok'); b.style.setProperty('--ring', TK2_RING[f.rarity] || '#b58be0'); b.title = fishNameOf(x); b.appendChild(fishCanvas(gpyFish(x), true, 44, 28)); if (x.k) b.appendChild(el('i', '', '⭐'));
+    b.disabled = L.length >= cap; b.addEventListener('click', () => ftankDo(true, x)); grid.appendChild(b); }
+  if (!C.length) grid.appendChild(el('p', 'tk2-none', '魚簍裡沒有可以放的魚（太大的魚、在我的海的魚不能放進家裡的魚缸）')); body.appendChild(grid); }
 function islePlushMap(){ return onIsle && onIsle.owner && onIsle.owner !== myIdOrMe() ? (onIsle.plush || {}) : (rec.islePlush || {}); }
 function plushKey(o){ return (House.it ? House.it.id : 0) + ':' + o.id; }
 function plushName(id){ const [k, v] = [id.slice(0, 1), id.slice(2)]; if (k === 'f'){ const f = FISH_BY_ID[v]; return f ? f.name : v; } const P = PET_KINDS[v]; return P ? P.name : v; }
@@ -10709,7 +10732,7 @@ const FURN = {
   ward:{ name:'衣櫃', price:700, rad:0.8, g:'bed' }, desk:{ name:'書桌', price:450, rad:0.7, g:'bed' }, lamp:{ name:'立燈', price:200, rad:0.3, g:'bed' }, clock:{ name:'落地鐘', price:600, rad:0.3, g:'bed' },
   sofa:{ name:'沙發', price:800, rad:1.2, g:'live' }, arm:{ name:'單人沙發', price:400, rad:0.6, g:'live' }, tv:{ name:'電視櫃', price:900, rad:0.9, g:'live' }, table:{ name:'餐桌', price:500, rad:0.8, g:'live' },
   chair:{ name:'椅子', price:120, rad:0.35, g:'live' }, shelf:{ name:'書櫃', price:500, rad:0.7, g:'live' }, rug:{ name:'地毯', price:250, rad:1.2, flat:1, g:'live' }, fire:{ name:'壁爐', price:1500, rad:0.8, g:'live' },
-  piano:{ name:'鋼琴', price:2500, rad:0.9, g:'live' }, tank:{ name:'小魚缸', price:1000, rad:0.7, g:'live' },
+  piano:{ name:'鋼琴', price:2500, rad:0.9, g:'live' }, tank:{ name:'小魚缸（放 4 條）', price:1000, rad:0.7, g:'live' }, tank8:{ name:'方形魚缸（放 8 條）', price:2500, rad:0.95, g:'live', base:'tank' }, tank15:{ name:'大水族箱（放 15 條）', price:6000, rad:1.45, g:'live', base:'tank' },
   fridge:{ name:'冰箱', price:800, rad:0.5, g:'kit' }, stove:{ name:'爐台', price:700, rad:0.5, g:'kit' }, sink:{ name:'流理台', price:500, rad:0.6, g:'kit' }, bath:{ name:'浴缸', price:1200, rad:1.0, g:'kit' }, toilet:{ name:'馬桶', price:400, rad:0.4, g:'kit' },
   paint:{ name:'畫', price:0, rad:0.45, g:'_base' },
   plant:{ name:'盆栽', price:150, rad:0.4, g:'plant' }, bigplant:{ name:'大盆栽', price:300, rad:0.5, g:'plant' },
@@ -10952,7 +10975,10 @@ function furnMesh(t){
       const wt = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.2, 1.34), new THREE.MeshStandardMaterial({ color:'#7fd0e8', transparent:true, opacity:0.55, emissive:'#2f89c7', emissiveIntensity:0.25, depthWrite:false })); wt.position.y = 0.2; g.add(wt);
       B([0.8, 0.16, 0.56], '#9a9488', [-0.7, 0.26, 0.1]); B([0.42, 0.12, 0.34], '#aaa498', [-0.15, 0.22, -0.25]); B([0.3, 0.1, 0.26], '#b4ae9f', [0.55, 0.21, 0.3]); C(0.025, 0.025, 0.42, '#4f9a55', [0.95, 0.42, -0.45], 6); B([0.24, 0.03, 0.12], '#5fb866', [0.95, 0.6, -0.4]); B([0.2, 0.03, 0.1], '#6fc878', [0.9, 0.54, -0.52]);
       g.userData.ttank = 1; break; }
-    case 'tank': { B([1.4, 0.7, 0.6], wood, [0, 0.35, 0]); const gl = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.8, 0.55), new THREE.MeshStandardMaterial({ color:'#9fe3ff', transparent:true, opacity:0.35, emissive:'#2f89c7', emissiveIntensity:0.3, depthWrite:false })); gl.position.y = 1.1; g.add(gl); g.userData.tank = 1; break; }
+    case 'tank8': { B([2.0, 0.62, 0.72], wood, [0, 0.31, 0]); B([1.9, 0.05, 0.66], '#e8d6a8', [0, 0.65, 0]); const gl = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.9, 0.66), new THREE.MeshStandardMaterial({ color:'#9fe3ff', transparent:true, opacity:0.32, emissive:'#2f89c7', emissiveIntensity:0.3, depthWrite:false })); gl.position.y = 1.08; g.add(gl); B([1.96, 0.06, 0.7], '#3a4a58', [0, 1.55, 0]); g.userData.tank = { y: 1.05, hw: 0.75, hd: 0.2, s: 0.24 }; break; }   /* v1092 方形魚缸（8 條） */
+    case 'tank15': { B([3.0, 0.3, 0.92], '#3a4a58', [0, 0.15, 0]); B([2.9, 0.06, 0.86], '#e8d6a8', [0, 0.33, 0]); const gl = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.5, 0.86), new THREE.MeshStandardMaterial({ color:'#8fdcff', transparent:true, opacity:0.3, emissive:'#2f89c7', emissiveIntensity:0.35, depthWrite:false })); gl.position.y = 1.06; g.add(gl); B([3.0, 0.08, 0.92], '#3a4a58', [0, 1.84, 0]);
+      for (const [x, h] of [[-1.1, 0.8], [-0.9, 0.55], [1.0, 0.95], [1.2, 0.6]]) B([0.06, h, 0.06], '#4fa860', [x, 0.36 + h / 2, -0.2]); g.userData.tank = { y: 1.0, hw: 1.2, hd: 0.28, s: 0.3, v: 0.5 }; break; }   /* v1092 大水族箱（15 條，放地上的大缸，有水草） */
+    case 'tank': { B([1.4, 0.7, 0.6], wood, [0, 0.35, 0]); const gl = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.8, 0.55), new THREE.MeshStandardMaterial({ color:'#9fe3ff', transparent:true, opacity:0.35, emissive:'#2f89c7', emissiveIntensity:0.3, depthWrite:false })); gl.position.y = 1.1; g.add(gl); g.userData.tank = { y: 1.1, hw: 0.45, hd: 0.12, s: 0.2 }; break; }
     case 'fridge': B([0.8, 1.8, 0.7], '#eef2f4', [0, 0.9, 0], 0.4); B([0.78, 0.02, 0.02], '#b8c0c6', [0, 1.2, 0.36]); B([0.04, 0.4, 0.04], '#8a9298', [0.3, 1.45, 0.37]); B([0.04, 0.3, 0.04], '#8a9298', [0.3, 0.85, 0.37]); break;
     case 'stove': B([0.8, 0.9, 0.65], '#e6e9ec', [0, 0.45, 0], 0.4); B([0.78, 0.03, 0.62], '#2a2f3a', [0, 0.91, 0]); for (const [sx, sz] of [[-0.2, -0.15], [0.2, -0.15], [-0.2, 0.15], [0.2, 0.15]]){ const r = C(0.1, 0.1, 0.02, '#4c4c4c', [sx, 0.93, sz]); } B([0.6, 0.35, 0.02], '#2a2f3a', [0, 0.4, 0.33]); break;
     case 'sink': B([1.1, 0.9, 0.65], '#7fb0a0', [0, 0.45, 0]); B([1.12, 0.05, 0.67], '#e6e9ec', [0, 0.92, 0]); B([0.5, 0.04, 0.35], '#9aa4ab', [0, 0.95, 0.02]); B([0.04, 0.25, 0.04], '#b8c0c6', [0, 1.05, -0.22]); break;
@@ -11060,7 +11086,7 @@ async function homeOp(op, p){
 }
 /* v245 別人在同一座島上蓋、拆、搬東西：重新讀一次島（有人通知就馬上讀；在島上時每 20 秒也會自己讀一次，不在同一個大廳也看得到） */
 async function isleRefresh(owner){ if (!Cloud.on || !Cloud.sb || !onIsle || onIsle.owner !== owner || Isle_refreshing) return; Isle_refreshing = true;
-  try { const { data } = await Cloud.sb.rpc('visit_isle', { p_id: owner }); if (data && data.island && onIsle && onIsle.owner === owner){ const L = cleanIsland(data.island); if (data.bag && typeof data.bag === 'object') onIsle.bag = data.bag; if (data.plush && typeof data.plush === 'object' && JSON.stringify(data.plush) !== JSON.stringify(onIsle.plush || {})){ onIsle.plush = data.plush; if (House.on && House.it) rebuildHouseRoom(House.it); }
+  try { const { data } = await Cloud.sb.rpc('visit_isle', { p_id: owner }); if (data && data.island && onIsle && onIsle.owner === owner){ const L = cleanIsland(data.island); if (data.bag && typeof data.bag === 'object') onIsle.bag = data.bag; if (data.ftank && typeof data.ftank === 'object' && JSON.stringify(data.ftank) !== JSON.stringify(onIsle.ftank || {})){ onIsle.ftank = data.ftank; if (House.on && House.it) rebuildHouseRoom(House.it); } if (data.plush && typeof data.plush === 'object' && JSON.stringify(data.plush) !== JSON.stringify(onIsle.plush || {})){ onIsle.plush = data.plush; if (House.on && House.it) rebuildHouseRoom(House.it); }
       if (JSON.stringify(L) !== JSON.stringify(onIsle.layout || null) && !Build.moveId){ if (owner === myIdOrMe()) rec.island = L; afterHomeOp(L); } } } catch(e){}
   roomLoad(owner); Isle_refreshing = false; }
 var Isle_refreshing = false;
@@ -11198,11 +11224,11 @@ function rebuildHouseRoom(it){
   }
   House.door = fk ? null : { x: cx, z: cz + D / 2 - 0.9 };
   // 家具
-  const tank = (onIsle && onIsle.tank) || [], show = (onIsle && onIsle.show) || [], shown = tank.filter(x => show.includes(x.t) && FISH_BY_ID[x.f] && !BIG_FISH.has(x.f)).slice(0, 4), pick = shown.length ? shown : tank.filter(x => FISH_BY_ID[x.f] && !BIG_FISH.has(x.f)).slice(0, 3);
+  const FTM = ftankMap();   /* v1092 魚缸裡游的是放進去的魚（以前自動挑魚簍裡的幾條） */
   for (const o of f){ const F0 = FURN[o.t]; if (!F0){ fzWant(fzId(o.t)); continue; } const m = furnMesh(o.t); m.position.set(cx + o.x, fy, cz + o.z); m.rotation.y = o.r; m.userData.furn = o; g.add(m); House.furnG.set(o.id, m);
     const c = Math.cos(o.r), s = Math.sin(o.r), at = (lx, lz) => ({ x: cx + o.x + c * lx + s * lz, z: cz + o.z - s * lx + c * lz });
     if (m.userData.fire) House.fires.push(m.userData.fire); if (m.userData.lamp) House.lamps.push(m.userData.lamp); if (m.userData.paint) House.paints.push(m.userData.paint);
-    if (m.userData.tank) pick.forEach((x, i) => { try { const fm = fishModel(FISH_BY_ID[x.f], 0.2); fm.position.set(cx + o.x, fy + 1.1, cz + o.z); g.add(fm); House.fish.push({ f: fm, k: i * 1.7, x: cx + o.x, z: cz + o.z, r: o.r }); } catch(e){} });
+    if (m.userData.tank){ const U = m.userData.tank, L = (FTM[ftKey(o)] || []).filter(x => FISH_BY_ID[x.f]); L.forEach((x, i) => { try { const fm = fishModel(FISH_BY_ID[x.f], U.s); fm.position.set(cx + o.x, fy + U.y, cz + o.z); g.add(fm); House.fish.push({ f: fm, k: i * 1.7 + Math.random(), x: cx + o.x, z: cz + o.z, r: o.r, hw: U.hw, hd: U.hd, y: fy + U.y + ((i % 3) - 1) * (U.v || 0.25) * 0.5, sp: 0.6 + (i % 4) * 0.15 }); } catch(e){} }); }
     if (F0.bed) plushAdd(m, o);   /* v889 床上的娃娃 */
     const bt = F0.base || o.t;
     if (bt === 'chair' || bt === 'arm'){ const p = at(0, 0.02); CHAIRS_ROOM.push({ x: p.x, z: p.z, face: o.r, y: fy + 0.02, room: true }); continue; }
@@ -11240,7 +11266,7 @@ function exitHouse(instant){
 }
 /* v251 家具可以用：走近按按鈕。床躺下睡覺、電視開關、燈開關、壁爐生火、鋼琴彈一段、爐台做料理、冰箱和小魚缸看魚、衣櫃換衣服、書櫃看書、書桌翻圖鑑、時鐘看時間、浴缸泡澡、馬桶坐一下、流理台洗手、盆栽澆水 */
 const FURN_USE = { bed:['😴', '躺下睡覺'], dbed:['😴', '躺下睡覺'], bunk:['😴', '躺下睡覺'], tv:['📺', '開電視'], lamp:['💡', '開關燈'], fire:['🔥', '壁爐'], piano:['🎹', '彈鋼琴'],
-  stove:['🍳', '做料理'], fridge:['🧊', '打開冰箱'], tank:['🐟', '看魚'], baskinglamp:['☀️', '曬背燈'], turtlerock:['🪨', '看看'], ward:['👕', '換衣服'], shelf:['📚', '看書'], desk:['📔', '翻圖鑑'], clock:['🕰️', '看時間'], bath:['🛁', '泡澡'], toilet:['🚽', '坐一下'], sink:['🚰', '洗手'], plant:['💧', '澆水'], bigplant:['💧', '澆水'], turtletank:['🐢', '看烏龜缸'] };
+  stove:['🍳', '做料理'], fridge:['🧊', '打開冰箱'], tank:['🐟', '放魚'], baskinglamp:['☀️', '曬背燈'], turtlerock:['🪨', '看看'], ward:['👕', '換衣服'], shelf:['📚', '看書'], desk:['📔', '翻圖鑑'], clock:['🕰️', '看時間'], bath:['🛁', '泡澡'], toilet:['🚽', '坐一下'], sink:['🚰', '洗手'], plant:['💧', '澆水'], bigplant:['💧', '澆水'], turtletank:['🐢', '看烏龜缸'] };
 function furnBase(o){ const F0 = FURN[o.t]; return F0 ? (F0.base || o.t) : o.t; }
 function nearFurn(){ if (!House.on || !House.furnG || FB.on || mySeat) return null; let best = null, bd = 9;
   for (const m of House.furnG.values()){ const o = m.userData.furn; if (!o) continue; const b = furnBase(o), U = FURN_USE[b] || (FURN[o.t] && FURN[o.t].bed ? FURN_USE.bed : null); if (!U) continue; const r = Math.max(0.55, (FURN[o.t] || {}).rad || 0.6) + 0.9, d = Math.hypot(me.pos.x - m.position.x, me.pos.z - m.position.z); if (d < r && d < bd){ bd = d; best = { o, m, b: FURN[o.t] && FURN[o.t].bed ? 'bed' : b, U }; } }
@@ -11277,7 +11303,8 @@ function useFurn(n){ const { o, m, b } = n, P = m.position, say = (x, s2) => me.
   if (b === 'fire'){ m.traverse(c => { if (House.fires.includes(c)) c.userData.off = !c.userData.off; }); FX.emit(P.x, P.y + 0.6, P.z, 8, '#ffb040', 0.4, 1.2, 0.8); toast('劈哩啪啦…'); return; }
   if (b === 'piano'){ say('🎵', 4); const N = [523, 587, 659, 698, 784, 880], song = Array.from({ length: 8 }, () => N[Math.floor(Math.random() * N.length)]); song.forEach((hz, i) => setTimeout(() => { try { tone(hz, 0.35, 'triangle', 0.06); } catch(e){} FX.emit(P.x, P.y + 1.4, P.z, 2, '#ffd36a', 0.4, 1.4, 1.0); }, i * 260)); return; }
   if (b === 'stove'){ const sh = SHOPS.find(x => x.id === 'cook'); if (sh) openShop(sh); return; }
-  if (b === 'fridge' || b === 'tank'){ openSheet('tank'); return; }
+  if (b === 'tank'){ FTank.o = o; FTank.key = ftKey(o); openSheet('ftank'); return; }   /* v1092 魚缸家具：放魚、拿出來 */
+  if (b === 'fridge'){ openSheet('tank'); return; }
   if (b === 'ward'){ openSheet('closet'); return; }
   if (b === 'desk'){ openSheet('dex'); return; }
   if (b === 'shelf'){ const L = FISH.filter(f => f.desc && !f.of && !f.fest), f = L[Math.floor(Math.random() * L.length)]; say('📖'); toast(`書上寫著：${f.name}——${f.desc}`); return; }
@@ -11293,7 +11320,7 @@ function updateHouse(t){
   if (House.bg){ const nt = DayNight.lamp > 0.5; House.bg.color.set(nt ? '#1b2440' : '#a9d6e8'); House.lawn.color.set(nt ? '#2f4a3a' : '#7fb069'); House.pool.opacity = nt ? 1 : 0.55; }
   for (const P of House.paints || []){ const a = t * 0.7 + P.ph; if (P.fish){ P.fish.position.x = Math.sin(a) * 0.1; P.fish.position.y = P.y - 0.02 + Math.sin(a * 1.7) * 0.025; P.fish.rotation.z = Math.sin(a * 1.7 + 1) * 0.07; }
     P.strokes.forEach((sm, i) => { sm.position.x = Math.sin(a * 0.8 + i * 2.1) * 0.2; sm.material.opacity = 0.22 + 0.2 * (0.5 + 0.5 * Math.sin(a * 1.3 + i)); }); }
-  for (const o of House.fish){ const a = t * 0.8 + o.k, c = Math.cos(o.r), s = Math.sin(o.r), lx = Math.cos(a) * 0.45, lz = Math.sin(a * 1.3) * 0.12; o.f.position.x = o.x + c * lx + s * lz; o.f.position.z = o.z - s * lx + c * lz; o.f.rotation.y = o.r + (Math.sin(a) > 0 ? Math.PI : 0); }
+  for (const o of House.fish){ const a = t * 0.8 * (o.sp || 1) + o.k, c = Math.cos(o.r), s = Math.sin(o.r), lx = Math.cos(a) * (o.hw || 0.45), lz = Math.sin(a * 1.3) * (o.hd || 0.12); o.f.position.x = o.x + c * lx + s * lz; o.f.position.z = o.z - s * lx + c * lz; if (o.y != null) o.f.position.y = o.y + Math.sin(t * 0.9 + o.k) * 0.05; o.f.rotation.y = o.r + (Math.sin(a) > 0 ? Math.PI : 0); }
   plushTick(t); updateFurn(); furnTopTick();
 }
 
@@ -11333,7 +11360,7 @@ function furnTray(){
       if (a === 'x'){ clearFurnGhost(); renderFurnBar(); } else if (a === 'r' && FB.ghost){ FB.rot = (FB.rot + Math.PI / 2) % (Math.PI * 2); } else if (a === 'ok'){ confirmFurn(); }
       else if (FB.sel){ const o = FB.sel, T = FURN[o.t];
         if (a === 'r'){ homeOp('fmove', { house: House.it.id, id: o.id, x: o.x, z: o.z, r: +(((o.r || 0) + Math.PI / 2) % (Math.PI * 2)).toFixed(2) }).then(() => { FT.pfSig = ''; }); }
-        else if (a === 'rm'){ if (b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.textContent = '確定收掉？'; b.classList.add('warn'); return; } homeOp('fremove', { house: House.it.id, id: o.id }).then(ok => { if (ok){ FB.sel = null; FT.sig = ''; toast(`收掉了 ${T.name}，退回 ${Math.floor(T.price / 2)} 金幣`); renderFurnBar(); } }); }
+        else if (a === 'rm'){ if ((ftankMap()[ftKey(o)] || []).length){ toast('魚缸裡還有魚，先把魚拿出來才能收掉'); return; } if (b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.textContent = '確定收掉？'; b.classList.add('warn'); return; } homeOp('fremove', { house: House.it.id, id: o.id }).then(ok => { if (ok){ FB.sel = null; FT.sig = ''; toast(`收掉了 ${T.name}，退回 ${Math.floor(T.price / 2)} 金幣`); renderFurnBar(); } }); }
         else if (a === 'bed'){ homeOp('bed', { house: House.it.id, id: o.id }).then(ok => { if (ok){ toast(o.own ? '已經放掉這張床' : '這張床是你的了！房門上會掛你的名字'); FT.pfSig = ''; } }); } } });
   }
   tr.hidden = false; tp.hidden = false; pf.hidden = false;
@@ -11414,7 +11441,7 @@ function renderFurnBar(){
     const mine = canTouch(o); if (mine) btn('移動', '', () => startFurn(o.t, o.id));
     if (T.bed && isleRank() >= 2) btn('🧸 娃娃', 'ghost', () => { Plush.bed = o; Plush.pick = (islePlushMap()[plushKey(o)] || []).slice(); openSheet('plush'); });
     if (T.bed && (!o.own || o.own === myIdOrMe())) btn(o.own ? '不睡這張了' : '🛏️ 這是我的床', 'ghost', () => homeOp('bed', { house: House.it.id, id: o.id }).then(ok => ok && toast(o.own ? '已經放掉這張床' : '這張床是你的了！房門上會掛你的名字')));
-    const rm = !mine ? (bar.appendChild(el('span', 'bb-hint', '（一般成員只能動自己買的家具）')), null) : btn(`收掉 +${Math.floor(T.price / 2)}`, 'ghost', () => { if (rm.dataset.sure !== '1'){ rm.dataset.sure = '1'; rm.textContent = '確定收掉？'; rm.classList.add('warn'); return; } homeOp('fremove', { house: House.it.id, id: o.id }).then(ok => { if (ok){ FB.sel = null; toast(`收掉了 ${T.name}，退回 🪙${Math.floor(T.price / 2)}`); } }); });
+    const rm = !mine ? (bar.appendChild(el('span', 'bb-hint', '（一般成員只能動自己買的家具）')), null) : btn(`收掉 +${Math.floor(T.price / 2)}`, 'ghost', () => { if ((ftankMap()[ftKey(o)] || []).length){ toast('魚缸裡還有魚，先把魚拿出來才能收掉'); return; } if (rm.dataset.sure !== '1'){ rm.dataset.sure = '1'; rm.textContent = '確定收掉？'; rm.classList.add('warn'); return; } homeOp('fremove', { house: House.it.id, id: o.id }).then(ok => { if (ok){ FB.sel = null; toast(`收掉了 ${T.name}，退回 🪙${Math.floor(T.price / 2)}`); } }); });
     btn('🛒', 'ghost', () => openSheet('furn')); btn('完成', 'ghost', stopFurn); }
   else if (House.it && homeLock(House.it.id)){ bar.appendChild(el('span', 'bb-hint', `🏠 這是${homeName(homeLock(House.it.id))}，只有他可以擺家具`)); btn('完成', 'ghost', stopFurn); }
   else { bar.appendChild(el('span', 'bb-hint', '🛋️ 擺家具：走到家具旁邊可以移動、收掉'));
@@ -19183,11 +19210,11 @@ function renderTank2(body){ const T = Tank2;
   /* 水族箱：最多 12 條（選到的、放在我的海的、收藏的先進去） */
   for (let i = 0; i < 3; i++){ const w = el('i', 'tk2-weed'); w.style.left = [12, 68, 86][i] + '%'; w.style.height = [34, 46, 28][i] + '%'; w.style.animationDelay = (-i * 1.3) + 's'; water.appendChild(w); }
   for (let i = 0; i < 6; i++){ const b = el('i', 'tk2-bub'); b.style.left = (8 + i * 16 + (i % 2) * 5) + '%'; b.style.animationDelay = (-i * 1.7) + 's'; b.style.animationDuration = (6 + (i % 3) * 2) + 's'; water.appendChild(b); }
-  const swim = [cur].concat(list.filter(x => x !== cur && shown.has(x.t)), list.filter(x => x !== cur && !shown.has(x.t) && x.k), list.filter(x => x !== cur && !shown.has(x.t) && !x.k)).slice(0, 12), fishEls = [];
+  const swim = cur ? [cur] : [], fishEls = [];   /* v1092 作者：「魚缸變太亂了」→ 魚簍只游你選的那一條；想讓魚在家裡游，放進家裡的魚缸家具 */
   swim.forEach((x, i) => { const f = FISH_BY_ID[x.f], big = clamp(0.75 + Math.log10(Math.max(0.05, x.w) + 1) * 0.55, 0.7, 1.45), cv = fishCanvas(gpyFish(x), true, 78, 50); cv.className = 'tk2-fish' + (x === cur ? ' sel' : ''); cv.title = fishNameOf(x);
     let P = T.pos.get(x.t); if (!P){ P = { x: 0.1 + Math.random() * 0.8, y: 0.12 + Math.random() * 0.62, v: (0.018 + Math.random() * 0.03) * (Math.random() < 0.5 ? -1 : 1), ph: Math.random() * 6.28 }; T.pos.set(x.t, P); }
     cv.addEventListener('click', () => pick(x.t)); water.appendChild(cv); fishEls.push({ cv, P, big }); });
-  { const plate = el('div', 'tk2-plate'), G = T.grp; plate.innerHTML = G === 'sea' ? `🌊 我的海 <b>${shown.size}</b> / ${mySeaCap()} 條・在你小島底下的海裡游` : G === 'fav' ? `⭐ 收藏 <b>${list.length}</b> 條・不會被賣掉` : `魚缸裡全部 <b>${rec.tank.length}</b> 條魚`; aq.appendChild(plate); }
+  { const plate = el('div', 'tk2-plate'), G = T.grp; plate.innerHTML = G === 'sea' ? `🌊 我的海 <b>${shown.size}</b> / ${mySeaCap()} 條・在你小島底下的海裡游` : G === 'fav' ? `⭐ 收藏 <b>${list.length}</b> 條・不會被賣掉` : `魚簍裡 <b>${rec.tank.length}</b> 條魚・想看魚游，放進家裡的魚缸`; aq.appendChild(plate); }
   cancelAnimationFrame(T.raf); let last = performance.now(); const tick = now => { if (!wrap.isConnected) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; const W = water.clientWidth, H = water.clientHeight;
     for (const o of fishEls){ const P = o.P; P.x += P.v * dt; if (P.x > 0.93){ P.x = 0.93; P.v = -Math.abs(P.v); } else if (P.x < 0.07){ P.x = 0.07; P.v = Math.abs(P.v); } const y = P.y + Math.sin(now / 1000 * 0.7 + P.ph) * 0.03;
       o.cv.style.transform = `translate(${(P.x * W - 39).toFixed(1)}px, ${(y * H - 25).toFixed(1)}px) scale(${(P.v > 0 ? 1 : -1) * o.big}, ${o.big})`; } T.raf = requestAnimationFrame(tick); }; T.raf = requestAnimationFrame(tick);
@@ -21278,7 +21305,7 @@ setInterval(ui2Tick, 2000); setTimeout(ui2Tick, 1200);
 function renderBag(body){ const SECS = [];
   const sec = (title, sub) => { const S = { title, sub, items: [] }; SECS.push(S); return S; };
   const row = (S, ic, name, meta, btnTxt, fn, on) => { S.items.push({ ic, name, meta, btnTxt, fn, on }); };
-  { const w = el('div', 'bagwallet'); w.innerHTML = `<span>🪙 <b>${rec.coins.toLocaleString()}</b> 金幣</span><span>💙 <b>${rec.love || 0}</b> 愛海點數</span>${shrimpLeft() ? `<span>🎫 釣蝦 <b>${mmss(shrimpLeft())}</b></span>` : ''}<span>🐟 魚缸 <b>${rec.tank.length}</b> 條</span>`; body.appendChild(w); }
+  { const w = el('div', 'bagwallet'); w.innerHTML = `<span>🪙 <b>${rec.coins.toLocaleString()}</b> 金幣</span><span>💙 <b>${rec.love || 0}</b> 愛海點數</span>${shrimpLeft() ? `<span>🎫 釣蝦 <b>${mmss(shrimpLeft())}</b></span>` : ''}<span>🧺 魚簍 <b>${rec.tank.length}</b> 條</span>`; body.appendChild(w); }
   /* v440 腳踏車收在背包裡：拿出來就騎上去；騎著的時候可以收起來 */
   { const ul = sec('🚲 交通工具', '拿出來就能騎；下車以後車會停在原地，走回去按「騎車」'); const ok = Bike.on || canRide();
     row(ul, '🚲', '腳踏車', Bike.on ? '正在騎' : ok ? (Bike.park ? '停在外面，拿出來會直接到你身邊' : '收在背包裡') : '現在不能騎（在船上、屋子裡、釣魚或潛水的時候）', Bike.on ? '收起來' : '拿出來騎', !ok ? null : () => { if (Bike.on){ bikeOff(); Bike.park = null; SFX.click(); renderTab(); } else { closeSheet(); bikeOn(); } }, Bike.on); }
@@ -22322,7 +22349,7 @@ function adoptRow(row){ setTimeout(() => { try { refreshMyName(); } catch(e){} }
   Cloud.lastRow = row; if ('island' in row && row.island !== undefined) Cloud.fullAt = Date.now();
   Cloud.myWeekW = Cloud.contest && row.week_id === Cloud.contest.week_id ? Number(row.week_best_w) || 0 : 0;
   if (Tny.on && !Tny.test && Number(row.tourney_id) === Tny.id){ Tny.myW = Number(row.tourney_w) || 0; Tny.myN = row.tourney_n || 0; }
-  { const keep = rec && rec.rodLog, keepDv = rec && rec.dv, keepDur = rec && rec.rodDur; rec = rowToRec(row); rec.boats = Array.isArray(row.boats) ? row.boats.filter(k => BOAT_KINDS[k]) : []; rec.isleLand = +row.isle_land || 0; rec.isleTiles = Array.isArray(row.isle_tiles) ? row.isle_tiles : rec.isleTiles || []; rec.islePlush = row.isle_plush && typeof row.isle_plush === 'object' ? row.isle_plush : rec.islePlush || {}; if (onIsle && onIsle.owner === myIdOrMe()){ onIsle.land = rec.isleLand; onIsle.tiles = rec.isleTiles; } rec.rodDur = row.rod_dur && typeof row.rod_dur === 'object' ? row.rod_dur : keepDur || {}; rec.rodLog = row.rod_log && typeof row.rod_log === 'object' ? row.rod_log : keep || {}; if ('dive_trash' in row) rec.dv = { day: row.dive_day || '', trash: row.dive_trash || 0, mat: row.dive_mat || 0, crit: row.dive_crit || 0, q: row.dive_q_done || null }; else if (keepDv) rec.dv = keepDv; } rec.xpBonus = +row.xp_bonus || 0; rec.isleBag = row.isle_bag && typeof row.isle_bag === 'object' ? row.isle_bag : (rec.isleBag || {}); rec.rodSkin = row.rod_skin || null; rec.rodSkins = row.rod_skins && typeof row.rod_skins === 'object' ? row.rod_skins : (rec.rodSkins || {}); rec.lineCol = row.line_col || null; rec.hook = row.hook || null; try { me.setRodLook(rec.rodSkin, rec.lineCol); } catch(e){}   /* v253 工坊的竿子造型、釣線顏色 */
+  { const keep = rec && rec.rodLog, keepDv = rec && rec.dv, keepDur = rec && rec.rodDur; rec = rowToRec(row); rec.boats = Array.isArray(row.boats) ? row.boats.filter(k => BOAT_KINDS[k]) : []; rec.isleLand = +row.isle_land || 0; rec.isleTiles = Array.isArray(row.isle_tiles) ? row.isle_tiles : rec.isleTiles || []; rec.islePlush = row.isle_plush && typeof row.isle_plush === 'object' ? row.isle_plush : rec.islePlush || {}; rec.isleTank = row.isle_tank && typeof row.isle_tank === 'object' ? row.isle_tank : rec.isleTank || {}; if (onIsle && onIsle.owner === myIdOrMe()){ onIsle.land = rec.isleLand; onIsle.tiles = rec.isleTiles; } rec.rodDur = row.rod_dur && typeof row.rod_dur === 'object' ? row.rod_dur : keepDur || {}; rec.rodLog = row.rod_log && typeof row.rod_log === 'object' ? row.rod_log : keep || {}; if ('dive_trash' in row) rec.dv = { day: row.dive_day || '', trash: row.dive_trash || 0, mat: row.dive_mat || 0, crit: row.dive_crit || 0, q: row.dive_q_done || null }; else if (keepDv) rec.dv = keepDv; } rec.xpBonus = +row.xp_bonus || 0; rec.isleBag = row.isle_bag && typeof row.isle_bag === 'object' ? row.isle_bag : (rec.isleBag || {}); rec.rodSkin = row.rod_skin || null; rec.rodSkins = row.rod_skins && typeof row.rod_skins === 'object' ? row.rod_skins : (rec.rodSkins || {}); rec.lineCol = row.line_col || null; rec.hook = row.hook || null; try { me.setRodLook(rec.rodSkin, rec.lineCol); } catch(e){}   /* v253 工坊的竿子造型、釣線顏色 */
   try { if (row.tag_note) tagNoteShow(row.tag_note); } catch(e){}
   rec.island = cleanIsland(rec.island); Cloud.myLikes = Number(row.likes) || 0; LS.set('tide.rec', rec); buildTank(); buildCageFish();
   if (onIsle && onIsle.owner === myIdOrMe() && JSON.stringify(onIsle.layout) !== JSON.stringify(rec.island)){ onIsle.layout = rec.island; buildIsle(rec.island, onIsle.name); } renderCoins(); me.setRod(rec.rod); updateBobberLook(); if (!Wardrobe.trying) me.setGear(rec.gear); pushPresence(true);
@@ -24693,7 +24720,7 @@ function sheetDeco(){ const sh = $('#sheet'); if (!sh || sh.hidden || !(sh.class
   sh.querySelectorAll('#sheetBody .tbtn:not(.buy)').forEach(b => { if (/^買\s/.test(b.textContent) || /^買 ?🪙/.test(b.textContent)) b.classList.add('buy'); }); }   /* v647 要花錢買的按鈕是橘色 */
 { let q = 0; const mo = new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; try { sheetDeco(); } catch(e){} }); }); const go = () => { const sh = document.getElementById('sheet'); if (sh) mo.observe(sh, { childList:true, subtree:true, attributes:true, attributeFilter:['class'] }); else setTimeout(go, 200); }; go(); }
 const SHEET_WOOD = new Set(['orders', 'shop', 'shrimp', 'cook', 'cargo', 'salon', 'market', 'mu', 'fu', 'gang', 'cai', 'craft', 'ferry', 'board', 'tboard', 'tote', 'cage', 'museum', 'sci', 'news', 'fest', 'cldesign']);
-const SHEET_TITLE = { seachart:'🧭 航海圖', roomsign:'🚪 門的名牌', plush:'🧸 床上的娃娃', rig2:'🎣 釣組', look:'🎨 外觀', gyotaku:'🖋️ 魚拓', map:'🗺️ 地圖', dex:'📖 圖鑑', rank:'🏆 排行榜', tank:'🐟 魚缸', bag:'🎒 包包', island:'🛒 小島商店', quest:'📅 今天', people:'👫 好友', style:'👕 造型', closet:'👕 造型', ach:'🏅 成就', help:'❓ 玩法', settings:'⚙️ 設定', pets:'🐾 寵物', board:'📌 廣場留言板', orders:'📋 訂單板', tboard:'🏆 大看板・釣友隊', cargo:'🚢 跑船生意', salon:'💇 阿萍美髮沙龍', events:'📅 今天的活動', farm:'🌱 田', tote:'🎨 設計我的環保袋' };   /* 商店類的頁面內容裡本來就有自己的標題，這裡不重複 */
+const SHEET_TITLE = { seachart:'🧭 航海圖', roomsign:'🚪 門的名牌', ftank:'🐠 魚缸', plush:'🧸 床上的娃娃', rig2:'🎣 釣組', look:'🎨 外觀', gyotaku:'🖋️ 魚拓', map:'🗺️ 地圖', dex:'📖 圖鑑', rank:'🏆 排行榜', tank:'🧺 魚簍', bag:'🎒 包包', island:'🛒 小島商店', quest:'📅 今天', people:'👫 好友', style:'👕 造型', closet:'👕 造型', ach:'🏅 成就', help:'❓ 玩法', settings:'⚙️ 設定', pets:'🐾 寵物', board:'📌 廣場留言板', orders:'📋 訂單板', tboard:'🏆 大看板・釣友隊', cargo:'🚢 跑船生意', salon:'💇 阿萍美髮沙龍', events:'📅 今天的活動', farm:'🌱 田', tote:'🎨 設計我的環保袋' };   /* 商店類的頁面內容裡本來就有自己的標題，這裡不重複 */
 /* v586 全服共養的魚種族群（伺服器 199_fish_pop）：圖鑑打開時讀，5 分鐘更新一次 */
 const Pop = { d:{}, at:0, busy:false };
 function popFetch(){ if (Pop.busy || !Cloud.on || !Cloud.sb || Date.now() - Pop.at < 300000) return; Pop.busy = true; Pop.at = Date.now();
@@ -24927,6 +24954,7 @@ function renderTab0(){
   } else if (curTab === 'events'){ renderEvents(body);
   } else if (curTab === 'tote'){ renderTote(body);
   } else if (curTab === 'roomsign'){ renderRoomSign(body);
+  } else if (curTab === 'ftank'){ renderFtank(body);
   } else if (curTab === 'plush'){ renderPlush(body);
   } else if (curTab === 'farm'){ renderFarm(body);
   } else if (curTab === 'salon'){ renderSalon(body);
@@ -25080,6 +25108,7 @@ function renderTab0(){
       ["天氣、潮汐、季節", "event", ["天氣大家看到的都一樣。下雨魚好咬，起霧稀有魚多，暴風雨傳說魚多但很難拉。", "潮汐會漲會退。海邊、外海、小島漲潮時好釣。", "點右上角天氣那格看潮汐表和氣象預報。", "颱風來之前會發警報，那一小時魚咬得特別兇。", "颱風登陸時不能開船和潛水，但在海邊岸上釣得到深海魚。", "颱風過後沙灘上會沖上來東西，可以去撿。", "季節跟著現實的月份。現在是" + (SEASONS[SEASON].name) + "，每季有 6 種當季魚比較多。", "遊戲裡的一天是現實 36 分鐘。"],
         ["天氣大約每 9 分鐘換一次，潮汐大約 18 分鐘漲退一次。", "颱風大約一到兩週一次，都在中午到晚上之間。登陸 40 分鐘。過後一小時沙灘有 12 樣東西。", "當季魚多一倍。"]],
       ["村子怎麼走", "home", [
+        "🐠 家裡的魚缸：家具店買小魚缸、方形魚缸或大水族箱擺在家裡，走到前面按「🐟 放魚」，從魚簍挑魚放進去",
         "🚤 開船的時候往船底下看：會有魚群的影子繞著船游，偶爾有大魚的影子從船下經過",
         "🧭 畫面：右上一排是活動、任務、成就、好友、☰ 選單（設定、訊息、拍照……都在選單裡），頭像下面一排是地圖、背包、商店、圖鑑",
         "🚕 坐潮搭Go：你坐在右前座、阿萬開車，一起坐的朋友坐後座，從外面看得到車裡的人",
@@ -26545,7 +26574,7 @@ var UI3 = { on: !/ui2\b/.test(location.hash) && document.body.classList.contains
 const UI_GROUPS = [
   { k:'map',   ic:'🗺️', lab:'地圖',  tabs:[['map', '地圖']] },
   { k:'today', ic:'🎁', lab:'今天',  tabs:[['quest', '📅 今天'], ['events', '🎪 活動']] },   /* v1090 作者：「今天、活動合在一起」 */
-  { k:'bag',   ic:'🎒', lab:'背包',  tabs:[['bag', '包包'], ['rig2', '🎣 釣組'], ['look', '🎨 外觀'], ['tank', '魚缸'], ['pets', '寵物'], ['wild', '🏝️ 荒島']] },
+  { k:'bag',   ic:'🎒', lab:'背包',  tabs:[['bag', '包包'], ['rig2', '🎣 釣組'], ['look', '🎨 外觀'], ['tank', '🧺 魚簍'], ['pets', '寵物'], ['wild', '🏝️ 荒島']] },
   { k:'dex',   ic:'📖', lab:'圖鑑',  tabs:[['dex', '圖鑑'], ['gyotaku', '魚拓'], ['rank', '排行榜'], ['ach', '成就']] },
   { k:'fr',    ic:'👥', lab:'朋友',  tabs:[['people', '好友'], ['dm', '💬 訊息']] },
   { k:'style', ic:'👕', lab:'造型',  tabs:[['closet', '衣櫃'], ['style', '頭像・帳號']] },
@@ -26582,11 +26611,12 @@ const PHONE_APPS = [
   ['出門', [['tidego', '🚕', '潮搭Go'], ['map', '🗺️', '地圖']]],
   ['村子裡', [['phfeed', '🔔', '快訊'], ['upd', '🆕', '最近更新'], ['quest', '📅', '今天'], ['news', '📰', '村報'], ['story', '🏘️', '村民']]],   /* v1018 作者：「節慶跟活動應該是一起的」→ 節慶收進活動的公告欄 */
   ['大家', [['chumhot', '🍚', '熱門窩點'], ['people', '👫', '好友'], ['duelhub', '⚔️', '對決'], ['tboard', '🎣', '釣友隊'], ['board', '📌', '留言板'], ['rank', '🏆', '排行榜']]],
-  ['我的', [['photo', '📷', '拍照'], ['dex', '📖', '圖鑑'], ['gyotaku', '🖋️', '魚拓'], ['tank', '🐠', '魚缸'], ['pets', '🐾', '寵物'], ['island', '🛒', '小島商店'], ['isleapp', '⛵', '我的島'], ['closet', '👕', '造型'], ['ach', '🎖️', '成就'], ['seachart', '🧭', '航海圖'], ['help', '❓', '玩法'], ['settings', '⚙️', '設定']]] ];
+  ['我的', [['photo', '📷', '拍照'], ['dex', '📖', '圖鑑'], ['gyotaku', '🖋️', '魚拓'], ['tank', '🧺', '魚簍'], ['pets', '🐾', '寵物'], ['island', '🛒', '小島商店'], ['isleapp', '⛵', '我的島'], ['closet', '👕', '造型'], ['ach', '🎖️', '成就'], ['seachart', '🧭', '航海圖'], ['help', '❓', '玩法'], ['settings', '⚙️', '設定']]] ];
 /* ===== v687 有新東西時提醒老玩家一次（作者 11/22：「每當有新東西，可以給原本在玩的玩家加一個小提醒，提醒一次」→ 同意設計）
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1092', d:'11/30', items:[['🐠','魚缸變成家具：原本的「魚缸」改叫「🧺 魚簍」，釣到的魚都先放這裡，只游你選的那一條。家具店有小魚缸（4 條）、方形魚缸（8 條）、大水族箱（15 條），擺在家裡，走到前面按「🐟 放魚」，從魚簍挑魚放進去，魚簍就少一條，魚會在家裡的魚缸游；按「拿出來」就回到魚簍']] },
   { id:'u1091', d:'11/30', items:[['🌊','「我的海」可以放更多魚：一開始 60 條（以前 30 條），海底花園每多種一株珊瑚再 +2，最多 100 條']] },
   { id:'u1090', d:'11/30', items:[['📅','「今天」和「活動」合在一起：右上角的「今天」（選單裡也是）打開後，上面有「今天」「活動」兩個分頁']] },
   { id:'u1089', d:'11/30', items:[['👫','好友和訊息合在一起：選單裡按「好友」，上面有「好友」「訊息」兩個分頁，新訊息的數字也算在好友上。從選單打開的頁面（像魚缸）最上面只留它自己，不會再跑出背包那一排']] },

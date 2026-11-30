@@ -396,7 +396,7 @@
  "髮型": "Hairstyle",
  "髮色": "Hair color",
  "魚影": "Fish shadow",
- "魚簍": "Creel",
+ "魚簍": "Fish Basket",
  "魚餌": "Bait",
  "鯨魚": "Whale",
  "鳥屋": "Birdhouse",
@@ -10435,5 +10435,16 @@
  "👫 好友": "👫 Friends",
  "「今天」和「活動」合在一起：右上角的「今天」（選單裡也是）打開後，上面有「今天」「活動」兩個分頁": "\"Today\" and \"Events\" are now together: open Today from the top right (or the Menu) and switch between the Today and Events tabs at the top",
  "📅 今天": "📅 Today",
- "「我的海」可以放更多魚：一開始 60 條（以前 30 條），海底花園每多種一株珊瑚再 +2，最多 100 條": "\"My Sea\" holds more fish: 60 to start (was 30), +2 for each coral grown in your seabed garden, up to 100"
+ "「我的海」可以放更多魚：一開始 60 條（以前 30 條），海底花園每多種一株珊瑚再 +2，最多 100 條": "\"My Sea\" holds more fish: 60 to start (was 30), +2 for each coral grown in your seabed garden, up to 100",
+ "魚缸變成家具：原本的「魚缸」改叫「🧺 魚簍」，釣到的魚都先放這裡，只游你選的那一條。家具店有小魚缸（4 條）、方形魚缸（8 條）、大水族箱（15 條），擺在家裡，走到前面按「🐟 放魚」，從魚簍挑魚放進去，魚簍就少一條，魚會在家裡的魚缸游；按「拿出來」就回到魚簍": "Fish tanks are now furniture: the old \"Fish Tank\" is now the \"🧺 Fish Basket\", where every fish you catch goes, and only the one you pick swims there. The furniture shop has a Small Tank (4 fish), a Square Tank (8) and a Big Aquarium (15); place one at home, walk up and tap \"🐟 Add fish\" to move fish from your basket into it, and they swim in your home tank; tap \"Take out\" to return them to the basket",
+ "🐠 家裡的魚缸：家具店買小魚缸、方形魚缸或大水族箱擺在家裡，走到前面按「🐟 放魚」，從魚簍挑魚放進去": "🐠 Home fish tanks: buy a Small Tank, Square Tank or Big Aquarium at the furniture shop, place it at home, walk up and tap \"🐟 Add fish\" to move fish in from your basket",
+ "🧺 魚簍": "🧺 Fish Basket",
+ "放魚": "Add fish",
+ "🐠 魚缸": "🐠 Fish Tank",
+ "小魚缸（放 4 條）": "Small Tank (4 fish)",
+ "方形魚缸（放 8 條）": "Square Tank (8 fish)",
+ "大水族箱（放 15 條）": "Big Aquarium (15 fish)",
+ "朋友放的": "Friend's",
+ "魚缸裡還有魚，先把魚拿出來才能收掉": "There are still fish in this tank. Take them out before removing it",
+ "魚缸還是空的，從下面的魚簍挑幾條放進來吧": "The tank is empty. Pick some fish from your basket below"
 }
