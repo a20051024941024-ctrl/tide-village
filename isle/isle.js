@@ -499,12 +499,14 @@ function makeChar() {
   g.userData = { armL, armR, legL, legR, head, hand };
   return g;
 }
+const TIERCOL = { 1: 0x8c8c8c, 2: 0xc87a3e, 3: 0x5d6470 };
 function toolMesh(id) {
-  const parts = [];
+  const parts = [], k = TOOLKIND[id] ? TOOLKIND[id][0] : id, hc = TIERCOL[TOOLKIND[id] ? TOOLKIND[id][1] : 1];
   const handle = (l = 0.85) => bx(0.07, l, 0.07, 0, -0.05, 0.0, 0x9a6a3c);
-  if (id === 'axe') parts.push(handle(), bx(0.06, 0.26, 0.3, 0, 0.3, 0.14, 0x8c8c8c), bx(0.07, 0.1, 0.1, 0, 0.3, 0, 0x5a7a3a));
-  if (id === 'pick') parts.push(handle(), bx(0.07, 0.09, 0.66, 0, 0.32, 0, 0x8c8c8c, 0.22), bx(0.08, 0.1, 0.1, 0, 0.32, 0, 0x5a7a3a));
-  if (id === 'shovel') parts.push(handle(1.0), bx(0.3, 0.36, 0.05, 0, -0.62, 0.02, 0xb98a55));
+  if (k === 'axe') parts.push(handle(), bx(0.06, 0.26, 0.3, 0, 0.3, 0.14, hc), bx(0.07, 0.1, 0.1, 0, 0.3, 0, 0x5a7a3a));
+  if (k === 'pick') parts.push(handle(), bx(0.07, 0.09, 0.66, 0, 0.32, 0, hc, 0.22), bx(0.08, 0.1, 0.1, 0, 0.32, 0, 0x5a7a3a));
+  if (k === 'shovel') parts.push(handle(1.0), bx(0.3, 0.36, 0.05, 0, -0.62, 0.02, TOOLKIND[id] && TOOLKIND[id][1] > 1 ? hc : 0xb98a55));
+  if (k === 'knife') parts.push(bx(0.07, 0.3, 0.07, 0, -0.1, 0, 0x7a4e2c), bx(0.03, 0.32, 0.09, 0, 0.2, 0, 0x3c3a40), bx(0.09, 0.06, 0.09, 0, 0.05, 0, 0x5a7a3a));
   if (id === 'hammer') parts.push(handle(0.7), bx(0.16, 0.16, 0.36, 0, 0.27, 0, 0x8c8c8c));
   if (!parts.length) return null;
   const m = new THREE.Mesh(mergeGeometries(parts), vcFlat); m.castShadow = true;
@@ -524,9 +526,17 @@ const PDEF = {
   fire: { n: '營火', box: [-0.6, 0, -0.6, 0.6, 0.45, 0.6], snap: 'free', one: 1, cost: { any: { wood: 3, stone: 4 } } },
   bench: { n: '工作台', box: [-0.8, 0, -0.45, 0.8, 0.95, 0.45], snap: 'free', one: 1, cost: { any: { stick: 6, stone: 3, fiber: 2 } } },
   torch: { n: '火把', box: [-0.1, 0, -0.1, 0.1, 1.6, 0.1], snap: 'free', one: 1, cost: { any: { stick: 1, fiber: 1 } } },
+  gwin: { n: '玻璃窗', box: [-1, 0, -0.12, 1, 2.5, 0.12], snap: 'edge', vert: 1, cost: { wood: { wood: 3, glass: 2 } } },
+  furnace: { n: '熔爐', box: [-0.7, 0, -0.7, 0.7, 1.6, 0.7], snap: 'free', one: 1, use: 1, cost: { any: { stone: 15, clay: 8 } } },
+  chest: { n: '儲物箱', box: [-0.5, 0, -0.35, 0.5, 0.75, 0.35], snap: 'free', one: 1, use: 1, cost: { any: { wood: 8, rope: 2 } } },
+  bed: { n: '床', box: [-0.55, 0, -1.05, 0.55, 0.55, 1.05], snap: 'free', one: 1, use: 1, cost: { any: { wood: 6, rope: 2, leaves: 8 } } },
 };
+// 磚：熔爐燒黏土做的，比石頭更耐打；茅草：樹葉綁的，便宜但很脆
+for (const t of ['floor', 'wall', 'door', 'window', 'pillar', 'stairs', 'roof']) PDEF[t].cost.brick = { floor: { brick: 3 }, wall: { brick: 5 }, door: { brick: 4, wood: 2 }, window: { brick: 4 }, pillar: { brick: 2 }, stairs: { brick: 6 }, roof: { brick: 3 } }[t];
+PDEF.roof.cost.thatch = { leaves: 6, stick: 2 };
+PDEF.wall.cost.thatch = { leaves: 8, stick: 3 };
 const PORDER = ['floor', 'wall', 'door', 'window', 'pillar', 'stairs', 'roof', 'fire', 'torch'];
-const MATN = { wood: '木', stone: '石' };
+const MATN = { wood: '木', stone: '石', brick: '磚', thatch: '茅草' };
 const SMAX = 6;
 const PCS = [];
 let pid = 1;
@@ -534,8 +544,9 @@ const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa940 }), flameMat2 = n
 const FLAMES = [];
 function costOf(t, m) { const c = PDEF[t].cost; return c.any || c[m]; }
 function pieceGeo(t, m) {
-  const W = m === 'stone', p = [];
-  const c1 = W ? 0xa9a39a : 0xb4804b, c2 = W ? 0x958f86 : 0xa06d3c, c3 = W ? 0x7e7870 : 0x7a4f2a;
+  const W = m === 'stone' || m === 'brick', p = [];
+  const PAL = { wood: [0xb4804b, 0xa06d3c, 0x7a4f2a], stone: [0xa9a39a, 0x958f86, 0x7e7870], brick: [0xb5523b, 0xa14736, 0x8f8578], thatch: [0xd9b860, 0xc9a54c, 0x8a6a35] };
+  const [c1, c2, c3] = PAL[m] || PAL.wood;
   if (t === 'floor') {
     if (W) for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) p.push(bx(0.97, 0.2, 0.97, -0.5 + a, 0.1, -0.5 + b, (a + b) % 2 ? c1 : c2));
     else for (let i = 0; i < 4; i++) p.push(bx(2, 0.2, 0.47, 0, 0.1, -0.75 + i * 0.5, i % 2 ? c1 : c2));
@@ -571,7 +582,7 @@ function pieceGeo(t, m) {
   }
   if (t === 'roof') {
     const ang = Math.atan2(1.25, 2), L = Math.hypot(2, 1.25);
-    const rc1 = W ? 0x66707c : 0x9c4f3a, rc2 = W ? 0x58616c : 0x8a4432;
+    const rc1 = m === 'stone' ? 0x66707c : m === 'brick' ? 0xc0643a : m === 'thatch' ? 0xd9b860 : 0x9c4f3a, rc2 = m === 'stone' ? 0x58616c : m === 'brick' ? 0xa85432 : m === 'thatch' ? 0xc4a14a : 0x8a4432;
     for (let i = 0; i < 4; i++) {
       const s = -L / 2 + L / 8 + i * L / 4, y = 0.62 - Math.sin(ang) * s + 0.08, z = Math.cos(ang) * s;
       p.push(bx(2.12, 0.1, L / 4 + 0.03, 0, y + (i % 2) * 0.02, z, i % 2 ? rc1 : rc2, ang));
@@ -582,6 +593,24 @@ function pieceGeo(t, m) {
     p.push(bx(0.7, 0.12, 0.12, 0, 0.12, 0, 0x6b4426, 0, 0.5), bx(0.7, 0.12, 0.12, 0, 0.17, 0, 0x7a4e2c, 0, -0.6), bx(0.6, 0.12, 0.12, 0, 0.22, 0, 0x5e3b21, 0, 1.6));
   }
   if (t === 'torch') p.push(bx(0.09, 1.4, 0.09, 0, 0.7, 0, 0x8a5a33), bx(0.16, 0.18, 0.16, 0, 1.42, 0, 0x5a3a22));
+  if (t === 'gwin') {
+    for (const cx of [-0.8, 0.8]) p.push(bx(0.4, 2.5, 0.2, cx, 1.25, 0, c1));
+    p.push(bx(1.2, 0.9, 0.2, 0, 0.45, 0, c2), bx(1.2, 0.6, 0.2, 0, 2.2, 0, c2), bx(1.24, 0.08, 0.3, 0, 0.92, 0, c3), bx(1.2, 0.97, 0.04, 0, 1.43, 0, 0xbfe6f2), bx(0.05, 0.97, 0.08, 0, 1.43, 0, c3), bx(1.2, 0.05, 0.08, 0, 1.43, 0, c3));
+  }
+  if (t === 'furnace') {
+    p.push(prep(new THREE.CylinderGeometry(0.62, 0.7, 1.0, 10), 0x9a948a, mat(0, 0.5, 0)), prep(new THREE.SphereGeometry(0.62, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0x8e887e, mat(0, 1.0, 0)));
+    p.push(prep(new THREE.CylinderGeometry(0.14, 0.16, 0.45, 8), 0x6e6860, mat(0, 1.75, 0)), bx(0.5, 0.42, 0.2, 0, 0.42, 0.6, 0x2a2420));
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; p.push(bx(0.16, 0.12, 0.08, Math.cos(a) * 0.68, 0.15 + (i % 3) * 0.3, Math.sin(a) * 0.68, i % 2 ? 0x8a847a : 0xa29c92, 0, -a)); }
+  }
+  if (t === 'chest') {
+    p.push(bx(1.0, 0.5, 0.7, 0, 0.25, 0, 0xa06d3c), bx(1.02, 0.25, 0.72, 0, 0.62, 0, 0xb4804b), bx(1.04, 0.06, 0.74, 0, 0.5, 0, 0x6b4426));
+    for (const x of [-0.45, 0.45]) p.push(bx(0.06, 0.78, 0.74, x, 0.38, 0, 0x6b4426));
+    p.push(bx(0.14, 0.14, 0.04, 0, 0.5, 0.37, 0xd4b04a));
+  }
+  if (t === 'bed') {
+    p.push(bx(1.1, 0.25, 2.1, 0, 0.18, 0, 0x8a5a33), bx(1.0, 0.16, 1.95, 0, 0.38, 0, 0x6fa84a), bx(0.8, 0.14, 0.4, 0, 0.5, -0.72, 0xe8dcc2), bx(1.12, 0.6, 0.1, 0, 0.3, -1.03, 0x7a4e2c));
+    for (const [x, z] of [[-0.5, -0.98], [0.5, -0.98], [-0.5, 0.98], [0.5, 0.98]]) p.push(bx(0.1, 0.2, 0.1, x, 0.05, z, 0x6b4426));
+  }
   if (t === 'bench') {
     for (const [lx, lz] of [[-0.65, -0.32], [0.65, -0.32], [-0.65, 0.32], [0.65, 0.32]]) p.push(bx(0.1, 0.85, 0.1, lx, 0.42, lz, 0x7a4e2c, (lz > 0 ? 0.06 : -0.06), 0, (lx > 0 ? -0.06 : 0.06)));
     for (let i = 0; i < 6; i++) p.push(bx(1.6, 0.07, 0.15, 0, 0.88, -0.38 + i * 0.152, i % 2 ? 0x9a6a3c : 0x8a5a33));
@@ -619,7 +648,7 @@ function toLocal(pc, wx, wz) { const a = pc.r * Math.PI / 2, dx = wx - pc.x, dz 
 function pieceColliders(pc) {
   const L = [];
   const add = lb => L.push(boxWorld(lb, pc.x, pc.y, pc.z, pc.r));
-  if (pc.t === 'wall' || pc.t === 'window' || pc.t === 'pillar' || pc.t === 'fire' || pc.t === 'torch' || pc.t === 'bench') add(PDEF[pc.t].box);
+  if (['wall', 'window', 'gwin', 'pillar', 'fire', 'torch', 'bench', 'furnace', 'chest'].includes(pc.t)) add(PDEF[pc.t].box);
   if (pc.t === 'door') { add([-1, 0, -0.12, -0.6, 2.5, 0.12]); add([0.6, 0, -0.12, 1, 2.5, 0.12]); add([-0.6, 2.1, -0.12, 0.6, 2.5, 0.12]); if (!pc.open) add([-0.6, 0, -0.08, 0.6, 2.1, 0.08]); }
   return L;
 }
@@ -629,14 +658,16 @@ function pieceSurface(pc, wx, wz) { // 可以站上去的高度；不在範圍�
   if (pc.t === 'stairs' || pc.t === 'roof') { const [, lz] = toLocal(pc, wx, wz); const f = clamp((1 - lz) / 2, 0, 1); return pc.y + (pc.t === 'stairs' ? f * 2.5 : f * 1.25 + 0.12); }
   return -Infinity;
 }
-function addPiece(t, m, x, y, z, r, hp, open) {
+function addPiece(t, m, x, y, z, r, hp, open, data) {
   const pc = { id: pid++, t, m: PDEF[t].one ? 'wood' : m, x, y, z, r, open: !!open, sup: SMAX };
-  pc.mx = PDEF[t].one ? 30 : (pc.m === 'stone' ? 150 : 60); pc.hp = hp || pc.mx;
+  pc.mx = PDEF[t].one ? (t === 'furnace' ? 150 : 40) : ({ stone: 150, brick: 220, thatch: 25 }[pc.m] || 60); pc.hp = hp || pc.mx;
   pc.box = boxWorld(PDEF[t].box, x, y, z, r);
   pc.obj = makePieceObj(t, pc.m); pc.obj.position.set(x, y, z); pc.obj.rotation.y = r * Math.PI / 2; scene.add(pc.obj);
   if (pc.obj.userData.panel && pc.open) pc.obj.userData.panel.rotation.y = -1.45;
   pc.cols = pieceColliders(pc);
   if (pc.obj.userData.flame) FLAMES.push(pc);
+  pc.data = data || (t === 'chest' ? { s: new Array(18).fill(null) } : t === 'furnace' ? { fuel: 0, q: [], out: {}, t: 0 } : null);
+  if (t === 'furnace') { const gl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.05), new THREE.MeshBasicMaterial({ color: 0xff8a2a })); gl.position.set(0, 0.42, 0.68); gl.visible = false; pc.obj.add(gl); pc.obj.userData.glow = gl; }
   PCS.push(pc); return pc;
 }
 function removePiece(pc) {
@@ -712,16 +743,21 @@ function fellTree(o, fromX, fromZ) {
     if (!landed) { vel += 3.2 * dt; ang += vel * dt; if (ang >= Math.PI / 2 - 0.05) { ang = Math.PI / 2 - 0.05; landed = true; sfx('thud'); shake = 0.35; particles(o.x + dx / l * 2.5 * o.s, o.y + 0.3, o.z + dz / l * 2.5 * o.s, 0x7fae5a, 12, 3.5); } }
     g.quaternion.setFromAxisAngle(axis, ang);
     if (this.t > 2.1) g.scale.setScalar(Math.max(0.01, (2.6 - this.t) / 0.5));
-  }, end() { scene.remove(g); lm.dispose(); STAT.felled++; gain({ wood: 4, stick: 2 }, '樹倒了'); } });
+  }, end() { scene.remove(g); lm.dispose(); STAT.felled++; gain({ wood: 4, stick: 2, bark: 2, leaves: 3 }, '樹倒了'); } });
 }
 
 // ---------------- 遊戲狀態 ----------------
-const INV = { stick: 0, stone: 0, wood: 0, fiber: 0, dirt: 0, sand: 0, clay: 0, gravel: 0, coal: 0, copper: 0, iron: 0 };   // 各種材料加起來有幾個（從格子算出來的）
-const ITEM = { stick: ['🌿', '樹枝'], stone: ['🪨', '石頭'], wood: ['🪵', '木頭'], fiber: ['🌾', '草繩'], dirt: ['🟫', '泥土'], sand: ['🟨', '沙'], clay: ['🟧', '黏土'], gravel: ['⚪', '碎石'], coal: ['⚫', '煤'], copper: ['🟠', '銅礦'], iron: ['🔩', '鐵礦'] };
-const TOOLS = { hand: ['✋', '手'], axe: ['🪓', '石斧'], pick: ['⛏️', '石鎬'], shovel: ['🪏', '木鏟'] };
-const PICON = { floor: '🟫', wall: '🧱', door: '🚪', window: '🪟', pillar: '🏛️', stairs: '🪜', roof: '🛖', fire: '🔥', torch: '🕯️', bench: '🛠️' };
+const INV = { stick: 0, stone: 0, wood: 0, fiber: 0, dirt: 0, sand: 0, clay: 0, gravel: 0, coal: 0, copper: 0, iron: 0, bark: 0, leaves: 0, flint: 0, rope: 0, cuIngot: 0, feIngot: 0, brick: 0, glass: 0 };   // 各種材料加起來有幾個（從格子算出來的）
+const ITEM = { stick: ['🌿', '樹枝'], stone: ['🪨', '石頭'], wood: ['🪵', '木頭'], fiber: ['🌾', '草繩'], dirt: ['🟫', '泥土'], sand: ['🟨', '沙'], clay: ['🟧', '黏土'], gravel: ['⚪', '碎石'], coal: ['⚫', '煤'], copper: ['🟠', '銅礦'], iron: ['🔩', '鐵礦'],
+  bark: ['🟤', '樹皮'], leaves: ['🍃', '樹葉'], flint: ['🔺', '燧石'], rope: ['🪢', '繩子'], cuIngot: ['🥉', '銅錠'], feIngot: ['🔘', '鐵錠'], brick: ['🟥', '磚'], glass: ['🔷', '玻璃'] };
+const TOOLS = { hand: ['✋', '手'], axe: ['🪓', '石斧'], pick: ['⛏️', '石鎬'], shovel: ['🪏', '木鏟'], knife: ['🔪', '石刀'],
+  axe_cu: ['🪓', '銅斧'], pick_cu: ['⛏️', '銅鎬'], shovel_cu: ['🪏', '銅鏟'], axe_fe: ['🪓', '鐵斧'], pick_fe: ['⛏️', '鐵鎬'], shovel_fe: ['🪏', '鐵鏟'] };
+// 工具是哪一種、第幾級（1 石／木、2 銅、3 鐵）
+const TOOLKIND = { axe: ['axe', 1], pick: ['pick', 1], shovel: ['shovel', 1], knife: ['knife', 1], axe_cu: ['axe', 2], pick_cu: ['pick', 2], shovel_cu: ['shovel', 2], axe_fe: ['axe', 3], pick_fe: ['pick', 3], shovel_fe: ['shovel', 3] };
+let heldId = 'hand', tier = 1;
+const PICON = { floor: '🟫', wall: '🧱', door: '🚪', window: '🪟', pillar: '🏛️', stairs: '🪜', roof: '🛖', fire: '🔥', torch: '🕯️', bench: '🛠️', gwin: '🪟', furnace: '♨️', chest: '🧰', bed: '🛏️' };
 const STACK = { stick: 100, stone: 100, wood: 100, fiber: 100, dirt: 100 };   // 一格最多疊幾個（零件一格 20）
-const DUR = { axe: 250, pick: 250, shovel: 200 };             // 工具用幾次會壞
+const DUR = { axe: 250, pick: 250, shovel: 200, knife: 150, axe_cu: 500, pick_cu: 500, shovel_cu: 450, axe_fe: 900, pick_fe: 900, shovel_fe: 800 };             // 工具用幾次會壞
 // 照規格書：0～8 是下面的快捷欄（9 格），9～35 是背包（27 格），背包不算重量
 const NH = 9, NS = 36;
 const SLOTS = new Array(NS).fill(null); let HB = 0;
@@ -739,7 +775,8 @@ function syncInv() {
   for (const s of SLOTS) if (s) { if (s.id in INV) INV[s.id] += s.n; if (DUR[s.id] && !owned.includes(s.id)) owned.push(s.id); }
   const h = SLOTS[HB];
   heldPiece = h && isPiece(h.id) ? Object.assign(pieceOf(h.id), { id: h.id }) : null;
-  held = heldPiece ? 'place' : h && DUR[h.id] ? h.id : 'hand';
+  heldId = heldPiece ? 'place' : h && DUR[h.id] ? h.id : 'hand';
+  held = TOOLKIND[heldId] ? TOOLKIND[heldId][0] : heldId; tier = TOOLKIND[heldId] ? TOOLKIND[heldId][1] : 1;
   if (heldPiece && (BUILD.t !== heldPiece.t || BUILD.m !== heldPiece.m)) { BUILD.t = heldPiece.t; BUILD.m = heldPiece.m; BUILD.lv = 0; if (typeof rebuildGhost === 'function') rebuildGhost(); }
 }
 function addItem(id, n, dur) {
@@ -770,11 +807,23 @@ const RECIPES = [
   { id: 'p:bench', need: { stick: 6, stone: 3, fiber: 2 }, d: '放下來之後，站在旁邊才能做工具和建材', hand: 1, g: '隨地' },
   { id: 'p:fire', need: { wood: 3, stone: 4 }, d: '晚上照明、取暖', hand: 1, g: '隨地' },
   { id: 'p:torch', need: { stick: 1, fiber: 1 }, d: '插在地上照亮四周', hand: 1, g: '隨地' },
+  { id: 'rope', need: { fiber: 3 }, d: '草搓成的繩子，綁工具、做箱子和床', hand: 1, g: '隨地' },
+  { id: 'knife', need: { flint: 1, stick: 1, rope: 1 }, d: '割草叢拿到更多草和樹葉', hand: 1, g: '隨地' },
   { id: 'axe', need: { stick: 3, stone: 2, fiber: 2 }, d: '砍樹、砍木頭零件', g: '工具' },
   { id: 'pick', need: { stick: 3, stone: 3, fiber: 2 }, d: '敲大石頭、挖岩石', g: '工具' },
   { id: 'shovel', need: { stick: 2, wood: 2, fiber: 1 }, d: '挖泥土、沙土，填土', g: '工具' },
+  { id: 'axe_cu', need: { cuIngot: 3, stick: 2, rope: 1 }, d: '砍樹快 2 倍', g: '銅、鐵工具（熔爐煉錠）' },
+  { id: 'pick_cu', need: { cuIngot: 3, stick: 2, rope: 1 }, d: '岩石 2 下 1 份', g: '銅、鐵工具（熔爐煉錠）' },
+  { id: 'shovel_cu', need: { cuIngot: 2, stick: 2, rope: 1 }, d: '泥土挖一下 2 份', g: '銅、鐵工具（熔爐煉錠）' },
+  { id: 'axe_fe', need: { feIngot: 3, stick: 2, rope: 1 }, d: '砍樹快 3 倍', g: '銅、鐵工具（熔爐煉錠）' },
+  { id: 'pick_fe', need: { feIngot: 3, stick: 2, rope: 1 }, d: '岩石挖一下 1 份', g: '銅、鐵工具（熔爐煉錠）' },
+  { id: 'shovel_fe', need: { feIngot: 2, stick: 2, rope: 1 }, d: '泥土挖一下 3 份', g: '銅、鐵工具（熔爐煉錠）' },
+  { id: 'p:furnace', need: PDEF.furnace.cost.any, d: '放煤或木頭當燃料，把礦煉成錠、黏土燒成磚、沙燒成玻璃', g: '家具、設備' },
+  { id: 'p:chest', need: PDEF.chest.cost.any, d: '可以放 18 格東西，大家都能打開', g: '家具、設備' },
+  { id: 'p:bed', need: PDEF.bed.cost.any, d: '晚上睡覺直接到天亮', g: '家具、設備' },
 ];
-for (const t of ['floor', 'wall', 'door', 'window', 'pillar', 'stairs', 'roof']) for (const m of ['wood', 'stone']) RECIPES.push({ id: `p:${t}:${m}`, need: PDEF[t].cost[m], d: '', g: m === 'wood' ? '木頭建材' : '石頭建材' });
+for (const m of ['thatch', 'wood', 'stone', 'brick']) for (const t of ['floor', 'wall', 'door', 'window', 'pillar', 'stairs', 'roof']) if (PDEF[t].cost[m]) RECIPES.push({ id: `p:${t}:${m}`, need: PDEF[t].cost[m], d: '', g: { thatch: '茅草建材（樹葉）', wood: '木頭建材', stone: '石頭建材', brick: '磚頭建材（熔爐燒的）' }[m] });
+RECIPES.push({ id: 'p:gwin:wood', need: PDEF.gwin.cost.wood, d: '看得到外面', g: '木頭建材' });
 const P = { pos: new V3(), vy: 0, yaw: 0, ground: true, speed: 0, swing: 0, walk: 0 };
 let camYaw = 0, camPitch = 0.42, camDist = 7.5, shake = 0;
 let VIEW = 'fp', fpPitch = -0.1;   // fp = 第一人稱（預設）、tp = 第三人稱
@@ -795,7 +844,7 @@ function gain(c, why) {
   }
   if (why) toast(why);
   if (full) toast('背包滿了，拿不下的放在你前面的地上');
-  renderBar(); if (!$('#panel').hidden && $('#bagw')) renderBag();
+  renderBar(); if (!$('#panel').hidden && $('#bagw') && !$('.chestw')) renderBag();
   dirty = true; checkGuide();
 }
 // ---------------- 地上的物品（背包放不下、丟掉的東西）：照規格書永久留著、誰都可以撿 ----------------
@@ -848,7 +897,8 @@ function feed(t) { const d = document.createElement('div'); d.className = 'feed'
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; $('#toasts').appendChild(d); setTimeout(() => d.remove(), 2700); while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove(); }
 function renderInv() { renderBar(); }
 function slotHTML(s, i, extra = '') {
-  return `<button data-s="${i}" class="slot${extra}">${s ? `<i>${info(s.id)[0]}</i>${s.n > 1 ? `<b>${s.n}</b>` : ''}${DUR[s.id] ? `<u><em style="width:${Math.max(3, s.dur / DUR[s.id] * 100)}%"></em></u>` : ''}` : ''}</button>`;
+  const tk = s && TOOLKIND[s.id];
+  return `<button data-s="${i}" class="slot${extra}">${s ? `<i>${info(s.id)[0]}</i>${tk && tk[1] > 1 ? `<q class="t${tk[1]}">${tk[1] === 2 ? '銅' : '鐵'}</q>` : ''}${s.n > 1 ? `<b>${s.n}</b>` : ''}${DUR[s.id] ? `<u><em style="width:${Math.max(3, s.dur / DUR[s.id] * 100)}%"></em></u>` : ''}` : ''}</button>`;
 }
 let lastHeld = null;
 function renderBar() {
@@ -932,6 +982,11 @@ function renderCraft() { renderBag(); }
 $('#bCraft').onclick = () => { BAGSEL = null; renderBag(); sfx('tick'); };
 $('#pBody').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.cs !== undefined) { chestTap(true, +b.dataset.cs); return; }
+  if (b.dataset.s !== undefined && $('.chestw')) { chestTap(false, +b.dataset.s); return; }
+  if (b.dataset.fuel) { const k = b.dataset.fuel; if (!INV[k]) return; removeItem(k, 1); usingPc.data.fuel += k === 'coal' ? 4 : 1; sfx('tick'); renderBar(); renderFurnace(); dirty = true; return; }
+  if (b.dataset.smelt !== undefined) { const r = SMELT[+b.dataset.smelt]; if (!canPay(r.in)) return; pay(r.in); usingPc.data.q.push({ out: r.out, t: r.t }); sfx('place'); renderFurnace(); dirty = true; if (!usingPc.data.fuel) toast('記得放燃料'); return; }
+  if (b.dataset.take) { const F = usingPc.data; for (const k of Object.keys(F.out)) { const left = addItem(k, F.out[k]); if (left) F.out[k] = left; else delete F.out[k]; feed(`${info(k)[0]} ${info(k)[1]}`); } renderBar(); renderFurnace(); dirty = true; return; }
   if (b.dataset.s !== undefined) { bagTap(+b.dataset.s); return; }
   if (b.id === 'bDrop' && BAGSEL !== null) { if (b.dataset.sure) { const it = SLOTS[BAGSEL]; SLOTS[BAGSEL] = null; BAGSEL = null; syncInv(); renderBar(); refreshHeld(); dropFront(it.id, it.n, it.dur); toast(`${info(it.id)[1]} 放在地上了，誰都可以撿`); renderBag(); dirty = true; } else { b.dataset.sure = 1; b.textContent = '確定放到地上？'; } return; }
   if (b.dataset.c) {
@@ -948,6 +1003,8 @@ $('#pBody').addEventListener('click', e => {
 function showHelp() {
   openPanel(`<h3>怎麼玩</h3><div class="help">
   <p>🕹️ 左邊拖曳走路，右邊拖曳看四周，畫面中間的點就是你瞄準的地方。電腦：WASD 走、Shift 跑、空白鍵跳、E 動作、1～9 換快捷欄、G 收東西、I 打開背包。</p>
+  <p>🔥 熔爐：放煤或木頭當燃料，可以把銅礦、鐵礦煉成錠（做銅、鐵工具，更快更耐用），黏土燒成磚，沙燒成玻璃。儲物箱放 18 格，大家都能開。床晚上睡覺直接天亮。</p>
+  <p>🔺 燧石：撿小石頭、挖碎石和岩石偶爾會拿到，可以做石刀，割草叢拿更多草和樹葉。</p>
   <p>🎒 右上「背包」：27 格背包＋9 格快捷欄（畫面下方那排），一格最多疊 100 個。點一格再點另一格就能搬。工具用久了會壞。</p>
   <p>✋ 先撿地上的樹枝、小石頭、草叢，做一個工作台，站在工作台旁邊才能做石斧、石鎬這些工具。</p>
   <p>🧱 建材（地板、牆、門、窗、屋頂…）在工作台做好會進背包。放在快捷欄拿出來，綠色就按「放」，紅色是放不了（太遠、沒東西撐）。「↑↓」調高低，「轉」換方向。對著蓋好的東西按「收」可以整個收回背包。</p>
@@ -974,6 +1031,64 @@ function renderMap() {
   x.putImageData(img, 0, 0);
   x.fillStyle = '#6b4426'; for (const p of PCS) x.fillRect(p.box[0], p.box[2], Math.max(1, p.box[3] - p.box[0]), Math.max(1, p.box[5] - p.box[2]));
   x.save(); x.translate(P.pos.x, P.pos.z); x.rotate(-P.yaw + Math.PI); x.fillStyle = '#e63946'; x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -8); x.lineTo(6, 6); x.lineTo(-6, 6); x.closePath(); x.stroke(); x.fill(); x.restore();
+}
+
+// ---------------- 熔爐、儲物箱、床 ----------------
+const SMELT = [
+  { in: { copper: 2 }, out: 'cuIngot', t: 8, n: '銅礦 2 → 銅錠 1' },
+  { in: { iron: 2 }, out: 'feIngot', t: 12, n: '鐵礦 2 → 鐵錠 1' },
+  { in: { clay: 1 }, out: 'brick', t: 5, n: '黏土 1 → 磚 1' },
+  { in: { sand: 2 }, out: 'glass', t: 8, n: '沙 2 → 玻璃 1' },
+];
+let usingPc = null;
+function usePiece(pc) {
+  usingPc = pc;
+  if (pc.t === 'bed') {
+    STAT.bed = [pc.x, pc.y + 0.6, pc.z];
+    if (hour >= 19 || hour < 5.5) { hour = 6; day += 1; toast('睡了一覺，天亮了。這張床是你的重生點'); sfx('ok'); dirty = true; }
+    else toast('白天睡不著。這張床已經設成你的重生點');
+    return;
+  }
+  if (pc.t === 'chest') return renderChest();
+  if (pc.t === 'furnace') return renderFurnace();
+}
+function renderChest() {
+  const pc = usingPc, S = pc.data.s;
+  openPanel(`<div id="bagw" class="chestw"><div class="bagL"><h3>🧰 儲物箱 <small class="wt">點一格就搬到另一邊</small></h3><div class="grid">${S.map((x, i) => slotHTML(x, i).replace('data-s=', 'data-cs=')).join('')}</div>
+    <div class="lbl">你的背包</div><div class="grid">${SLOTS.slice(NH).map((x, i) => slotHTML(x, i + NH)).join('')}</div><div class="lbl">快捷欄</div><div class="grid hb">${SLOTS.slice(0, NH).map((x, i) => slotHTML(x, i)).join('')}</div></div></div>`);
+}
+function chestTap(isChest, i) {
+  const S = usingPc.data.s;
+  if (isChest) { const it = S[i]; if (!it) return; const left = addItem(it.id, it.n, it.dur); if (left === it.n) { toast('背包滿了'); return; } if (left) it.n = left; else S[i] = null; }
+  else {
+    const it = SLOTS[i]; if (!it) return;
+    let left = it.n; const mx = isPiece(it.id) ? 20 : (STACK[it.id] || 100);
+    if (!DUR[it.id]) for (const x of S) if (x && x.id === it.id && x.n < mx && left) { const a = Math.min(left, mx - x.n); x.n += a; left -= a; }
+    for (let k = 0; k < S.length && left; k++) if (!S[k]) { S[k] = { id: it.id, n: DUR[it.id] ? 1 : Math.min(left, mx), dur: it.dur }; left -= S[k].n; }
+    if (left === it.n) { toast('箱子滿了'); return; }
+    if (left) it.n = left; else SLOTS[i] = null;
+    syncInv();
+  }
+  sfx('tick'); renderBar(); refreshHeld(); renderChest(); dirty = true;
+}
+function renderFurnace() {
+  const pc = usingPc, F = pc.data;
+  const q = F.q.map((j, i) => `<div class="fq">${info(j.out)[0]} ${info(j.out)[1]} ${i === 0 ? `<span class="nb"><i style="width:${Math.min(100, F.t / j.t * 100)}%"></i></span>` : '（排隊）'}</div>`).join('');
+  const outs = Object.keys(F.out).map(k => `${info(k)[0]} ${info(k)[1]} ×${F.out[k]}`).join('、');
+  openPanel(`<h3>🔥 熔爐</h3><div class="help"><p>燃料：<b>${F.fuel}</b> 次（1 塊煤 = 4 次、1 塊木頭 = 1 次）<button class="sm" data-fuel="coal" ${INV.coal ? '' : 'disabled'}>放煤</button><button class="sm" data-fuel="wood" ${INV.wood ? '' : 'disabled'}>放木頭</button></p>
+    ${SMELT.map((r, i) => `<div class="rec"><div class="tx"><b>${r.n}</b>　${r.t} 秒、燒 1 次燃料</div><button data-smelt="${i}" ${canPay(r.in) ? '' : 'disabled'}>放進去</button></div>`).join('')}
+    <p>${q || '裡面沒在燒東西'}</p>${outs ? `<p>燒好了：${outs} <button class="sm" data-take="1">拿出來</button></p>` : ''}</div>`);
+}
+function furnaceTick(dt) {
+  for (const pc of PCS) {
+    if (pc.t !== 'furnace') continue;
+    const F = pc.data, j = F.q[0], burning = !!(j && F.fuel > 0);
+    if (pc.obj.userData.glow) pc.obj.userData.glow.visible = burning;
+    if (!burning) continue;
+    F.t += dt;
+    if (F.t >= j.t) { F.t = 0; F.fuel--; F.q.shift(); F.out[j.out] = (F.out[j.out] || 0) + 1; dirty = true; if (usingPc === pc && !$('#panel').hidden) renderFurnace(); else if (Math.hypot(pc.x - P.pos.x, pc.z - P.pos.z) < 12) feed(`🔥 熔爐燒好了 ${info(j.out)[1]}`); }
+    else if (usingPc === pc && !$('#panel').hidden && Math.random() < dt * 4) renderFurnace();
+  }
 }
 
 // ---------------- 聲音 ----------------
@@ -1058,7 +1173,7 @@ function sfxUnlock() {
 // ---------------- 人物、鏡頭 ----------------
 const me = makeChar(); scene.add(me);
 let heldMesh = null;
-function refreshHeld() { if (heldMesh) me.userData.hand.remove(heldMesh); heldMesh = toolMesh(held); if (heldMesh) me.userData.hand.add(heldMesh); if (typeof vmRefresh === 'function') vmRefresh(); }
+function refreshHeld() { if (heldMesh) me.userData.hand.remove(heldMesh); heldMesh = toolMesh(heldId); if (heldMesh) me.userData.hand.add(heldMesh); if (typeof vmRefresh === 'function') vmRefresh(); }
 const marker = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 4), new THREE.MeshBasicMaterial({ color: 0xffd166 })); marker.rotation.x = Math.PI; scene.add(marker);
 const ghostOk = new THREE.MeshBasicMaterial({ color: 0x6fe08a, transparent: true, opacity: 0.45, depthWrite: false });
 const ghostNo = new THREE.MeshBasicMaterial({ color: 0xff6b6b, transparent: true, opacity: 0.45, depthWrite: false });
@@ -1199,13 +1314,14 @@ function actLabel() {
   if (held === 'shovel') return digFill ? '填' : '挖';
   if (!target) return (held === 'pick' || held === 'hand') && (VIEW !== 'fp' || AIM.ground) ? '挖' : '—';
   const o = target.o;
-  if (target.kind === 'pc') { if (held === 'hand' && o.t === 'door') return o.open ? '關' : '開'; return held === 'axe' ? '砍' : '敲'; }
-  if (o.type === 'stick' || o.type === 'pebble' || o.type === 'bush') return '撿';
+  if (target.kind === 'pc') { if (held === 'hand' && o.t === 'door') return o.open ? '關' : '開'; if (held === 'hand' && PDEF[o.t].use) return o.t === 'bed' ? '睡' : '用'; return held === 'axe' ? '砍' : '敲'; }
+  if (o.type === 'stick' || o.type === 'pebble') return '撿';
+  if (o.type === 'bush') return held === 'knife' ? '割' : '撿';
   if (o.type === 'tree') return held === 'axe' ? '砍' : '搖';
   if (o.type === 'rock') return '敲';
   return '—';
 }
-const DMG = { hand: { wood: 3, stone: 1 }, axe: { wood: 18, stone: 5 }, pick: { wood: 8, stone: 22 }, shovel: { wood: 5, stone: 3 } };
+const DMG = { knife: { wood: 4, stone: 1 }, hand: { wood: 3, stone: 1 }, axe: { wood: 18, stone: 5 }, pick: { wood: 8, stone: 22 }, shovel: { wood: 5, stone: 3 } };
 function doAction() {
   P.swing = 0.32;
   if (held === 'place') return buildAction();
@@ -1215,19 +1331,20 @@ function doAction() {
   const o = target.o;
   if (target.kind === 'pc') {
     if (held === 'hand' && o.t === 'door') { o.open = !o.open; o.cols = pieceColliders(o); sfx('place'); dirty = true; return; }
-    o.hp -= DMG[held][o.m === 'stone' ? 'stone' : 'wood']; useTool();
+    if (held === 'hand' && PDEF[o.t].use) { input.act = false; return usePiece(o); }
+    o.hp -= (DMG[held] || DMG.hand)[o.m === 'wood' || o.m === 'thatch' ? 'wood' : 'stone'] * tier; useTool();
     sfx(o.m === 'stone' ? 'stone' : 'chop'); particles((o.box[0] + o.box[3]) / 2, P.pos.y + 1.1, (o.box[2] + o.box[5]) / 2, o.m === 'stone' ? 0x9a958c : 0xb4804b, 4);
     o.obj.position.x = o.x + (Math.random() - 0.5) * 0.08; setTimeout(() => o.obj.position.x = o.x, 90);
-    if (o.hp <= 0) { removePiece(o); collapseFx(o.obj); toast(`${PDEF[o.t].n}被打壞了`); recomputeSupport(); target = null; }
+    if (o.hp <= 0) { if (o.t === 'chest') for (const it of o.data.s) if (it) dropItem(it.id, it.n, it.dur, o.x + (Math.random() - 0.5), o.z + (Math.random() - 0.5)); removePiece(o); collapseFx(o.obj); toast(`${PDEF[o.t].n}被打壞了`); recomputeSupport(); target = null; }
     dirty = true; return;
   }
   if (o.type === 'stick') { pickRes(o); gain({ stick: 1 }); sfx('tick'); return; }
-  if (o.type === 'pebble') { pickRes(o); gain({ stone: 1 }); sfx('stone'); return; }
-  if (o.type === 'bush') { pickRes(o); gain({ fiber: 1 + (Math.random() < 0.5 ? 1 : 0) }); sfx('chop'); particles(o.x, o.y + 0.4, o.z, 0x6aa84f, 6); return; }
+  if (o.type === 'pebble') { pickRes(o); gain(Math.random() < 0.15 ? { flint: 1 } : { stone: 1 }); sfx('stone'); return; }
+  if (o.type === 'bush') { pickRes(o); if (held === 'knife') { useTool(); gain({ fiber: 3, leaves: 2 }); } else gain({ fiber: 1 + (Math.random() < 0.5 ? 1 : 0), leaves: Math.random() < 0.5 ? 1 : 0 }); sfx('chop'); particles(o.x, o.y + 0.4, o.z, 0x6aa84f, 6); return; }
   if (o.type === 'tree') {
     o.shake = 0.3; setRes(o);
-    if (held === 'axe') { useTool(); sfx('chop'); particles(o.x, o.y + 1.1, o.z, 0xc8955f, 5); o.hp--; if (o.hp <= 0) fellTree(o, P.pos.x, P.pos.z); }
-    else { sfx('chop'); o.shook = (o.shook || 0) + 1; if (o.shook <= 2) gain({ stick: 1 }); else toast('這棵樹的樹枝搖光了，地上找找看'); }
+    if (held === 'axe') { useTool(); sfx('chop'); particles(o.x, o.y + 1.1, o.z, 0xc8955f, 5); o.hp -= tier; if (o.hp <= 0) fellTree(o, P.pos.x, P.pos.z); }
+    else { sfx('chop'); o.shook = (o.shook || 0) + 1; if (o.shook <= 3) gain(o.shook === 3 ? { leaves: 2 } : { stick: 1 }); else toast('這棵樹的樹枝搖光了，地上找找看'); }
     return;
   }
   if (o.type === 'rock') {
@@ -1252,10 +1369,12 @@ const DIGACC = {};  // 還不到 1 份的零頭，留著下次一起給
 let fillCredit = 0; // 填土時已經付了、還沒用完的體積
 const FILLMAT = { dirt: MAT.DIRT, sand: MAT.SAND, clay: MAT.CLAY, gravel: MAT.GRAVEL };
 const hitsFor = s => Math.round(1 / s);
+const TIERSP = { shovel: [0, 1, 2, 3], pick: [0, 1, 1.5, 3], hand: [0, 1, 1, 1] };
+function spd(tool, m) { return (SPEED[tool][m] || 0) * (TIERSP[tool] ? TIERSP[tool][tool === 'hand' ? 1 : tier] : 1); }
 function speedText(tool, m) {
-  const sp = SPEED[tool][m] || 0, n = MATINFO[m] ? MATINFO[m].n : '';
+  const sp = spd(tool, m), n = MATINFO[m] ? MATINFO[m].n : '';
   if (!sp) return null;
-  return sp >= 1 ? `挖一下 = 1 份${n}` : `${n}比較硬：挖 ${hitsFor(sp)} 下 = 1 份`;
+  return sp >= 1 ? `挖一下 = ${+sp.toFixed(1)} 份${n}` : `${n}：挖 ${hitsFor(sp)} 下 = 1 份`;
 }
 // 挖之前：準心對著地面時，畫出這一下會挖到的範圍，旁邊寫會挖到多少
 const pvMat = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.28, depthWrite: false });
@@ -1271,7 +1390,7 @@ function digPreviewTick(dt) {
   const pt = digPoint();
   if (!pt) { digPv.visible = digRing.visible = false; $('#digPv').classList.remove('on'); return; }
   digPv.visible = digRing.visible = true;
-  const m0 = fillMode ? 0 : VOX.firstSolid(pt.x, pt.y, pt.z), sp = fillMode ? 1 : (SPEED[tool][m0] || 0);
+  const m0 = fillMode ? 0 : VOX.firstSolid(pt.x, pt.y, pt.z), sp = fillMode ? 1 : spd(tool, m0);
   const r = 0.29 * Math.cbrt(Math.max(sp, 0.25));   // 1 份 = 0.1 m³ 的球，半徑 29 公分
   digPv.position.copy(pt); digPv.scale.setScalar(r);
   digRing.position.set(pt.x, pt.y + 0.02, pt.z); digRing.rotation.x = Math.PI / 2; digRing.scale.setScalar(r);
@@ -1307,10 +1426,10 @@ function digAction(rockTool) {
   } else {
     const tool = rockTool ? 'pick' : held === 'shovel' ? 'shovel' : 'hand';
     const m0 = VOX.firstSolid(pt.x, pt.y, pt.z);
-    const sp = SPEED[tool][m0] || 0;
+    const sp = spd(tool, m0);
     if (!m0) { toast('這裡沒東西可挖'); sfx('no'); return; }
     if (!sp) { toast(m0 === MAT.BEDROCK ? '岩盤，挖不動' : tool === 'shovel' ? `${MATINFO[m0].n}太硬，鏟子挖不動，要用石鎬` : tool === 'hand' ? `${MATINFO[m0].n}用手挖不動，要用鏟子或石鎬` : '挖不動'); sfx('no'); return; }
-    res = VOX.amount(pt.x, pt.y, pt.z, UNIT * sp, m => (SPEED[tool][m] || 0) > 0, -1);
+    res = VOX.amount(pt.x, pt.y, pt.z, UNIT * sp, m => spd(tool, m) > 0, -1);
     if (res.total < 0.0005) { toast('這裡挖不下去了'); sfx('no'); return; }
     STAT.vol = STAT.vol || {}; STAT.volTotal = (STAT.volTotal || 0) + res.total;
     const give = {}; let rocky = 0;
@@ -1333,7 +1452,9 @@ function digAction(rockTool) {
     // 硬的東西：顯示還要挖幾下
     const it = MATINFO[m0].item;
     if (sp < 1 && it && !give[it]) { const done = Math.round((DIGACC[it] || 0) / UNIT * hitsFor(sp)); digHud(`${MATINFO[m0].n}：已經挖 ${done} 下，${hitsFor(sp)} 下 = 1 份${nextBar(it)}<br><small>再挖 ${hitsFor(sp) - done} 下就得到 1 份</small>`); }
-    else digHud(`${info(it || 'dirt')[0]} +1 份${MATINFO[m0].n}<br><small>總共挖了 ${fen(STAT.volTotal)} 份</small>`);
+    else digHud(`${info(it || 'dirt')[0]} +${+sp.toFixed(1)} 份${MATINFO[m0].n}<br><small>總共挖了 ${fen(STAT.volTotal)} 份</small>`);
+    // 碎石、岩石裡偶爾挖到燧石
+    if ((m0 === MAT.GRAVEL || m0 === MAT.ROCK) && Math.random() < 0.18) gain({ flint: 1 }, '挖到一顆燧石！');
   }
   for (const o of RES) if (Math.abs(o.x - pt.x) < 1.5 && Math.abs(o.z - pt.z) < 1.5) { o.y = groundAt(o.x, o.z, o.y + 0.5); setRes(o); }
   for (const o of DROPS) if (Math.abs(o.x - pt.x) < 1.5 && Math.abs(o.z - pt.z) < 1.5) { o.y = groundAt(o.x, o.z, o.y + 0.5); o.obj.position.y = o.y; }
@@ -1392,6 +1513,8 @@ function buildSpot() {
 function takePiece() {
   if (!target || target.kind !== 'pc') { toast('對著要收起來的東西按「收」'); sfx('no'); return; }
   const pc = target.o, id = pieceId(pc.t, pc.m);
+  if (pc.t === 'chest' && pc.data.s.some(Boolean)) { toast('箱子裡還有東西，先拿出來'); sfx('no'); return; }
+  if (pc.t === 'furnace' && (pc.data.q.length || Object.keys(pc.data.out).length)) { toast('熔爐裡還有東西，先拿出來'); sfx('no'); return; }
   if (addItem(id, 1)) { toast('背包滿了，收不下'); sfx('no'); return; }
   removePiece(pc); scene.remove(pc.obj); particles(pc.x, pc.y + 0.8, pc.z, 0xb9a88c, 6);
   feed(`${info(id)[0]} ${info(id)[1]} +1`);
@@ -1421,7 +1544,7 @@ vmLeft.position.set(-0.36, -0.42, -0.4); vm.add(vmLeft);
 let vmTool = null;
 function vmRefresh() {
   if (vmTool) vmHand.remove(vmTool);
-  vmTool = toolMesh(held);
+  vmTool = toolMesh(heldId);
   if (vmTool) { vmTool.rotation.set(-0.35, 0.5, 0.1); vmTool.position.set(0, 0.0, 0); vmTool.scale.setScalar(0.5); vmHand.add(vmTool); }
   vmArm.rotation.set(0, 0, 0);
 }
@@ -1503,7 +1626,7 @@ function save() {
     v: 1, hour, day, digacc: DIGACC, fillc: fillCredit, drops: DROPS.map(o => [o.id, o.n, o.dur || 0, +o.x.toFixed(2), +o.y.toFixed(2), +o.z.toFixed(2)]), p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2), +P.yaw.toFixed(2)], cam: [+camYaw.toFixed(2), +camPitch.toFixed(2)],
     slots: SLOTS.map(x => x ? [x.id, x.n, x.dur || 0] : 0), hb: HB, view: VIEW, fpp: +fpPitch.toFixed(2), stat: STAT, gi, guideOff, dh, wear: b64(w),
     res: RES.map((o, i) => o.gone || o.hp < RDEF[o.type].hp ? [i, o.gone, o.hp] : null).filter(Boolean),
-    pcs: PCS.map(p => [p.t, p.m, p.x, +p.y.toFixed(3), p.z, p.r, p.hp, p.open ? 1 : 0]),
+    pcs: PCS.map(p => [p.t, p.m, p.x, +p.y.toFixed(3), p.z, p.r, p.hp, p.open ? 1 : 0, p.data || 0]),
   };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); dirty = false; } catch (e) { console.warn('存檔失敗', e); }
 }
@@ -1520,7 +1643,7 @@ function load() {
   for (const x of d.drops || []) dropItem(x[0], x[1], x[2] || undefined, x[3], x[5], x[4]); gi = d.gi; guideOff = !!d.guideOff;
   P.pos.set(d.p[0], d.p[1], d.p[2]); P.yaw = d.p[3]; if (d.cam) { camYaw = d.cam[0]; camPitch = d.cam[1]; }
   for (const [i, gone, hp] of d.res) if (RES[i]) { RES[i].gone = gone; RES[i].hp = hp; }
-  for (const p of d.pcs) addPiece(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]);
+  for (const p of d.pcs) addPiece(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8] || null);
   return true;
 }
 let saving = true;
@@ -1620,6 +1743,8 @@ function tick(dt) {
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t += dt; f.upd(dt); if (f.t >= f.life) { f.end && f.end(); FX.splice(i, 1); } }
   // 地形顏色、路長回來
   if (VOX.update(P.pos.x, P.pos.z, 2)) GR.again = true;
+  furnaceTick(dt);
+  if (usingPc && !$('#panel').hidden && Math.hypot(usingPc.x - P.pos.x, usingPc.z - P.pos.z) > 5) { closePanel(); usingPc = null; }   // 走開超過 5 公尺就關掉
   digPreviewTick(dt); dropLabels();
   colTimer -= dt; if (colTimer <= 0) { colTimer = 0.4; let any = false; for (const c of chunks) if (c.dirtyC || c.dirtyG) { updChunk(c, c.dirtyG); any = true; } if (any) GR.again = true; }
   if ((P.pos.x - GR.cx) ** 2 + (P.pos.z - GR.cz) ** 2 > 36 || (GR.again && colTimer > 0.35)) rebuildGrass();

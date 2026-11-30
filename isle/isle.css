@@ -124,3 +124,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7cc4e8;font-family:sy
 #digPv b{color:#c0392b}
 #dropLabels{position:absolute;inset:0;pointer-events:none}
 .dl{position:absolute;transform:translate(-50%,-100%);background:#3b2a1acc;color:#fff8ec;border-radius:9px;padding:2px 8px;font-size:12px;font-weight:800;white-space:nowrap}
+
+.slot q{position:absolute;left:2px;bottom:6px;font-size:9px;font-weight:900;quotes:none;border-radius:4px;padding:0 2px;color:#fff}
+.slot q.t2{background:#c87a3e}.slot q.t3{background:#5d6470}
+button.sm{background:#ffd166;border-radius:10px;padding:4px 10px;font-weight:800;margin-left:6px;box-shadow:0 2px 0 #0002}
+button.sm:disabled{background:#e5ddd0;color:#9a8d7b;box-shadow:none}
+.fq{display:flex;align-items:center;gap:6px;font-size:13px;margin:3px 0}
