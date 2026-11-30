@@ -37,6 +37,38 @@ function hAt(x, z) {
   return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
 }
 
+// 雨水沖刷：模擬一顆一顆雨滴從高處流下來，帶走泥土、在低處放下，山上會沖出溝、山腳積出緩坡（跟真的地形一樣是算出來的）
+const LOW_GEN = /Android [4-7]/.test(navigator.userAgent);
+function erode(drops) {
+  const r = rng(77);
+  const add = (x, z, v) => { const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j;
+    H[K(i, j)] += v * (1 - fx) * (1 - fz); H[K(i + 1, j)] += v * fx * (1 - fz); H[K(i, j + 1)] += v * (1 - fx) * fz; H[K(i + 1, j + 1)] += v * fx * fz; };
+  const take = (x, z, v) => { // 用 3x3 的刷子挖，不會挖出一個一個針孔
+    const ci = Math.round(x), cj = Math.round(z); let tw = 0; const W = [];
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const w = Math.max(0, 1.6 - Math.hypot(ci + a - x, cj + b - z)); W.push(w); tw += w; }
+    let q = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const w = W[q++] / tw; H[K(clamp(ci + a, 0, N), clamp(cj + b, 0, N))] -= v * w; } };
+  for (let n = 0; n < drops; n++) {
+    let x = 3 + r() * (N - 6), z = 3 + r() * (N - 6);
+    if (hAt(x, z) < 1.5) continue;
+    let dx = 0, dz = 0, sp = 1, water = 1, sed = 0;
+    for (let life = 0; life < 45; life++) {
+      const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j;
+      const a = H[K(i, j)], b = H[K(i + 1, j)], c = H[K(i, j + 1)], d = H[K(i + 1, j + 1)];
+      const gx = (b - a) * (1 - fz) + (d - c) * fz, gz = (c - a) * (1 - fx) + (d - b) * fx;
+      const h = a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+      dx = dx * 0.15 - gx * 0.85; dz = dz * 0.15 - gz * 0.85;
+      const L = Math.hypot(dx, dz); if (L < 1e-5) break; dx /= L; dz /= L;
+      const nx = x + dx, nz = z + dz; if (nx < 2 || nz < 2 || nx > N - 2 || nz > N - 2) break;
+      const dh = hAt(nx, nz) - h;
+      const cap = Math.max(-dh * sp * water * 5, 0.008);
+      if (sed > cap || dh > 0) { const dep = dh > 0 ? Math.min(dh, sed) : (sed - cap) * 0.3; sed -= dep; add(x, z, dep); }
+      else { const er = Math.min((cap - sed) * 0.35, -dh); take(x, z, er); sed += er; }
+      sp = Math.sqrt(Math.max(0.01, sp * sp - dh * 4)); water *= 0.985;
+      x = nx; z = nz;
+      if (h < 0.2) { add(x, z, sed * 0.6); break; }   // 到海邊，泥沙堆成沙灘
+    }
+  }
+}
 function genWorld() {
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const dx = i - CX, dz = j - CZ;
@@ -48,8 +80,25 @@ function genWorld() {
     let land = 1.2 + e * 7.5 + mount;
     let h = lerp(-7.5, land, mask);
     if (h > 0 && h < 2.6) h = h * 0.75 + (h - 1.3) * (h - 1.3) * 0.08; // 沙灘平一點
+    const land2 = smooth(2.2, 4.5, h);
+    h += (fbm(i * 0.08 + 3, j * 0.08, 3) - 0.5) * 0.9 * land2;                                   // 草地上的小起伏
+    const rid = 1 - Math.abs(fbm(i * 0.03 + 11, j * 0.03 - 5, 3) * 2 - 1);                        // 山上的稜線
+    h += Math.pow(rid, 3) * 5.5 * Math.pow(m, 1.2) * land2;
+    if (h > 14) h = 14 + (h - 14) * 0.85 + Math.max(0, Math.sin((h - 14) * 1.3)) * 0.35;      // 高處一層一層的岩壁
     H[K(i, j)] = h;
     TN[K(i, j)] = fbm(i * 0.09 + 40, j * 0.09, 2);
+  }
+  erode(LOW_GEN ? 30000 : 60000);
+  // 抹平一點：沖刷留下的小刺；沙灘被浪推平
+  const T = new Float32Array(H.length);
+  for (let pass = 0; pass < 3; pass++) {
+    T.set(H);
+    for (let j = 1; j < N; j++) for (let i = 1; i < N; i++) {
+      const k = K(i, j), h = T[k];
+      const avg = (T[k - 1] + T[k + 1] + T[k - VN] + T[k + VN] + h * 2) / 6;
+      const m = pass === 0 ? 0.5 : smooth(3.5, 1.5, h) * 0.9;
+      H[k] = lerp(h, avg, m);
+    }
   }
   // 河：從山腳往西南流到海
   const S = { x: MT.x - 30, z: MT.z + 22 }, E = { x: CX - 175, z: CZ + 70 };
@@ -118,6 +167,19 @@ const vcFlat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: 
 
 // ---------------- 地形 ----------------
 const terrMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const GLSL_NOISE = `
+float ih(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(ih(i), ih(i + vec2(1, 0)), f.x), mix(ih(i + vec2(0, 1)), ih(i + vec2(1, 1)), f.x), f.y); }`;
+terrMat.onBeforeCompile = sh => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;' + GLSL_NOISE).replace('#include <color_fragment>', `#include <color_fragment>
+    float n1 = vn(vW.xz * 3.1), n2 = vn(vW.xz * 0.7 + 7.), n3 = vn(vW.xz * 11.);
+    float green = clamp((diffuseColor.g - diffuseColor.r) * 6., 0., 1.);
+    diffuseColor.rgb *= 0.93 + n1 * 0.09 + n2 * 0.06 + (n3 - 0.5) * 0.06 * green;
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.98, 1.05, 0.9), green * n2 * 0.5);
+    float wet = (1. - smoothstep(0.05, 0.6, vW.y)) * step(-0.4, vW.y) * (1. - green);
+    diffuseColor.rgb *= 1. - wet * 0.28;`);
+};
 const chunks = [];
 const SAND = [0.93, 0.84, 0.6], DIRT = [0.56, 0.4, 0.25], ROCK = [0.56, 0.54, 0.5];
 function tcol(i, j, out, o) {
@@ -177,18 +239,41 @@ function markArea(x, z, r, geo) {
 }
 
 // 海、河
-const seaMat = new THREE.MeshPhongMaterial({ color: 0x3a9bd5, transparent: true, opacity: 0.8, shininess: 90, specular: 0x88ccee });
+const seaMat = new THREE.MeshPhongMaterial({ color: 0xffffff, transparent: true, opacity: 1, shininess: 90, specular: 0x88ccee, depthWrite: false });
+const U = { uTime: { value: 0 } };
+seaMat.onBeforeCompile = sh => {
+  sh.uniforms.uTime = U.uTime;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float depth; varying float vD; varying vec3 vW; uniform float uTime;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vD = depth; vec3 wp = (modelMatrix * vec4(transformed, 1.0)).xyz;
+      transformed.y += (sin(wp.x * 0.35 + uTime * 1.3) + sin(wp.z * 0.27 - uTime * 1.1)) * 0.04 * smoothstep(0.2, 2.0, depth);`)
+    .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vD; varying vec3 vW; uniform float uTime;' + GLSL_NOISE)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      float dd = vD + (vn(vW.xz * 0.6 + uTime * 0.15) - 0.5) * 0.5;
+      vec3 shallow = vec3(0.42, 0.86, 0.86), mid = vec3(0.2, 0.64, 0.86), deep = vec3(0.1, 0.42, 0.74);
+      vec3 wc = mix(shallow, mid, smoothstep(0.1, 1.6, dd)); wc = mix(wc, deep, smoothstep(1.6, 6.0, dd));
+      float rip = vn(vW.xz * 1.4 + vec2(uTime * 0.4, uTime * 0.25)) * vn(vW.xz * 2.3 - vec2(uTime * 0.3, -uTime * 0.2));
+      wc += smoothstep(0.42, 0.6, rip) * 0.12;
+      float band = sin(vD * 9.0 - uTime * 2.2) * 0.5 + 0.5;
+      float foam = (1. - smoothstep(0.02, 0.45, vD)) * (0.55 + 0.45 * band) + (1. - smoothstep(0.0, 0.08, vD)) * 0.5;
+      foam *= smoothstep(0.25, 0.55, vn(vW.xz * 2.2 + uTime * 0.3) + 0.25);
+      wc = mix(wc, vec3(1.0), clamp(foam, 0., 1.) * 0.85);
+      diffuseColor.rgb *= wc;
+      diffuseColor.a = mix(0.62, 0.9, smoothstep(0.1, 3.0, vD)) + foam * 0.2;`);
+};
 function buildSea() {
   // 海只放在原本就是海的地方（4 公尺一格），島上挖洞不會莫名冒出水；地圖外面用四片大海
-  const pos = [], C = 4, BIG = 1100;
-  const quad = (x0, z0, x1, z1) => pos.push(x0, 0, z0, x0, 0, z1, x1, 0, z0, x1, 0, z0, x0, 0, z1, x1, 0, z1);
+  const pos = [], dep = [], C = 2, BIG = 1100;
+  const d0 = (x, z) => x < 0 || z < 0 || x > N || z > N ? 9 : Math.max(0, -H0[K(x, z)]);
+  const quad = (x0, z0, x1, z1, far) => { for (const [x, z] of [[x0, z0], [x0, z1], [x1, z0], [x1, z0], [x0, z1], [x1, z1]]) { pos.push(x, 0, z); dep.push(far ? 9 : d0(x, z)); } };
   for (let j = 0; j < N; j += C) for (let i = 0; i < N; i += C) {
-    let mn = 99; for (let b = 0; b <= C; b += 2) for (let a = 0; a <= C; a += 2) mn = Math.min(mn, H0[K(Math.min(N, i + a), Math.min(N, j + b))]);
+    let mn = 99; for (let b = 0; b <= C; b++) for (let a = 0; a <= C; a++) mn = Math.min(mn, H0[K(Math.min(N, i + a), Math.min(N, j + b))]);
     if (mn < 0.3) quad(i, j, i + C, j + C);
   }
-  quad(-BIG, -BIG, N + BIG, 0); quad(-BIG, N, N + BIG, N + BIG); quad(-BIG, 0, 0, N); quad(N, 0, N + BIG, N);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
-  scene.add(new THREE.Mesh(g, seaMat));
+  quad(-BIG, -BIG, N + BIG, 0, 1); quad(-BIG, N, N + BIG, N + BIG, 1); quad(-BIG, 0, 0, N, 1); quad(N, 0, N + BIG, N, 1);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('depth', new THREE.Float32BufferAttribute(dep, 1)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, seaMat); m.renderOrder = 1; scene.add(m);
 }
 function buildRiver() {
   const pos = [], ix = [];
@@ -296,6 +381,78 @@ function setRes(o) {
   _mm.compose(_p, _q, _s);
   IM[o.im].setMatrixAt(o.ii, _mm); IM[o.im].instanceMatrix.needsUpdate = true;
   if (o.type === 'tree') { IM['leaf' + o.kind].setMatrixAt(o.ii, _mm); IM['leaf' + o.kind].instanceMatrix.needsUpdate = true; }
+}
+
+// ---------------- 草、小花（只長在你附近，踩出來的路、挖過的地方、房子裡面不長） ----------------
+const LOW = /Android [4-7]|iPhone OS (9|1[0-3])_/.test(navigator.userAgent) || (navigator.deviceMemory && navigator.deviceMemory <= 3);
+const GR = { R: LOW ? 18 : 26, S: 0.75, cx: -999, cz: -999, again: false };
+const grassGeo = (() => {
+  const parts = [];
+  for (let b = 0; b < 5; b++) {
+    const a = b / 5 * Math.PI * 2 + b * 0.7, h = 0.3 + (b % 3) * 0.09, w = 0.055, lean = 0.12 + (b % 2) * 0.08;
+    const g = new THREE.BufferGeometry();
+    const ox = Math.cos(a) * 0.06, oz = Math.sin(a) * 0.06, tx = Math.cos(a) * lean, tz = Math.sin(a) * lean, px = -Math.sin(a) * w, pz = Math.cos(a) * w;
+    g.setAttribute('position', new THREE.Float32BufferAttribute([ox - px, 0, oz - pz, ox + px, 0, oz + pz, ox + tx, h, oz + tz], 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute([0.3, 0.52, 0.2, 0.3, 0.52, 0.2, 0.62, 0.84, 0.38], 3));
+    parts.push(g);
+  }
+  return mergeGeometries(parts);
+})();
+const flowerGeo = mergeGeometries([
+  prep(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 3), 0x4f8a35, mat(0, 0.16, 0)),
+  prep(new THREE.OctahedronGeometry(0.075, 0), 0xffffff, mat(0, 0.34, 0, 0, 0, 0, 1)),
+  prep(new THREE.SphereGeometry(0.035, 5, 4), 0xffd23f, mat(0, 0.37, 0.02)),
+]);
+function windMat(base) {
+  const m = new THREE.MeshLambertMaterial(Object.assign({ vertexColors: true, side: THREE.DoubleSide }, base));
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uTime = U.uTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec2 ip = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);
+      float sway = sin(uTime * 1.8 + ip.x * 0.31 + ip.y * 0.23) * 0.6 + sin(uTime * 3.1 + ip.x * 0.9) * 0.25;
+      transformed.x += sway * 0.07 * position.y * 2.5; transformed.z += sway * 0.04 * position.y * 2.5;`);
+  };
+  return m;
+}
+const GMAX = Math.ceil(Math.PI * GR.R * GR.R / (GR.S * GR.S) * 1.05);
+const grassIM = new THREE.InstancedMesh(grassGeo, windMat({}), GMAX); grassIM.frustumCulled = false; grassIM.receiveShadow = true; scene.add(grassIM);
+const flowerIM = new THREE.InstancedMesh(flowerGeo, windMat({}), 700); flowerIM.frustumCulled = false; scene.add(flowerIM);
+const FLC = [0xffffff, 0xffe066, 0xff9ecb, 0xb99cff, 0xff8a5c].map(c => new THREE.Color(c));
+function grassAt(x, z) { // 0 = 不長，>0 = 草的高度倍數
+  const h = hAt(x, z); if (h < 1.9 || h > 22) return 0;
+  const i = Math.round(x), j = Math.round(z), k = K(clamp(i, 0, N), clamp(j, 0, N));
+  if (Math.abs(H[k] - H0[k]) > 0.15) return 0;
+  const sl = Math.abs(hAt(x + 0.7, z) - hAt(x - 0.7, z)) + Math.abs(hAt(x, z + 0.7) - hAt(x, z - 0.7));
+  if (sl > 1.5) return 0;
+  const w = WEAR[k]; if (w > 0.32) return 0;
+  return (1 - w * 2.2) * (1 - smooth(1.9, 2.6, 4.5 - h) * 0) * clamp(1.6 - sl, 0.3, 1);
+}
+function rebuildGrass() {
+  const R = GR.R, S = GR.S, cx = P.pos.x, cz = P.pos.z;
+  GR.cx = cx; GR.cz = cz; GR.again = false;
+  const near = PCS.filter(p => Math.abs(p.x - cx) < R + 3 && Math.abs(p.z - cz) < R + 3);
+  let n = 0, f = 0; const c = new THREE.Color();
+  for (let gz = Math.floor((cz - R) / S); gz <= (cz + R) / S; gz++) for (let gx = Math.floor((cx - R) / S); gx <= (cx + R) / S; gx++) {
+    const r1 = hash2(gx, gz), r2 = hash2(gx + 917, gz - 311), r3 = hash2(gx - 77, gz + 1237);
+    const x = (gx + r1) * S, z = (gz + r2) * S;
+    if ((x - cx) ** 2 + (z - cz) ** 2 > R * R || n >= GMAX) continue;
+    const dens = TN[K(clamp(Math.round(x), 0, N), clamp(Math.round(z), 0, N))];
+    if (r3 > 0.35 + dens * 0.8) continue;
+    const gh = grassAt(x, z); if (gh <= 0) continue;
+    if (near.some(p => x > p.box[0] - 0.1 && x < p.box[3] + 0.1 && z > p.box[2] - 0.1 && z < p.box[5] + 0.1 && p.box[1] < hAt(x, z) + 1.2)) continue;
+    const y = hAt(x, z) - 0.02, sc = (0.75 + r1 * 0.6) * gh, rot = r2 * 6.28;
+    if (r3 < 0.025 && f < 700) {
+      _mm.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(0, rot, 0)), _s.setScalar(0.8 + r2 * 0.5)); flowerIM.setMatrixAt(f, _mm); flowerIM.setColorAt(f, FLC[Math.floor(r1 * FLC.length)]); f++;
+    }
+    _mm.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(0, rot, 0)), _s.set(sc, sc * (0.8 + r3 * 0.5), sc));
+    grassIM.setMatrixAt(n, _mm);
+    c.setHSL(0.24 + dens * 0.07, 0.45, 0.62 + r2 * 0.18); grassIM.setColorAt(n, c);
+    n++;
+  }
+  grassIM.count = n; flowerIM.count = f;
+  grassIM.instanceMatrix.needsUpdate = true; flowerIM.instanceMatrix.needsUpdate = true;
+  if (grassIM.instanceColor) grassIM.instanceColor.needsUpdate = true; if (flowerIM.instanceColor) flowerIM.instanceColor.needsUpdate = true;
 }
 
 // ---------------- 人物（程式做的 Q 版） ----------------
@@ -942,7 +1099,7 @@ function buildAction() {
   pc.obj.scale.setScalar(0.6); FX.push({ t: 0, life: 0.25, upd() { pc.obj.scale.setScalar(0.6 + 0.4 * Math.sin(this.t / 0.25 * Math.PI / 2) + Math.sin(this.t / 0.25 * Math.PI) * 0.08); }, end() { pc.obj.scale.setScalar(1); } });
   STAT.placed[BUILD.t] = (STAT.placed[BUILD.t] || 0) + 1;
   sfx('place'); particles(s.x, s.y + 0.2, s.z, 0xd9c9a8, 5, 1.5);
-  recomputeSupport(); renderBuild(); checkGuide(); dirty = true;
+  recomputeSupport(); renderBuild(); checkGuide(); dirty = true; GR.again = true;
 }
 
 // ---------------- 白天晚上 ----------------
@@ -964,7 +1121,7 @@ function updSky() {
   hemi.color.set(day ? 0xdff3ff : 0x8fa4d8);
   const night = 1 - smooth(5, 6.5, hour) + smooth(19, 20.5, hour);
   stars.material.opacity = clamp(night, 0, 1); stars.position.copy(camera.position);
-  seaMat.color.setRGB(lerp(0.23, 0.08, night), lerp(0.6, 0.18, night), lerp(0.84, 0.35, night));
+  seaMat.color.setScalar(lerp(1, 0.5, clamp(night, 0, 1)));
   const hh = Math.floor(hour), mm = Math.floor((hour - hh) * 6) * 10;
   $('#clock').textContent = `${day ? '☀️' : '🌙'} 第 ${dayNum()} 天 ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
@@ -1098,7 +1255,9 @@ function tick(dt) {
   // 特效
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t += dt; f.upd(dt); if (f.t >= f.life) { f.end && f.end(); FX.splice(i, 1); } }
   // 地形顏色、路長回來
-  colTimer -= dt; if (colTimer <= 0) { colTimer = 0.4; for (const c of chunks) if (c.dirtyC || c.dirtyG) updChunk(c, c.dirtyG); }
+  colTimer -= dt; if (colTimer <= 0) { colTimer = 0.4; let any = false; for (const c of chunks) if (c.dirtyC || c.dirtyG) { updChunk(c, c.dirtyG); any = true; } if (any) GR.again = true; }
+  if ((P.pos.x - GR.cx) ** 2 + (P.pos.z - GR.cz) ** 2 > 36 || (GR.again && colTimer > 0.35)) rebuildGrass();
+  U.uTime.value = t;
   wearTimer += dt; if (wearTimer > 20) { wearTimer = 0; for (let k = 0; k < WEAR.length; k++) if (WEAR[k] > 0) { WEAR[k] = Math.max(0, WEAR[k] - 0.004); const i = k % VN, j = (k / VN) | 0; chunks[Math.min(NC - 1, (j / CH) | 0) * NC + Math.min(NC - 1, (i / CH) | 0)].dirtyC = true; } }
   regrowTimer -= dt; if (regrowTimer <= 0) { regrowTimer = 5; const now = Date.now(); for (const o of RES) if (o.gone && o.gone < now && Math.hypot(o.x - P.pos.x, o.z - P.pos.z) > 14) { o.gone = 0; o.hp = RDEF[o.type].hp; o.shook = 0; o.y = hAt(o.x, o.z); setRes(o); } }
   saveTimer += dt; if (saveTimer > 8) { saveTimer = 0; if (dirty) save(); }
