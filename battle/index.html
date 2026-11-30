@@ -100,6 +100,7 @@ const NAT = [
   { n: '藍鷹王國', c: '#2f6fd6', h: 0x2f6fd6, crest: '🛡' },
   { n: '赤獅帝國', c: '#c8312b', h: 0xc8312b, crest: '🦁' },
   { n: '翠林公國', c: '#2e9e4f', h: 0x2e9e4f, crest: '🌲' },
+  { n: '地方豪族', c: '#8a7a5c', h: 0x8a7a5c, crest: '⚑' },
 ];
 // 武將（自己取的名字）
 const GEN_DEF = {
@@ -110,7 +111,7 @@ const GEN_DEF = {
 const FOE_GEN = [['赤獅・烈鋒', 'inf'], ['赤獅・鷹眼', 'arc'], ['赤獅・奔雷', 'cav']];
 const GREEN_GEN = [['翠林・森嵐', 'inf'], ['翠林・青弦', 'arc']];
 // ---------- 戰役存檔 ----------
-const SAVE = 'baquan_bt_v1';
+const SAVE = 'baquan_bt_v2';
 let C = null;
 function newCampaign() {
   C = { time: 0, gacc: 0, gold: 120, army: defArmy(), gens: { luyuan: { lv: 1, xp: 0 }, baiyu: { lv: 1, xp: 0 }, huoqi: { lv: 1, xp: 0 } }, regions: null, log: [] };
@@ -121,57 +122,128 @@ function load() { try { C = JSON.parse(localStorage.getItem(SAVE) || 'null'); } 
 function defArmy() { return [{ k: 'inf', n: 12 }, { k: 'inf', n: 12 }, { k: 'arc', n: 9 }, { k: 'cav', n: 6 }]; }
 const day = () => Math.floor(C.time / 30) + 1;   // 30 秒 = 一天
 
-// ---------- 大地圖：12 塊領地 ----------
-const GW = 120, GH = 80;
-let GRID = null, ADJ = null;
-const RN = ['鷹巢', '柳城', '銀川', '石門', '北原', '霧湖', '赤岩', '獅心', '火原', '松谷', '翠嶺', '黑森'];
-const RP = [[0.15, 0.8], [0.32, 0.68], [0.12, 0.5], [0.3, 0.38], [0.45, 0.15], [0.5, 0.55], [0.62, 0.32], [0.75, 0.15], [0.66, 0.65], [0.82, 0.45], [0.9, 0.78], [0.55, 0.85]];
-const ROWN = [0, 0, 0, 1, 1, 0, 1, 1, 2, 2, 2, 2];
-function genMap() { C.regions = RN.map((n, i) => ({ n, x: RP[i][0], y: RP[i][1], o: ROWN[i], def: i === 7 ? 3 : i === 10 ? 3 : 1 + (i % 2) })); C.regions[0].home = 0; C.regions[7].home = 1; C.regions[10].home = 2; }
+// ---------- 大地圖：霸權的世界地圖（經緯度海岸線，跟霸權同一份） ----------
+/* ---- 陸地 ---- */
+var LANDP = {
+  eurasia: [[-5.5,36],[-2,36.7],[0,38.7],[0.5,40.5],[3,42],[3.5,43.3],[6,43.1],[8.5,44.3],[10.2,43.5],[12,42],[14,41.2],[15.5,40],[16,38.2],[17,39.5],[16.7,40.5],[18.5,40.1],[17,41],[15.5,41.8],[14,42.5],[12.5,44],[12.3,45.3],[13.5,45.7],[14,45],[15.5,44],[17,43],[19,42],[19.5,41],[20,40],[21,38.5],[21.5,37],[22.7,36.5],[23,37.5],[24,38],[23,40],[24.5,40.8],[26,40.7],[26.5,40.2],[26.3,38.5],[27.2,37],[29,36.5],[32,36.2],[34,36.3],[36,36.7],[36,35],[35.8,33.5],[34.8,32],[34.3,31.3],[32.5,31.2],[32.5,29.8],[34.5,28],[35,27],[37,24],[39,21.5],[42,17],[43,12],[45,12.8],[52,15.5],[55,17],[58.5,20.5],[59.5,22.5],[57,25.5],[57,26.5],[61,25.2],[66.5,25.3],[68,23.7],[70.5,20.8],[72.8,19.8],[73.2,17],[74.8,12.5],[76.5,8.5],[78,8.2],[80,10],[80,14],[80.2,15.5],[82,16.5],[85,19.5],[87,21],[89,21.8],[92,21.5],[94,19],[94.5,16],[97.5,16.8],[98,13],[98.8,9],[100,6.5],[101.5,3.5],[103.5,1.4],[104.3,1.5],[103.5,4.5],[102.5,6.5],[101,7],[100.5,10],[99.5,10],[100,12.5],[102,12.5],[104.5,10.5],[105.5,9],[106.5,10.2],[107.5,11.5],[109.3,12.5],[109,15],[108,16.5],[106.5,19],[108,21.5],[110,20.9],[113,22],[117,23],[119.5,25.5],[121.5,28],[122,31],[121.7,32.5],[120.5,34.5],[119,35.5],[120.5,36.5],[122.5,37],[121,37.7],[119,37.2],[118,38.5],[118,39.3],[121,40.7],[121.5,39],[123,39.8],[124.5,40],[125,38],[126.5,37.5],[126.5,35],[129,35.2],[129.5,37],[129.5,41],[131,43],[133,45],[135,47],[138,50],[140,54],[143,59],[148,59.3],[155,59.6],[156,57.5],[156.4,53],[156.7,51],[158.3,52.5],[160,54.8],[162,57.5],[163.3,59.8],[166,60.3],[170,60],[174,61.5],[178.5,62.5],[179.5,65.5],[176,67.7],[170,69.6],[160,69.8],[150,71.4],[140,72.3],[135,71.5],[122,72.4],[105,72.4],[90,72],[80,72],[72,70],[66,69],[58,68.5],[52,68],[44,68],[38,69],[30,70.2],[26,71],[21,70.5],[16,69],[14,68],[5,62],[5,58.5],[7,58],[8.3,57],[8.2,56],[8.7,54],[7,53.5],[4.5,52],[3,51.3],[1.5,50.9],[-1.5,49.7],[-1.5,48.7],[-4.8,48.4],[-2.5,47.3],[-1.2,46],[-1.8,43.4],[-4,43.5],[-8.5,43.7],[-9.5,43],[-9,39],[-9,37],[-6.5,36.8]],
+  africa: [[-5.5,35.8],[-2,35.2],[1,36.5],[3,36.8],[6,37],[9.5,37.2],[10.5,37.3],[11,36.8],[10.2,36],[11,35],[10.2,34],[11,33.2],[15,32.3],[18,30.3],[20,31],[20.5,32.5],[22,32.9],[23,32.5],[25,31.8],[29,30.9],[31,31.5],[32.2,31.3],[32.5,29.8],[33.5,27.5],[35,24],[37.2,21],[38.5,18],[40,15],[43,12],[43.8,11.4],[46,10.6],[49,11.3],[51.3,11.8],[50.5,9],[48.5,6],[46.5,3.5],[44.5,1.5],[42.5,-0.5],[41,-2],[39.6,-4.5],[38.8,-6.2],[39.3,-8],[40.5,-11],[40.7,-14.5],[39,-16.3],[36,-18.4],[34.8,-19.8],[35.4,-21.5],[35,-24],[32.8,-26],[32.5,-28.5],[30,-31],[27.5,-33.3],[25.5,-34],[22.5,-34],[20,-34.8],[18.4,-34.2],[18,-32],[16.5,-29],[15.2,-26.5],[14.5,-22.5],[12,-17],[13.5,-12],[13,-9],[12,-5.5],[11,-3.5],[9.3,0],[9.8,2],[9.2,3.8],[8,4.5],[6.3,4.3],[5,5.8],[3,6.3],[1,5.8],[-2,4.7],[-5,5.1],[-8,4.5],[-11,7],[-13.2,9],[-15,11],[-16.8,13.2],[-17.5,14.7],[-16.2,16.5],[-16.5,19],[-17,21],[-16,23],[-14.5,26],[-13,27.5],[-10,29.5],[-9.8,31],[-8.5,33.5],[-6.5,34.5]],
+  nile: [[29.5,28],[34.5,28],[34.5,22],[29.5,22]],
+  honshu: [[130.8,34],[132,35.5],[135.5,35.7],[137,37],[139.5,38],[140,41.2],[141.5,41],[142,39],[141,36],[140,35],[137,34.6],[135,33.6],[133,34]],
+  kyushu: [[129.7,33.5],[131.8,33.6],[131.5,31.2],[130.2,31.3]],
+  shikoku: [[132.5,34],[134.5,34.2],[134.4,33.2],[132.8,33]],
+  sumatra: [[95.3,5.6],[97.5,5.2],[100,2.5],[103.3,0.5],[104.5,-1.3],[106,-3.5],[105.8,-5.9],[104.5,-5.7],[102,-4],[100.2,-1.5],[98,2.2],[96,4]],
+  java: [[105.5,-6.3],[108,-6],[111,-6.5],[114.5,-7.6],[114.6,-8.7],[110,-8.3],[106.5,-7.8]],
+  sulawesi: [[119.5,-5.5],[120.6,-5.5],[121.5,-3],[122.8,-4.6],[123,0],[125,1.6],[120,1],[119,-1],[119.5,-3.5]],
+  madagascar: [[44,-16],[47,-14],[49.5,-12.5],[50.4,-15.5],[49.5,-18.5],[48,-24],[45,-25.5],[43.5,-22.5],[44,-18]],
+  borneo: [[109,1.5],[111,2.5],[114,4.5],[117,7],[119,5.5],[117,1.5],[116,-3.8],[114,-4],[110.5,-3.2],[109,-1]],
+  lanka: [[79.8,9.7],[81.8,7.5],[81.5,5.9],[80,5.9],[79.7,8]],
+  gb: [[-5.7,50],[1.5,51],[1.6,52.7],[-0.2,54],[-1.6,55.7],[-2,57.7],[-3.5,58.6],[-5.5,58.5],[-6,57],[-5,55.5],[-3,54.8],[-3.2,53.3],[-4.7,52.7],[-5,51.7],[-3,51.3]],
+  ireland: [[-10,51.8],[-6,52],[-6,54.2],[-8,55.3],[-10,54.2]],
+  sicily: [[12.3,38.2],[15.7,38.3],[15.3,36.6],[12.5,37.3]],
+  sardinia: [[8.1,41.2],[9.8,41.2],[9.8,39],[8.3,39]],
+  crete: [[23.3,35.6],[26.2,35.5],[26.2,34.9],[23.3,35]],
+  cyprus: [[32.2,35.4],[34.7,35.6],[34.7,34.6],[32.8,34.6]],
+  iceland: [[-24,64.4],[-22,63.4],[-18,63.3],[-14,64.3],[-13.4,65.5],[-16,66.4],[-21,66.4],[-24,65.6]],
+  greenland: [[-57,72.6],[-52,69],[-51,66],[-50,63],[-48,61],[-44,59.8],[-41,63],[-37,65.5],[-30,68],[-22,70],[-19,72.6],[-30,72.6],[-45,72.6]],
+  newfoundland: [[-59,47.6],[-53,46.7],[-52.8,49],[-55.5,51.5],[-58.5,50]],
+  namerica: [[-166,68],[-162,70],[-156,71.3],[-148,70.3],[-141,69.6],[-135,69],[-128,70],[-120,69],[-113,68],[-105,68],[-96,68],[-92,69],[-88,68],[-85,66],[-87,64],[-93,62],[-94,59],[-92,57],[-86,55.3],[-82,53],[-79,52],[-79,55],[-77,58],[-78,62],[-73,62.4],[-70,61],[-65,60],[-62,57.5],[-59,55],[-57,52.5],[-60,50],[-64,49.5],[-66,50],[-69,48.2],[-65,47.8],[-64.5,48.6],[-64.8,45.8],[-61,45.5],[-60,46.2],[-63,44.5],[-66,43.5],[-67,44.8],[-70,43.7],[-70.5,42],[-71,41.4],[-74,40.5],[-74,39],[-75.5,38],[-76,36.7],[-75.5,35.3],[-77,34.5],[-79,33.5],[-81,31.5],[-81,30],[-80,27],[-80.3,25.5],[-81.2,25.2],[-82,26.7],[-82.7,28],[-83.5,29.7],[-85,29.7],[-87.5,30.3],[-89.5,30],[-89.5,29],[-91,29.2],[-93.5,29.7],[-95,29],[-97,27.8],[-97.5,25.5],[-97.8,22.5],[-97.2,20.5],[-96,19],[-94.5,18.2],[-92,18.6],[-91,19.5],[-90.5,21],[-87,21.5],[-87.8,18.5],[-88.3,16],[-89,15.8],[-88,15.5],[-85,15.8],[-83.5,15.2],[-83.4,12],[-83.7,10.5],[-82.6,9.2],[-81,8.7],[-79.5,9.5],[-77.5,8.8],[-75.5,10.8],[-72,12],[-71.5,10.8],[-70,12],[-68,10.6],[-64,10.6],[-61,10.5],[-60,8.5],[-57,6],[-52,5],[-50,1.5],[-50,0],[-48,-1],[-44,-2.5],[-40,-3],[-35,-5.2],[-35,-8],[-37.5,-12],[-39,-17],[-40.8,-22],[-44,-23],[-48,-26],[-48.7,-28.5],[-53,-34],[-55,-35],[-57,-35],[-58.5,-34.5],[-57,-36.5],[-62,-39],[-65,-41],[-65.2,-45],[-67.5,-46.5],[-66,-48],[-69,-51],[-68.5,-52.5],[-65.5,-55],[-70.5,-54.5],[-74,-52],[-75.5,-48],[-74,-43],[-73.5,-37],[-71.5,-32],[-70.5,-25],[-70.2,-18],[-76,-14],[-79.5,-8],[-81.2,-5],[-80,-2],[-80.5,0],[-78.5,2],[-77.5,4],[-77.5,7],[-79,8.3],[-80,7.3],[-81.5,8],[-83,8.4],[-85.5,10],[-87.5,13],[-91,14],[-94,16],[-97,15.8],[-100,17],[-105.5,19.5],[-106.5,23.5],[-110,27.5],[-112.5,31],[-114.7,31.7],[-114,30],[-112,27],[-110.2,24.2],[-110,23],[-112,25],[-114,28],[-115,29.8],[-117,32.5],[-118.5,34],[-120.5,34.5],[-122.5,37.5],[-124,40],[-124.5,43],[-124,46.2],[-124.7,48.3],[-123,49],[-125,50.2],[-128,51.5],[-130,54.5],[-133,57],[-136,58.5],[-140,59.8],[-144,60],[-148,60.5],[-151.5,59.2],[-154,57.5],[-158,56.5],[-162,55.2],[-164,54.8],[-160,58.5],[-162,60],[-165,61.5],[-166,64],[-168,65.7]],
+  cuba: [[-85,22],[-82,23.2],[-78,22.5],[-74.2,20.2],[-77.5,19.8],[-80,21.5],[-83.8,22]],
+  hispaniola: [[-74.5,19.8],[-70,19.9],[-68.4,18.5],[-71.5,17.8],[-74.4,18.3]],
+  jamaica: [[-78.3,18.4],[-76.2,18.2],[-77.5,17.8]],
+  australia: [[113.5,-22],[114,-26],[115,-30],[115.5,-33.5],[118,-35],[123,-34],[129,-31.5],[134,-32.5],[137.5,-35],[138.5,-34.5],[140,-37.5],[144,-38.5],[147,-38.3],[150,-37.5],[151,-33.5],[153,-28.5],[153,-25],[150,-22],[146,-18.7],[145.5,-15],[143.5,-14],[142.5,-10.8],[141.5,-13],[141.5,-17],[139,-17.5],[136,-15.5],[137,-12.5],[135,-12],[132,-11.3],[130,-12.3],[129.5,-15],[126.5,-14],[125,-15],[122,-17.5],[121,-19.5],[117,-20.7],[114,-21.8]],
+  tasmania: [[144.7,-40.7],[148,-40.8],[148.3,-42.5],[147,-43.6],[145.5,-42.5]],
+  nzn: [[172.7,-34.5],[174.5,-36],[176,-37.5],[178.5,-37.7],[177,-39.5],[175.2,-41.6],[174.8,-41],[174.6,-39.8],[173.8,-39.2],[174.5,-37.5],[173,-35.3]],
+  nzs: [[172.7,-40.5],[174.3,-41.7],[173,-43.5],[171.2,-44.5],[170.7,-45.9],[169,-46.6],[166.5,-46],[168.5,-44],[171,-42.5]]
+};
+
+/* ---- 放大英倫三島與日本（誇張比例，讓島嶼在六角格上看得清楚） ---- */
+function warpB(p) { return [1.5 + (p[0] - 1.5) * 1.25, 50.4 + (p[1] - 50.4) * 1.3]; }
+function warpI(p) { return [-6 + (p[0] + 6) * 1.05 - 1.5, 52 + (p[1] - 52) * 1.45]; }
+function warpJ(p) { return [142 + (p[0] - 142) * 1.1, 36.5 + (p[1] - 36.5) * 1.45]; }
+['gb'].forEach(function (k) { LANDP[k] = LANDP[k].map(warpB); });
+LANDP.ireland = LANDP.ireland.map(warpI);
+['honshu', 'kyushu', 'shikoku'].forEach(function (k) { LANDP[k] = LANDP[k].map(warpJ); });
+var SEAP = {
+  black: [[28,41.8],[28,44],[29.7,45.7],[31.5,46.5],[33.5,46.2],[33.5,45.3],[36.5,45.2],[38,47],[39.5,47],[38,45],[40,43.5],[41.7,41.6],[39,41],[36,41.5],[34,42],[31.5,41.3],[29,41.2]],
+  caspian: [[47,44.5],[47.5,46],[49.5,46.8],[53,46.5],[53.5,45],[51,44],[52.5,42],[53.8,40],[54,37.5],[51,36.7],[49,37.5],[49,39.5],[48,41.5],[47.5,42.8]],
+  aral: [[58.5,45.5],[61,46.2],[61.5,44.5],[59,43.8]],
+  baltic: [[13,56],[19,55.8],[21.2,57],[23.5,58.5],[24.5,59.8],[29,60],[30,59.3],[24,57],[22,55.5],[14,54.8]],
+  bothnia: [[17,60.5],[22,60],[26,62],[25,64.8],[23,66],[19,63.5]],
+  persian: [[48,29.8],[50,30.2],[56.5,26.3],[51.5,24],[50,26],[48,28.5]],
+  redsea: [[32.8,28.5],[34,27.2],[36,24],[38,20.5],[40,17],[43.5,13],[44,12.5],[42,13.5],[39,18],[37,22],[35.5,25.5],[33.5,28.8]]
+};
+function inPoly(x, y, P) { let ins = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const xi = P[i][0], yi = P[i][1], xj = P[j][0], yj = P[j][1]; if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) ins = !ins; } return ins; }
+const LON0 = -20, LON1 = 150, LAT0 = 68, LAT1 = -38, GW = LON1 - LON0, GH = LAT0 - LAT1;   // 一格 = 經緯度 1 度
+let GRID = null, ADJ = null, LANDG = null;
+// 領地：真實地名、經緯度。o：0 你、1 赤獅、2 翠林、3 地方豪族（不會主動打人）
+const RDEF = [
+  ['法蘭西', 2, 47, 0, 3, 1], ['不列顛', -2, 53, 0, 1], ['伊比利', -4, 40, 0, 1],
+  ['日耳曼', 10, 51, 3, 2], ['義大利', 12, 43, 3, 2], ['北歐', 15, 62, 3, 1], ['波蘭', 21, 52, 3, 1], ['羅斯', 38, 56, 3, 2],
+  ['拜占庭', 29, 40, 3, 3], ['北非', 3, 31, 3, 1], ['埃及', 30, 26, 3, 2], ['西非', -4, 13, 3, 1], ['東非', 36, 2, 3, 1],
+  ['波斯', 54, 32, 1, 3, 1], ['阿拉伯', 45, 23, 1, 1], ['中亞', 65, 42, 1, 1],
+  ['印度', 78, 22, 3, 2], ['西伯利亞', 90, 60, 3, 1], ['東南亞', 102, 14, 3, 1],
+  ['中原', 112, 35, 2, 3, 1], ['江南', 115, 26, 2, 1], ['蒙古', 104, 46, 2, 1],
+  ['高麗', 127, 38, 3, 1], ['日本', 137, 36, 3, 2], ['澳洲', 134, -25, 3, 1],
+];
+// 隔著海也算相鄰的（坐船過去）
+const SEALINK = [['不列顛', '法蘭西'], ['日本', '高麗'], ['澳洲', '東南亞'], ['北非', '義大利'], ['北非', '伊比利'], ['拜占庭', '埃及'], ['北歐', '日耳曼']];
+function genMap() { C.regions = RDEF.map(d => { const r = { n: d[0], lon: d[1], lat: d[2], o: d[3], def: d[4] }; if (d[5]) r.home = d[3]; return r; }); }
 function buildGrid() {
-  GRID = new Int8Array(GW * GH); ADJ = C.regions.map(() => new Set());
+  GRID = new Int8Array(GW * GH).fill(-1); ADJ = C.regions.map(() => new Set());
+  if (!LANDG) { LANDG = new Uint8Array(GW * GH); for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const lon = LON0 + x + 0.5, lat = LAT0 - y - 0.5; let L = false; for (const k in LANDP) if (inPoly(lon, lat, LANDP[k])) { L = true; break; } if (L) for (const k in SEAP) if (inPoly(lon, lat, SEAP[k])) { L = false; break; } LANDG[y * GW + x] = L ? 1 : 0; } }
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
-    let b = -1, bd = 1e9; const wx = x / GW + Math.sin(y * 0.4) * 0.012, wy = y / GH + Math.cos(x * 0.3) * 0.015;
-    C.regions.forEach((r, i) => { const d = (r.x - wx) ** 2 * 1.4 + (r.y - wy) ** 2; if (d < bd) { bd = d; b = i; } });
-    const coast = Math.hypot((x / GW - 0.5) * 1.1, y / GH - 0.5);
-    GRID[y * GW + x] = coast > 0.6 + Math.sin(x * 0.2) * 0.02 + Math.cos(y * 0.3) * 0.02 ? -1 : b;
+    if (!LANDG[y * GW + x]) continue;
+    const lon = LON0 + x + 0.5, lat = LAT0 - y - 0.5, cl = Math.cos(lat * Math.PI / 180);
+    let b = -1, bd = 1e9; C.regions.forEach((r, i) => { const d = ((r.lon - lon) * cl) ** 2 + (r.lat - lat) ** 2; if (d < bd) { bd = d; b = i; } });
+    if (bd < 30 * 30) GRID[y * GW + x] = b;
   }
   for (let y = 0; y < GH - 1; y++) for (let x = 0; x < GW - 1; x++) { const a = GRID[y * GW + x]; for (const b of [GRID[y * GW + x + 1], GRID[(y + 1) * GW + x]]) if (a >= 0 && b >= 0 && a !== b) { ADJ[a].add(b); ADJ[b].add(a); } }
+  const ix = n => C.regions.findIndex(r => r.n === n);
+  for (const [p, q] of SEALINK) { const a = ix(p), b = ix(q); if (a >= 0 && b >= 0) { ADJ[a].add(b); ADJ[b].add(a); } }
 }
 const mc = $('#mapc'), mx = mc.getContext('2d');
 let selR = -1;
+// 歐洲領地多又小，畫的時候把歐洲放大一點（經度 40 以西放大 1.6 倍、緯度 35 以北放大 1.3 倍）
+const UX = gx => gx < 60 ? gx * 1.6 : 96 + (gx - 60);            // gx：從 LON0 算起第幾度
+const VY = gy => gy < 33 ? gy * 1.3 : 42.9 + (gy - 33);           // gy：從 LAT0 往下第幾度
+const UW = UX(GW), VH = VY(GH);
+const VIEW = { z: 1, px: 0, py: 0 };   // 縮放、拖曳
+function geo() { const d = devicePixelRatio, W = mc.width, H = mc.height, top = 52 * d, bot = 62 * d, fit = Math.min(W / UW, (H - top - bot) / VH), cs = fit * VIEW.z; return { cs, ox: (W - cs * UW) / 2 + VIEW.px * d, oy: top + (H - top - bot - cs * VH) / 2 + VIEW.py * d, d }; }
+const sx = (g, gx) => g.ox + UX(gx) * g.cs, sy = (g, gy) => g.oy + VY(gy) * g.cs;
 function drawMap() {
   const W = mc.width = innerWidth * devicePixelRatio, H = mc.height = innerHeight * devicePixelRatio;
-  const top = 60 * devicePixelRatio, bot = 70 * devicePixelRatio, cw = W / GW, ch = (H - top - bot) / GH;
+  const G = geo(), { cs, d } = G;
   mx.fillStyle = '#3f7fa8'; mx.fillRect(0, 0, W, H);
-  // 海浪紋
-  mx.strokeStyle = '#ffffff22'; mx.lineWidth = 2 * devicePixelRatio; for (let y = 0; y < H; y += 26 * devicePixelRatio) { mx.beginPath(); for (let x = 0; x < W; x += 10) mx.lineTo(x, y + Math.sin(x * 0.03) * 4); mx.stroke(); }
+  mx.strokeStyle = '#ffffff1c'; mx.lineWidth = 2 * d; for (let y = 0; y < H; y += 24 * d) { mx.beginPath(); for (let x = 0; x < W; x += 10) mx.lineTo(x, y + Math.sin(x * 0.03) * 4); mx.stroke(); }
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
-    const r = GRID[y * GW + x]; if (r < 0) continue;
-    const reg = C.regions[r], base = NAT[reg.o].c;
-    mx.fillStyle = base; mx.globalAlpha = r === selR ? 0.95 : 0.6; mx.fillRect(x * cw, top + y * ch, cw + 1, ch + 1);
+    if (!LANDG[y * GW + x]) continue; const r = GRID[y * GW + x];
+    const x0 = sx(G, x), y0 = sy(G, y), w = sx(G, x + 1) - x0 + 0.6, h = sy(G, y + 1) - y0 + 0.6;
+    mx.fillStyle = '#d8c592'; mx.fillRect(x0, y0, w, h);
+    if (r < 0) continue;
+    mx.fillStyle = NAT[C.regions[r].o].c; mx.globalAlpha = r === selR ? 0.95 : C.regions[r].o === 3 ? 0.35 : 0.62; mx.fillRect(x0, y0, w, h); mx.globalAlpha = 1;
   }
-  mx.globalAlpha = 1;
-  // 底下的羊皮紙色
-  mx.globalCompositeOperation = 'destination-over'; mx.fillStyle = '#d8c592'; mx.fillRect(0, top, W, H - top - bot); mx.globalCompositeOperation = 'source-over';
-  // 邊界
-  mx.fillStyle = '#2b1d10';
-  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const a = GRID[y * GW + x]; if (x < GW - 1 && GRID[y * GW + x + 1] !== a) mx.fillRect((x + 1) * cw - 1, top + y * ch, 2.2 * devicePixelRatio, ch + 1); if (y < GH - 1 && GRID[(y + 1) * GW + x] !== a) mx.fillRect(x * cw, top + (y + 1) * ch - 1, cw + 1, 2.2 * devicePixelRatio); }
-  // 名字、城堡
+  mx.fillStyle = '#2b1d10cc';
+  const lw = Math.max(1, 1.4 * d);
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const a = GRID[y * GW + x]; if (a < 0) continue; if (x < GW - 1 && GRID[y * GW + x + 1] !== a && GRID[y * GW + x + 1] >= 0) mx.fillRect(sx(G, x + 1) - lw / 2, sy(G, y), lw, sy(G, y + 1) - sy(G, y) + 0.6); if (y < GH - 1 && GRID[(y + 1) * GW + x] !== a && GRID[(y + 1) * GW + x] >= 0) mx.fillRect(sx(G, x), sy(G, y + 1) - lw / 2, sx(G, x + 1) - sx(G, x) + 0.6, lw); }
+  // 海上航線
+  mx.setLineDash([3 * d, 4 * d]); mx.strokeStyle = '#ffffff88'; mx.lineWidth = 1.5 * d;
+  for (const [p, q] of SEALINK) { const a = C.regions.findIndex(r => r.n === p), b = C.regions.findIndex(r => r.n === q); const [x0, y0] = rpx(a), [x1, y1] = rpx(b); mx.beginPath(); mx.moveTo(x0, y0); mx.lineTo(x1, y1); mx.stroke(); }
+  mx.setLineDash([]);
+  const fs = Math.max(10, Math.min(15, cs / d * 2.6));
   C.regions.forEach((r, i) => {
-    const px = r.x * W, py = top + r.y * (H - top - bot);
-    mx.font = `${(r.home !== undefined ? 26 : 20) * devicePixelRatio}px serif`; mx.textAlign = 'center';
-    mx.fillText(r.home !== undefined ? '🏰' : '⛺', px, py);
-    mx.font = `900 ${14 * devicePixelRatio}px "Noto Serif TC",serif`; mx.lineWidth = 4 * devicePixelRatio; mx.strokeStyle = '#f3e6c4'; mx.strokeText(r.n, px, py + 18 * devicePixelRatio); mx.fillStyle = '#2b1d10'; mx.fillText(r.n, px, py + 18 * devicePixelRatio);
-    mx.font = `700 ${11 * devicePixelRatio}px sans-serif`; mx.fillStyle = '#2b1d10'; mx.fillText('★'.repeat(r.def), px, py + 31 * devicePixelRatio);
-    if (canAttack(i)) { mx.strokeStyle = '#ffd166'; mx.lineWidth = 3 * devicePixelRatio; mx.beginPath(); mx.arc(px, py - 8 * devicePixelRatio, 22 * devicePixelRatio, 0, 6.28); mx.stroke(); }
+    const [px, py] = rpx(i);
+    if (canAttack(i)) { mx.strokeStyle = '#ffd166'; mx.lineWidth = 2.5 * d; mx.beginPath(); mx.arc(px, py - 4 * d, fs * 1.35 * d, 0, 6.28); mx.stroke(); }
+    mx.textAlign = 'center';
+    mx.font = `${(r.home !== undefined ? fs * 1.5 : fs * 1.1) * d}px serif`; mx.fillText(r.home !== undefined ? '🏰' : '⛺', px, py);
+    mx.font = `900 ${fs * d}px "Noto Serif TC",serif`; mx.lineWidth = 3.5 * d; mx.strokeStyle = '#f3e6c4'; mx.strokeText(r.n, px, py + fs * 1.15 * d); mx.fillStyle = '#2b1d10'; mx.fillText(r.n, px, py + fs * 1.15 * d);
+    mx.font = `700 ${fs * 0.75 * d}px sans-serif`; mx.fillText('★'.repeat(r.def), px, py + fs * 1.95 * d);
   });
   base.width = W; base.height = H; bx.drawImage(mc, 0, 0);
   pills();
 }
 function pills() { $('#mGold').textContent = `💰 ${C.gold}`; $('#mTurn').textContent = `第 ${day()} 天・你有 ${C.regions.filter(r => r.o === 0).length} 塊地`; }
 const base = document.createElement('canvas'), bx = base.getContext('2d');
-function rpx(i) { const W = mc.width, H = mc.height, top = 60 * devicePixelRatio, bot = 70 * devicePixelRatio, r = C.regions[i]; return [r.x * W, top + r.y * (H - top - bot)]; }
+function rpx(i) { const G = geo(), r = C.regions[i]; return [sx(G, r.lon - LON0), sy(G, LAT0 - r.lat)]; }
 // ---------- 即時：時間一直走 ----------
 let MA = [];             // 正在路上的軍隊 {o 國家, from, to, t, dur, me 是你派的}
 const aiT = [0, 18, 26]; // 敵國下一次出兵倒數
@@ -230,8 +302,28 @@ function mapFrame() {
 let tT = null;
 function toast(t) { let el = $('#mtoast'); if (!el) { el = document.createElement('div'); el.id = 'mtoast'; el.className = 'pill'; el.style.cssText = 'position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 70px);transform:translateX(-50%);pointer-events:none'; $('#map').appendChild(el); } el.textContent = t; el.hidden = false; clearTimeout(tT); tT = setTimeout(() => el.hidden = true, 3000); }
 function canAttack(i) { const r = C.regions[i]; return r.o !== 0 && [...ADJ[i]].some(j => C.regions[j].o === 0); }
-function regionAt(cx, cy) { const W = innerWidth, H = innerHeight, top = 60, bot = 70; const x = Math.floor(cx / W * GW), y = Math.floor((cy - top) / (H - top - bot) * GH); if (x < 0 || y < 0 || x >= GW || y >= GH) return -1; return GRID[y * GW + x]; }
-mc.addEventListener('click', e => {
+function regionAt(cx, cy) {
+  const { d } = geo(), X = cx * d, Y = cy * d;
+  // 點在名字附近也算
+  let best = -1, bd = (26 * d) ** 2; C.regions.forEach((r, i) => { const [px, py] = rpx(i), q = (px - X) ** 2 + (py + 8 * d - Y) ** 2; if (q < bd) { bd = q; best = i; } });
+  if (best >= 0) return best;
+  let x = -1, y = -1; for (let i = 0; i < GW; i++) if (sx(geo(), i) <= X && sx(geo(), i + 1) > X) x = i; for (let j = 0; j < GH; j++) if (sy(geo(), j) <= Y && sy(geo(), j + 1) > Y) y = j; if (x < 0 || y < 0) return -1; return GRID[y * GW + x];
+}
+// 拖曳移動、兩指縮放、滾輪縮放；沒拖動就算點
+const PTR = new Map(); let pinch0 = null, moved = 0;
+mc.addEventListener('pointerdown', e => { mc.setPointerCapture(e.pointerId); PTR.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; if (PTR.size === 2) { const [a, b] = [...PTR.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: VIEW.z }; } });
+mc.addEventListener('pointermove', e => {
+  const p = PTR.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p[0], dy = e.clientY - p[1]; PTR.set(e.pointerId, [e.clientX, e.clientY]);
+  if (PTR.size === 2 && pinch0) { const [a, b] = [...PTR.values()]; zoomAt(pinch0.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch0.d / VIEW.z, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); moved = 99; return; }
+  moved += Math.abs(dx) + Math.abs(dy); if (moved > 8) { VIEW.px += dx; VIEW.py += dy; clampView(); drawMap(); }
+});
+mc.addEventListener('pointerup', e => { PTR.delete(e.pointerId); if (PTR.size < 2) pinch0 = null; if (moved <= 8) tapMap(e); });
+mc.addEventListener('pointercancel', e => { PTR.delete(e.pointerId); pinch0 = null; });
+mc.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
+function zoomAt(f, cx, cy) { const z = Math.max(1, Math.min(3.5, VIEW.z * f)); f = z / VIEW.z; const W = innerWidth / 2, H = innerHeight / 2; VIEW.px = (VIEW.px - (cx - W)) * f + (cx - W); VIEW.py = (VIEW.py - (cy - H)) * f + (cy - H); VIEW.z = z; clampView(); drawMap(); }
+function clampView() { const mxp = innerWidth * (VIEW.z - 1) / 2 + 40, myp = innerHeight * (VIEW.z - 1) / 2 + 40; VIEW.px = Math.max(-mxp, Math.min(mxp, VIEW.px)); VIEW.py = Math.max(-myp, Math.min(myp, VIEW.py)); }
+function tapMap(e) {
   const r = regionAt(e.clientX, e.clientY); selR = r; drawMap();
   if (r < 0) { $('#sel').hidden = true; return; }
   const R = C.regions[r], nat = NAT[R.o];
@@ -242,8 +334,8 @@ mc.addEventListener('click', e => {
   $('#sBtns').innerHTML = R.o !== 0 && canAttack(r) ? `<button id="bGo" ${going ? 'disabled' : ''}>${going ? '軍隊已經在路上' : '⚔ 出征'}</button>` : '';
   $('#sel').hidden = false;
   const g = $('#bGo'); if (g) g.onclick = () => { if (MA.some(a => a.me)) return; if (!armyN()) { toast('你沒有兵了，先按「⚔ 軍隊」招兵'); return; } const from = [...ADJ[r]].find(j => C.regions[j].o === 0); MA.push({ o: 0, from, to: r, t: 0, dur: 4, me: true }); $('#sel').hidden = true; selR = -1; drawMap(); toast(`⚔ 軍隊出發，往${R.n}前進`); };
-});
-function thirdFor(r, att) { const def = C.regions[r].o; for (const j of ADJ[r]) { const o = C.regions[j].o; if (o !== att && o !== def) return o; } return -1; }
+}
+function thirdFor(r, att) { const def = C.regions[r].o; for (const j of ADJ[r]) { const o = C.regions[j].o; if (o !== att && o !== def && o !== 3) return o; } return -1; }
 
 $('#bNew').onclick = () => panel('<h2>重新開局？</h2><p>地圖和武將等級都會回到一開始。</p><div style="display:flex;gap:8px"><button id="pY">重新開局</button><button id="pN">取消</button></div>', () => { $('#pY').onclick = () => { newCampaign(); buildGrid(); closePanel(); drawMap(); }; $('#pN').onclick = closePanel; });
 $('#bGen').onclick = () => {
@@ -351,7 +443,7 @@ function startBattle(ri, att, def, defending) {
   $('#hpFo').style.background = NAT[foe].c;
   // 兩邊整支軍隊擺好陣形
   deploy(0, C.army, Object.keys(GEN_DEF).map(k => ({ id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind })), 1);
-  const str = defending ? 2 : reg.def, fg = FOE_GEN.slice(0, Math.min(3, str)).map((g, i) => ({ id: 'f' + i, n: NAT[foe].n === NAT[1].n ? g[0] : g[0].replace('赤獅', '翠林'), sk: SKN[g[1]], kind: g[1] }));
+  const str = defending ? 2 : reg.def, fg = FOE_GEN.slice(0, Math.min(3, str)).map((g, i) => ({ id: 'f' + i, n: g[0].replace('赤獅', foe === 3 ? '豪族' : NAT[foe].n.slice(0, 2)), sk: SKN[g[1]], kind: g[1] }));
   deploy(1, foeArmy(str), fg, B.diff);
   B.start = [0, 1].map(s => armyHp(s));
   renderDeck(); resize();
@@ -562,7 +654,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 load(); buildGrid(); resize(); drawMap(); requestAnimationFrame(frame);
-window.__G = { get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
+window.__G = { rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
 }
 </script>
 </body>
