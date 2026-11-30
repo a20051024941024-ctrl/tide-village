@@ -812,7 +812,7 @@ function startBattle(ri, att, def, defending, ai) {
   const me = defending ? def : att, foe = defending ? att : def;
   const third = thirdFor(ri, att);
   const str = defending ? 2 : reg.def, diff = (0.68 + str * 0.1) * (1 + Math.min(0.5, day() * 0.012));
-  B = { ai, ri, att, def, me, foe, defending, third, diff, t: 0, U: [], arrows: [], fx: [], over: false, order: 'charge', thirdIn: false, thirdSide: -1, skillCd: {}, hostile: null, start: [0, 0], en: {}, slow: 0, shake: 0 };
+  B = { ai, ri, att, def, me, foe, defending, third, diff, t: 0, U: [], arrows: [], fx: [], over: false, order: 'charge', thirdIn: false, thirdSide: -1, skillCd: {}, hostile: null, start: [0, 0], en: {}, slow: 0, shake: 0, rein: [] };
   B.hostile = (a, b) => a !== b && !(B.thirdSide >= 0 && ((a === 2 && b === B.thirdSide) || (b === 2 && a === B.thirdSide)));
   $('#map').hidden = true; $('#bt').hidden = false;
   $('#foeName').textContent = `${NAT[foe].crest} ${NAT[foe].n}`;
@@ -826,6 +826,9 @@ function startBattle(ri, att, def, defending, ai) {
   const pre = foe === 3 ? '豪族' : NAT[foe].n.slice(0, 2);
   deploy(1, foeTeams(foe === 3 || !defending ? reg : null, str).map((u, j) => { const k = local[j]; const g = k ? { id: 'e' + k, n: k, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind } : { id: 'f' + j, n: FOE_GEN[j][0].replace('赤獅', pre), sk: SKN[FOE_GEN[j][1]], kind: FOE_GEN[j][1] }; return { u, gen: g, gm: 1 }; }), B.diff);
   B.start = [0, 1].map(s => armyHp(s));
+  // 敵方援軍：打到一半可能殺進來（守軍越強越容易來、來越多波）
+  const waves = Math.random() < 0.35 + str * 0.15 ? 1 + (str >= 3 && Math.random() < 0.5 ? 1 : 0) : 0;
+  for (let w = 0; w < waves; w++) B.rein.push({ at: 18 + Math.random() * 22 + w * 25, team: foeTeams(foe === 3 || !defending ? reg : null, str)[0], gen: w === 0 && local[2] ? local[2] : null, pre });
   renderDeck(); resize();
   herald(defending ? `守住${reg.n}！` : `進攻${reg.n}！`, '把對方兩隊都打光就贏了');
 }
@@ -897,6 +900,16 @@ function step(dt) {
   if (!B.go && ready) { B.go = true; herald('開戰！'); sfx('horn'); }
   // 敵方武將放技能
   if (ready) for (const u of B.U) if (u.gen && u.side !== 0 && !u.dead && (B.skillCd[u.gen.id + u.side] || 0) < B.t && B.U.some(v => B.hostile(u.side, v.side) && !v.dead && Math.hypot(v.x - u.x, v.z - u.z) < 12) && Math.random() < dt * 0.5) useSkill(u.gen.id, u.side);
+  // 敵方援軍
+  for (const R of B.rein) if (!R.done && B.t > R.at && alive(1) > 0) {
+    R.done = true; const n = Math.round((6 + Math.random() * 4)), z = -32, x0 = (Math.random() - .5) * 18;
+    const types = []; for (const [t, c] of Object.entries(R.team)) for (let i = 0; i < c; i++) types.push(t);
+    types.sort(() => Math.random() - .5).slice(0, n).forEach((t, i) => { const u = mkUnit(1, t, x0 + (i % 4 - 1.5) * 1.4, z - Math.floor(i / 4) * 1.5, B.diff); u.yaw = 0; });
+    let gn = '';
+    if (R.gen) { const k = R.gen; mkUnit(1, GEN_DEF[k].kind, x0, z + 2, B.diff, { id: 'e' + k, n: k, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }); gn = `${k} 帶兵`; }
+    B.start[1] = Math.max(B.start[1], armyHp(1));
+    herald(`⚠ ${NAT[B.foe].crest} 敵方援軍殺到！`, gn || `${NAT[B.foe].n}又派了一隊人過來`); B.shake = 0.3; sfx('horn');
+  }
   // 第三國
   if (B.third >= 0 && !B.thirdIn && B.t > 25) {
     if (Math.random() < 0.7) {
