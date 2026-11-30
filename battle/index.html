@@ -1203,6 +1203,107 @@ function campModel(color) {
   g.userData.flag = flag; return g;
 }
 const campMe = campModel(0x2f6fd6), campFo = campModel(0xc8312b); campMe.visible = campFo.visible = false; scene.add(campMe, campFo);
+
+// ---------- 2D 小人：用《築城守土》的圖（身體、手、腳分開，程式讓它動）----------
+// 先把每種兵的動作畫成一張圖集（走路 8 格、攻擊 6 格、站 2 格、倒下 4 格），場上用一片片永遠面向鏡頭的板子貼上去
+const SPR = (() => {
+  const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)); let UDIE = -1;
+  const RIG = { militia: { s: .45, H: 805, cx: 289, hip: [[245, 560], [335, 560]], leg: [92, 15], armf: { at: [176, 468], p: [333, 85] }, armb: { at: [352, 470], p: [21, 103] } },
+    archer: { s: .45, H: 693, cx: 252, atk: 'bow', ord: ['body', 'armf', 'armb'], hip: [[205, 480], [300, 480]], leg: [65, 12], armf: { at: [350, 341], p: [24, 253], r: .25 }, armb: { at: [175, 346], p: [24, 36], r: .15 } },
+    paladin: { q: 1, s: .45, hk: 1.6, H: 748, cx: 322, ls: .75, F: 'leg', B: 'armf', hipF: [[500, 560], [465, 560]], hipB: [[180, 554], [145, 554]], pF: [62, 15], pB: [77, 10], x: { img: 'armb', at: [315, 280], p: [75, 72], kind: 'lance' } } };
+  function uQuad(g,r,k,face,sw,t,mv,nb,d){const f=(r.hk||1.32)*k/r.H,S=r.s,I=r.im,D=UDIE,S1=sw>0?Math.sin(Math.min(1,sw)*PI):0;
+  if(r.fly)g.translate(0,-(d.lift??.75)+(D<0?Math.sin(t*3)*.05:0));g.scale(face*f,f);g.translate(-r.cx,-r.H);
+  const pic=(im,x,y,w)=>g.drawImage(im,x,y,im.width/S,im.height/S);const p=t*3.8;let bob=0,tilt=0,fw=0,lg=(i,ph)=>[0,0];
+  if(D>=0){bob=r.fly?0:80*D;tilt=.12*D;lg=(i,fr)=>[(fr?-1.1:1)*D,0]}
+  else if(mv&&!r.fly){bob=-Math.abs(Math.cos(p))*10;lg=(i,fr,ph)=>[Math.sin(p+ph)*.32,Math.max(0,Math.cos(p+ph))*16]}
+  else if(!nb&&t)bob=Math.sin(t*2.2)*3;
+  if(S1){fw=S1*(r.x&&r.x.kind==='lance'?30:55);if(!r.x||r.x.kind!=='lance')tilt+=S1*.14}
+  g.translate(fw,0);
+  const leg=(im,h,pv,fr,ph,dark)=>{const[a,l]=lg(0,fr,ph);g.save();g.translate(h[0],h[1]-l+(D>=0?bob*.5:0));g.rotate(a);if(r.ls)g.scale(r.ls,r.ls);if(dark)g.filter='brightness(.8)';pic(im,-pv[0],-pv[1]);g.restore()};
+  const fx=r.cx+120,gy=r.H;g.translate(fx,gy);g.rotate(tilt);g.translate(-fx,-gy);
+  const near=()=>{leg(I[r.B],r.hipB[0],r.pB,0,0,0);leg(I[r.F],r.hipF[0],r.pF,1,PI,0)};if(r.F){leg(I[r.B],r.hipB[1],r.pB,0,PI,1);leg(I[r.F],r.hipF[1],r.pF,1,0,1);if(D<0)near()}
+  g.translate(0,bob);
+  const X=r.x,xa=X&&X.kind==='tail'?Math.sin(t*(mv?9:3))*.18:0,xt=()=>{g.save();g.translate(X.at[0]+(X.kind==='lance'?S1*80:0),X.at[1]);g.rotate(xa+(X.kind==='lance'?-.08*S1:0));if(X.sc)g.scale(X.sc,X.sc);pic(I[X.img],-X.p[0],-X.p[1]);g.restore()};
+  const W=r.wing,wa=W?(D>=0?.3:-.15+Math.sin(t*(sw>0?7:mv?4.5:2.2))*.22):0,wg=(dk,o)=>{g.save();g.translate(W.at[0]+o,W.at[1]-o*.6);g.rotate(wa+(W.r||0)+(dk?-.3:0));const sc=W.sc||1;g.scale(W.flip?-sc:sc,sc);if(dk)g.filter='brightness(.72)';pic(I[W.img],-W.p[0],-W.p[1]);g.restore()};
+  if(W)wg(1,40);if(X&&X.back)xt();
+  const bd=I.bodyc&&(D>.05||(D<0&&!mv&&!(sw>0)&&t%3.7<.13))?I.bodyc:I.body;pic(bd,0,0);if(W)wg(0,0);
+  if(r.F&&D>=0){g.save();g.translate(0,-bob);near();g.restore()}if(X&&!X.back)xt()}
+function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;g.scale(face*f,f);g.translate(-r.cx,-r.H);
+  const pic=(im,x,y)=>g.drawImage(im,x,y,im.width/S,im.height/S);
+  let bob=0,la=[0,0],lift=[0,0],lx=[0,0],af=0,ab=0,lean=0,fw=0;
+  if(D>=0){const a=D;la=[-.12*a,.22*a];bob=60*a;lean=-.2*a;af=1.4*a;ab=-.5*a}
+  else if(mv){const p=t*4,sn=Math.sin(p),cs=Math.cos(p);lx=[sn*38,-sn*38];lift=[Math.max(0,cs)*20,Math.max(0,-cs)*20];la=[-lift[0]*.004,-lift[1]*.004];bob=-Math.abs(cs)*12;af=-sn*.3;ab=sn*.25;lean=.05}
+  else if(!nb&&t){const b=Math.sin(t*2.2);bob=b*4;af=b*.03;ab=-b*.03}
+  let bx=0;if(sw>0&&D<0){const S1=Math.sin(Math.min(1,sw)*PI);if(r.atk==='bow'){const dr=sw<.6?sw/.6:Math.max(0,1-(sw-.6)/.12);bx=-95*dr;ab=-.18*dr;af=-.12*S1;lean=-.04*S1}
+    else if(r.atk==='cast'){af=sw<.4?-1*sw/.4:sw<.6?-1+.65*(sw-.4)/.2:-.35*(1-(sw-.6)/.4);fw=S1*25;lean=S1*.06}
+    else{af=sw<.35?1.2*sw/.35:sw<.5?1.2+1.6*(sw-.35)/.15:2.8*(1-(sw-.5)/.5)**2;fw=S1*45;ab+=S1*.3;lean=S1*.12}}
+  g.translate(fw,0);
+  const leg=(i)=>{const[hx,hy]=r.hip[i];g.save();g.translate(hx+lx[i],hy-lift[i]+(D>=0?bob*.6:0));g.rotate(la[i]);if(i===0)g.filter='brightness(.82)';pic(I.leg,-r.leg[0],-r.leg[1]);g.restore()};
+  leg(0);leg(1);
+  g.translate(r.cx,r.hip[0][1]);g.rotate(lean);g.translate(-r.cx,-r.hip[0][1]+bob);
+  const arm=(q,a,o)=>{const A=r[q];g.save();g.translate(A.at[0]+(o?o[0]:0)+(q==='armb'?bx:0),A.at[1]+(o?o[1]:0));g.rotate(a+(A.r||0));pic(I[q],-A.p[0],-A.p[1]);g.restore()};
+  const bd=I.bodyc&&(D>.05||(D<0&&!mv&&!(sw>0)&&t%3.7<.13))?I.bodyc:I.body;const od=af>1.1&&D<0&&!r.ord?['body','armb','armf']:r.ord||['armf','body','armb'];for(const q of od)q==='body'?pic(bd,0,0):arm(q,q==='armf'?af:ab,null)}
+  const KEY = { inf: 'militia', arc: 'archer', cav: 'paladin' }, CELL = 192, GX = 5, GY = 4;
+  const SIZE = { militia: 4.1, archer: 4.1, paladin: 5.4 };
+  const S = { ok: false, mesh: {}, cnt: {}, KEY };
+  function atlas(key) {
+    const r = RIG[key], cv = document.createElement('canvas'); cv.width = CELL * GX; cv.height = CELL * GY; const g = cv.getContext('2d');
+    const tall = r.q ? CELL * 0.66 : CELL * 0.84, k = tall / (r.q ? r.hk : 1.32), P = 2 * PI / (r.q ? 3.8 : 4);
+    const cell = (i, sw, t, mv, nb, die) => { g.save(); g.translate((i % GX) * CELL + CELL / 2, Math.floor(i / GX) * CELL + CELL * 0.94); g.beginPath(); g.rect(-CELL / 2, -CELL * 0.94, CELL, CELL); g.clip();
+      if (r.q) g.translate(-CELL * 0.08, 0); UDIE = die; (r.q ? uQuad : uRigDraw)(g, r, k, 1, sw, t, mv, nb, {}); UDIE = -1; g.restore(); };
+    for (let i = 0; i < 8; i++) cell(i, 0, 0.01 + i / 8 * P, true, true, -1);
+    for (let i = 0; i < 6; i++) cell(8 + i, (i + 0.5) / 6, 1, false, true, -1);
+    cell(14, 0, 0.3, false, false, -1); cell(15, 0, 1.0, false, false, -1);
+    for (let i = 0; i < 4; i++) cell(16 + i, 0, 1, false, true, (i + 1) / 4);
+    return cv;
+  }
+  const VS = `attribute vec3 iPos; attribute vec4 iD; attribute vec3 iC; attribute vec2 iE; varying vec2 vUv; varying vec3 vC; varying vec2 vE;
+    void main(){ vec3 R = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); vec3 U = normalize(mix(vec3(0.,1.,0.), vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), .55));
+      vec3 wp = iPos + R * position.x * iD.z + U * position.y * iD.z; float col = mod(iD.x, ${GX}.), row = floor(iD.x / ${GX}.), u = iD.y > .5 ? 1. - uv.x : uv.x;
+      vUv = vec2((col + u) / ${GX}., 1. - (row + 1. - uv.y) / ${GY}.); vC = iC; vE = iE; gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); }`;
+  const FS = `uniform sampler2D map; varying vec2 vUv; varying vec3 vC; varying vec2 vE;
+    vec3 hsv(vec3 c){ vec4 K = vec4(0., -1./3., 2./3., -1.); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6. * d + 1e-10)), d / (q.x + 1e-10), q.x); }
+    vec3 rgb(vec3 c){ vec3 p = abs(fract(c.xxx + vec3(1., 2./3., 1./3.)) * 6. - 3.); return c.z * mix(vec3(1.), clamp(p - 1., 0., 1.), c.y); }
+    void main(){ vec4 c = texture2D(map, vUv); if (c.a < .5) discard; vec3 h = hsv(c.rgb);
+      if (h.y > .28 && h.x > .53 && h.x < .74) { vec3 t = hsv(vC); h.x = t.x; h.y = h.y * clamp(t.y * 1.3, .25, 1.); h.z = h.z * mix(1., t.z * 1.25, .45); c.rgb = rgb(h); }
+      c.rgb = mix(vec3(dot(c.rgb, vec3(.3, .59, .11))), c.rgb, vE.x) * vE.y; gl_FragColor = vec4(c.rgb, 1.); }`;
+  const MAX = 160;
+  S.load = () => {
+    let left = 0;
+    for (const key of Object.values(KEY)) { const im = {}; RIG[key].im = im;
+      for (const q of ['body', 'leg', 'armf', 'armb']) { left++; const x = new Image(); x.onload = () => { im[q] = x; if (--left === 0) build(); }; x.onerror = () => { console.warn('小人圖載入失敗', key, q); }; x.src = '../zc/img/r_' + key + '_' + q + '.png?v=1'; } }
+  };
+  function build() {
+    const geo = new THREE.PlaneGeometry(1, 1).translate(0, 0.44, 0);
+    for (const key of Object.values(KEY)) {
+      const tex = new THREE.CanvasTexture(atlas(key)); tex.anisotropy = 2;
+      const g = new THREE.InstancedBufferGeometry().copy(geo); g.instanceCount = 0;
+      const A = (n, sz) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * sz), sz); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; };
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: tex } }, vertexShader: VS, fragmentShader: FS }));
+      m.frustumCulled = false; m.userData = { P: A('iPos', 3), D: A('iD', 4), C: A('iC', 3), E: A('iE', 2), size: SIZE[key] }; scene.add(m); S.mesh[key] = m;
+      S.atl = S.atl || {}; S.atl[key] = tex.image;
+    }
+    S.ok = true;
+  }
+  // 腳下的影子和隊伍顏色圈
+  const DISK = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.42, depthWrite: false }), MAX); DISK.frustumCulled = false; DISK.count = 0; DISK.renderOrder = -1; scene.add(DISK);
+  const TM = new THREE.Object3D(), TC = new THREE.Color();
+  S.begin = () => { for (const k in S.mesh) S.cnt[k] = 0; S.dn = 0; };
+  S.add = (u, col) => {
+    const L = TY[u.t].look || {}; if (u.k === 'ram' || L.mount === 'elephant' || L.mount === 'camel') return false;
+    const key = KEY[u.k]; const m = S.mesh[key]; if (!m) return false; const i = S.cnt[key]++; if (i >= MAX) return true; const d = m.userData, s = u.sc ? 1 + (u.sc - 1) * 0.6 : 1;
+    let f, fallen = u.dead ? Math.min(1, u.dead * 3) : 0;
+    if (u.dead) f = 16 + Math.min(3, Math.floor(fallen * 4)); else if (u.sw > 0) f = 8 + Math.min(5, Math.floor((1 - u.sw / 0.35) * 6)); else if (u.moving) f = Math.floor(((u.ph / 3) % (Math.PI * 2)) / (Math.PI * 2) * 8 + 8) % 8; else f = 14 + (Math.sin(u.ph * 0.3 + u.x) > 0.6 ? 1 : 0);
+    const flip = Math.cos(u.dead ? u.fallYaw : u.yaw) > 0 ? 1 : 0;
+    d.P.setXYZ(i, u.x, u.y + (u.air || 0), u.z); d.D.setXYZW(i, f, flip, d.size * s, 0); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : 1));
+    if (!u.dead && S.dn < MAX) { TM.position.set(u.x, u.y + 0.05, u.z); TM.scale.set(0.75 * s * (key === 'paladin' ? 1.5 : 1), 1, 0.55 * s); TM.updateMatrix(); DISK.setMatrixAt(S.dn, TM.matrix); DISK.setColorAt(S.dn++, TC.set(u.gen ? 0xffcc33 : col)); }
+    return true;
+  };
+  S.end = () => { for (const k in S.mesh) { const m = S.mesh[k], d = m.userData; m.geometry.instanceCount = Math.min(S.cnt[k], MAX); for (const a of [d.P, d.D, d.C, d.E]) a.needsUpdate = true; m.visible = !!B; }
+    DISK.count = S.dn; DISK.instanceMatrix.needsUpdate = true; if (DISK.instanceColor) DISK.instanceColor.needsUpdate = true; };
+  return S;
+})();
+SPR.load();
 // 士兵（Q 版：大頭）
 const MAXU = 160, IM = {};
 const lm = c => new THREE.MeshLambertMaterial({ color: c });
@@ -1445,7 +1546,7 @@ function useSkill(k, side) {
 function nearestFoe(u) { const S = B.siege, wall = S && !S.broken && u.k !== 'arc'; let best = null, bd = 1e9; for (const v of B.U) { if (v.dead || !B.hostile(u.side, v.side)) continue; if (wall && (v.onWall || (v.z - S.z) * (u.z - S.z) < 0)) continue; const d = (v.x - u.x) ** 2 + (v.z - u.z) ** 2; if (d < bd) { bd = d; best = v; } } return best; }
 function hit(v, dmg, from) {
   if (from && from.t && v.t) dmg *= advMul(from, v);
-  v.hp -= dmg; dmgNum(v, dmg, from && from.gen);
+  v.hp -= dmg; v.hitT = 0.12; dmgNum(v, dmg, from && from.gen);
   if (B.lu && from && from.side === 0 && !from.gen) { for (const k of B.lu.gens) B.en[k] = Math.min(100, (B.en[k] || 0) + 0.5); }
   else if (from && from.side === 0) { const g = B.U.find(w => w.gen && w.side === 0 && w.army === from.army); if (g) B.en[g.gen.id] = Math.min(100, (B.en[g.gen.id] || 0) + (from.gen ? 0 : 1.5)); } for (let i = 0; i < 3; i++) B.fx.push({ p: new V3(v.x, v.y + 1.1 * (v.sc || 1), v.z), v: new V3((Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4), t: 0.45 });
   if (v.hp <= 0 && !v.dead) { v.dead = 0.001; for (let i = 0; i < 3; i++) puff(new V3(v.x + (Math.random() - .5) * 0.6, v.y + 0.6, v.z + (Math.random() - .5) * 0.6), 0xeeeeee, 1, 1.1); v.fallYaw = from ? Math.atan2(v.x - from.x, v.z - from.z) : v.yaw; if (v.gen) { herald(`${v.gen.n} 倒下了！`, v.side === 0 ? '武將會在下一場回來' : '敵方士氣大跌'); if (v.side !== 0) for (const w of B.U) if (w.side === v.side && !w.dead) w.atk *= 0.85; renderDeck(); } }
@@ -1455,6 +1556,7 @@ function step(dt) {
   if (B.slow > 0) { B.slow -= dt; dt *= 0.3; }
   B.t += dt;
   if (B.t > 2.5) for (const u of B.U) if (u.gen && u.side === 0 && !u.dead) B.en[u.gen.id] = Math.min(100, (B.en[u.gen.id] || 0) + dt * 100 / 14);   // 14 秒集滿
+  for (const u of B.U) if (u.hitT > 0) u.hitT -= dt;
   for (const u of B.U) if (u.vy || u.air) { u.vy = (u.vy || 0) - 22 * dt; u.air = Math.max(0, (u.air || 0) + u.vy * dt); if (!u.air && u.vy < 0) { u.vy = 0; } }
   const ready = B.t > 2.5;   // 開場 2.5 秒擺陣
   if (!B.go && ready) { B.go = true; herald('開戰！'); sfx('horn'); }
@@ -1569,7 +1671,9 @@ _b.add(_t); _t.add(_body); _body.add(_arm); _body.add(_l); _t.add(_h);
 function draw() {
   const cnt = {}; for (const k in IM) cnt[k] = 0;
   const add = (name, o, col) => { const i = cnt[name]++; if (i >= MAXU) return; _b.updateMatrixWorld(true); IM[name].setMatrixAt(i, o.matrixWorld); if (col !== undefined) IM[name].setColorAt(i, CL.set(col)); };
+  SPR.begin();
   if (B) for (const u of B.U) {
+    if (SPR.ok && SPR.add(u, u.dead ? 0x777777 : NAT[u.side === 0 ? B.me : u.side === 1 ? B.foe : B.third].h)) continue;
     const L = TY[u.t].look || {}, mount = L.mount, riding = !!mount;
     const fallen = u.dead ? Math.min(1, u.dead * 3) : 0, s = u.sc || 1;
     // 坐騎大小：馬 1、戰象 1.9、駱駝 高 1.3
@@ -1593,6 +1697,7 @@ function draw() {
     else { _arm.rotation.set(u.sw > 0 ? -1.2 + u.sw * 3 : (riding ? -0.25 : -0.5), 0, 0); add('spear', _arm); add('tip', _arm); }
     if (u.k === 'inf') { if (L.big) _body.scale.set(1, 1.35, 1); add('shield', _body, tc); _body.scale.set(1, 1, 1); }
   }
+  SPR.end();
   for (const k in IM) { IM[k].count = Math.min(cnt[k], MAXU); IM[k].instanceMatrix.needsUpdate = true; if (IM[k].instanceColor) IM[k].instanceColor.needsUpdate = true; }
   let ai = 0; if (B) for (const a of B.arrows) { if (ai >= 500) break; TMP.position.copy(a.p); TMP.scale.setScalar(1); if (a.v.lengthSq() > 0.1) TMP.lookAt(a.p.x + a.v.x, a.p.y + a.v.y, a.p.z + a.v.z); TMP.updateMatrix(); ARROW.setMatrixAt(ai++, TMP.matrix); } ARROW.count = ai; ARROW.instanceMatrix.needsUpdate = true;
   let fi = 0; if (B) for (const f of B.fx) { if (fi >= 600) break; TMP.position.copy(f.p); TMP.rotation.set(0, 0, 0); TMP.scale.setScalar(Math.min(1, f.t * 2.2) * (f.s || 1)); TMP.updateMatrix(); FX.setMatrixAt(fi, TMP.matrix); FX.setColorAt(fi++, CL.set(f.c ?? 0xfff2c0)); } FX.count = fi; FX.instanceMatrix.needsUpdate = true; if (FX.instanceColor) FX.instanceColor.needsUpdate = true;
@@ -1731,7 +1836,7 @@ addEventListener('pointerdown', unlockAudio, { capture: true }); addEventListene
 // ---------- 鏡頭 ----------
 const CAM0 = new V3();
 const CAMB = new V3(); let CAMZ = 0, CAMDRAG = null;
-function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const port = h > w; CAMB.set(port ? 56 : 36, port ? 66 : 44, 0); CAMZ = 0; placeCam(); if (!$('#map').hidden) drawMap(); }
+function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const port = h > w; CAMB.set(port ? 52 : 33, port ? 60 : 40, 0); CAMZ = 0; placeCam(); if (!$('#map').hidden) drawMap(); }
 function placeCam() { cam.position.set(CAMB.x, CAMB.y, CAMZ); cam.lookAt(B && B.prep ? 9 : 6, 0, CAMZ); CAM0.copy(cam.position); }
 // 鏡頭：自動跟著打得最兇的地方；手指左右拖可以自己看
 function camTick(dt) {
@@ -1783,7 +1888,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 lobby(); requestAnimationFrame(frame);
-window.__G = { scr: (x, z) => { const v = new V3(x, 0, z).project(cam), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
+window.__G = { SPR, scr: (x, z) => { const v = new V3(x, 0, z).project(cam), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
 }
 </script>
 </body>
