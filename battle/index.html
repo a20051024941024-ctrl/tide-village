@@ -288,7 +288,7 @@ const TY = {
   hussar: { n: '翼騎兵', i: '🏇', r: '波蘭', base: 'cav', hp: 180, atk: 26, rng: 2.2, spd: 6.6, cd: 1.3, size: 6, cost: 10, time: 30, d: '衝鋒最痛的騎兵', look: { mount: 'horse', mc: 0xd8d8d8, helm: 0xe8c24a } },
   axeman: { n: '重斧兵', i: '🪓', r: '羅斯', base: 'inf', hp: 150, atk: 18, rng: 1.7, spd: 2.3, cd: 1.2, size: 12, cost: 4, time: 22, d: '又硬又痛的步兵', look: { helm: 0x6a5a4a } },
   cataphract: { n: '具裝騎兵', i: '🏇', r: '拜占庭', base: 'cav', hp: 290, atk: 18, rng: 2.0, spd: 4.4, cd: 1.4, size: 6, cost: 11, time: 32, d: '人和馬都穿盔甲', look: { mount: 'horse', mc: 0xb8bcc2, helm: 0xd4af37 } },
-  elephant: { n: '戰象', i: '🐘', r: '北非、印度', w: 3, base: 'cav', hp: 760, atk: 34, rng: 2.8, spd: 2.6, cd: 1.8, size: 2, cost: 60, time: 45, d: '一隻抵一整隊，衝進去撞飛一片', look: { mount: 'elephant' } },
+  elephant: { n: '戰象', i: '🐘', r: '北非、印度', base: 'cav', hp: 330, atk: 26, rng: 2.6, spd: 3.2, cd: 1.6, size: 2, cost: 60, time: 45, d: '一隻抵一整隊，衝進去撞飛一片', look: { mount: 'elephant' } },
   chariot: { n: '戰車兵', i: '🏹', r: '埃及', base: 'arc', hp: 130, atk: 13, rng: 18, spd: 5, cd: 1.8, size: 6, cost: 8, time: 28, d: '坐在馬上邊跑邊射', look: { mount: 'horse', mc: 0xe0d0a8, helm: 0x2f5da8 } },
   immortal: { n: '不死軍', i: '🛡', r: '波斯', base: 'inf', hp: 150, atk: 16, rng: 1.6, spd: 2.5, cd: 1.0, size: 12, cost: 5, time: 25, d: '金頭盔的精銳步兵', look: { helm: 0xd4af37 } },
   camel: { n: '駱駝騎兵', i: '🐪', r: '阿拉伯', base: 'cav', hp: 200, atk: 18, rng: 2.2, spd: 5, cd: 1.3, size: 6, cost: 8, time: 28, d: '騎駱駝，在沙漠也很強', look: { mount: 'camel' } },
@@ -299,6 +299,14 @@ const TY = {
   samurai: { n: '武士', i: '⚔', r: '日本', base: 'inf', hp: 140, atk: 24, rng: 1.8, spd: 2.8, cd: 1.0, size: 12, cost: 6, time: 28, d: '刀法最強的步兵', look: { helm: 0x2b2b2b } },
 };
 const regionMine = n => C.regions.some(r => r.n === n && r.o === 0) || (STAGEMODE && STAGES.some(s => s.rn === n && stStars(s.id) > 0));
+// 兵營只練四種兵；各地特色兵變成「外觀」：打下那裡就解鎖，出戰時幫那一隊換上，多一個小能力
+const BASES = ['inf', 'arc', 'cav', 'ram'];
+const isStyle = t => !BASES.includes(t) && !!TY[t];
+const baseOf = t => isStyle(t) ? TY[t].base : t;
+const stylesOf = b => Object.keys(TY).filter(t => isStyle(t) && TY[t].base === b);
+const PERK = t => { if (!isStyle(t)) return ''; const T = TY[t], B0 = TY[T.base], p = []; const pc = (a, b) => Math.round((a / b - 1) * 100);
+  if (pc(T.hp, B0.hp)) p.push(`血 ${pc(T.hp, B0.hp) > 0 ? '+' : ''}${pc(T.hp, B0.hp)}%`); if (pc(T.atk, B0.atk)) p.push(`攻 ${pc(T.atk, B0.atk) > 0 ? '+' : ''}${pc(T.atk, B0.atk)}%`);
+  if (pc(T.spd, B0.spd)) p.push(`速度 ${pc(T.spd, B0.spd) > 0 ? '+' : ''}${pc(T.spd, B0.spd)}%`); if (T.rng !== B0.rng && T.base === 'arc') p.push(`射程 ${T.rng > B0.rng ? '+' : ''}${pc(T.rng, B0.rng)}%`); if (T.cd < B0.cd * 0.8) p.push('攻擊比較快'); return p.join('、'); };
 const unlocked = t => !TY[t].r || TY[t].r.split('、').some(regionMine);
 const regionTypes = n => Object.keys(TY).filter(t => TY[t].r && TY[t].r.split('、').includes(n));
 
@@ -692,7 +700,7 @@ function tapMap(e) {
   $('#sName').textContent = `${R.n}（${nat.n}）`;
   const third = thirdFor(r, 0);
   const sp = regionTypes(R.n).map(t => TY[t].n).join('、'), gl = Object.keys(GEN_DEF).filter(k => GEN_DEF[k].r === R.n).map(k => GEN_DEF[k].n).join('、');
-  const extra = (sp ? `特色兵：${sp}。` : '') + (gl ? `武將：${gl}。` : '');
+  const extra = (sp ? `特色兵外觀：${sp}。` : '') + (gl ? `武將：${gl}。` : '');
   $('#sInfo').textContent = R.o === 0 ? `你的領地，每秒收 1 金。${R.bk ? (R.tr ? `兵營正在練 ${TY[R.tr.t].n} ×${R.tr.n}，還要 ${Math.ceil(R.tr.left)} 秒。` : '兵營空著，可以練兵。') : '還沒有兵營。'}${extra}` : `守軍 ${Math.round(R.gar ?? 0)} 人（${'★'.repeat(R.def)}）。${R.bk ? (R.tr ? '兵營正在練兵。' : '有兵營。') : R.o === 3 ? '豪族不會練兵，打掉就沒了。' : ''}${extra}${canAttack(r) ? (third >= 0 ? `旁邊是${NAT[third].n}的地，打起來他們可能會插手。` : '可以出兵。') : '要先打下旁邊的地才能打這裡。'}`;
   const ids = idleArmies();
   if (R.o === 0) {
@@ -721,27 +729,34 @@ $('#bNew').onclick = () => panel('<h2>重新開局？</h2><p>地圖和武將等�
 // 兵營：一次練一批，要等時間
 // 練兵：一個畫面，點了就用空著的兵營練；練好自動編進軍隊
 // 兵營（照《無雙兵團》的樣子）：每種兵一張卡，可以升級、徵兵；兵營升級加兵力上限、練得比較快
-const tyLv = t => (C.tyLv && C.tyLv[t]) || 0;
+const tyLv = t => (C.tyLv && C.tyLv[baseOf(t)]) || 0;
 const bkLv = () => C.bkLv || 1;
 const stockCap = () => 60 + bkLv() * 40;
-const stockOf = t => (C.reserve[t] || 0) + C.slots.reduce((a, S) => a + (slotU(S)[t] || 0), 0) + C.regions.reduce((a, r) => a + (r.o === 0 && r.tr && r.tr.t === t ? r.tr.n : 0), 0);
+const stockOf = t => (C.reserve[t] || 0) + C.slots.reduce((a, S) => a + (slotU(S)[t] || 0), 0) + (STAGEMODE ? 0 : 0) + C.regions.reduce((a, r) => a + (r.o === 0 && r.tr && r.tr.t === t ? r.tr.n : 0), 0);
 const trainTime = t => Math.max(5, TY[t].time * (1 - (bkLv() - 1) * 0.1));
 // 兵種升階：+5 變精銳、+10 變近衛，各再多 15%
 const TYT = ['', '精銳', '近衛'];
 const tierOf = t => tyLv(t) >= 10 ? 2 : tyLv(t) >= 5 ? 1 : 0;
 const tyName = t => TYT[tierOf(t)] + TY[t].n;
+function fixStyles() {   // 舊存檔：特色兵換回基本兵（保留外觀）
+  for (const t of Object.keys(C.reserve)) if (isStyle(t)) { C.reserve[baseOf(t)] = (C.reserve[baseOf(t)] || 0) + C.reserve[t]; delete C.reserve[t]; }
+  const fixQ = q => { if (q && isStyle(q.t)) { q.sk = q.t; q.t = baseOf(q.t); } };
+  for (const S of C.slots) (S.sq || []).forEach(fixQ); if (C.lineup) (C.lineup.sq || []).forEach(fixQ);
+  for (const r of C.regions) if (r.tr && isStyle(r.tr.t)) r.tr.t = baseOf(r.tr.t);
+  if (C.tyLv) for (const t of Object.keys(C.tyLv)) if (isStyle(t)) delete C.tyLv[t];
+}
 const upCost = t => Math.round(TY[t].cost * 25 * (tyLv(t) + 1));
 function barracks() {
   const bks = C.regions.filter(r => r.o === 0 && r.bk), idle = bks.filter(r => !r.tr);
   const busyTxt = bks.filter(r => r.tr).map(r => `${r.n}：${TY[r.tr.t].n} ×${r.tr.n}（${Math.ceil(r.tr.left)} 秒）`).join('、');
-  const types = Object.keys(TY).sort((a, b) => unlocked(b) - unlocked(a));
-  const cards = types.map(t => { const T = TY[t], ok = unlocked(t), n = t === 'elephant' ? 1 : 5, cost = n * T.cost, lv = tyLv(t), st = stockOf(t), cap = stockCap();
+  const types = BASES;
+  const cards = types.map(t => { const T = TY[t], ok = true, n = t === 'ram' ? 2 : 5, cost = n * T.cost, lv = tyLv(t), st = stockOf(t), cap = stockCap();
     return `<div class="bkc"><div class="ttl" style="${tierOf(t) === 2 ? 'background:linear-gradient(#c98a10,#8a5a10)' : tierOf(t) === 1 ? 'background:linear-gradient(#7a4ad6,#4a2a8a)' : ''}">${tyName(t)}${lv ? `<em>+${lv}</em>` : ''}</div><div class="ped"><span>${T.i}</span></div>
       <button class="up" data-tu="${t}" ${!ok || C.gold < upCost(t) ? 'disabled' : ''}>⬆ ${upCost(t)} 金</button>
       <div class="stk">兵力 ${st} / ${cap}<i><b style="width:${Math.min(100, st / cap * 100)}%"></b></i></div>
       <small style="display:block;font-size:10.5px;min-height:28px">血 ${Math.round(T.hp * (1 + lv * 0.08) * (1 + tierOf(t) * 0.15))}・攻 ${Math.round(T.atk * (1 + lv * 0.08) * (1 + tierOf(t) * 0.15))}${tierOf(t) < 2 ? `<br>+${tierOf(t) ? 10 : 5} 升階成「${TYT[tierOf(t) + 1]}」` : ''}${T.w ? `・佔 ${T.w} 名額` : ''}</small>
       <button class="rc" data-tr="${t}" ${!ok || C.gold < cost || !idle.length || st + n > cap ? 'disabled' : ''}>徵兵 ×${n}</button>
-      <div class="cost">💰 ${cost}・⏳ ${Math.ceil(trainTime(t))} 秒</div>
+      <div class="cost">💰 ${cost}・⏳ ${Math.ceil(trainTime(t))} 秒</div><div style="font-size:10.5px;margin-top:3px">外觀 ${stylesOf(t).filter(unlocked).length} / ${stylesOf(t).length}<br>${stylesOf(t).filter(unlocked).map(x => TY[x].i).join('') || '　'}</div>
       ${ok ? '' : `<div class="lock">🔒 打下${T.r}<br>才能練</div>`}</div>`; }).join('');
   const bup = 400 * bkLv();
   panel(`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><h2 style="margin:0">🏯 兵營 Lv.${bkLv()}</h2><button id="bkUp" style="margin-left:auto;min-height:34px;padding:4px 10px;background:#4cbf4c;color:#fff;border-color:#2a7a2a" ${C.gold < bup ? 'disabled' : ''}>⬆ 升級 ${bup} 金</button></div>
@@ -752,7 +767,7 @@ function barracks() {
     $('#bkUp').onclick = () => { if (C.gold < bup) return; C.gold -= bup; C.bkLv = bkLv() + 1; save(); pills(); toast(`🏯 兵營升到 Lv.${C.bkLv}`); barracks(); };
     const sx0 = $('#bkw').scrollLeft;
     document.querySelectorAll('[data-tu]').forEach(b => b.onclick = () => { const t = b.dataset.tu, c = upCost(t); if (C.gold < c) return; C.gold -= c; C.tyLv = C.tyLv || {}; C.tyLv[t] = tyLv(t) + 1; save(); pills(); toast(tyLv(t) === 5 || tyLv(t) === 10 ? `✨ ${TY[t].n}升階成「${tyName(t)}」！` : `⬆ ${tyName(t)} 升到 +${C.tyLv[t]}`); if (tyLv(t) === 5 || tyLv(t) === 10) sfx('card'); barracks(); $('#bkw').scrollLeft = sx0; });
-    document.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const t = b.dataset.tr, T = TY[t], n = t === 'elephant' ? 1 : 5, c = n * T.cost, R = C.regions.find(r => r.o === 0 && r.bk && !r.tr); if (C.gold < c || !R || stockOf(t) + n > stockCap()) return; C.gold -= c; R.tr = { t, n, left: trainTime(t), o: 0 }; save(); pills(); toast(`🏯 ${R.n}開始徵兵：${T.n} ×${n}`); barracks(); $('#bkw').scrollLeft = sx0; });
+    document.querySelectorAll('[data-tr]').forEach(b => b.onclick = () => { const t = b.dataset.tr, T = TY[t], n = t === 'ram' ? 2 : 5, c = n * T.cost, R = C.regions.find(r => r.o === 0 && r.bk && !r.tr); if (C.gold < c || !R || stockOf(t) + n > stockCap()) return; C.gold -= c; R.tr = { t, n, left: trainTime(t), o: 0 }; save(); pills(); toast(`🏯 ${R.n}開始徵兵：${T.n} ×${n}`); barracks(); $('#bkw').scrollLeft = sx0; });
   });
 }
 $('#bTrain').onclick = () => barracks();
@@ -813,14 +828,14 @@ function stageMap() {
   $('#sGold').textContent = `💰 ${C.gold}`; $('#sStar').textContent = `⭐ ${total} / ${STAGES.length * 3}`;
   $('#stgBody').innerHTML = `<div id="stgT">${CHAP.map((x, i) => `<button data-ch="${i}" class="${i === STGC ? 'on' : ''}">${x.n}</button>`).join('')}</div>
     <div id="stgG">${STAGES.filter(s => s.ci === STGC).map(s => { const st = stStars(s.id), op = stOpen(s.k); return `<button class="stn ${s.boss ? 'boss' : ''} ${op ? '' : 'lock'}" data-st="${s.k}" ${op ? '' : 'disabled'}><b>${s.boss ? '👑 ' : ''}${s.id}</b><small>${s.rn}・${s.gen}${s.boss ? '・攻城' : ''}</small><span class="ss">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span></button>`; }).join('')}</div>
-    <p style="font-size:12px;margin:8px 0 0;color:#3a2410">照順序打，過一關開下一關。👑 是頭目關（攻城戰），第一次打贏會收服那位武將。死掉的兵要回兵營補。打贏一個地方的關卡，就能練那裡的特色兵、招募那裡的武將。</p>`;
+    <p style="font-size:12px;margin:8px 0 0;color:#3a2410">照順序打，過一關開下一關。👑 是頭目關（攻城戰），第一次打贏會收服那位武將。死掉的兵要回兵營補。打贏一個地方的關卡，就解鎖那裡的特色兵外觀、可以招募那裡的武將。</p>`;
   document.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { STGC = +b.dataset.ch; stageMap(); });
   document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => stageInfo(STAGES[+b.dataset.st]));
 }
 function startStageMode() {
   STAGEMODE = true; SAVE = 'baquan_stage_v1'; setMe(0); load(); if (!C.stgInit) { C.gold = 300; C.stgInit = 1; save(); }
   if (!C.luInit) { for (const S of C.slots) { for (const [t, n] of Object.entries(S.u || slotU(S))) C.reserve[t] = (C.reserve[t] || 0) + n; S.u = {}; S.sq = []; } C.luInit = 1; save(); }   // 副本的兵都放在兵力池，出戰前再挑
-  fixSlots(); closePanel(); $('#map').hidden = true; $('#stgScr').hidden = false; resize(); stageMap();
+  fixSlots(); fixStyles(); closePanel(); $('#map').hidden = true; $('#stgScr').hidden = false; resize(); stageMap();
 }
 // 副本模式：世界地圖不跑，只有兵營在練兵
 function stageTick(dt) {
@@ -828,13 +843,14 @@ function stageTick(dt) {
 }
 $('#sHome').onclick = () => { save(); location.reload(); };
 $('#sTrain').onclick = () => barracks(); $('#sArmy').onclick = () => lineupEditor(null); $('#sGen').onclick = () => $('#bGen').onclick();
+function styleSel(attr, q) { if (!q) return ''; const opts = stylesOf(q.t).filter(unlocked); if (!opts.length) return ''; return `<select ${attr}><option value="">一般${TY[q.t].n}</option>${opts.map(x => `<option value="${x}" ${q.sk === x ? 'selected' : ''}>${TY[x].i} ${TY[x].n}（${PERK(x)}）</option>`).join('')}</select>`; }
 // 布陣：最多五位武將、兩隊士兵（每隊最多 15 人，從兵力池挑）
 const LUMAX = 5;
 function luDefault() {
   const L = C.lineup || (C.lineup = { gens: [], sq: [] });
   L.gens = L.gens.filter(k => C.gens[k]); if (!L.gens.length) L.gens = Object.keys(C.gens).sort((a, b) => power(b) - power(a)).slice(0, LUMAX);
   L.sq = (L.sq || []).filter(q => q && TY[q.t]);
-  while (L.sq.length < 2) { const used = L.sq.map(q => q.t), t = Object.keys(C.reserve).filter(t => C.reserve[t] > 0 && !used.includes(t)).sort((a, b) => C.reserve[b] - C.reserve[a])[0]; if (!t) break; L.sq.push({ t, mode: TY[t].base === 'arc' ? 'all' : 'atk' }); }
+  while (L.sq.length < 2) { const used = L.sq.map(q => q.t), t = BASES.filter(t => C.reserve[t] > 0 && !used.includes(t)).sort((a, b) => C.reserve[b] - C.reserve[a])[0]; if (!t) break; L.sq.push({ t, mode: TY[t].base === 'arc' ? 'all' : 'atk' }); }
   return L;
 }
 const sqN = (L, i) => { const q = L.sq[i]; if (!q) return 0; const other = L.sq.reduce((a, x, j) => a + (j < i && x.t === q.t ? Math.min(15 * W8(x.t), C.reserve[x.t] || 0) : 0), 0); return Math.max(0, Math.floor(Math.min(15, ((C.reserve[q.t] || 0) - other)) / W8(q.t))); };
@@ -843,8 +859,8 @@ function lineupEditor(S) {
   const sp = S ? regionTypes(S.rn).map(t => TY[t].n).join('、') : '', st = S ? stStars(S.id) : 0, owned = S && !!C.gens[S.gen];
   const slots = [...Array(LUMAX)].map((_, i) => { const k = L.gens[i]; if (!k) return `<div class="lus">空位<br>點下面的<br>武將加入</div>`; const d = GEN_DEF[k]; return `<div class="lus on s${d.star}" data-rm="${i}"><i>${d.i}</i><b>${d.s}</b><span style="color:#c98a10">${'★'.repeat(d.star)}</span><small>戰力 ${power(k)}</small></div>`; }).join('');
   const pool = Object.keys(C.gens).filter(k => !L.gens.includes(k)).sort((a, b) => power(b) - power(a)).map(k => `<button data-ad="${k}" ${L.gens.length >= LUMAX ? 'disabled' : ''}>${GEN_DEF[k].i} ${GEN_DEF[k].s} ${'★'.repeat(GEN_DEF[k].star)}</button>`).join('');
-  const types = Object.keys(TY).filter(t => (C.reserve[t] || 0) > 0);
-  const sqRow = i => { const q = L.sq[i]; return `<div class="lusq"><b>第 ${i + 1} 隊</b><select data-sqt="${i}"><option value="">（不帶）</option>${types.map(t => `<option value="${t}" ${q && q.t === t ? 'selected' : ''}>${TY[t].i} ${TY[t].n}（兵力 ${C.reserve[t]}）</option>`).join('')}</select>${q ? `<span>帶 <b>${sqN(L, i)}</b> 人</span>` : ''}</div>`; };
+  const types = BASES.filter(t => (C.reserve[t] || 0) > 0);
+  const sqRow = i => { const q = L.sq[i]; return `<div class="lusq"><b>第 ${i + 1} 隊</b><select data-sqt="${i}"><option value="">（不帶）</option>${types.map(t => `<option value="${t}" ${q && q.t === t ? 'selected' : ''}>${TY[t].i} ${tyName(t)}（兵力 ${C.reserve[t]}）</option>`).join('')}</select>${q ? `<span>帶 <b>${sqN(L, i)}</b> 人</span>` + styleSel(`data-sqs="${i}"`, q) : ''}</div>`; };
   const info = S ? `<h2>${S.boss ? '👑 ' : ''}${S.id}　${S.rn}${S.boss ? '（攻城戰）' : ''}</h2><p style="font-size:13px;margin:2px 0 6px">敵將 <b>${S.gen}</b> ${'★'.repeat(GEN_DEF[S.gen].star)}・敵人 ${S.men} 人${sp ? `，有${sp}` : ''}<br>獎勵：${st ? `💰 ${Math.round(S.gold / 3)}（已經打過）` : `第一次 💰 ${S.gold}${S.boss ? `＋收服 <b>${S.gen}</b>${owned ? '（已有，改升一級）' : ''}` : ''}`}　⭐ 打贏 ⭐⭐ 兵剩一半 ⭐⭐⭐ 兵剩七成、武將沒倒</p>` : '<h2>⚔ 布陣</h2>';
   panel(`${info}<b>上陣武將 ${L.gens.length} / ${LUMAX}</b>（點已上陣的可以換下來）<div id="luG">${slots}</div><div id="luPool">${pool || '<small>沒有其他武將了，去召喚吧</small>'}</div>
     <b>士兵（兩隊，各最多 15 人，從兵力池出）</b>${sqRow(0)}${sqRow(1)}
@@ -854,6 +870,7 @@ function lineupEditor(S) {
     document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { L.gens.splice(+b.dataset.rm, 1); save(); lineupEditor(S); });
     document.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => { if (L.gens.length >= LUMAX) return; L.gens.push(b.dataset.ad); save(); lineupEditor(S); });
     document.querySelectorAll('[data-sqt]').forEach(sel => sel.onchange = () => { const i = +sel.dataset.sqt, t = sel.value; if (!t) L.sq[i] = null; else L.sq[i] = { t, mode: TY[t].base === 'arc' ? 'all' : 'atk' }; L.sq = L.sq.filter((x, j) => x || j < 2); save(); lineupEditor(S); });
+    document.querySelectorAll('[data-sqs]').forEach(sel => sel.onchange = () => { const q = L.sq[+sel.dataset.sqs]; if (q) q.sk = sel.value || undefined; save(); lineupEditor(S); });
     const go = $('#luGo'); if (go) go.onclick = () => { if (!L.gens.length && !L.sq.some((q, i) => q && sqN(L, i))) { toast('至少要帶一位武將或一隊兵'); return; } save(); startStage(S); };
   });
 }
@@ -868,8 +885,8 @@ function startStage(S) {
   $('#hpFo').style.background = NAT[foe].c;
   setGround({ lon: S.lon, lat: S.lat }); PUFFS = []; WH = []; PILT = 0; PIL.visible = false;
   // 兩隊士兵：上下兩塊；五位武將站在前排
-  B.sq = L.sq.slice(0, 2).map((q, i) => q && sqN(L, i) ? { t: q.t, n: sqN(L, i), mode: q.mode, army: 's' + i } : null).filter(Boolean);
-  B.sq.forEach((q, i) => { const cx = (i - (B.sq.length - 1) / 2) * 14, base = TY[q.t].base, z = base === 'arc' ? 16 : 11; for (let k = 0; k < q.n; k++) mkUnit(0, q.t, cx + (k % 4 - 1.5) * 1.35, z + Math.floor(k / 4) * 1.4, 1, null, q.army); });
+  B.sq = L.sq.slice(0, 2).map((q, i) => q && sqN(L, i) ? { t: q.t, ut: q.sk && unlocked(q.sk) ? q.sk : q.t, n: sqN(L, i), mode: q.mode, army: 's' + i } : null).filter(Boolean);
+  B.sq.forEach((q, i) => { const cx = (i - (B.sq.length - 1) / 2) * 14, base = TY[q.t].base, z = base === 'arc' ? 16 : 11; for (let k = 0; k < q.n; k++) mkUnit(0, q.ut, cx + (k % 4 - 1.5) * 1.35, z + Math.floor(k / 4) * 1.4, 1, null, q.army); });
   L.gens.forEach((k, i) => mkUnit(0, GEN_DEF[k].kind, (i - (L.gens.length - 1) / 2) * 5, 8, genMul(k), { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, 'g'));
   const reg = { n: S.rn }, g = S.gen, side2 = Object.keys(GEN_DEF).find(k => GEN_DEF[k].r === S.rn && k !== g && S.boss);
   deploy(1, foeTeams(reg, 2, S.men).map((u, j) => { const k = j === 0 ? g : side2; return { u, gen: k ? { id: 'e' + k, n: k, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind } : null, gm: k ? (S.boss ? 1.15 : 1) : 1 }; }), B.diff);
@@ -879,7 +896,7 @@ function startStage(S) {
   herald(`${S.boss ? '👑 頭目關 ' : ''}${S.id}　${S.rn}`, `敵將 ${g}・敵人 ${S.men} 人`);
 }
 function endStage(win) {
-  const S = B.stage, alive0 = {}; for (const v of B.U) if (v.side === 0 && !v.dead && !v.gen && !v.onWall) alive0[v.t] = (alive0[v.t] || 0) + 1;
+  const S = B.stage, alive0 = {}; for (const v of B.U) if (v.side === 0 && !v.dead && !v.gen && !v.onWall) alive0[baseOf(v.t)] = (alive0[baseOf(v.t)] || 0) + 1;
   let lostN = 0; for (const t in B.used) { const lost = B.used[t] - (alive0[t] || 0); lostN += lost; C.reserve[t] = Math.max(0, (C.reserve[t] || 0) - lost); }
   const left = B.men0 - lostN, ratio = B.men0 ? left / B.men0 : 1, genOk = !B.U.some(u => u.side === 0 && u.gen && u.dead);
   const stars = !win ? 0 : ratio >= 0.7 && genOk ? 3 : ratio >= 0.5 ? 2 : 1, first = win && !stStars(S.id);
@@ -976,7 +993,7 @@ $('#bArmy').onclick = () => {
     const gens = [...Array(LUMAX)].map((_, n) => { const k = S.gens[n]; if (!k) return `<div class="lus" style="width:52px;height:60px">空位</div>`; const d = GEN_DEF[k]; return `<div class="lus on s${Math.min(5, starOf(k))}" style="width:52px;height:60px" ${b ? '' : `data-arm="${i}:${n}"`}><i style="font-size:20px">${d.i}</i><b style="font-size:11px">${d.s}</b></div>`; }).join('');
     const free = Object.keys(C.gens).filter(k => !usedAll.includes(k)).sort((a, b2) => power(b2) - power(a));
     const add = !b && S.gens.length < LUMAX && free.length ? `<select data-aad="${i}" style="font:700 13px 'Noto Sans TC';padding:4px;border-radius:8px;border:2px solid var(--wood);background:#fff8"><option value="">＋ 加武將</option>${free.map(k => `<option value="${k}">${GEN_DEF[k].i} ${GEN_DEF[k].s} ${'★'.repeat(starOf(k))}・戰力 ${power(k)}</option>`).join('')}</select>` : '';
-    const sqs = [0, 1].map(j => { const q = S.sq && S.sq[j], types = [...new Set([...(q && q.n ? [q.t] : []), ...rv.map(e => e[0])])]; return `<div class="lusq"><b>第 ${j + 1} 隊</b><select data-ast="${i}:${j}" ${b ? 'disabled' : ''}><option value="">（不帶）</option>${types.map(t => `<option value="${t}" ${q && q.n && q.t === t ? 'selected' : ''}>${TY[t].i} ${tyName(t)}</option>`).join('')}</select>${q && q.n ? `<span>${q.n} / ${Math.floor(15 / W8(q.t))} 人</span>` : ''}</div>`; }).join('');
+    const sqs = [0, 1].map(j => { const q = S.sq && S.sq[j], types = [...new Set([...(q && q.n ? [q.t] : []), ...rv.map(e => e[0])])].filter(t => BASES.includes(t)); return `<div class="lusq"><b>第 ${j + 1} 隊</b><select data-ast="${i}:${j}" ${b ? 'disabled' : ''}><option value="">（不帶）</option>${types.map(t => `<option value="${t}" ${q && q.n && q.t === t ? 'selected' : ''}>${TY[t].i} ${tyName(t)}</option>`).join('')}</select>${q && q.n ? `<span>${q.n} / ${Math.floor(15 / W8(q.t))} 人</span>` + (b ? '' : styleSel(`data-ass="${i}:${j}"`, q)) : ''}</div>`; }).join('');
     return `<h3 style="margin-top:12px">第 ${i + 1} 軍　<small>${S.gens.length} 將・${armyN(i)} 兵・${b ? '在路上' : '駐守' + C.regions[S.at].n}</small></h3><div id="luG">${gens}</div>${add}${sqs}`; }).join('');
   panel(`<h2>⚔ 你的軍隊</h2><p style="font-size:12.5px;margin:2px 0">每支軍隊最多 5 位武將、兩隊士兵（每隊最多 15 人）。一次出征帶一支，打仗時兩隊分開指揮。點武將可以換下來。練好的兵會自動補進缺人的隊伍。${rv.length ? '<br>兵力池：' + rv.map(([t, n]) => `${tyName(t)} ${n}`).join('、') : ''}</p>${rv.length ? '<button id="aFill">📥 把兵力池的兵補進軍隊</button>' : ''}${html}<button id="pOk" style="margin-top:10px">好</button>`, () => {
     $('#panC').style.width = 'min(640px,100%)';
@@ -984,6 +1001,7 @@ $('#bArmy').onclick = () => {
     const af = $('#aFill'); if (af) af.onclick = () => { const n = autoFill(); save(); toast(n ? `補進 ${n} 個兵` : '軍隊都滿了'); $('#bArmy').onclick(); };
     document.querySelectorAll('[data-arm]').forEach(b => b.onclick = () => { const [i, n] = b.dataset.arm.split(':').map(Number); C.slots[i].gens.splice(n, 1); save(); $('#bArmy').onclick(); });
     document.querySelectorAll('[data-aad]').forEach(sel => sel.onchange = () => { if (!sel.value) return; const S = C.slots[+sel.dataset.aad]; if (S.gens.length < LUMAX) S.gens.push(sel.value); save(); $('#bArmy').onclick(); });
+    document.querySelectorAll('[data-ass]').forEach(sel => sel.onchange = () => { const [i, j] = sel.dataset.ass.split(':').map(Number), q = C.slots[i].sq[j]; if (q) q.sk = sel.value || undefined; save(); $('#bArmy').onclick(); });
     document.querySelectorAll('[data-ast]').forEach(sel => sel.onchange = () => { const [i, j] = sel.dataset.ast.split(':').map(Number), S = C.slots[i]; S.sq = S.sq || []; const q = S.sq[j]; if (q && q.n) C.reserve[q.t] = (C.reserve[q.t] || 0) + q.n; S.sq[j] = sel.value ? { t: sel.value, n: 0, mode: TY[sel.value].base === 'arc' ? 'all' : 'atk' } : null; const nq = S.sq[j]; if (nq) { const cap = Math.floor(15 / W8(nq.t)); while (nq.n < cap && (C.reserve[nq.t] || 0) > 0) { nq.n++; C.reserve[nq.t]--; } } save(); $('#bArmy').onclick(); });
   });
 };
@@ -1050,7 +1068,7 @@ function newCampaignMP() {
   genMap(); const h = C.regions.find(r => r.home === 0); if (h) h.bk = 1;
 }
 let STARTED = false;
-function startGame() { music('map'); STARTED = true; fixSlots(); fixGar(); closePanel(); buildGrid(); WKEY = ''; resize(); drawMap(); $('#bNew').hidden = MP.on; $('#mRoom').hidden = !MP.on; }
+function startGame() { music('map'); STARTED = true; fixSlots(); fixStyles(); fixGar(); closePanel(); buildGrid(); WKEY = ''; resize(); drawMap(); $('#bNew').hidden = MP.on; $('#mRoom').hidden = !MP.on; }
 // 開始畫面
 function lobby() {
   let nm = ''; try { nm = localStorage.getItem('baquan_nm') || ''; } catch (e) {}
@@ -1267,7 +1285,7 @@ function gateHit(dmg) {
 }
 function deployArmies(ai, back) {
   ai.forEach((i, ai2) => { const S = C.slots[i], off = back + ai2 * 6;
-    sqOf(S).slice(0, 2).forEach((q, j) => { const army = `${i}:${j}`, cx = (j - 0.5) * 14, z = (TY[q.t].base === 'arc' ? 16 : 11) + off; B.sq.push({ t: q.t, n: q.n, mode: q.mode || 'atk', army, slot: i, j }); for (let k = 0; k < q.n; k++) mkUnit(0, q.t, cx + (k % 4 - 1.5) * 1.35, z + Math.floor(k / 4) * 1.4, 1, null, army); });
+    sqOf(S).slice(0, 2).forEach((q, j) => { const army = `${i}:${j}`, cx = (j - 0.5) * 14, z = (TY[q.t].base === 'arc' ? 16 : 11) + off, ut = q.sk && unlocked(q.sk) ? q.sk : q.t; B.sq.push({ t: q.t, ut, n: q.n, mode: q.mode || 'atk', army, slot: i, j }); for (let k = 0; k < q.n; k++) mkUnit(0, ut, cx + (k % 4 - 1.5) * 1.35, z + Math.floor(k / 4) * 1.4, 1, null, army); });
     S.gens.forEach((k, n) => { B.lu.gens.push(k); mkUnit(0, GEN_DEF[k].kind, (n - (S.gens.length - 1) / 2) * 5, 8 + off, genMul(k), { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, 'g' + i); });
   });
 }
@@ -1303,7 +1321,7 @@ function mkUnit(side, t, x, z, mult, gen, army) {
   if (side === 0 && !gen) mult *= (1 + tyLv(t) * 0.08) * (1 + tierOf(t) * 0.15);
   const u = { side, t, k: T.base, army, x: x + (Math.random() - .5) * 0.3, z, hp: T.hp * mult, max: T.hp * mult, atk: T.atk * mult, cd: Math.random(), ph: Math.random() * 6, dead: 0, sw: 0, yaw: side === 0 ? Math.PI : side === 1 ? 0 : Math.PI / 2, charge: 1 };
   if (gen) { u.gen = gen; u.hp *= 6; u.max = u.hp; u.atk *= 2.4; u.sc = 1.55; }
-  if (t === 'elephant') u.sc = 1.25;
+  if (t === 'elephant') u.sc = 1.1;
   u.y = hgt(u.x, u.z); B.U.push(u); return u;
 }
 const armyHp = s => B.U.reduce((a, u) => a + (u.side === s && !u.dead ? Math.max(0, u.hp) : 0), 0);
@@ -1311,7 +1329,7 @@ const alive = s => B.U.filter(u => u.side === s && !u.dead).length;
 function renderDeck() {
   if (B.lu) {
     const MODE = { atk: ['出擊', '防禦'], def: ['防禦', '出擊'], all: ['群攻', '單攻'], one: ['單攻', '群攻'] };
-    const sq = B.sq.map((q, i) => { const n = B.U.filter(u => u.army === q.army && !u.dead).length; return `<button class="sqc" data-sq="${i}"><span class="md">${MODE[q.mode][0]}</span><span class="fc">${TY[q.t].i}</span><b>${TY[q.t].n} ${n}</b></button>`; }).join('');
+    const sq = B.sq.map((q, i) => { const n = B.U.filter(u => u.army === q.army && !u.dead).length; return `<button class="sqc" data-sq="${i}"><span class="md">${MODE[q.mode][0]}</span><span class="fc">${TY[q.ut || q.t].i}</span><b>${TY[q.ut || q.t].n} ${n}</b></button>`; }).join('');
     const gs = B.lu.gens.map(k => { const d = GEN_DEF[k], on = B.U.find(u => u.gen && u.gen.id === k && !u.dead && u.side === 0); return `<button class="pt" data-sk="${k}" ${on ? '' : 'disabled'}><i class="hpb"></i><span class="fc">${on ? d.i : '💀'}</span><span class="st">${'★'.repeat(d.star)}</span><b>${d.s}</b><small style="font-size:10px">${d.sk}</small><i class="en"></i></button>`; }).join('');
     $('#cards').innerHTML = `<div style="display:flex;gap:4px">${sq}</div><span style="width:8px"></span>` + gs; return;
   }
@@ -1321,7 +1339,7 @@ function renderDeck() {
 }
 $('#cards').addEventListener('pointerdown', e => {
   const b = e.target.closest('button'); if (!b || !B || B.over || b.disabled) return; e.preventDefault(); unlockAudio();
-  if (b.dataset.sq !== undefined) { const q = B.sq[+b.dataset.sq], sw = { atk: 'def', def: 'atk', all: 'one', one: 'all' }; q.mode = sw[q.mode]; herald(`${TY[q.t].n}：${{ atk: '出擊！', def: '原地防禦', all: '群攻：各打各的', one: '單攻：集中射同一個敵人' }[q.mode]}`); renderDeck(); sfx('horn2'); return; }
+  if (b.dataset.sq !== undefined) { const q = B.sq[+b.dataset.sq], sw = { atk: 'def', def: 'atk', all: 'one', one: 'all' }; q.mode = sw[q.mode]; herald(`${TY[q.ut || q.t].n}：${{ atk: '出擊！', def: '原地防禦', all: '群攻：各打各的', one: '單攻：集中射同一個敵人' }[q.mode]}`); renderDeck(); sfx('horn2'); return; }
   if (b.dataset.o) { B.order = b.dataset.o; herald(B.order === 'charge' ? '全軍衝鋒！' : '原地守住！', B.order === 'charge' ? '' : '弓兵繼續射，敵人靠近才打'); renderDeck(); sfx('horn2'); }
   else if (b.dataset.sk) { if ((B.en[b.dataset.sk] || 0) < 100) return; B.en[b.dataset.sk] = 0; useSkill(b.dataset.sk, 0, true); }
 });
@@ -1454,7 +1472,7 @@ function endBattle(win) {
     if (!B.defending) { reg.o = 0; reg.def = Math.max(1, reg.def - 1); reg.gar = 0; }
     for (const k of B.lu.gens) { const g = C.gens[k]; if (!g) continue; g.xp += 2; if (g.xp >= g.lv * 3) { g.xp = 0; g.lv++; } }
     C.gold += 60; msg = B.defending ? `守住了${reg.n}！得到 60 金。` : `打下了${reg.n}！得到 60 金，武將得到經驗。`;
-    if (!B.defending) { const cand = Object.keys(GEN_DEF).filter(k => GEN_DEF[k].r === reg.n && !C.gens[k]); if (cand.length) { const k = cand[Math.floor(Math.random() * cand.length)]; C.gens[k] = { lv: 1, xp: 0 }; msg += `<br>🎖 <b>${k}</b>（${'★'.repeat(GEN_DEF[k].star)}）被你收服了！`; } const sp = regionTypes(reg.n); if (sp.length) msg += `<br>🏯 現在可以在兵營練「${sp.map(t => TY[t].n).join('、')}」了。`; }
+    if (!B.defending) { const cand = Object.keys(GEN_DEF).filter(k => GEN_DEF[k].r === reg.n && !C.gens[k]); if (cand.length) { const k = cand[Math.floor(Math.random() * cand.length)]; C.gens[k] = { lv: 1, xp: 0 }; msg += `<br>🎖 <b>${k}</b>（${'★'.repeat(GEN_DEF[k].star)}）被你收服了！`; } const sp = regionTypes(reg.n); if (sp.length) msg += `<br>🎨 解鎖外觀「${sp.map(t => `${TY[t].i}${TY[t].n}`).join('、')}」，到軍隊裡幫${sp.map(t => TY[TY[t].base].n).join('、')}換上。`; }
   } else { const left1 = B.U.filter(u => u.side === 1 && !u.dead && !u.gen).length; if (!B.defending) reg.gar = left1; else if (reg.home === undefined) { reg.o = B.foe; reg.gar = left1; } msg = B.defending ? `${reg.n}被${NAT[B.foe].n}拿走了。` : `進攻${reg.n}失敗了。`; }
   if (B.thirdIn === true && B.thirdSide < 0 && Math.random() < 0.5 && reg.home === undefined && !win) { reg.o = B.third; msg += `${NAT[B.third].n}趁亂佔走了${reg.n}！`; }
   msg += `<br>這一仗你折損了 ${lost} 個兵。到兵營練新兵補回來。`;
@@ -1514,7 +1532,7 @@ function hud() {
   $('#hpMe').style.width = Math.max(0, m * 100) + '%'; $('#hpMeT').textContent = alive(0) + ' 人';
   $('#hpFo').style.width = Math.max(0, f * 100) + '%'; $('#hpFoT').textContent = alive(1) + ' 人';
   const tl = Math.max(0, 150 - B.t); $('#btime').textContent = `⏳ ${Math.floor(tl / 60)}:${String(Math.floor(tl % 60)).padStart(2, '0')}`;
-  if (B.lu) document.querySelectorAll('#cards [data-sq]').forEach(b => { const q = B.sq[+b.dataset.sq]; b.querySelector('b').textContent = `${TY[q.t].n} ${B.U.filter(u => u.army === q.army && !u.dead).length}`; });
+  if (B.lu) document.querySelectorAll('#cards [data-sq]').forEach(b => { const q = B.sq[+b.dataset.sq]; b.querySelector('b').textContent = `${TY[q.ut || q.t].n} ${B.U.filter(u => u.army === q.army && !u.dead).length}`; });
   document.querySelectorAll('#cards [data-sk]').forEach(b => { const k = b.dataset.sk, e = B.en[k] || 0, u = B.U.find(v => v.gen && v.gen.id === k && v.side === 0); b.querySelector('.en').style.width = e + '%'; b.querySelector('.hpb').style.width = (u ? Math.max(0, u.hp / u.max * 100) : 0) + '%'; b.classList.toggle('ready', e >= 100 && !b.disabled); });
 }
 // 放大招：武將特寫橫幅
