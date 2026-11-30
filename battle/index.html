@@ -71,7 +71,7 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
 <!-- 大地圖 -->
 <div id="map">
   <canvas id="mapc"></canvas>
-  <div id="mtop"><h1>霸權・兵團戰</h1><span class="pill" id="mGold">💰 0</span><span class="pill" id="mTurn">第 1 年</span></div>
+  <div id="mtop"><h1>霸權・兵團戰</h1><span class="pill" id="mGold">💰 0</span><span class="pill" id="mTurn">第 1 年</span><span class="pill" id="mRoom" hidden></span></div>
   <div id="sel" hidden><h3 id="sName"></h3><p id="sInfo"></p><div class="row" id="sBtns"></div></div>
   <div id="alert" hidden><b id="aTxt"></b><div class="row" id="aBtns"></div></div>
   <div id="mbot"><button id="bArmy">⚔ 軍隊</button><button id="bGen">🎖 武將圖鑑</button><button id="bNew">重新開局</button></div>
@@ -99,12 +99,19 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
 const $ = s => document.querySelector(s);
 const V3 = THREE.Vector3;
 let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-const NAT = [
-  { n: '藍鷹王國', c: '#2f6fd6', h: 0x2f6fd6, crest: '🛡' },
-  { n: '赤獅帝國', c: '#c8312b', h: 0xc8312b, crest: '🦁' },
-  { n: '翠林公國', c: '#2e9e4f', h: 0x2e9e4f, crest: '🌲' },
+const NATG = [
+  { n: '藍鷹王國', c: '#2f6fd6', h: 0x2f6fd6, crest: '🛡', home: '法蘭西' },
+  { n: '赤獅帝國', c: '#c8312b', h: 0xc8312b, crest: '🦁', home: '波斯' },
+  { n: '翠林公國', c: '#2e9e4f', h: 0x2e9e4f, crest: '🌲', home: '中原' },
   { n: '地方豪族', c: '#8a7a5c', h: 0x8a7a5c, crest: '⚑' },
+  { n: '金沙蘇丹國', c: '#d4900f', h: 0xd4900f, crest: '🐪', home: '埃及' },
 ];
+// 連線時每個人看到的「自己」都是 0 號：把自己的國家和 0 號對調（G2L 自己反過來也一樣）
+let ME = 0;
+const G2L = g => g === ME ? 0 : g === 0 ? ME : g;
+const NAT = NATG.slice();
+function setMe(g) { ME = g; NATG.forEach((n, i) => NAT[G2L(i)] = n); }
+const PLAYABLE = [0, 1, 2, 4];
 // 武將：你一開始的三位（自己取的名字），加上全世界的歷史名將、傳說人物、《水滸傳》好漢。
 // [名字, 出處, 地區, 兵種, 星, 無雙技]
 const GLIST = [
@@ -184,7 +191,7 @@ function newCampaign() {
     slots: [{ g: 'luyuan', u: { inf: 9, arc: 6 } }, { g: 'baiyu', u: { arc: 9, inf: 6 } }, { g: 'huoqi', u: { cav: 6, inf: 9 } }], reserve: {}, regions: null };
   genMap(); C.regions.find(r => r.n === '法蘭西').bk = 1; save();
 }
-function save() { try { localStorage.setItem(SAVE, JSON.stringify(C)); } catch (e) {} }
+function save() { if (MP.on) return; try { localStorage.setItem(SAVE, JSON.stringify(C)); } catch (e) {} }
 function load() { try { C = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { C = null; } if (!C || !C.regions || !C.slots) newCampaign(); C.time = C.time || 0; C.gacc = C.gacc || 0; C.reserve = C.reserve || {}; }
 const day = () => Math.floor(C.time / 30) + 1;   // 30 秒 = 一天
 const W8 = t => TY[t].w || 1;   // 佔幾個名額（戰象佔 3）
@@ -250,7 +257,7 @@ let GRID = null, ADJ = null, LANDG = null;
 const RDEF = [
   ['法蘭西', 2, 47, 0, 3, 1], ['不列顛', -2, 53, 0, 1], ['伊比利', -4, 40, 0, 1],
   ['日耳曼', 10, 51, 3, 2], ['義大利', 12, 43, 3, 2], ['北歐', 15, 62, 3, 1], ['波蘭', 21, 52, 3, 1], ['羅斯', 38, 56, 3, 2],
-  ['拜占庭', 29, 40, 3, 3], ['北非', 3, 31, 3, 1], ['埃及', 30, 26, 3, 2], ['西非', -4, 13, 3, 1], ['東非', 36, 2, 3, 1],
+  ['拜占庭', 29, 40, 3, 3], ['北非', 3, 31, 4, 1], ['埃及', 30, 26, 4, 3, 1], ['西非', -4, 13, 3, 1], ['東非', 36, 2, 4, 1],
   ['波斯', 54, 32, 1, 3, 1], ['阿拉伯', 45, 23, 1, 1], ['中亞', 65, 42, 1, 1],
   ['印度', 78, 22, 3, 2], ['西伯利亞', 90, 60, 3, 1], ['東南亞', 102, 14, 3, 1],
   ['中原', 112, 35, 2, 3, 1], ['江南', 115, 26, 2, 1], ['蒙古', 104, 46, 2, 1],
@@ -258,7 +265,7 @@ const RDEF = [
 ];
 // 隔著海也算相鄰的（坐船過去）
 const SEALINK = [['不列顛', '法蘭西'], ['日本', '高麗'], ['澳洲', '東南亞'], ['北非', '義大利'], ['北非', '伊比利'], ['拜占庭', '埃及'], ['北歐', '日耳曼']];
-function genMap() { C.regions = RDEF.map(d => { const r = { n: d[0], lon: d[1], lat: d[2], o: d[3], def: d[4] }; if (d[5]) r.home = d[3]; return r; }); }
+function genMap() { C.regions = RDEF.map(d => { const r = { n: d[0], lon: d[1], lat: d[2], o: G2L(d[3]), def: d[4] }; if (d[5]) r.home = G2L(d[3]); return r; }); }
 function buildGrid() {
   DG = null;
   GRID = new Int8Array(GW * GH).fill(-1); ADJ = C.regions.map(() => new Set());
@@ -366,6 +373,7 @@ function renderWorld() {
   mx.strokeStyle = '#5a4630'; mx.lineWidth = 1.2 * d; mx.stroke(land);
 }
 function drawMap() {
+  if (!C) return;
   MAPDIRTY = true;
   const W = innerWidth * devicePixelRatio | 0, H = innerHeight * devicePixelRatio | 0;
   if (mc.width !== W || mc.height !== H) { mc.width = W; mc.height = H; }
@@ -401,14 +409,14 @@ const base = document.createElement('canvas'), bx = base.getContext('2d');
 function rpx(i) { const G = geo(), r = C.regions[i]; return [sx(G, r.lon - LON0), sy(G, LAT0 - r.lat)]; }
 // ---------- 即時：時間一直走 ----------
 let MA = [];             // 正在路上的軍隊 {o 國家, from, to, t, dur, me 是你派的}
-const aiT = [0, 18, 26]; // 敵國下一次出兵倒數
+const aiT = [0, 18, 26, 0, 22]; // 敵國下一次出兵倒數
 let ALQ = [], AL = null, saveT = 0;
 function mapTick(dt) {
   C.time += dt;
   const mine = C.regions.filter(r => r.o === 0).length;
   C.gacc += dt * mine;   // 每塊地每秒 1 金
   if (C.gacc >= 1) { C.gold += Math.floor(C.gacc); C.gacc %= 1; }
-  for (const n of [1, 2]) {
+  if (!MP.on || MP.host) for (const n of aiNats()) {
     aiT[n] -= dt; if (aiT[n] > 0) continue;
     aiT[n] = Math.max(12, 30 - day() * 0.6) + Math.random() * 14;
     if (!C.regions.some(r => r.o === n) || MA.some(a => a.o === n)) continue;
@@ -420,14 +428,19 @@ function mapTick(dt) {
     MA.push({ o: n, from, to: t, t: 0, dur: 9 + Math.random() * 3 });
   }
   for (const a of MA) a.t += dt;
-  for (const a of MA.filter(a => a.t >= a.dur)) {
+  if (!MP.on || MP.host) for (const a of MA.filter(a => a.t >= a.dur && !(a.me && B))) {
     MA.splice(MA.indexOf(a), 1);
     const tr = C.regions[a.to];
     if (a.me) { if (tr.o === 0) { toast(`${tr.n}已經是你的了`); continue; } startBattle(a.to, 0, tr.o, false, a.ai); return; }
     if (tr.o === a.o) continue;
+    if (a.pid) { mpSend({ t: 'battle', to: a.pid, r: a.to, ai: a.ai }); continue; }          // 別的玩家的軍隊到了：叫他開打
     if (tr.o === 0) { ALQ.push({ r: a.to, n: a.o, left: 15 }); continue; }
-    const win = Math.random() < 0.5; if (win && tr.home === undefined) { tr.o = a.o; toast(`${NAT[a.o].crest} ${NAT[a.o].n}打下了${tr.n}`); drawMap(); }
+    const hp = mpPidOf(tr.o); if (hp) { mpSend({ t: 'alert', to: hp, r: a.to, n: G2L(a.o) }); MP.pend[a.to] = { n: a.o, until: C.time + 25 }; continue; }   // AI 打到別的玩家
+    const win = Math.random() < 0.5; if (win && tr.home === undefined) { tr.o = a.o; toast(`${NAT[a.o].crest} ${NAT[a.o].n}打下了${tr.n}`); drawMap(); MP.dirty = true; }
   }
+  // 房主：別的玩家一直沒回應的警報，照守軍自己擋處理
+  if (MP.on && MP.host) for (const r in MP.pend) { const p = MP.pend[r]; if (C.time > p.until) { delete MP.pend[r]; const R = C.regions[r]; if (Math.random() > (R.home !== undefined ? 0.7 : 0.25 + R.def * 0.15)) { R.o = p.n; MP.dirty = true; drawMap(); } } }
+  if (MP.on) mpTick(dt);
   // 兵營訓練
   for (const r of C.regions) {
     if (r.o !== 0) { r.bk = 0; r.tr = null; continue; }
@@ -442,6 +455,7 @@ function showAlert() { $('#alert').hidden = false; $('#sel').hidden = true; aler
 function autoDefend() {
   const r = C.regions[AL.r], hold = r.home !== undefined ? 0.7 : 0.25 + r.def * 0.15;
   if (Math.random() < hold) toast(`🛡 ${r.n}的守軍擋住了`); else { r.o = AL.n; toast(`${r.n}被${NAT[AL.n].n}拿走了`); }
+  mpResult(AL.r);
   AL = null; $('#alert').hidden = true; save(); drawMap();
 }
 function alertBtns() {
@@ -452,7 +466,7 @@ function alertBtns() {
   pickWire('dg', ai => { if (!AL) return; const a = AL; AL = null; $('#alert').hidden = true; startBattle(a.r, a.n, 0, true, ai); });
 }
 function mapFrame() {
-  if (!base.width) return;
+  if (!C || !base.width) return;
   mx.drawImage(base, 0, 0);
   const d = devicePixelRatio;
   for (const a of MA) {
@@ -501,7 +515,7 @@ function tapMap(e) {
   if (R.o === 0) { $('#sBtns').innerHTML = R.bk ? '<button id="bBk">🏯 兵營</button>' : `<button id="bBuild" ${C.gold < 200 ? 'disabled' : ''}>🏯 蓋兵營 200 金</button>`; $('#sel').hidden = false; const bb = $('#bBuild'); if (bb) bb.onclick = () => { if (C.gold < 200) return; C.gold -= 200; R.bk = 1; save(); drawMap(); tapMap(e); }; const bk = $('#bBk'); if (bk) bk.onclick = () => barracks(r); return; }
   $('#sBtns').innerHTML = R.o !== 0 && canAttack(r) ? (ids.length ? pickHtml(ids, 'go') : '<p style="margin:0;font-size:13px">三支軍隊都出門了或沒有兵。先到自己領地的兵營練兵，再到「⚔ 軍隊」編進去。</p>') : '';
   $('#sel').hidden = false;
-  pickWire('go', ai => { const from = [...ADJ[r]].find(j => C.regions[j].o === 0); MA.push({ o: 0, from, to: r, t: 0, dur: 4, me: true, ai }); $('#sel').hidden = true; selR = -1; drawMap(); toast(`⚔ ${ai.map(gname).join('、')}的軍隊出發，往${R.n}前進`); });
+  pickWire('go', ai => { const from = [...ADJ[r]].find(j => C.regions[j].o === 0); if (MP.on && !MP.host) mpSend({ t: 'march', fr: from, r, ai }); else MA.push({ o: 0, from, to: r, t: 0, dur: 4, me: true, ai }); $('#sel').hidden = true; selR = -1; drawMap(); toast(`⚔ ${ai.map(gname).join('、')}的軍隊出發，往${R.n}前進`); });
 }
 // 選這一仗要帶哪兩支軍隊（一方最多兩隊，一隊 15 人）
 let PICK = [];
@@ -563,6 +577,107 @@ $('#bArmy').onclick = () => {
 };
 function panel(html, after) { $('#panC').innerHTML = html; $('#pan').hidden = false; after && after(); }
 function closePanel() { $('#pan').hidden = true; }
+
+
+// ================== 連線（三四個人一起玩）：用霸權的伺服器，只用即時頻道，不存資料庫 ==================
+const MP = { on: false, host: false, id: 'p' + Math.random().toString(36).slice(2, 8), code: '', ch: null, cl: null, nm: '', nat: 0, players: {}, pend: {}, dirty: false, syncT: 0, lastSt: 0, qb: [] };
+const SBC = { url: 'https://chnccffdddduixujcgbu.supabase.co', key: 'sb_publishable_8Y8als--57TH_bZZ2sJpag_9Qu6ZGsv' };
+function sbLib() { return window.supabase ? Promise.resolve(window.supabase) : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js'; sc.onload = () => res(window.supabase); sc.onerror = rej; document.head.appendChild(sc); }); }
+const humansLocal = () => Object.values(MP.players).filter(p => p.nat !== undefined && p.nat !== null).map(p => G2L(p.nat));
+function aiNats() { const hs = MP.on ? humansLocal() : [0]; return [0, 1, 2, 4].filter(n => !hs.includes(n)); }
+function mpPidOf(lo) { if (!MP.on) return null; for (const [pid, p] of Object.entries(MP.players)) if (pid !== MP.id && p.nat !== undefined && G2L(p.nat) === lo) return pid; return null; }
+function mpSend(m) { if (!MP.ch) return; m.from = MP.id; try { MP.ch.send({ type: 'broadcast', event: 'm', payload: m }); } catch (e) {} }
+function mpResult(ri) { if (!MP.on) return; const R = C.regions[ri]; if (MP.host) { MP.dirty = true; return; } mpSend({ t: 'res', r: ri, o: G2L(R.o), d: R.def }); }
+function mpState() { return { t: 'st', o: C.regions.map(r => G2L(r.o)), d: C.regions.map(r => r.def), ma: MA.map(a => ({ o: G2L(a.o), fr: a.from, to: a.to, t: +a.t.toFixed(2), dur: a.dur, pid: a.me ? MP.id : a.pid || null, ai: a.ai || null })), time: +C.time.toFixed(1) }; }
+function mpTick(dt) {
+  if (MP.host) { MP.syncT -= dt; if (MP.syncT <= 0 || (MP.dirty && MP.syncT < 0.75)) { MP.syncT = 1; MP.dirty = false; mpSend(mpState()); } }
+  else if (MP.lastSt && performance.now() - MP.lastSt > 12000) { MP.lastSt = 0; toast('⚠ 跟房主斷線了…'); }
+  if (!B && MP.qb.length) { const m = MP.qb.shift(); const R = C.regions[m.r]; if (R.o === 0) toast(`${R.n}已經是你的了`); else startBattle(m.r, 0, R.o, false, m.ai); }
+  $('#mRoom').textContent = `🏠 房號 ${MP.code}・${Object.keys(MP.players).length} 人`;
+}
+function mpOn(m) {
+  if (!m || !MP.on || !C || m.from === MP.id || (m.to && m.to !== MP.id)) return;
+  if (m.t === 'st' && !MP.host) {
+    MP.lastSt = performance.now(); let ch = false;
+    m.o.forEach((g, i) => { const lo = G2L(g); if (C.regions[i].o !== lo) { C.regions[i].o = lo; ch = true; } C.regions[i].def = m.d[i]; });
+    MA = m.ma.map(a => ({ o: G2L(a.o), from: a.fr, to: a.to, t: a.t, dur: a.dur, pid: a.pid, me: a.pid === MP.id, ai: a.ai }));
+    C.time = Math.max(C.time, m.time); if (ch) drawMap(); MAPDIRTY = true;
+  } else if (m.t === 'hi' && MP.host) { MP.dirty = true; MP.syncT = 0; }
+  else if (m.t === 'march' && MP.host) { const p = MP.players[m.from]; if (!p) return; MA.push({ o: G2L(p.nat), from: m.fr, to: m.r, t: 0, dur: 4, ai: m.ai, pid: m.from }); MP.dirty = true; }
+  else if (m.t === 'battle') MP.qb.push(m);
+  else if (m.t === 'alert') ALQ.push({ r: m.r, n: G2L(m.n), left: 15 });
+  else if (m.t === 'res' && MP.host) { const R = C.regions[m.r]; if (!R) return; R.o = G2L(m.o); R.def = m.d; delete MP.pend[m.r]; MP.dirty = true; drawMap(); }
+}
+async function mpJoin(code, asHost) {
+  const lib = await sbLib();
+  MP.cl = MP.cl || lib.createClient(SBC.url, SBC.key, { auth: { persistSession: false } });
+  const ch = MP.cl.channel('bqbt-' + code, { config: { broadcast: { self: false }, presence: { key: MP.id } } });
+  ch.on('broadcast', { event: 'm' }, ev => mpOn(ev && ev.payload));
+  ch.on('presence', { event: 'sync' }, () => {
+    const ps = ch.presenceState(), pl = {};
+    for (const k in ps) for (const p of ps[k]) pl[p.id] = { nm: p.nm, nat: p.nat, host: p.host };
+    const had = MP.players; MP.players = pl;
+    if (MP.on) {
+      for (const id in had) if (!pl[id]) toast(`${had[id].nm || '有人'} 離開了${had[id].host ? '，房間結束' : '，他的國家改由電腦來玩'}`);
+      for (const id in pl) if (!had[id] && id !== MP.id) toast(`${pl[id].nm || '有人'} 加入了，當${pl[id].nat !== undefined ? NATG[pl[id].nat].n : '…'}`);
+      if (!MP.host && !Object.values(pl).some(p => p.host)) mpEnd('房主離開了，這個房間結束了。');
+      MP.dirty = true;
+    }
+    if (MP.onSync) MP.onSync();
+  });
+  await new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('連不上伺服器（逾時）')), 10000); ch.subscribe(st => { if (st === 'SUBSCRIBED') { clearTimeout(t); res(); } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { clearTimeout(t); rej(new Error('連不上伺服器（' + st + '）')); } }); });
+  MP.ch = ch; MP.code = code; MP.host = asHost;
+  await ch.track({ id: MP.id, nm: MP.nm, host: asHost });
+  await new Promise(r => setTimeout(r, 1200));
+  return ch;
+}
+function mpEnd(msg) { MP.on = false; panel(`<h2>連線結束</h2><p>${msg}</p><button id="pOk">回到開始畫面</button>`, () => { $('#pOk').onclick = () => location.reload(); }); }
+function newCampaignMP() {
+  C = { time: 0, gacc: 0, gold: 200, gens: { luyuan: { lv: 1, xp: 0 }, baiyu: { lv: 1, xp: 0 }, huoqi: { lv: 1, xp: 0 } },
+    slots: [{ g: 'luyuan', u: { inf: 9, arc: 6 } }, { g: 'baiyu', u: { arc: 9, inf: 6 } }, { g: 'huoqi', u: { cav: 6, inf: 9 } }], reserve: {}, regions: null };
+  genMap(); const h = C.regions.find(r => r.home === 0); if (h) h.bk = 1;
+}
+function startGame() { closePanel(); buildGrid(); WKEY = ''; resize(); drawMap(); $('#bNew').hidden = MP.on; $('#mRoom').hidden = !MP.on; }
+// 開始畫面
+function lobby() {
+  let nm = ''; try { nm = localStorage.getItem('baquan_nm') || ''; } catch (e) {}
+  panel(`<h2>霸權・兵團戰</h2><p style="font-size:13px">一個人跟電腦玩，或開房間找朋友一起玩（最多 4 人，每人一個國家，沒人選的國家由電腦來玩）。</p>
+    <p><input id="lNm" maxlength="10" placeholder="你的名字" value="${nm.replace(/"/g, '')}" style="font:700 15px 'Noto Sans TC';padding:8px;border:2px solid var(--wood);border-radius:8px;width:100%"></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="lSolo">🗡 一個人玩</button><button id="lHost">🏠 開房間</button></div>
+    <div style="display:flex;gap:8px;margin-top:10px"><input id="lCode" inputmode="numeric" maxlength="4" placeholder="房號 4 碼" style="font:700 15px sans-serif;padding:8px;border:2px solid var(--wood);border-radius:8px;width:120px"><button id="lJoin">🚪 加入房間</button></div>
+    <p id="lMsg" style="font-size:13px;color:#a33"></p>`, () => {
+    const getNm = () => { const v = ($('#lNm').value || '').trim().slice(0, 10) || '玩家'; try { localStorage.setItem('baquan_nm', v); } catch (e) {} MP.nm = v; return v; };
+    $('#lSolo').onclick = () => { getNm(); setMe(0); load(); startGame(); };
+    $('#lHost').onclick = () => { getNm(); pickNation(null, async g => {
+      panel('<h2>連線中…</h2><p>正在開房間。</p>');
+      try {
+        let code; for (let k = 0; k < 4; k++) { code = String(1000 + Math.floor(Math.random() * 9000)); await mpJoin(code, true); if (!Object.entries(MP.players).some(([id, p]) => p.host && id !== MP.id)) break; MP.cl.removeChannel(MP.ch); MP.ch = null; }
+        MP.on = true; MP.nat = g; setMe(g); await MP.ch.track({ id: MP.id, nm: MP.nm, host: true, nat: g });
+        newCampaignMP(); startGame(); panel(`<h2>🏠 房間開好了</h2><p>房號：<b style="font-size:28px;letter-spacing:4px">${code}</b></p><p>叫朋友打開同一個網址，輸入這個房號就能加入。你可以先開始玩。</p><button id="pOk">開始</button>`, () => { $('#pOk').onclick = closePanel; });
+      } catch (e) { lobby(); $('#lMsg').textContent = '開房間失敗：' + e.message; }
+    }); };
+    $('#lJoin').onclick = async () => {
+      getNm(); const code = ($('#lCode').value || '').trim(); if (!/^\d{4}$/.test(code)) { $('#lMsg').textContent = '房號是 4 個數字'; return; }
+      $('#lMsg').textContent = '連線中…';
+      try {
+        await mpJoin(code, false);
+        if (!Object.values(MP.players).some(p => p.host)) { MP.cl.removeChannel(MP.ch); MP.ch = null; $('#lMsg').textContent = '找不到這個房間（房主沒有開著）'; return; }
+        pickNation(() => Object.values(MP.players).map(p => p.nat).filter(n => n !== undefined && n !== null), async g => {
+          MP.on = true; MP.nat = g; setMe(g); await MP.ch.track({ id: MP.id, nm: MP.nm, host: false, nat: g });
+          newCampaignMP(); startGame(); mpSend({ t: 'hi' }); MP.lastSt = performance.now();
+        });
+      } catch (e) { $('#lMsg').textContent = '加入失敗：' + e.message; }
+    };
+  });
+}
+function pickNation(takenFn, done) {
+  const draw = () => { const taken = takenFn ? takenFn() : [];
+    panel(`<h2>選你的國家</h2>${PLAYABLE.map(g => { const n = NATG[g], who = Object.values(MP.players).find(p => p.nat === g); return `<div class="gen"><i>${n.crest}</i><div><b style="color:${n.c}">${n.n}</b><br><small>首都：${n.home}${who ? `・${who.nm} 選了` : ''}</small></div><button data-nat="${g}" ${taken.includes(g) ? 'disabled' : ''}>選這個</button></div>`; }).join('')}<button id="pBack" style="margin-top:8px">返回</button>`, () => {
+      document.querySelectorAll('[data-nat]').forEach(b => b.onclick = () => { MP.onSync = null; done(+b.dataset.nat); });
+      $('#pBack').onclick = () => { MP.onSync = null; if (MP.ch) { MP.cl.removeChannel(MP.ch); MP.ch = null; } lobby(); };
+    }); };
+  MP.onSync = takenFn ? draw : null; draw();
+}
 
 // ================== 戰場（3D） ==================
 const cv = $('#cv');
@@ -669,7 +784,8 @@ function startBattle(ri, att, def, defending, ai) {
   $('#map').hidden = true; $('#bt').hidden = false;
   $('#foeName').textContent = `${NAT[foe].crest} ${NAT[foe].n}`;
   $('#hpFo').style.background = NAT[foe].c;
-  setGround(reg);
+  const dn = defending ? me : foe, cap = dn !== 3 && C.regions.find(x => x.home === dn);
+  setGround(cap || reg);   // 場地：守方國家的家鄉地形（豪族就照那塊地）
   // 你的兩隊
   deploy(0, ai.map(i => { const k = C.slots[i].g; return { u: C.slots[i].u, army: i, gen: { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, gm: starMul(k) * (1 + (C.gens[k].lv - 1) * 0.15) }; }), 1);
   // 敵人的兩隊：那塊地還沒收服的武將來帶，沒有就用一般將領
@@ -817,9 +933,10 @@ function endBattle(win) {
   } else { if (B.defending && reg.home === undefined) reg.o = B.foe; msg = B.defending ? `${reg.n}被${NAT[B.foe].n}拿走了。` : `進攻${reg.n}失敗了。`; }
   if (B.thirdIn === true && B.thirdSide < 0 && Math.random() < 0.5 && reg.home === undefined && !win) { reg.o = B.third; msg += `${NAT[B.third].n}趁亂佔走了${reg.n}！`; }
   msg += `<br>這一仗你折損了 ${lost} 個兵。到兵營練新兵補回來。`;
+  mpResult(B.ri);
   save();
   const allMine = C.regions.every(r => r.o === 0), none = !C.regions.some(r => r.o === 0);
-  panel(`<h2>${win ? '勝利！' : '戰敗'}</h2><p>${msg}</p>${allMine ? '<p><b>👑 你統一了天下！</b></p>' : none ? '<p><b>你的國家滅亡了。</b></p>' : ''}<button id="pOk">回到地圖</button>`, () => { $('#pOk').onclick = () => { closePanel(); B = null; $('#bt').hidden = true; $('#map').hidden = false; if (AL) showAlert(); if (allMine || none) newCampaign(), buildGrid(); drawMap(); }; });
+  panel(`<h2>${win ? '勝利！' : '戰敗'}</h2><p>${msg}</p>${allMine ? '<p><b>👑 你統一了天下！</b></p>' : none ? '<p><b>你的國家滅亡了。</b></p>' : ''}<button id="pOk">回到地圖</button>`, () => { $('#pOk').onclick = () => { closePanel(); B = null; $('#bt').hidden = true; $('#map').hidden = false; if (AL) showAlert(); if ((allMine || none) && !MP.on) newCampaign(), buildGrid(); drawMap(); }; });
 }
 // ---------- 畫 ----------
 const TMP = new THREE.Object3D(), CL = new THREE.Color(), _b = new THREE.Object3D(), _t = new THREE.Object3D(), _body = new THREE.Object3D(), _arm = new THREE.Object3D(), _l = new THREE.Object3D(), _h = new THREE.Object3D();
@@ -892,11 +1009,12 @@ function frame(now) {
   const raw = now - last;
   const dt = Math.min(0.05, raw / 1000); last = now; perfTick(now, raw);
   if (B) { const t0 = performance.now(); step(dt); draw(); R.render(scene, cam); hudT -= dt; if (hudT <= 0) { hudT = 0.2; hud(); labels(); } PERF.bt += performance.now() - t0; }
+  if (MP.on && (B || !PANOFF)) mapTick(dt);   // 連線時世界不能停
   else if (MAPON) { const t0 = performance.now(); if (PANOFF) mapTick(dt); if (!B) { if (NEEDMAP) { NEEDMAP = false; drawMap(); MAPDIRTY = true; } if (MAPDIRTY || MA.length || AL) { mapFrame(); MAPDIRTY = false; } } PERF.map += performance.now() - t0; }
   requestAnimationFrame(frame);
 }
-load(); buildGrid(); resize(); drawMap(); requestAnimationFrame(frame);
-window.__G = { barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
+lobby(); requestAnimationFrame(frame);
+window.__G = { MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
 }
 </script>
 </body>
