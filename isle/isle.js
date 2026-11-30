@@ -2,7 +2,7 @@
 // 地形（可以挖）、河、白天晚上、撿砍敲、零件蓋房子（支撐、倒塌）、走出來的路、地圖、存在手機裡。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeVox, MAT, MATINFO, VS as VOXS, CW as VOXCW } from './vox.js?v=4';
+import { makeVox, MAT, MATINFO, VS as VOXS, CW as VOXCW } from './vox.js?v=5';
 
 const VERSION = 'v0.0.1';
 const SAVE_KEY = 'isle_v0';
@@ -952,7 +952,7 @@ function showHelp() {
   <p>✋ 先撿地上的樹枝、小石頭、草叢，做一個工作台，站在工作台旁邊才能做石斧、石鎬這些工具。</p>
   <p>🧱 建材（地板、牆、門、窗、屋頂…）在工作台做好會進背包。放在快捷欄拿出來，綠色就按「放」，紅色是放不了（太遠、沒東西撐）。「↑↓」調高低，「轉」換方向。對著蓋好的東西按「收」可以整個收回背包。</p>
   <p>🏚️ 每個零件都要有東西撐：貼著地面，或接在有撐的零件上。柱子、牆撐住的往上不會變弱，橫著接出去越遠越弱。把下面打掉，上面會垮。</p>
-  <p>🪏 鏟子挖泥土、把土填回去；挖到 1.6 公尺會碰到灰色石層，換石鎬對著地上敲，最深可以挖到 12 公尺，挖出來的是石頭。房子下面挖空也會垮。</p>
+  <p>🪏 挖一下 = 1 份（1 份 = 一個 46 公分見方的箱子那麼多）。鏟子：泥土、沙一下 1 份，黏土、碎石 2 下 1 份。石鎬：岩石 3 下 1 份，礦更硬。空手也能挖鬆土，4 下 1 份。對著地面會先看到一顆黃色的球，就是這一下要挖掉的大小。按「改填」可以把土填回去，填一下也是 1 份。</p>
   <p>👣 常走的地方草會被踩禿，變成小路；很久沒人走會長回來。</p>
   <p>🌙 一天 20 分鐘，晚上 6 分鐘。現在是 ${VERSION}，晚上還沒有怪物，存檔只在這支手機。</p></div>`);
 }
@@ -1156,7 +1156,7 @@ function aimUpdate() {
   const gt = rayGround(7);
   if (gt !== null && gt < bt) best = null;                     // 地面擋住了
   AIM.best = best;
-  AIM.ground = gt !== null && gt <= REACH + 0.5 && gt < pt ? _ro.clone().addScaledVector(_rd, gt) : null;
+  AIM.ground = gt !== null && gt <= REACH + 1.2 && gt < pt ? _ro.clone().addScaledVector(_rd, gt) : null;
   const ht = Math.min(gt === null ? 1e9 : gt, pt);
   AIM.hit = ht <= 7 ? _ro.clone().addScaledVector(_rd, ht) : null;
 }
@@ -1240,16 +1240,23 @@ function doAction() {
 function pickRes(o) { o.gone = Date.now() + 6 * 60 * 1000; setRes(o); dirty = true; }
 
 // ---------------- 挖地（體積地形，0.25 公尺） ----------------
-// 工具：r 範圍半徑（公尺）、rate 中心一下挖掉幾成、eff 對各種材料的效率（0 = 挖不動）
-const DIGTOOL = {
-  hand: { r: 0.3, rate: 0.35, eff: m => (m === MAT.TOPSOIL || m === MAT.SAND || m === MAT.DIRT) ? 0.5 / MATINFO[m].hard : 0 },
-  shovel: { r: 0.75, rate: 0.85, eff: m => MATINFO[m].soft ? 1 / MATINFO[m].hard : 0 },
-  pick: { r: 0.5, rate: 0.9, eff: m => m === MAT.BEDROCK ? 0 : MATINFO[m].soft ? 0.5 / MATINFO[m].hard : 2.2 / MATINFO[m].hard },
+// 一次挖多少：每挖一下就是固定的份量，1 份 = 0.1 立方公尺（一個 46 公分見方的箱子）
+// 硬的東西要多挖幾下才湊成 1 份。數字就是「一下幾份」：
+const SPEED = {
+  shovel: { 1: 1, 2: 1, 3: 1, 4: 0.5, 5: 0.5 },                                              // 鏟子：泥土、沙一下 1 份；黏土、碎石 2 下 1 份；岩石挖不動
+  pick: { 1: 0.5, 2: 0.5, 3: 0.5, 4: 0.5, 5: 0.5, 6: 1 / 3, 7: 1 / 3, 8: 1 / 4, 9: 1 / 5 },  // 石鎬：岩石 3 下 1 份、銅 4 下、鐵 5 下
+  hand: { 1: 0.25, 2: 0.25, 3: 0.5 },                                                         // 空手：表土、泥土 4 下 1 份，沙 2 下
 };
 const UNIT = 0.1;   // 1 份材料 = 0.1 立方公尺
 const DIGACC = {};  // 還不到 1 份的零頭，留著下次一起給
 let fillCredit = 0; // 填土時已經付了、還沒用完的體積
 const FILLMAT = { dirt: MAT.DIRT, sand: MAT.SAND, clay: MAT.CLAY, gravel: MAT.GRAVEL };
+const hitsFor = s => Math.round(1 / s);
+function speedText(tool, m) {
+  const sp = SPEED[tool][m] || 0, n = MATINFO[m] ? MATINFO[m].n : '';
+  if (!sp) return null;
+  return sp >= 1 ? `挖一下 = 1 份${n}` : `${n}比較硬：挖 ${hitsFor(sp)} 下 = 1 份`;
+}
 // 挖之前：準心對著地面時，畫出這一下會挖到的範圍，旁邊寫會挖到多少
 const pvMat = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.28, depthWrite: false });
 const pvMatNo = new THREE.MeshBasicMaterial({ color: 0xff6b6b, transparent: true, opacity: 0.28, depthWrite: false });
@@ -1263,17 +1270,17 @@ function digPreviewTick(dt) {
   if ((!tool && !fillMode) || (target && target.kind === 'drop')) { digPv.visible = digRing.visible = false; $('#digPv').classList.remove('on'); return; }
   const pt = digPoint();
   if (!pt) { digPv.visible = digRing.visible = false; $('#digPv').classList.remove('on'); return; }
-  const r = fillMode ? 0.6 : DIGTOOL[tool].r;
   digPv.visible = digRing.visible = true;
+  const m0 = fillMode ? 0 : VOX.firstSolid(pt.x, pt.y, pt.z), sp = fillMode ? 1 : (SPEED[tool][m0] || 0);
+  const r = 0.29 * Math.cbrt(Math.max(sp, 0.25));   // 1 份 = 0.1 m³ 的球，半徑 29 公分
   digPv.position.copy(pt); digPv.scale.setScalar(r);
   digRing.position.set(pt.x, pt.y + 0.02, pt.z); digRing.rotation.x = Math.PI / 2; digRing.scale.setScalar(r);
-  pvTimer -= dt; if (pvTimer > 0) return; pvTimer = 0.15;
+  pvTimer -= dt; if (pvTimer > 0) return; pvTimer = 0.12;
   const el = $('#digPv');
-  if (fillMode) { const fid = ['dirt', 'sand', 'gravel', 'clay'].find(k => INV[k] > 0); digPv.material = fid || fillCredit > 0 ? pvMat : pvMatNo; el.innerHTML = fid || fillCredit > 0 ? `填土：一下最多填 1 份` : '沒有土可以填'; el.classList.add('on'); return; }
-  const p = VOX.preview(pt.x, pt.y, pt.z, DIGTOOL[tool]);
-  const top = Object.keys(p.vol).sort((a, b) => p.vol[b] - p.vol[a])[0];
-  if (p.total < 0.0005) { digPv.material = pvMatNo; el.innerHTML = p.blocked ? `太硬了，${tool === 'pick' ? '挖不動' : '要用石鎬'}` : '這裡沒東西可挖'; }
-  else { digPv.material = pvMat; el.innerHTML = `這一下大約挖 <b>${fen(p.total)} 份</b> ${MATINFO[top].n}${p.blocked ? '<br><small>旁邊有挖不動的岩石</small>' : ''}`; }
+  if (fillMode) { const fid = ['dirt', 'sand', 'gravel', 'clay'].find(k => INV[k] > 0); digPv.material = fid || fillCredit > 0 ? pvMat : pvMatNo; el.innerHTML = fid || fillCredit > 0 ? `填一下 = 1 份${info(fid || 'dirt')[1]}` : '沒有土可以填'; el.classList.add('on'); return; }
+  const t = m0 ? speedText(tool, m0) : null;
+  digPv.material = t ? pvMat : pvMatNo;
+  el.innerHTML = !m0 ? '這裡沒東西可挖' : t || `${MATINFO[m0].n}${tool === 'shovel' ? '太硬，要用石鎬' : '挖不動'}`;
   el.classList.add('on');
 }
 function digPoint() {
@@ -1291,20 +1298,20 @@ function digAction(rockTool) {
     if (!fid && fillCredit <= 0) { toast('沒有泥土、沙或碎石可以填'); sfx('no'); return; }
     if (fillCredit < UNIT * 0.5 && fid) { removeItem(fid, 1); fillCredit += UNIT; FILLMAT.cur = FILLMAT[fid]; }
     if (Math.hypot(pt.x - P.pos.x, pt.z - P.pos.z) < 0.7 && pt.y > P.pos.y - 0.3 && pt.y < P.pos.y + 1.8) { toast('不能填在自己站的地方'); sfx('no'); return; }
-    res = VOX.brush(pt.x, pt.y, pt.z, { r: 0.6, rate: 0.6, budget: fillCredit, mat: FILLMAT.cur || MAT.DIRT }, 1);
+    res = VOX.amount(pt.x, pt.y, pt.z, Math.min(fillCredit, UNIT), () => true, 1, FILLMAT.cur || MAT.DIRT);
     fillCredit = Math.max(0, fillCredit - res.total);
     if (res.total <= 0) { toast('這裡已經滿了'); sfx('no'); return; }
     STAT.filled = (STAT.filled || 0) + res.total;
-    digHud(`<b>填回 ${fen(res.total)} 份</b>（${res.total.toFixed(2)} 立方公尺）<br><small>手上這份還剩 ${fen(fillCredit)} 份沒填完</small>`);
+    digHud(`填回 1 份<br><small>總共填回 ${fen(STAT.filled)} 份</small>`);
     sfx('dig'); particles(pt.x, pt.y, pt.z, 0x8a6a45, 5);
   } else {
-    const tool = DIGTOOL[rockTool ? 'pick' : held === 'shovel' ? 'shovel' : 'hand'];
-    res = VOX.brush(pt.x, pt.y, pt.z, tool, -1);
-    if (res.total < 0.0005) {
-      if (res.blocked) toast(held === 'shovel' ? '這是岩石，鏟子挖不動，要用石鎬' : '太硬了，挖不動');
-      else toast('這裡挖不下去了');
-      sfx('no'); return;
-    }
+    const tool = rockTool ? 'pick' : held === 'shovel' ? 'shovel' : 'hand';
+    const m0 = VOX.firstSolid(pt.x, pt.y, pt.z);
+    const sp = SPEED[tool][m0] || 0;
+    if (!m0) { toast('這裡沒東西可挖'); sfx('no'); return; }
+    if (!sp) { toast(m0 === MAT.BEDROCK ? '岩盤，挖不動' : tool === 'shovel' ? `${MATINFO[m0].n}太硬，鏟子挖不動，要用石鎬` : tool === 'hand' ? `${MATINFO[m0].n}用手挖不動，要用鏟子或石鎬` : '挖不動'); sfx('no'); return; }
+    res = VOX.amount(pt.x, pt.y, pt.z, UNIT * sp, m => (SPEED[tool][m] || 0) > 0, -1);
+    if (res.total < 0.0005) { toast('這裡挖不下去了'); sfx('no'); return; }
     STAT.vol = STAT.vol || {}; STAT.volTotal = (STAT.volTotal || 0) + res.total;
     const give = {}; let rocky = 0;
     for (const m in res.vol) {
@@ -1312,20 +1319,21 @@ function digAction(rockTool) {
       if (!mi.soft) rocky += res.vol[m];
       if (!mi.item) continue;
       DIGACC[mi.item] = (DIGACC[mi.item] || 0) + res.vol[m];
-      const n = Math.floor(DIGACC[mi.item] / UNIT + 1e-9); if (n > 0) { give[mi.item] = n; DIGACC[mi.item] -= n * UNIT; }
+      const n = Math.floor(DIGACC[mi.item] / UNIT + 1e-6); if (n > 0) { give[mi.item] = n; DIGACC[mi.item] = Math.max(0, DIGACC[mi.item] - n * UNIT); }
     }
     STAT.dug++; useTool();
-    const depth = Math.max(0, hAt(pt.x, pt.z) - pt.y);
-    const rows = Object.keys(res.vol).sort((a, b) => res.vol[b] - res.vol[a]).map(m => { const it = MATINFO[m].item; return `<div class="dr">${it ? info(it)[0] : '⬛'} ${MATINFO[m].n} <b>+${fen(res.vol[m])} 份</b>${it ? nextBar(it) : ''}</div>`; }).join('');
-    digHud(`這一下挖了 <b>${fen(res.total)} 份</b>（${res.total.toFixed(2)} 立方公尺）${rows}<small>${depth > 0.3 ? `這裡已經挖到地下 ${depth.toFixed(1)} 公尺・` : ''}總共挖了 ${fen(STAT.volTotal)} 份</small>`);
     sfx(rocky > res.total / 2 ? 'pick' : 'dig');
-    const m0 = +Object.keys(res.vol).sort((a, b) => res.vol[b] - res.vol[a])[0], c = MATINFO[m0].col;
+    const c = MATINFO[m0].col;
     particles(pt.x, pt.y + 0.1, pt.z, new THREE.Color(c[0], c[1], c[2]).getHex(), 7);
     // 背包滿了：變成一袋一袋的物品放在旁邊地上（不是土堆），之後可以撿
-    let full = false; const got = {};
-    for (const k in give) { const left = addItem(k, give[k]); if (left) { dropFront(k, left); full = true; } if (give[k] - left) { got[k] = give[k] - left; STAT.got[k] = (STAT.got[k] || 0) + got[k]; feed(`${info(k)[0]} ${info(k)[1]} +${got[k]}`); } }
+    let full = false;
+    for (const k in give) { const left = addItem(k, give[k]); if (left) { dropFront(k, left); full = true; } if (give[k] - left) { STAT.got[k] = (STAT.got[k] || 0) + give[k] - left; feed(`${info(k)[0]} ${info(k)[1]} +${give[k] - left} 份`); } }
     if (full && !digFullTold) { toast('背包滿了，挖出來的裝成袋子放在地上，可以撿'); digFullTold = true; setTimeout(() => digFullTold = false, 8000); }
     renderBar();
+    // 硬的東西：顯示還要挖幾下
+    const it = MATINFO[m0].item;
+    if (sp < 1 && it && !give[it]) { const done = Math.round((DIGACC[it] || 0) / UNIT * hitsFor(sp)); digHud(`${MATINFO[m0].n}：已經挖 ${done} 下，${hitsFor(sp)} 下 = 1 份${nextBar(it)}<br><small>再挖 ${hitsFor(sp) - done} 下就得到 1 份</small>`); }
+    else digHud(`${info(it || 'dirt')[0]} +1 份${MATINFO[m0].n}<br><small>總共挖了 ${fen(STAT.volTotal)} 份</small>`);
   }
   for (const o of RES) if (Math.abs(o.x - pt.x) < 1.5 && Math.abs(o.z - pt.z) < 1.5) { o.y = groundAt(o.x, o.z, o.y + 0.5); setRes(o); }
   for (const o of DROPS) if (Math.abs(o.x - pt.x) < 1.5 && Math.abs(o.z - pt.z) < 1.5) { o.y = groundAt(o.x, o.z, o.y + 0.5); o.obj.position.y = o.y; }

@@ -141,6 +141,45 @@ export function makeVox(env) {
   // ---------- 挖／填 ----------
   // tool: { r 半徑, rate 中心一次挖掉多少（0～1）, eff(mat) 對這種材料的效率 0～1 }
   // 回傳 { vol: {材料: m³}, total, blocked }
+  // 固定份量的挖／填：從瞄準點最近的格子開始，剛好拿掉（或填上）budget 立方公尺就停。
+  // 所以「挖一下 = 1 份」是準的，形狀跟著你瞄準的地方長。canDig(mt) 回 false 的材料跳過（例如鏟子遇到岩石）。
+  function amount(cx0, cy0, cz0, budget, canDig, sign, fillMat, R = 0.9) {
+    const pts = [];
+    for (let iy = Math.floor((cy0 - R) / VS); iy <= Math.ceil((cy0 + R) / VS); iy++) for (let iz = Math.floor((cz0 - R) / VS); iz <= Math.ceil((cz0 + R) / VS); iz++) for (let ix = Math.floor((cx0 - R) / VS); ix <= Math.ceil((cx0 + R) / VS); ix++) {
+      const dx = ix * VS - cx0, dy = iy * VS - cy0, dz = iz * VS - cz0, q = dx * dx + dy * dy + dz * dz;
+      // 上下的距離算重一點：一下挖下去是一片淺淺的、像鏟子鏟起來的形狀，不會變成細細的直井
+      if (q <= R * R) pts.push(dx * dx + dz * dz + dy * dy * (sign < 0 ? 4 : 2.5), ix, iy, iz);
+    }
+    const order = []; for (let i = 0; i < pts.length; i += 4) order.push(i); order.sort((a, b) => pts[a] - pts[b]);
+    let left = Math.round(budget * 255 / CELL_M3); const vol = {}; let total = 0, blocked = 0;
+    for (const o of order) {
+      if (left <= 0) break;
+      const ix = pts[o + 1], iy = pts[o + 2], iz = pts[o + 3];
+      const cur = dens(ix, iy, iz);
+      if (sign < 0) {
+        if (!cur) continue;
+        const mt = matAt(ix, iy, iz); if (!canDig(mt)) { blocked++; continue; }
+        const c = ensureChunk(Math.floor(ix / CS), Math.floor(iy / CS), Math.floor(iz / CS)), i = idx(ix - c.cx * CS, iy - c.cy * CS, iz - c.cz * CS);
+        const dd = Math.min(c.d[i], left); c.d[i] -= dd; left -= dd; if (!c.d[i]) c.m[i] = MAT.AIR;
+        const v = dd / 255 * CELL_M3; vol[mt] = (vol[mt] || 0) + v; c.removed[mt] = (c.removed[mt] || 0) + v; total += v; c.dirty = true; touch(ix, iy, iz);
+      } else {
+        if (cur >= 255) continue;
+        const c = ensureChunk(Math.floor(ix / CS), Math.floor(iy / CS), Math.floor(iz / CS)), i = idx(ix - c.cx * CS, iy - c.cy * CS, iz - c.cz * CS);
+        const dd = Math.min(255 - c.d[i], left); if (!c.d[i]) c.m[i] = fillMat; c.d[i] += dd; left -= dd;
+        const v = dd / 255 * CELL_M3; vol[c.m[i]] = (vol[c.m[i]] || 0) + v; c.added[c.m[i]] = (c.added[c.m[i]] || 0) + v; total += v; c.dirty = true; touch(ix, iy, iz);
+      }
+    }
+    return { vol, total, blocked };
+  }
+  // 瞄準的地方，最近的一格實心是什麼材料
+  function firstSolid(cx0, cy0, cz0, R = 0.6) {
+    let best = 0, bq = 1e9;
+    for (let iy = Math.floor((cy0 - R) / VS); iy <= Math.ceil((cy0 + R) / VS); iy++) for (let iz = Math.floor((cz0 - R) / VS); iz <= Math.ceil((cz0 + R) / VS); iz++) for (let ix = Math.floor((cx0 - R) / VS); ix <= Math.ceil((cx0 + R) / VS); ix++) {
+      const dx = ix * VS - cx0, dy = iy * VS - cy0, dz = iz * VS - cz0, q = dx * dx + dy * dy + dz * dz;
+      if (q < bq && dens(ix, iy, iz) >= ISO) { bq = q; best = matAt(ix, iy, iz); }
+    }
+    return best;
+  }
   // 預覽：這一下會挖掉多少（不真的挖）
   function preview(cx0, cy0, cz0, tool) {
     const R = tool.r, r2 = R * R, vol = {}; let total = 0, blocked = 0;
@@ -327,5 +366,5 @@ export function makeVox(env) {
   // 實際數一數區塊裡剩下的體積（用來核對帳）
   function countLeft() { let v = 0; for (const c of chunks.values()) for (let i = 0; i < c.d.length; i++) v += c.d[i]; return v / 255 * CELL_M3; }
 
-  return { preview, chunks, cols, meshes, remesh, solidAt, densTri, groundBelow, brush, carveBox, update, flushAll, serialize, restore, stats, countLeft, isCol, matAt, dens, ensureChunk };
+  return { amount, firstSolid, preview, chunks, cols, meshes, remesh, solidAt, densTri, groundBelow, brush, carveBox, update, flushAll, serialize, restore, stats, countLeft, isCol, matAt, dens, ensureChunk };
 }
