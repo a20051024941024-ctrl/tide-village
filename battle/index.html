@@ -871,10 +871,14 @@ function placeBlock(side, t, n, z, army, mult) { const rows = 5, fz = side === 0
 function squadZ(list) { const melee = list.filter(q => TY[q.t].base !== 'arc'); return list.map(q => TY[q.t].base === 'arc' ? 33 : 23 + melee.indexOf(q) * 5.5); }
 const genX = (n, N) => (n - (N - 1) / 2) * 4.6;
 const genZ = n => 28 + (n % 2 ? 1.6 : -1.6);
+// 自己擺的位置會記住：武將記站的位置，士兵記整隊移了多少
+const FORM = () => C.form || (C.form = { g: {}, s: {} });
+const inZone = (x, z) => Math.abs(x) < 20 && z > 18.5 && z < 44;
+function shiftSquad(army) { const o = FORM().s[army]; if (!o) return; const us = B.U.filter(u => u.side === 0 && !u.gen && u.army === army); if (!us.every(u => inZone(u.x + o[0], u.z + o[1]))) return; for (const u of us) { u.x += o[0]; u.z += o[1]; u.y = hgt(u.x, u.z); } }
 function stageSquads() {
   const L = B.lu; B.U = B.U.filter(u => !(u.side === 0 && !u.gen && /^s\d$/.test(u.army)));
   B.sq = L.sq.slice(0, 2).map((q, i) => q && sqN(L, i) ? { t: q.t, ut: q.sk && unlocked(q.sk) ? q.sk : q.t, n: sqN(L, i), mode: q.mode, army: 's' + i, i } : null).filter(Boolean);
-  const zs = squadZ(B.sq); B.sq.forEach((q, i) => placeBlock(0, q.ut, q.n, zs[i], q.army));
+  const zs = squadZ(B.sq); B.sq.forEach((q, i) => { placeBlock(0, q.ut, q.n, zs[i], q.army); shiftSquad(q.army); });
 }
 function prepSquad(i, style) {   // 點一下換兵種（沒有→步兵→弓兵…），外觀也是點一下換
   const L = B.lu; while (L.sq.length < 2) L.sq.push(null);
@@ -1323,7 +1327,7 @@ function gateHit(dmg) {
 function deployArmies(ai, back, noGen) {
   ai.forEach((i, ai2) => { const S = C.slots[i], off = back + ai2 * 6;
     const L2 = sqOf(S).slice(0, 2), zs = squadZ(L2), dx = ai2 ? (ai2 % 2 ? 1 : -1) * 6 : 0;
-    L2.forEach((q, j) => { const army = `${i}:${j}`, ut = q.sk && unlocked(q.sk) ? q.sk : q.t; B.sq.push({ t: q.t, ut, n: q.n, mode: q.mode || 'atk', army, slot: i, j }); const n0 = B.U.length; placeBlock(0, ut, q.n, zs[j] + off, army); for (const u of B.U.slice(n0)) u.x += dx; });
+    L2.forEach((q, j) => { const army = `${i}:${j}`, ut = q.sk && unlocked(q.sk) ? q.sk : q.t; B.sq.push({ t: q.t, ut, n: q.n, mode: q.mode || 'atk', army, slot: i, j }); const n0 = B.U.length; placeBlock(0, ut, q.n, zs[j] + off, army); for (const u of B.U.slice(n0)) u.x += dx; if (!back) shiftSquad(army); });
     if (!noGen) S.gens.forEach((k, n) => { B.lu.gens.push(k); const u = mkUnit(0, GEN_DEF[k].kind, genX(n, S.gens.length), genZ(n) + back, genMul(k), { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, 'g' + i); if (B.siege) u.ws = Math.sign(u.z - B.siege.z) || 1; });
   });
 }
@@ -1336,7 +1340,7 @@ function prepPool() {
 }
 function prepGens() {
   B.U = B.U.filter(u => !(u.side === 0 && u.gen && u.army === B.garmy));
-  B.pick.forEach((k, n) => { const u = genU(k); u.x = genX(n, B.pick.length); u.z = genZ(n); u.y = hgt(u.x, u.z); if (B.siege) u.ws = Math.sign(u.z - B.siege.z) || 1; });
+  B.pick.forEach((k, n) => { const u = genU(k), f = FORM().g[k]; u.x = genX(n, B.pick.length); u.z = genZ(n); if (f && inZone(f[0], f[1])) { u.x = f[0]; u.z = f[1]; } u.y = hgt(u.x, u.z); if (B.siege) u.ws = Math.sign(u.z - B.siege.z) || 1; });
   renderDeck();
 }
 function prepToggle(k) {
@@ -1399,7 +1403,7 @@ function renderDeck() {
     const MODE = { atk: '出擊', def: '防禦', all: '群攻', one: '單攻' };
     const sq = B.stage ? '' : B.sq.map(q => `${TY[q.ut || q.t].i} ${TY[q.ut || q.t].n} ${q.n}`).join('　');
     const sqb = B.stage ? [0, 1].map(i => { const q = B.lu.sq[i], on = B.sq.find(x => x.i === i), hasSt = q && stylesOf(q.t).some(unlocked); return `<button class="pg pq" data-pq="${i}" style="width:74px"><i>${on ? TY[on.ut].i : '➕'}</i><b>${on ? TY[on.ut].n : '不帶'}</b><small style="color:#6b4a2a">第${i + 1}隊${on ? `・${on.n}人` : ''}</small></button>${hasSt ? `<button class="pg" data-ps="${i}" style="width:40px"><i style="font-size:16px">🎨</i><small style="color:#6b4a2a">外觀</small></button>` : ''}`; }).join('') + '<span style="flex:0 0 6px"></span>' : '';
-    $('#cards').innerHTML = `<div id="prep"><div class="row1"><span>${B.prepTxt || ''}<br><small style="font-weight:500;opacity:.85">上陣武將 ${B.pick.length} / ${LUMAX}${sq ? `・士兵：${sq}` : ''}${B.stage ? '・點士兵卡換兵種' : ''}${B.hint ? `　<span style="color:#9fe08a">${B.hint}</span>` : ''}</small></span>
+    $('#cards').innerHTML = `<div id="prep"><div class="row1"><span>${B.prepTxt || ''}<br><small style="font-weight:500;opacity:.85">上陣武將 ${B.pick.length} / ${LUMAX}${sq ? `・士兵：${sq}` : ''}・手指按住場上的武將或士兵可以拖去換位置${B.stage ? '・點士兵卡換兵種' : ''}${B.hint ? `　<span style="color:#9fe08a">${B.hint}</span>` : ''}</small></span>
       ${B.defending ? '' : `<button class="bk" data-pb="1">${B.stage ? '↩ 返回' : '撤退'}</button>`}<button class="go" data-pgo="1">⚔ 開戰</button></div>
       <div class="pool">${sqb}${pool.map(k => { const d = GEN_DEF[k]; return `<button class="pg ${B.pick.includes(k) ? 'on' : ''}" data-pg="${k}"><i>${d.i}</i><small>${'★'.repeat(starOf(k))}</small><b>${d.s}</b><small style="color:#6b4a2a">${BNAME[d.kind]}・${power(k)}</small></button>`; }).join('') || '<small style="color:#fff">沒有武將</small>'}</div></div>`;
     return;
@@ -1735,8 +1739,29 @@ function camTick(dt) {
   if (B.prep && !CAMDRAG) CAMZ += (0 - CAMZ) * Math.min(1, dt * 3); else if (!CAMDRAG || performance.now() - CAMDRAG > 2500) { let sz = 0, n = 0; for (const u of B.U) if (!u.dead && !u.onWall) { sz += u.z; n++; } const tz = n ? sz / n : 0; CAMZ += (Math.max(-26, Math.min(26, tz)) - CAMZ) * Math.min(1, dt * 1.5); }
   placeCam();
 }
-let camPX = null;
-cv.addEventListener('pointerdown', e => { camPX = e.clientX; });
+let camPX = null, DRAG = null;
+const RAY = new THREE.Raycaster(), GPL = new THREE.Plane(new V3(0, 1, 0), 0);
+function groundAt(e) { const r = cv.getBoundingClientRect(); RAY.setFromCamera({ x: (e.clientX - r.left) / r.width * 2 - 1, y: -(e.clientY - r.top) / r.height * 2 + 1 }, cam); const p = new V3(); return RAY.ray.intersectPlane(GPL, p) ? p : null; }
+// 開打前：手指按住自己的武將或士兵拖，就能換位置（士兵整隊一起動）
+cv.addEventListener('pointerdown', e => {
+  if (!B || !B.prep) return; const g = groundAt(e); if (!g) return;
+  let best = null, bd = 9; for (const u of B.U) { if (u.side !== 0 || u.dead) continue; const d = (u.x - g.x) ** 2 + (u.z - g.z) ** 2 - (u.gen ? 3 : 0); if (d < bd) { bd = d; best = u; } }
+  if (!best) return; const us = best.gen ? [best] : B.U.filter(u => u.side === 0 && !u.gen && u.army === best.army);
+  DRAG = { us, last: g, tot: [0, 0], gen: best.gen ? best.gen.id : null, army: best.army }; for (const u of us) u.sel = 1; sfx('card');
+}, true);
+cv.addEventListener('pointermove', e => {
+  if (!DRAG) return; e.stopImmediatePropagation(); const g = groundAt(e); if (!g) return;
+  let dx = g.x - DRAG.last.x, dz = g.z - DRAG.last.z;
+  if (!DRAG.us.every(u => inZone(u.x + dx, u.z))) dx = 0; if (!DRAG.us.every(u => inZone(u.x + dx, u.z + dz))) dz = 0;
+  for (const u of DRAG.us) { u.x += dx; u.z += dz; u.y = hgt(u.x, u.z); } DRAG.tot[0] += dx; DRAG.tot[1] += dz; DRAG.last = g;
+}, true);
+addEventListener('pointerup', () => {
+  if (!DRAG) return; const D = DRAG; DRAG = null; for (const u of D.us) u.sel = 0;
+  if (D.gen) { const u = D.us[0]; FORM().g[D.gen] = [+u.x.toFixed(1), +u.z.toFixed(1)]; }
+  else { const o = FORM().s[D.army] || [0, 0]; FORM().s[D.army] = [+(o[0] + D.tot[0]).toFixed(1), +(o[1] + D.tot[1]).toFixed(1)]; }
+  save();
+});
+cv.addEventListener('pointerdown', e => { if (DRAG) return; camPX = e.clientX; });
 cv.addEventListener('pointermove', e => { if (camPX === null || !B) return; const dx = e.clientX - camPX; camPX = e.clientX; CAMZ = Math.max(-34, Math.min(34, CAMZ + dx * 0.08)); CAMDRAG = performance.now(); });
 addEventListener('pointerup', () => { camPX = null; });
 addEventListener('resize', resize);
@@ -1758,7 +1783,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 lobby(); requestAnimationFrame(frame);
-window.__G = { MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
+window.__G = { scr: (x, z) => { const v = new V3(x, 0, z).project(cam), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
 }
 </script>
 </body>
