@@ -135,6 +135,7 @@ const cv = $('#cv');
 const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
 renderer.shadowMap.enabled = true;
+renderer.autoClear = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 900);
@@ -695,10 +696,46 @@ function fellTree(o, fromX, fromZ) {
 }
 
 // ---------------- 遊戲狀態 ----------------
-const INV = { stick: 0, stone: 0, wood: 0, fiber: 0, dirt: 0 };
+const INV = { stick: 0, stone: 0, wood: 0, fiber: 0, dirt: 0 };   // 各種材料加起來有幾個（從格子算出來的）
 const ITEM = { stick: ['🌿', '樹枝'], stone: ['🪨', '石頭'], wood: ['🪵', '木頭'], fiber: ['🌾', '草繩'], dirt: ['🟫', '泥土'] };
-const TOOLS = { hand: ['✋', '手'], axe: ['🪓', '石斧'], pick: ['⛏️', '石鎬'], shovel: ['🪏', '木鏟'], hammer: ['🔨', '建造'] };
-let owned = ['hand'], held = 'hand';
+const TOOLS = { hand: ['✋', '手'], axe: ['🪓', '石斧'], pick: ['⛏️', '石鎬'], shovel: ['🪏', '木鏟'], hammer: ['🔨', '建造槌'] };
+const STACK = { stick: 100, stone: 100, wood: 100, fiber: 100, dirt: 50 };   // 一格最多疊幾個
+const DUR = { axe: 250, pick: 250, shovel: 200, hammer: 400 };             // 工具用幾次會壞
+const WT = { stick: 0.1, stone: 0.5, wood: 0.5, fiber: 0.05, dirt: 0.4, axe: 2, pick: 2, shovel: 2, hammer: 1.5 };
+const MAXW = 120;   // 背得動的重量，超過走路會變慢
+// 0～7 是下面的快捷欄，8～37 是背包
+const SLOTS = new Array(38).fill(null); let HB = 0;
+const BAG_ORDER = [...Array(30).keys()].map(i => i + 8).concat([0, 1, 2, 3, 4, 5, 6, 7]);
+const owned = ['hand']; let held = 'hand';
+const info = id => ITEM[id] || TOOLS[id];
+function weight() { let w = 0; for (const s of SLOTS) if (s) w += (WT[s.id] || 0.2) * s.n; return w; }
+function syncInv() {
+  for (const k in INV) INV[k] = 0;
+  owned.length = 0; owned.push('hand');
+  for (const s of SLOTS) if (s) { if (s.id in INV) INV[s.id] += s.n; if (DUR[s.id] && !owned.includes(s.id)) owned.push(s.id); }
+  const h = SLOTS[HB]; held = h && DUR[h.id] ? h.id : 'hand';
+}
+function addItem(id, n, dur) {
+  let left = n;
+  if (DUR[id]) { for (const i of [0, 1, 2, 3, 4, 5, 6, 7].concat(BAG_ORDER.slice(0, 30))) if (!SLOTS[i] && left > 0) { SLOTS[i] = { id, n: 1, dur: dur || DUR[id] }; left--; } }
+  else {
+    const mx = STACK[id] || 100;
+    for (const i of BAG_ORDER) if (left > 0 && SLOTS[i] && SLOTS[i].id === id && SLOTS[i].n < mx) { const a = Math.min(left, mx - SLOTS[i].n); SLOTS[i].n += a; left -= a; }
+    for (const i of BAG_ORDER) if (left > 0 && !SLOTS[i]) { const a = Math.min(left, mx); SLOTS[i] = { id, n: a }; left -= a; }
+  }
+  syncInv(); return left;
+}
+function removeItem(id, n) {
+  for (const i of BAG_ORDER) if (n > 0 && SLOTS[i] && SLOTS[i].id === id) { const a = Math.min(n, SLOTS[i].n); SLOTS[i].n -= a; n -= a; if (!SLOTS[i].n) SLOTS[i] = null; }
+  syncInv();
+}
+function useTool() {
+  const s = SLOTS[HB]; if (!s || !DUR[s.id]) return;
+  s.dur--;
+  if (s.dur <= 0) { SLOTS[HB] = null; syncInv(); toast(`${TOOLS[s.id][1]}用壞了，回工作台再做一把`); sfx('crash'); renderBar(); refreshHeld(); }
+  else updBarDur();
+  dirty = true;
+}
 const STAT = { got: {}, crafted: {}, placed: {}, felled: 0, dug: 0 };
 const RECIPES = [
   { id: 'axe', need: { stick: 3, stone: 2, fiber: 2 }, d: '砍樹、砍木頭零件' },
@@ -708,32 +745,49 @@ const RECIPES = [
 ];
 const P = { pos: new V3(), vy: 0, yaw: 0, ground: true, speed: 0, swing: 0, walk: 0 };
 let camYaw = 0, camPitch = 0.42, camDist = 7.5, shake = 0;
+let VIEW = 'fp', fpPitch = -0.1;   // fp = 第一人稱（預設）、tp = 第三人稱
 let hour = 7.5, day = 1, dirty = false;
 const BUILD = { t: 'floor', m: 'wood', r: 0, lv: 0, del: false, spot: null };
 let digFill = false;
 
 function canPay(c) { for (const k in c) if ((INV[k] || 0) < c[k]) return false; return true; }
-function pay(c) { for (const k in c) INV[k] -= c[k]; renderInv(); }
+function pay(c) { for (const k in c) removeItem(k, c[k]); renderBar(); }
 function gain(c, why) {
-  const parts = [];
-  for (const k in c) { if (!c[k]) continue; INV[k] = (INV[k] || 0) + c[k]; STAT.got[k] = (STAT.got[k] || 0) + c[k]; parts.push(`${ITEM[k][0]}+${c[k]}`); }
-  if (parts.length) { renderInv(Object.keys(c)); if (why) toast(`${why} ${parts.join(' ')}`); }
+  let full = 0;
+  for (const k in c) {
+    if (!c[k]) continue;
+    const left = addItem(k, c[k]), got = c[k] - left; full += left;
+    if (got) { STAT.got[k] = (STAT.got[k] || 0) + got; feed(`${info(k)[0]} ${info(k)[1]} +${got}`); }
+  }
+  if (why) toast(why);
+  if (full) toast('背包滿了，有些東西拿不下');
+  renderBar(); if (!$('#panel').hidden && $('#bagw')) renderBag();
   dirty = true; checkGuide();
 }
+function feed(t) { const d = document.createElement('div'); d.className = 'feed'; d.textContent = t; $('#inv').appendChild(d); setTimeout(() => d.remove(), 2600); while ($('#inv').children.length > 5) $('#inv').firstChild.remove(); }
 
 // ---------------- 介面 ----------------
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; $('#toasts').appendChild(d); setTimeout(() => d.remove(), 2700); while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove(); }
-function renderInv(popKeys) {
-  $('#inv').innerHTML = Object.keys(INV).filter(k => INV[k] > 0 || k !== 'dirt').map(k => `<span class="chip${popKeys && popKeys.includes(k) ? ' pop' : ''}"><i>${ITEM[k][0]}</i>${INV[k]}</span>`).join('');
+function renderInv() { renderBar(); }
+function slotHTML(s, i, extra = '') {
+  return `<button data-s="${i}" class="slot${extra}">${s ? `<i>${info(s.id)[0]}</i>${s.n > 1 ? `<b>${s.n}</b>` : ''}${DUR[s.id] ? `<u><em style="width:${Math.max(3, s.dur / DUR[s.id] * 100)}%"></em></u>` : ''}` : ''}</button>`;
 }
+let lastHeld = null;
 function renderBar() {
-  $('#bar').innerHTML = owned.map(id => `<button data-t="${id}" class="${id === held ? 'on' : ''}">${TOOLS[id][0]}<span>${TOOLS[id][1]}</span></button>`).join('');
+  $('#bar').innerHTML = SLOTS.slice(0, 8).map((s, i) => slotHTML(s, i, (i === HB ? ' on' : '')).replace('</button>', `<span>${i + 1}</span></button>`)).join('');
+  const nm = SLOTS[HB] ? info(SLOTS[HB].id)[1] : '空手';
+  $('#barName').textContent = nm;
   $('#bMode').hidden = held !== 'shovel';
   $('#build').hidden = held !== 'hammer';
-  if (held === 'hammer') renderBuild();
-  ghost.visible = false;
+  if (held === 'hammer' && lastHeld !== 'hammer') renderBuild();
+  else if (held === 'hammer') renderBuildCost();
+  if (held !== 'hammer') ghost.visible = false;
+  lastHeld = held;
 }
-$('#bar').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; held = b.dataset.t; renderBar(); sfx('tick'); refreshHeld(); });
+function updBarDur() { const s = SLOTS[HB], b = $(`#bar [data-s="${HB}"] em`); if (s && b) b.style.width = Math.max(3, s.dur / DUR[s.id] * 100) + '%'; }
+function selectHB(i) { HB = i; syncInv(); renderBar(); refreshHeld(); sfx('tick'); }
+$('#bar').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); selectHB(+b.dataset.s); });
+function renderBuildCost() { for (const b of document.querySelectorAll('#bPieces button')) b.classList.toggle('poor', !canPay(costOf(b.dataset.p, BUILD.m))); }
 function renderBuild() {
   $('#bPieces').innerHTML = PORDER.map(t => { const c = costOf(t, BUILD.m); return `<button data-p="${t}" class="${t === BUILD.t ? 'on' : ''}${canPay(c) ? '' : ' poor'}">${PDEF[t].n}<small>${Object.keys(c).map(k => ITEM[k][0] + c[k]).join(' ')}</small></button>`; }).join('');
   $('#bMat').textContent = MATN[BUILD.m];
@@ -751,10 +805,10 @@ $('#bMode').onclick = () => { digFill = !digFill; $('#bMode').textContent = digF
 // 引導
 const GUIDE = [
   { t: '撿 5 根樹枝、3 顆石頭、3 把草', d: '走到東西旁邊按「撿」。草叢會給草繩。', ok: () => (STAT.got.stick || 0) >= 5 && (STAT.got.stone || 0) >= 3 && (STAT.got.fiber || 0) >= 3 },
-  { t: '做一個工作台', d: '點右上「製作」，工作台會放在你面前。', ok: () => (STAT.placed.bench || 0) >= 1 },
-  { t: '在工作台旁邊做石斧', d: '站在工作台旁邊，點「製作」。', ok: () => owned.includes('axe') },
-  { t: '砍倒一棵樹', d: '拿著石斧站在樹旁邊一直按「砍」。', ok: () => STAT.felled >= 1 },
-  { t: '做建造槌', d: '「製作」裡面。', ok: () => owned.includes('hammer') },
+  { t: '做一個工作台', d: '點右上「背包」，右邊的製作做工作台，會放在你面前。', ok: () => (STAT.placed.bench || 0) >= 1 },
+  { t: '在工作台旁邊做石斧', d: '站在工作台旁邊，打開「背包」做。', ok: () => owned.includes('axe') },
+  { t: '砍倒一棵樹', d: '拿著石斧，準心對著樹一直按「砍」。', ok: () => STAT.felled >= 1 },
+  { t: '做建造槌', d: '站在工作台旁邊，打開「背包」做。', ok: () => owned.includes('hammer') },
   { t: '蓋一塊地板', d: '拿建造槌，下面選地板，按「放」。', ok: () => (STAT.placed.floor || 0) >= 1 },
   { t: '圍 3 面牆、蓋一片屋頂', d: '「↑↓」可以調高低，「轉」換方向。屋頂要放在牆上面。', ok: () => (STAT.placed.wall || 0) + (STAT.placed.door || 0) + (STAT.placed.window || 0) >= 3 && (STAT.placed.roof || 0) >= 1 },
   { t: '天黑前點一堆營火', d: '營火要 3 木頭、4 石頭。', ok: () => (STAT.placed.fire || 0) >= 1 },
@@ -776,33 +830,64 @@ function closePanel() { $('#panel').hidden = true; }
 $('#pX').onclick = () => { sfxUnlock(); closePanel(); };
 $('#panel').addEventListener('pointerdown', e => { if (e.target.id === 'panel') closePanel(); });
 function nearBench() { return PCS.some(p => p.t === 'bench' && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < 4 && Math.abs(p.y - P.pos.y) < 2.5); }
-function renderCraft() {
-  const nb = nearBench(), bc = PDEF.bench.cost.any;
-  openPanel(`<h3>製作</h3>` + `<div class="rec"><div class="ic">🛠️</div><div class="tx"><b>工作台</b><br>${nb ? '你旁邊就有一個了。想在別的地方做東西，可以再做一個。' : '要站在工作台旁邊才能做工具。做好會放在你面前。'}<br>${Object.keys(bc).map(k => `<span class="need${INV[k] < bc[k] ? ' no' : ''}">${ITEM[k][0]}${INV[k]}/${bc[k]}</span>`).join('　')}</div><button data-c="bench" ${canPay(bc) ? '' : 'disabled'}>做</button></div>`
-  + (nb ? '' : '<p style="font-size:12.5px;color:#c0392b;margin:10px 4px 2px;font-weight:700">下面的要走到工作台旁邊才能做</p>') + RECIPES.map(r => {
-    const has = owned.includes(r.id), ok = canPay(r.need) && nb;
-    return `<div class="rec"><div class="ic">${TOOLS[r.id][0]}</div><div class="tx"><b>${TOOLS[r.id][1]}</b><br>${r.d}<br>${Object.keys(r.need).map(k => `<span class="need${INV[k] < r.need[k] ? ' no' : ''}">${ITEM[k][0]}${INV[k]}/${r.need[k]}</span>`).join('　')}</div>${has ? '<span class="have">有了</span>' : `<button data-c="${r.id}" ${ok ? '' : 'disabled'}>做</button>`}</div>`;
-  }).join(''));
+let BAGSEL = null;
+function renderBag() {
+  const sel = BAGSEL !== null ? SLOTS[BAGSEL] : null, w = weight();
+  const selInfo = sel ? `<b>${info(sel.id)[0]} ${info(sel.id)[1]}</b>${sel.n > 1 ? ` × ${sel.n}` : ''}${DUR[sel.id] ? `　還能用 ${sel.dur} 次` : ''}<br><small>再點一個格子就搬過去（同樣的東西會疊在一起）</small><button id="bDrop">丟掉</button>` : '<small>點一個格子選它，再點別的格子就能搬。下面那排是快捷欄，放工具才拿得出來。</small>';
+  openPanel(`<div id="bagw"><div class="bagL"><h3>背包 <small class="wt${w > MAXW ? ' over' : ''}">重量 ${w.toFixed(1)} / ${MAXW}${w > MAXW ? '（太重了，走路變慢）' : ''}</small></h3>
+    <div class="grid">${SLOTS.slice(8).map((s, i) => slotHTML(s, i + 8, BAGSEL === i + 8 ? ' sel' : '')).join('')}</div>
+    <div class="lbl">快捷欄</div><div class="grid hb">${SLOTS.slice(0, 8).map((s, i) => slotHTML(s, i, (BAGSEL === i ? ' sel' : '') + (HB === i ? ' cur' : ''))).join('')}</div>
+    <div class="selbox">${selInfo}</div></div>
+    <div class="bagR"><h3>製作</h3>${craftHTML()}</div></div>`);
 }
-$('#bCraft').onclick = () => { renderCraft(); sfx('tick'); };
+function bagTap(i) {
+  if (BAGSEL === null) { if (SLOTS[i]) BAGSEL = i; }
+  else if (BAGSEL === i) BAGSEL = null;
+  else {
+    const a = SLOTS[BAGSEL], b = SLOTS[i];
+    if (b && b.id === a.id && !DUR[a.id]) { const mx = STACK[a.id] || 100, m = Math.min(a.n, mx - b.n); b.n += m; a.n -= m; if (!a.n) SLOTS[BAGSEL] = null; }
+    else { SLOTS[i] = a; SLOTS[BAGSEL] = b; }
+    BAGSEL = null; syncInv(); renderBar(); refreshHeld(); dirty = true;
+  }
+  sfx('tick'); renderBag();
+}
+function craftHTML() {
+  const nb = nearBench(), bc = PDEF.bench.cost.any;
+  return `<div class="rec"><div class="ic">🛠️</div><div class="tx"><b>工作台</b><br>${nb ? '你旁邊就有一個了。想在別的地方做東西，可以再做一個。' : '要站在工作台旁邊才能做工具。做好會放在你面前。'}<br>${Object.keys(bc).map(k => `<span class="need${INV[k] < bc[k] ? ' no' : ''}">${ITEM[k][0]}${INV[k]}/${bc[k]}</span>`).join('　')}</div><button data-c="bench" ${canPay(bc) ? '' : 'disabled'}>做</button></div>`
+  + (nb ? '' : '<p style="font-size:12px;color:#c0392b;margin:8px 4px 2px;font-weight:700">下面的要走到工作台旁邊才能做</p>') + RECIPES.map(r => {
+    const ok = canPay(r.need) && nb, n = SLOTS.filter(x => x && x.id === r.id).length;
+    return `<div class="rec"><div class="ic">${TOOLS[r.id][0]}</div><div class="tx"><b>${TOOLS[r.id][1]}</b>${n ? `<span class="have">（有 ${n} 把）</span>` : ''}<br>${r.d}，可以用 ${DUR[r.id]} 次<br>${Object.keys(r.need).map(k => `<span class="need${INV[k] < r.need[k] ? ' no' : ''}">${ITEM[k][0]}${INV[k]}/${r.need[k]}</span>`).join('　')}</div><button data-c="${r.id}" ${ok ? '' : 'disabled'}>做</button></div>`;
+  }).join('');
+}
+function renderCraft() { renderBag(); }
+$('#bCraft').onclick = () => { BAGSEL = null; renderBag(); sfx('tick'); };
 $('#pBody').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.c === 'bench') {
     const c = PDEF.bench.cost.any; if (!canPay(c)) return;
     const f = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), bx2 = P.pos.x + f.x * 1.6, bz = P.pos.z + f.z * 1.6;
-    pay(c); const pc = addPiece('bench', 'wood', bx2, Math.max(hAt(bx2, bz), groundAt(bx2, bz, P.pos.y + 0.3)), bz, (Math.round(P.yaw / (Math.PI / 2)) % 4 + 4) % 4);
+    pay(c); BAGSEL = null; const pc = addPiece('bench', 'wood', bx2, Math.max(hAt(bx2, bz), groundAt(bx2, bz, P.pos.y + 0.3)), bz, (Math.round(P.yaw / (Math.PI / 2)) % 4 + 4) % 4);
     pc.obj.scale.setScalar(0.5); FX.push({ t: 0, life: 0.3, upd() { pc.obj.scale.setScalar(0.5 + 0.5 * Math.sin(this.t / 0.3 * Math.PI / 2) + Math.sin(this.t / 0.3 * Math.PI) * 0.1); }, end() { pc.obj.scale.setScalar(1); } });
     particles(bx2, pc.y + 0.5, bz, 0xd9c9a8, 8, 2); sfx('place'); STAT.placed.bench = (STAT.placed.bench || 0) + 1; recomputeSupport();
     toast('工作台做好了，站在旁邊就能做工具'); renderCraft(); checkGuide(); dirty = true; return;
   }
-  if (b.dataset.c) { const r = RECIPES.find(x => x.id === b.dataset.c); if (!nearBench()) { toast('要走到工作台旁邊'); return; } if (!canPay(r.need)) return; pay(r.need); owned.push(r.id); held = r.id; STAT.crafted[r.id] = 1; renderBar(); refreshHeld(); renderCraft(); toast(`做好了：${TOOLS[r.id][1]}`); sfx('ok'); dirty = true; checkGuide(); }
+  if (b.dataset.s !== undefined) { bagTap(+b.dataset.s); return; }
+  if (b.id === 'bDrop' && BAGSEL !== null) { if (b.dataset.sure) { const it = SLOTS[BAGSEL]; SLOTS[BAGSEL] = null; BAGSEL = null; syncInv(); renderBar(); refreshHeld(); toast(`丟掉了 ${info(it.id)[1]}`); renderBag(); dirty = true; } else { b.dataset.sure = 1; b.textContent = '確定丟掉？'; } return; }
+  if (b.dataset.c) {
+    const r = RECIPES.find(x => x.id === b.dataset.c); if (!nearBench()) { toast('要走到工作台旁邊'); return; } if (!canPay(r.need)) return;
+    pay(r.need); if (addItem(r.id, 1)) { toast('背包滿了'); gain(r.need); return; }
+    const hi = SLOTS.slice(0, 8).findIndex(x => x && x.id === r.id && x.dur === DUR[r.id]); if (hi >= 0) HB = hi;
+    syncInv(); STAT.crafted[r.id] = 1; renderBar(); refreshHeld(); renderBag(); toast(`做好了：${TOOLS[r.id][1]}`); sfx('ok'); dirty = true; checkGuide();
+  }
   if (b.id === 'mReset') { if (b.dataset.sure) { try { localStorage.removeItem(SAVE_KEY); } catch (x) {} location.reload(); } else { b.dataset.sure = 1; b.textContent = '真的要重來？再點一次'; } }
   if (b.id === 'mHelp') showHelp();
+  if (b.id === 'mView') { setView(VIEW === 'fp' ? 'tp' : 'fp'); renderMenu(); }
   if (b.id === 'mGuide') { guideOff = !guideOff; checkGuide(); renderMenu(); dirty = true; }
 });
 function showHelp() {
   openPanel(`<h3>怎麼玩</h3><div class="help">
-  <p>🕹️ 左邊拖曳走路，右邊拖曳轉鏡頭。電腦：WASD 走、空白鍵跳、E 動作、1～5 換工具。</p>
+  <p>🕹️ 左邊拖曳走路，右邊拖曳看四周，畫面中間的點就是你瞄準的地方。電腦：WASD 走、Shift 跑、空白鍵跳、E 動作、1～8 換快捷欄、I 打開背包。</p>
+  <p>🎒 右上「背包」：上面是背包，下面一排是快捷欄（畫面下方那排）。點一格再點另一格就能搬。工具要放在快捷欄才拿得出來，用久了會壞。東西太重走路會變慢。</p>
   <p>✋ 先撿地上的樹枝、小石頭、草叢，做一個工作台，站在工作台旁邊才能做石斧、石鎬這些工具。</p>
   <p>🔨 建造槌：選零件、按「放」。綠色可以放，紅色不行（太遠沒有東西撐、或材料不夠）。「↑↓」調高低，「轉」換方向，「拆」可以拆掉自己蓋的、材料全退。</p>
   <p>🏚️ 每個零件都要有東西撐：貼著地面，或接在有撐的零件上。柱子、牆撐住的往上不會變弱，橫著接出去越遠越弱。把下面打掉，上面會垮。</p>
@@ -811,7 +896,7 @@ function showHelp() {
   <p>🌙 一天 20 分鐘，晚上 6 分鐘。現在是 ${VERSION}，晚上還沒有怪物，存檔只在這支手機。</p></div>`);
 }
 function renderMenu() {
-  openPanel(`<h3>選單</h3><div class="mrow"><button id="mHelp">怎麼玩</button><button id="mGuide">${guideOff ? '打開' : '收起'}提示</button><button id="mReset" class="red">整座島重來</button></div><p style="font-size:12px;opacity:.6;margin-top:12px">荒島共居 ${VERSION}・第 ${day} 天</p>`);
+  openPanel(`<h3>選單</h3><div class="mrow"><button id="mHelp">怎麼玩</button><button id="mView">${VIEW === 'fp' ? '換第三人稱' : '換第一人稱'}</button><button id="mGuide">${guideOff ? '打開' : '收起'}提示</button><button id="mReset" class="red">整座島重來</button></div><p style="font-size:12px;opacity:.6;margin-top:12px">荒島共居 ${VERSION}・第 ${day} 天</p>`);
 }
 $('#bMenu').onclick = () => { renderMenu(); sfx('tick'); };
 $('#bMap').onclick = () => { renderMap(); sfx('tick'); };
@@ -867,7 +952,8 @@ cv.addEventListener('pointermove', e => {
     if (l > m) { dx *= m / l; dy *= m / l; }
     input.jx = dx / m; input.jy = dy / m; $('#knob').style.transform = `translate(${dx}px,${dy}px)`;
   } else if (e.pointerId === camId) {
-    camYaw -= (e.clientX - camLast.x) * 0.0065; camPitch = clamp(camPitch + (e.clientY - camLast.y) * 0.005, 0.05, 1.25);
+    if (VIEW === 'fp') { camYaw -= (e.clientX - camLast.x) * 0.0052; fpPitch = clamp(fpPitch - (e.clientY - camLast.y) * 0.0045, -1.45, 1.45); }
+    else { camYaw -= (e.clientX - camLast.x) * 0.0065; camPitch = clamp(camPitch + (e.clientY - camLast.y) * 0.005, 0.05, 1.25); }
     camLast = { x: e.clientX, y: e.clientY };
   }
 });
@@ -879,7 +965,8 @@ holdBtn('#bAct', 'act'); holdBtn('#bJump', 'jump');
 addEventListener('keydown', e => {
   if (e.repeat) return; const k = e.key.toLowerCase(); input.keys[k] = true;
   if (k === 'e' || k === 'f') input.act = true; if (k === ' ') input.jump = true;
-  if (/^[1-5]$/.test(k) && owned[+k - 1]) { held = owned[+k - 1]; renderBar(); refreshHeld(); }
+  if (/^[1-8]$/.test(k)) selectHB(+k - 1);
+  if (k === 'i' || k === 'tab') { e.preventDefault(); if ($('#panel').hidden) $('#bCraft').onclick(); else closePanel(); }
   if (k === 'r' && held === 'hammer') $('#bRot').onclick();
   if (k === 'q' && held === 'hammer') $('#bUp').onclick();
   if (k === 'z' && held === 'hammer') $('#bDn').onclick();
@@ -909,7 +996,7 @@ function sfxUnlock() {
 // ---------------- 人物、鏡頭 ----------------
 const me = makeChar(); scene.add(me);
 let heldMesh = null;
-function refreshHeld() { if (heldMesh) me.userData.hand.remove(heldMesh); heldMesh = toolMesh(held); if (heldMesh) me.userData.hand.add(heldMesh); }
+function refreshHeld() { if (heldMesh) me.userData.hand.remove(heldMesh); heldMesh = toolMesh(held); if (heldMesh) me.userData.hand.add(heldMesh); if (typeof vmRefresh === 'function') vmRefresh(); }
 const marker = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 4), new THREE.MeshBasicMaterial({ color: 0xffd166 })); marker.rotation.x = Math.PI; scene.add(marker);
 const ghostOk = new THREE.MeshBasicMaterial({ color: 0x6fe08a, transparent: true, opacity: 0.45, depthWrite: false });
 const ghostNo = new THREE.MeshBasicMaterial({ color: 0xff6b6b, transparent: true, opacity: 0.45, depthWrite: false });
@@ -947,10 +1034,69 @@ function groundAt(x, z, foot) {
   return g;
 }
 
+// ---------------- 第一人稱：準心瞄準 ----------------
+const _ro = new V3(), _rd = new V3();
+const AIM = { best: null, ground: null, hit: null };
+function raySphere(cx, cy, cz, r) { const ox = _ro.x - cx, oy = _ro.y - cy, oz = _ro.z - cz; const b = ox * _rd.x + oy * _rd.y + oz * _rd.z, c = ox * ox + oy * oy + oz * oz - r * r, h = b * b - c; if (h < 0) return null; const t = -b - Math.sqrt(h); return t > 0 ? t : (c < 0 ? 0 : null); }
+function rayVCyl(cx, cz, r, y0, y1) {
+  const ox = _ro.x - cx, oz = _ro.z - cz, a = _rd.x * _rd.x + _rd.z * _rd.z; if (a < 1e-6) return null;
+  const b = ox * _rd.x + oz * _rd.z, c = ox * ox + oz * oz - r * r, h = b * b - a * c; if (h < 0) return null;
+  let t = (-b - Math.sqrt(h)) / a; if (t < 0) { if (c >= 0) return null; t = 0; }
+  const y = _ro.y + _rd.y * t; return y >= y0 && y <= y1 ? t : null;
+}
+function rayBox(b) {
+  let t0 = 0, t1 = 1e9; const o = [_ro.x, _ro.y, _ro.z], d = [_rd.x, _rd.y, _rd.z];
+  for (let a = 0; a < 3; a++) {
+    if (Math.abs(d[a]) < 1e-8) { if (o[a] < b[a] || o[a] > b[a + 3]) return null; continue; }
+    let ta = (b[a] - o[a]) / d[a], tb = (b[a + 3] - o[a]) / d[a]; if (ta > tb) [ta, tb] = [tb, ta];
+    t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) return null;
+  }
+  return t0;
+}
+function rayGround(max) {
+  let prev = 0;
+  for (let st = 0.15; st <= max; st += 0.12) {
+    if (_ro.y + _rd.y * st < hAt(_ro.x + _rd.x * st, _ro.z + _rd.z * st)) {
+      let a = prev, b = st; for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (_ro.y + _rd.y * m < hAt(_ro.x + _rd.x * m, _ro.z + _rd.z * m)) b = m; else a = m; }
+      return b;
+    }
+    prev = st;
+  }
+  return null;
+}
+const REACH = 3.4;
+function aimUpdate() {
+  _ro.copy(camera.position); _rd.set(0, 0, -1).applyQuaternion(camera.quaternion);
+  let best = null, bt = REACH;
+  for (const o of RES) {
+    if (o.gone || Math.abs(o.x - _ro.x) > 7 || Math.abs(o.z - _ro.z) > 7) continue;
+    let t = null;
+    if (o.type === 'tree') { t = rayVCyl(o.x, o.z, 0.3 * o.s + 0.15, o.y - 0.3, o.y + 2.4 * o.s); if (t === null) t = raySphere(o.x, o.y + 2.9 * o.s, o.z, 1.25 * o.s); }
+    else if (o.type === 'rock') t = raySphere(o.x, o.y + 0.2 * o.s, o.z, 1.05 * o.s);
+    else if (o.type === 'bush') t = raySphere(o.x, o.y + 0.3, o.z, 0.62 * o.s);
+    else t = raySphere(o.x, o.y + 0.12, o.z, 0.45);
+    if (t !== null && t < bt) { bt = t; best = { kind: 'res', o }; }
+  }
+  let pt = 1e9;
+  for (const pc of PCS) {
+    if (Math.abs(pc.x - _ro.x) > 9 || Math.abs(pc.z - _ro.z) > 9) continue;
+    const t = rayBox(pc.box); if (t === null) continue;
+    if (t < bt) { bt = t; best = { kind: 'pc', o: pc }; }
+    pt = Math.min(pt, t);
+  }
+  const gt = rayGround(7);
+  if (gt !== null && gt < bt) best = null;                     // 地面擋住了
+  AIM.best = best;
+  AIM.ground = gt !== null && gt <= REACH + 0.5 && gt < pt ? _ro.clone().addScaledVector(_rd, gt) : null;
+  const ht = Math.min(gt === null ? 1e9 : gt, pt);
+  AIM.hit = ht <= 7 ? _ro.clone().addScaledVector(_rd, ht) : null;
+}
+
 // ---------------- 目標、動作 ----------------
 let target = null, actCd = 0;
 function camFwd() { return new V3(-Math.sin(camYaw), 0, -Math.cos(camYaw)); }
 function findTarget() {
+  if (VIEW === 'fp') { aimUpdate(); return AIM.best; }
   const f = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
   let best = null, bs = 1e9;
   const px = P.pos.x, pz = P.pos.z;
@@ -997,7 +1143,7 @@ function doAction() {
   const o = target.o;
   if (target.kind === 'pc') {
     if (held === 'hand' && o.t === 'door') { o.open = !o.open; o.cols = pieceColliders(o); sfx('place'); dirty = true; return; }
-    o.hp -= DMG[held][o.m === 'stone' ? 'stone' : 'wood'];
+    o.hp -= DMG[held][o.m === 'stone' ? 'stone' : 'wood']; useTool();
     sfx(o.m === 'stone' ? 'stone' : 'chop'); particles((o.box[0] + o.box[3]) / 2, P.pos.y + 1.1, (o.box[2] + o.box[5]) / 2, o.m === 'stone' ? 0x9a958c : 0xb4804b, 4);
     o.obj.position.x = o.x + (Math.random() - 0.5) * 0.08; setTimeout(() => o.obj.position.x = o.x, 90);
     if (o.hp <= 0) { removePiece(o); collapseFx(o.obj); toast(`${PDEF[o.t].n}被打壞了`); recomputeSupport(); target = null; }
@@ -1008,13 +1154,13 @@ function doAction() {
   if (o.type === 'bush') { pickRes(o); gain({ fiber: 1 + (Math.random() < 0.5 ? 1 : 0) }); sfx('chop'); particles(o.x, o.y + 0.4, o.z, 0x6aa84f, 6); return; }
   if (o.type === 'tree') {
     o.shake = 0.3; setRes(o);
-    if (held === 'axe') { sfx('chop'); particles(o.x, o.y + 1.1, o.z, 0xc8955f, 5); o.hp--; if (o.hp <= 0) fellTree(o, P.pos.x, P.pos.z); }
+    if (held === 'axe') { useTool(); sfx('chop'); particles(o.x, o.y + 1.1, o.z, 0xc8955f, 5); o.hp--; if (o.hp <= 0) fellTree(o, P.pos.x, P.pos.z); }
     else { sfx('chop'); o.shook = (o.shook || 0) + 1; if (o.shook <= 2) gain({ stick: 1 }); else toast('這棵樹的樹枝搖光了，地上找找看'); }
     return;
   }
   if (o.type === 'rock') {
     if (held !== 'pick') { toast('要石鎬才敲得動。地上的小石頭可以直接撿'); sfx('no'); return; }
-    sfx('pick'); particles(o.x, o.y + 0.6 * o.s, o.z, 0x9a958c, 6); o.shake = 0.2; setRes(o); o.hp--;
+    useTool(); sfx('pick'); particles(o.x, o.y + 0.6 * o.s, o.z, 0x9a958c, 6); o.shake = 0.2; setRes(o); o.hp--;
     gain({ stone: 1 });
     if (o.hp <= 0) { o.gone = Date.now() + 15 * 60 * 1000; setRes(o); gain({ stone: 3 }, '石頭碎了'); particles(o.x, o.y + 0.5, o.z, 0x9a958c, 14, 4); }
   }
@@ -1023,8 +1169,9 @@ function pickRes(o) { o.gone = Date.now() + 6 * 60 * 1000; setRes(o); dirty = tr
 
 const SOIL = 1.6, DEEP = 12;   // 上面 1.6 公尺是泥土，再下面是石層，最深挖到 12 公尺
 function digAction(rockTool) {
-  const f = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
-  const x = P.pos.x + f.x * 1.7, z = P.pos.z + f.z * 1.7;
+  let x, z;
+  if (VIEW === 'fp') { aimUpdate(); if (!AIM.ground) { toast('對著近一點的地面'); sfx('no'); return; } x = AIM.ground.x; z = AIM.ground.z; }
+  else { const f = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); x = P.pos.x + f.x * 1.7; z = P.pos.z + f.z * 1.7; }
   const fill = digFill && !rockTool;
   if (fill && INV.dirt < 1) { toast('沒有泥土了，先挖一些'); sfx('no'); return; }
   const R = 2.0, dir = fill ? 1 : -1; let changed = 0, rockDug = 0, soilDug = 0;
@@ -1046,8 +1193,8 @@ function digAction(rockTool) {
   for (const o of RES) if (Math.abs(o.x - x) < R + 1 && Math.abs(o.z - z) < R + 1) { o.y = hAt(o.x, o.z); setRes(o); }
   const isRock = rockDug > soilDug;
   sfx(isRock ? 'pick' : 'dig'); particles(x, hAt(x, z) + 0.2, z, isRock ? 0x9a958c : 0x8a6a45, 7);
-  if (fill) { INV.dirt -= 1; renderInv(['dirt']); }
-  else { STAT.dug++; if (isRock) gain({ stone: 1 }); else gain({ dirt: 1 }); }
+  if (fill) { removeItem('dirt', 1); renderBar(); }
+  else { STAT.dug++; useTool(); if (isRock) gain({ stone: 1 }); else gain({ dirt: 1 }); }
   checkGuide();
   if (PCS.some(p => Math.abs(p.x - x) < 4 && Math.abs(p.z - z) < 4)) recomputeSupport();
   dirty = true;
@@ -1055,7 +1202,11 @@ function digAction(rockTool) {
 
 function buildSpot() {
   const d = PDEF[BUILD.t], f = camFwd();
-  const tx = P.pos.x + f.x * 2.6, tz = P.pos.z + f.z * 2.6;
+  let tx = P.pos.x + f.x * 2.6, tz = P.pos.z + f.z * 2.6, aimY = P.pos.y;
+  if (VIEW === 'fp') {
+    if (AIM.hit) { tx = AIM.hit.x - _rd.x * 0.05; tz = AIM.hit.z - _rd.z * 0.05; aimY = AIM.hit.y; }
+    else { tx = P.pos.x + f.x * 4; tz = P.pos.z + f.z * 4; }
+  }
   let x, z, r = BUILD.r;
   if (d.snap === 'cell') { x = Math.floor(tx / 2) * 2 + 1; z = Math.floor(tz / 2) * 2 + 1; }
   else if (d.snap === 'corner') { x = Math.round(tx / 2) * 2; z = Math.round(tz / 2) * 2; }
@@ -1069,7 +1220,7 @@ function buildSpot() {
   L.sort((a, b) => a - b);
   const U = []; for (const v of L) if (!U.length || v - U[U.length - 1] > 0.05) U.push(v);
   // 預設高度：旁邊有地板就跟它對齊，不然跟腳下一樣高
-  let pref = P.pos.y;
+  let pref = VIEW === 'fp' ? aimY : P.pos.y;
   const nf = PCS.filter(p => p.t === 'floor' && Math.abs(p.x - x) < 3.2 && Math.abs(p.z - z) < 3.2).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
   if (nf) { if (BUILD.t === 'floor') { if (Math.abs(nf.y - tl) < 0.9) pref = nf.y; } else if (Math.abs(nf.box[4] - P.pos.y) < 1.2) pref = nf.box[4]; }
   let i0 = 0, bd = 1e9; U.forEach((v, i) => { const dd = Math.abs(v - pref); if (dd < bd) { bd = dd; i0 = i; } });
@@ -1078,7 +1229,7 @@ function buildSpot() {
   const box = boxWorld(d.box, x, y, z, r);
   const c = costOf(BUILD.t, BUILD.m);
   let why = '';
-  if (Math.hypot(x - P.pos.x, z - P.pos.z) > 5.5) why = '太遠了';
+  if (Math.hypot(x - P.pos.x, z - P.pos.z) > 6.5) why = '太遠了';
   else if (PCS.some(p => p.t === BUILD.t && Math.abs(p.x - x) < 0.05 && Math.abs(p.y - y) < 0.05 && Math.abs(p.z - z) < 0.05 && (p.r % 2) === (r % 2))) why = '這裡已經有了';
   else if (y < hAt(x, z) - 2.4) why = '埋在土裡了';
   else if (supportFor(box) <= 0) why = '沒有東西撐';
@@ -1097,9 +1248,42 @@ function buildAction() {
   pay(s.c);
   const pc = addPiece(BUILD.t, BUILD.m, s.x, s.y, s.z, s.r);
   pc.obj.scale.setScalar(0.6); FX.push({ t: 0, life: 0.25, upd() { pc.obj.scale.setScalar(0.6 + 0.4 * Math.sin(this.t / 0.25 * Math.PI / 2) + Math.sin(this.t / 0.25 * Math.PI) * 0.08); }, end() { pc.obj.scale.setScalar(1); } });
-  STAT.placed[BUILD.t] = (STAT.placed[BUILD.t] || 0) + 1;
+  STAT.placed[BUILD.t] = (STAT.placed[BUILD.t] || 0) + 1; useTool();
   sfx('place'); particles(s.x, s.y + 0.2, s.z, 0xd9c9a8, 5, 1.5);
   recomputeSupport(); renderBuild(); checkGuide(); dirty = true; GR.again = true;
+}
+
+// ---------------- 第一人稱：看得到自己的手和工具 ----------------
+const vmScene = new THREE.Scene();
+const vmHemi = new THREE.HemisphereLight(0xdff3ff, 0x6b8a4a, 0.85), vmSun = new THREE.DirectionalLight(0xfff1d6, 1); vmSun.position.set(0.5, 1, 0.6);
+vmScene.add(vmHemi);
+const vm = new THREE.Group(); vmScene.add(vm); vm.add(vmSun); vm.add(vmSun.target); vmSun.target.position.set(-0.3, -1, -0.8);
+const vmArm = new THREE.Group(); vmArm.position.set(0.3, -0.33, -0.42); vm.add(vmArm);
+vmArm.add(new THREE.Mesh(mergeGeometries([bx(0.13, 0.13, 0.42, 0, 0, 0.12, 0x4f9dde), prep(new THREE.SphereGeometry(0.085, 10, 8), 0xf3c9a5, mat(0, 0.01, -0.12))]), vcMat));
+const vmHand = new THREE.Group(); vmHand.position.set(0, 0.02, -0.13); vmArm.add(vmHand);
+const vmLeft = new THREE.Mesh(mergeGeometries([bx(0.13, 0.13, 0.42, 0, 0, 0.12, 0x4f9dde), prep(new THREE.SphereGeometry(0.085, 10, 8), 0xf3c9a5, mat(0, 0.01, -0.12))]), vcMat);
+vmLeft.position.set(-0.36, -0.42, -0.4); vm.add(vmLeft);
+let vmTool = null;
+function vmRefresh() {
+  if (vmTool) vmHand.remove(vmTool);
+  vmTool = toolMesh(held);
+  if (vmTool) { vmTool.rotation.set(-0.35, 0.5, 0.1); vmTool.position.set(0, 0.0, 0); vmTool.scale.setScalar(0.5); vmHand.add(vmTool); }
+  vmArm.rotation.set(0, 0, 0);
+}
+function vmTick(dt, sp, t) {
+  const walkB = Math.min(1, sp / 4);
+  vmArm.position.set(0.32 + Math.sin(P.walk) * 0.015 * walkB, -0.36 + Math.abs(Math.cos(P.walk)) * 0.02 * walkB + Math.sin(t * 1.6) * 0.004, -0.5);
+  vmLeft.visible = held === 'hand';
+  vmLeft.position.y = -0.42 + Math.abs(Math.sin(P.walk)) * 0.02 * walkB;
+  if (P.swing > 0) {
+    const k = 1 - P.swing / 0.32;
+    vmArm.rotation.x = k < 0.35 ? 0.9 * (k / 0.35) : 0.9 - 1.7 * ((k - 0.35) / 0.65);
+    vmArm.rotation.z = Math.sin(k * Math.PI) * 0.25;
+  } else { vmArm.rotation.x *= 0.8; vmArm.rotation.z *= 0.8; }
+}
+function setView(v) {
+  VIEW = v; camera.near = v === 'fp' ? 0.05 : 0.1; camera.updateProjectionMatrix();
+  $('#xh').hidden = v !== 'fp'; dirty = true;
 }
 
 // ---------------- 白天晚上 ----------------
@@ -1149,7 +1333,7 @@ function save() {
   const w = new Uint8Array(WEAR.length); for (let k = 0; k < WEAR.length; k++) w[k] = Math.round(WEAR[k] * 255);
   const data = {
     v: 1, hour, day, p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2), +P.yaw.toFixed(2)], cam: [+camYaw.toFixed(2), +camPitch.toFixed(2)],
-    inv: INV, owned, held, stat: STAT, gi, guideOff, dh, wear: b64(w),
+    slots: SLOTS.map(x => x ? [x.id, x.n, x.dur || 0] : 0), hb: HB, view: VIEW, fpp: +fpPitch.toFixed(2), stat: STAT, gi, guideOff, dh, wear: b64(w),
     res: RES.map((o, i) => o.gone || o.hp < RDEF[o.type].hp ? [i, o.gone, o.hp] : null).filter(Boolean),
     pcs: PCS.map(p => [p.t, p.m, p.x, +p.y.toFixed(3), p.z, p.r, p.hp, p.open ? 1 : 0]),
   };
@@ -1160,7 +1344,10 @@ function load() {
   if (!d || d.v !== 1) return false;
   for (let i = 0; i < d.dh.length; i += 2) H[d.dh[i]] = H0[d.dh[i]] + d.dh[i + 1] / 100;
   const w = unb64(d.wear); for (let k = 0; k < WEAR.length && k < w.length; k++) WEAR[k] = w[k] / 255;
-  hour = d.hour; day = d.day; Object.assign(INV, d.inv); owned = d.owned; held = d.held; Object.assign(STAT, d.stat); gi = d.gi; guideOff = !!d.guideOff;
+  hour = d.hour; day = d.day; if (d.slots) { d.slots.forEach((x, i) => { SLOTS[i] = x ? { id: x[0], n: x[1], dur: x[2] || undefined } : null; }); HB = d.hb || 0; syncInv(); }
+  else { for (const t of d.owned || []) if (DUR[t]) addItem(t, 1); for (const k in d.inv || {}) if (d.inv[k] > 0) addItem(k, d.inv[k]); }   // 舊存檔搬進格子
+  if (d.view) VIEW = d.view; if (d.fpp !== undefined) fpPitch = d.fpp;
+  Object.assign(STAT, d.stat); gi = d.gi; guideOff = !!d.guideOff;
   P.pos.set(d.p[0], d.p[1], d.p[2]); P.yaw = d.p[3]; if (d.cam) { camYaw = d.cam[0]; camPitch = d.cam[1]; }
   for (const [i, gone, hp] of d.res) if (RES[i]) { RES[i].gone = gone; RES[i].hp = hp; }
   for (const p of d.pcs) addPiece(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]);
@@ -1196,11 +1383,11 @@ function tick(dt) {
   const fw = camFwd(), rt = new V3(Math.cos(camYaw), 0, -Math.sin(camYaw));
   const mv = new V3().addScaledVector(fw, -mz).addScaledVector(rt, mx);
   const inWater = hAt(P.pos.x, P.pos.z) < -0.6 && h0At(P.pos.x, P.pos.z) < 0.3;
-  let sp = (inWater ? 2.6 : 5.2) * ml;
+  let sp = (inWater ? 2.6 : (input.keys.shift ? 7.5 : 5.2)) * ml;
   if (ml > 0.08) {
     mv.normalize();
     const ty = Math.atan2(mv.x, mv.z); let dy = ty - P.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
-    P.yaw += dy * Math.min(1, dt * 12);
+    if (VIEW !== 'fp') P.yaw += dy * Math.min(1, dt * 12);
     let nx = clamp(P.pos.x + mv.x * sp * dt, 3, N - 3), nz = clamp(P.pos.z + mv.z * sp * dt, 3, N - 3);
     if (h0At(nx, nz) < -5) { nx = P.pos.x; nz = P.pos.z; }
     [nx, nz] = moveCollide(nx, nz);
@@ -1209,6 +1396,8 @@ function tick(dt) {
   } else if (held === 'hammer') {
     const ty = camYaw + Math.PI; let dy = ty - P.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; P.yaw += dy * Math.min(1, dt * 6);
   }
+  if (VIEW === 'fp') P.yaw = camYaw + Math.PI;
+  if (weight() > MAXW) sp *= 0.55;
   P.speed = sp;
   // 重力
   const g = groundAt(P.pos.x, P.pos.z, P.pos.y);
@@ -1228,7 +1417,7 @@ function tick(dt) {
   me.rotation.y = P.yaw;
   // 動作
   actCd -= dt;
-  tgtTimer -= dt; if (tgtTimer <= 0) { tgtTimer = 0.1; target = findTarget(); }
+  tgtTimer -= dt; if (tgtTimer <= 0) { tgtTimer = VIEW === 'fp' ? 0.05 : 0.1; target = findTarget(); }
   if (input.act && actCd <= 0) { actCd = held === 'hammer' ? 0.35 : 0.42; doAction(); if (held === 'hammer') input.act = false; }
   // 建造的影子
   if (held === 'hammer' && !BUILD.del) {
@@ -1239,7 +1428,9 @@ function tick(dt) {
   // 目標顯示
   const lab = actLabel(); if ($('#bAct').textContent !== lab) $('#bAct').textContent = lab;
   const showT = target && !(held === 'hammer' && !BUILD.del) && held !== 'shovel';
-  marker.visible = !!showT;
+  if (VIEW === 'fp' && (held === 'shovel' || (held === 'pick' && !target))) $('#xh').classList.toggle('dig', !!AIM.ground); else $('#xh').classList.remove('dig');
+  marker.visible = !!showT && VIEW !== 'fp';
+  $('#xh').classList.toggle('on', !!target);
   if (showT) {
     const o = target.o;
     if (target.kind === 'res') marker.position.set(o.x, o.y + (o.type === 'tree' ? 4.6 * o.s : o.type === 'rock' ? 1.6 * o.s : 0.9), o.z);
@@ -1263,6 +1454,16 @@ function tick(dt) {
   saveTimer += dt; if (saveTimer > 8) { saveTimer = 0; if (dirty) save(); }
   // 鏡頭
   if (shake > 0) shake = Math.max(0, shake - dt);
+  me.visible = VIEW !== 'fp';
+  if (VIEW === 'fp') {
+    const bob = P.ground ? Math.sin(P.walk * 2) * 0.045 * Math.min(1, sp / 4) : 0;
+    camera.position.set(P.pos.x, P.pos.y + 1.58 + bob, P.pos.z);
+    camera.rotation.set(fpPitch, camYaw, 0, 'YXZ');
+    if (shake > 0) camera.position.add(new V3((Math.random() - 0.5) * shake * 0.4, (Math.random() - 0.5) * shake * 0.4, 0));
+    vmTick(dt, sp, t);
+    updSky(); updLights(t);
+    return;
+  }
   const tgtC = P.pos.clone(); tgtC.y += 1.5;
   const cp = new V3(Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), Math.cos(camYaw) * Math.cos(camPitch)).multiplyScalar(camDist).add(tgtC);
   // 樹擋住鏡頭就拉近
@@ -1284,10 +1485,12 @@ function tick(dt) {
 function frame() {
   const now = performance.now() / 1000, dt = now - lastT; lastT = now;
   if (!I.manual) tick(dt);
+  renderer.clear();
   renderer.render(scene, camera);
+  if (VIEW === 'fp') { renderer.clearDepth(); vm.position.copy(camera.position); vm.quaternion.copy(camera.quaternion); vmHemi.intensity = hemi.intensity; vmSun.intensity = sun.intensity * 0.8; vmSun.color.copy(sun.color); renderer.render(vmScene, camera); }
   requestAnimationFrame(frame);
 }
-const I = window.__I = { manual: false, P, INV, PCS, RES, BUILD, STAT, owned, tick, input, setHeld: id => { if (!owned.includes(id)) owned.push(id); held = id; renderBar(); refreshHeld(); }, get hour() { return hour; }, set hour(v) { hour = v; }, set cam(v) { [camYaw, camPitch, camDist] = v; }, doAction, save, recomputeSupport, addPiece, hAt, WEAR, stampWear, gain };
+const I = window.__I = { manual: false, P, INV, PCS, RES, BUILD, STAT, owned, tick, input, setHeld: id => { if (id === 'hand') { const e = SLOTS.slice(0, 8).findIndex(x => !x); selectHB(e < 0 ? 7 : e); return; } if (!owned.includes(id)) addItem(id, 1); let i = SLOTS.slice(0, 8).findIndex(x => x && x.id === id); if (i < 0) { const j = SLOTS.findIndex(x => x && x.id === id); [SLOTS[7], SLOTS[j]] = [SLOTS[j], SLOTS[7]]; i = 7; } selectHB(i); }, SLOTS, get view() { return VIEW; }, set view(v) { setView(v); }, set fp(v) { fpPitch = v; }, aim: () => AIM, get hour() { return hour; }, set hour(v) { hour = v; }, set cam(v) { [camYaw, camPitch, camDist] = v; }, doAction, save, recomputeSupport, addPiece, hAt, WEAR, stampWear, gain };
 
 // ---------------- 開始 ----------------
 resize();
@@ -1300,7 +1503,7 @@ const had = load();
 if (had) for (const c of chunks) updChunk(c, true);
 else { const s = spawnPoint(); P.pos.set(s.x, hAt(s.x, s.z), s.z); P.yaw = Math.PI; camYaw = 0; }
 if (had) recomputeSupport();
-renderInv(); renderBar(); refreshHeld(); checkGuide(); updSky(); fsBtn();
+syncInv(); setView(VIEW); renderBar(); refreshHeld(); checkGuide(); updSky(); fsBtn();
 camera.position.set(P.pos.x, P.pos.y + 5, P.pos.z + 8);
 setTimeout(() => { $('#loading').classList.add('off'); if (!had) showHelp(); }, 300);
 requestAnimationFrame(frame);
