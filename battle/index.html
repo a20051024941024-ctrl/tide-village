@@ -56,12 +56,12 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
 #prep{pointer-events:auto;width:min(980px,100%);background:#2b1d10d9;border:3px solid var(--wood);border-radius:14px;padding:6px 8px;display:flex;flex-direction:column;gap:5px}
 #prep .row1{display:flex;align-items:center;gap:8px;color:#fff;font:700 13px "Noto Sans TC"}
 #prep .row1 .go{margin-left:auto;background:#c8312b;color:#fff;font:900 17px "Noto Sans TC";padding:6px 18px;min-height:40px}
-#prep .row1 .bk{min-height:36px;padding:4px 10px}
+#prep .row1 .bk{min-height:36px;padding:4px 10px;white-space:nowrap}#prep .row1 .go{white-space:nowrap}
 #prep .pool{display:flex;gap:5px;overflow-x:auto;padding:8px 4px 3px;-webkit-overflow-scrolling:touch}
 #prep .pg{flex:0 0 auto;width:62px;height:76px;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;position:relative}
 #prep .pg i{font-style:normal;font-size:24px}#prep .pg b{font-size:11px;white-space:nowrap;overflow:hidden;max-width:58px}#prep .pg small{font-size:9.5px;color:#c98a10}
 #prep .pg.on{background:linear-gradient(#fff2c4,#f0c860);border-color:#c98a10;box-shadow:0 0 0 2px #ffe066}
-#prep .pg.on::after{content:"上陣";position:absolute;top:-6px;right:-6px;background:#2f6fd6;color:#fff;font:900 10px/16px "Noto Sans TC";padding:0 4px;border-radius:6px}
+#prep .rw{position:absolute;top:-7px;right:-7px;background:#c8312b;color:#fff;font:900 11px/18px "Noto Sans TC";padding:0 5px;border-radius:7px;border:2px solid #fff8;z-index:2}#prep .rw.b{background:#2f6fd6}
 .cd{position:relative;width:64px;height:78px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1}
 .cd i{font-style:normal;font-size:24px}
 .cd small{font-size:10.5px;font-weight:700}
@@ -870,16 +870,16 @@ const sqN = (L, i) => { const q = L.sq[i]; if (!q) return 0; const other = L.sq.
 const SQZ = q => TY[q.t].base === 'arc' ? 32 : 24;
 function placeBlock(side, t, n, z, army, mult) { const rows = 5, fz = side === 0 ? 1 : -1; for (let k = 0; k < n; k++) { const r = k % rows, c = Math.floor(k / rows); mkUnit(side, t, (r - (Math.min(rows, n) - 1) / 2) * 2.5 + (c % 2) * 0.6, (z + c * 1.6) * fz, mult || 1, null, army); } }
 function squadZ(list) { const melee = list.filter(q => TY[q.t].base !== 'arc'); return list.map(q => TY[q.t].base === 'arc' ? 33 : 23 + melee.indexOf(q) * 5.5); }
-const genX = (n, N) => (n - (N - 1) / 2) * 4.6;
-const genZ = n => 28 + (n % 2 ? 1.6 : -1.6);
-// 自己擺的位置會記住：武將記站的位置，士兵記整隊移了多少
-const FORM = () => C.form || (C.form = { g: {}, s: {} });
-const inZone = (x, z) => Math.abs(x) < 20 && z > 18.5 && z < 44;
-function shiftSquad(army) { const o = FORM().s[army]; if (!o) return; const us = B.U.filter(u => u.side === 0 && !u.gen && u.army === army); if (!us.every(u => inZone(u.x + o[0], u.z + o[1]))) return; for (const u of us) { u.x += o[0]; u.z += o[1]; u.y = hgt(u.x, u.z); } }
+// 武將分前排、後排（位置固定，不能拖）：前排最多 3 位站在士兵最前面，後排最多 2 位站在弓兵後面
+const ROWMAX = { f: 3, b: 2 }, ROWN = { f: '前排', b: '後排' };
+const rowPref = k => (C.rows && C.rows[k]) || (GEN_DEF[k] && GEN_DEF[k].kind === 'arc' ? 'b' : 'f');
+function fitRows(list) { const r = {}, c = { f: 0, b: 0 }; for (const k of list) { let w = rowPref(k); if (c[w] >= ROWMAX[w]) w = w === 'f' ? 'b' : 'f'; r[k] = w; c[w]++; } return r; }
+function rowPos(row, n, N) { return row === 'f' ? [(n - (N - 1) / 2) * 6, 19.5] : [(n - (N - 1) / 2) * 7, 39.5]; }
+function genSlot(k, list) { const R = fitRows(list), mine = list.filter(x => R[x] === R[k]); return rowPos(R[k], mine.indexOf(k), mine.length); }
 function stageSquads() {
   const L = B.lu; B.U = B.U.filter(u => !(u.side === 0 && !u.gen && /^s\d$/.test(u.army)));
   B.sq = L.sq.slice(0, 2).map((q, i) => q && sqN(L, i) ? { t: q.t, ut: q.sk && unlocked(q.sk) ? q.sk : q.t, n: sqN(L, i), mode: q.mode, army: 's' + i, i } : null).filter(Boolean);
-  const zs = squadZ(B.sq); B.sq.forEach((q, i) => { placeBlock(0, q.ut, q.n, zs[i], q.army); shiftSquad(q.army); });
+  const zs = squadZ(B.sq); B.sq.forEach((q, i) => placeBlock(0, q.ut, q.n, zs[i], q.army));
 }
 function prepSquad(i, style) {   // 點一下換兵種（沒有→步兵→弓兵…），外觀也是點一下換
   const L = B.lu; L.sqSet = true; while (L.sq.length < 2) L.sq.push(null);
@@ -1429,8 +1429,8 @@ function gateHit(dmg) {
 function deployArmies(ai, back, noGen) {
   ai.forEach((i, ai2) => { const S = C.slots[i], off = back + ai2 * 6;
     const L2 = sqOf(S).slice(0, 2), zs = squadZ(L2), dx = ai2 ? (ai2 % 2 ? 1 : -1) * 6 : 0;
-    L2.forEach((q, j) => { const army = `${i}:${j}`, ut = q.sk && unlocked(q.sk) ? q.sk : q.t; B.sq.push({ t: q.t, ut, n: q.n, mode: q.mode || 'atk', army, slot: i, j }); const n0 = B.U.length; placeBlock(0, ut, q.n, zs[j] + off, army); for (const u of B.U.slice(n0)) u.x += dx; if (!back) shiftSquad(army); });
-    if (!noGen) S.gens.forEach((k, n) => { B.lu.gens.push(k); const u = mkUnit(0, GEN_DEF[k].kind, genX(n, S.gens.length), genZ(n) + back, genMul(k), { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, 'g' + i); if (B.siege) u.ws = Math.sign(u.z - B.siege.z) || 1; });
+    L2.forEach((q, j) => { const army = `${i}:${j}`, ut = q.sk && unlocked(q.sk) ? q.sk : q.t; B.sq.push({ t: q.t, ut, n: q.n, mode: q.mode || 'atk', army, slot: i, j }); const n0 = B.U.length; placeBlock(0, ut, q.n, zs[j] + off, army); for (const u of B.U.slice(n0)) u.x += dx; });
+    if (!noGen) S.gens.forEach((k, n) => { B.lu.gens.push(k); const gp = genSlot(k, S.gens), u = mkUnit(0, GEN_DEF[k].kind, gp[0], gp[1] + back, genMul(k), { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, 'g' + i); if (B.siege) u.ws = Math.sign(u.z - B.siege.z) || 1; });
   });
 }
 // 開打前：武將站在最前排，可以換人；按「開戰」才開始打
@@ -1442,7 +1442,7 @@ function prepPool() {
 }
 function prepGens() {
   B.U = B.U.filter(u => !(u.side === 0 && u.gen && u.army === B.garmy));
-  B.pick.forEach((k, n) => { const u = genU(k), f = FORM().g[k]; u.x = genX(n, B.pick.length); u.z = genZ(n); if (f && inZone(f[0], f[1])) { u.x = f[0]; u.z = f[1]; } u.y = hgt(u.x, u.z); if (B.siege) u.ws = Math.sign(u.z - B.siege.z) || 1; });
+  B.pick.forEach(k => { const u = genU(k), gp = genSlot(k, B.pick); u.x = gp[0]; u.z = gp[1]; u.y = hgt(u.x, u.z); if (B.siege) u.ws = Math.sign(u.z - B.siege.z) || 1; });
   renderDeck();
 }
 function prepToggle(k) {
@@ -1466,6 +1466,10 @@ function prepBack() {
 }
 $('#cards').addEventListener('click', e => {   // 選將用 click，手指左右滑名單不會誤點
   const b = e.target.closest('button'); if (!b || !B || !B.prep) return; unlockAudio();
+  const rw = e.target.closest('[data-row]');
+  if (rw) { const k = rw.dataset.row, cur = fitRows(B.pick)[k], want = cur === 'f' ? 'b' : 'f', R2 = fitRows(B.pick), n = B.pick.filter(x => R2[x] === want).length;
+    if (n >= ROWMAX[want]) { toast(`${ROWN[want]}最多 ${ROWMAX[want]} 位，先把那排的人換過來`); return; }
+    C.rows = C.rows || {}; C.rows[k] = want; save(); const sx = $('#prep .pool').scrollLeft; prepGens(); sfx('card'); $('#prep .pool').scrollLeft = sx; return; }
   if (b.dataset.pg) { const sx = $('#prep .pool').scrollLeft; prepToggle(b.dataset.pg); const pl = $('#prep .pool'); if (pl) pl.scrollLeft = sx; } else if (b.dataset.pq) { const sx = $('#prep .pool').scrollLeft; prepSquad(+b.dataset.pq); $('#prep .pool').scrollLeft = sx; } else if (b.dataset.ps) prepSquad(+b.dataset.ps, true); else if (b.dataset.pgo) prepGo(); else if (b.dataset.pb) prepBack();
 });
 // 援軍進場：敵人從右邊後面、你的從左邊後面
@@ -1487,7 +1491,7 @@ function deploy(side, teams, mult) {   // 敵人也照同樣擺法：近戰一�
   teams.forEach(tm => { for (const [t, n] of Object.entries(tm.u)) for (let i = 0; i < n; i++) (TY[t].base === 'arc' ? arc : mel).push([t, tm.army]); if (tm.gen) gens.push(tm); });
   const block = (list, z0) => { for (let b = 0; b * 15 < list.length; b++) { const part = list.slice(b * 15, b * 15 + 15), rows = 5; part.forEach(([t, army], k) => { const r = k % rows, c = Math.floor(k / rows); mkUnit(side, t, (r - (Math.min(rows, part.length) - 1) / 2) * 2.5 + (c % 2) * 0.6, (z0 + b * 5.5 + c * 1.6) * fz, mult, null, army); }); } };
   block(mel, 23); block(arc, 33 + Math.max(0, Math.ceil(mel.length / 15) - 2) * 5.5);
-  gens.forEach((tm, n) => mkUnit(side, tm.gen.kind, genX(n, gens.length), genZ(n) * fz, mult * (tm.gm || 1), tm.gen, tm.army));
+  for (const row of ['f', 'b']) { const L = gens.filter(tm => (tm.gen.kind === 'arc' ? 'b' : 'f') === row); L.forEach((tm, n) => { const p = rowPos(row, n, L.length); mkUnit(side, tm.gen.kind, p[0], p[1] * fz, mult * (tm.gm || 1), tm.gen, tm.army); }); }
 }
 function mkUnit(side, t, x, z, mult, gen, army) {
   const T = TY[t];
@@ -1501,13 +1505,13 @@ const armyHp = s => B.U.reduce((a, u) => a + (u.side === s && !u.dead ? Math.max
 const alive = s => B.U.filter(u => u.side === s && !u.dead).length;
 function renderDeck() {
   if (B.prep) {
-    const pool = prepPool().sort((a, b) => power(b) - power(a));
+    const pool = prepPool().sort((a, b) => power(b) - power(a)), RW = fitRows(B.pick);
     const MODE = { atk: '出擊', def: '防禦', all: '群攻', one: '單攻' };
     const sq = B.stage ? '' : B.sq.map(q => `${TY[q.ut || q.t].i} ${TY[q.ut || q.t].n} ${q.n}`).join('　');
     const sqb = B.stage ? [0, 1].map(i => { const q = B.lu.sq[i], on = B.sq.find(x => x.i === i), hasSt = q && stylesOf(q.t).some(unlocked); return `<button class="pg pq" data-pq="${i}" style="width:74px"><i>${on ? TY[on.ut].i : '➕'}</i><b>${on ? TY[on.ut].n : '不帶'}</b><small style="color:#6b4a2a">第${i + 1}隊${on ? `・${on.n}人` : ''}</small></button>${hasSt ? `<button class="pg" data-ps="${i}" style="width:40px"><i style="font-size:16px">🎨</i><small style="color:#6b4a2a">外觀</small></button>` : ''}`; }).join('') + '<span style="flex:0 0 6px"></span>' : '';
-    $('#cards').innerHTML = `<div id="prep"><div class="row1"><span>${B.prepTxt || ''}<br><small style="font-weight:500;opacity:.85">上陣武將 ${B.pick.length} / ${LUMAX}${sq ? `・士兵：${sq}` : ''}・手指按住場上的武將或士兵可以拖去換位置${B.stage ? '・點士兵卡換兵種' : ''}${B.hint ? `　<span style="color:#9fe08a">${B.hint}</span>` : ''}</small></span>
+    $('#cards').innerHTML = `<div id="prep"><div class="row1"><span>${B.prepTxt || ''}<br><small style="font-weight:500;opacity:.85">上陣武將 ${B.pick.length} / ${LUMAX}${sq ? `・士兵：${sq}` : ''}・點「前排／後排」換排${B.stage ? '・點士兵換兵種' : ''}${B.hint ? `　<span style="color:#9fe08a">${B.hint}</span>` : ''}</small></span>
       ${B.defending ? '' : `<button class="bk" data-pb="1">${B.stage ? '↩ 返回' : '撤退'}</button>`}<button class="go" data-pgo="1">⚔ 開戰</button></div>
-      <div class="pool">${sqb}${pool.map(k => { const d = GEN_DEF[k]; return `<button class="pg ${B.pick.includes(k) ? 'on' : ''}" data-pg="${k}"><i>${d.i}</i><small>${'★'.repeat(starOf(k))}</small><b>${d.s}</b><small style="color:#6b4a2a">${BNAME[d.kind]}・${power(k)}</small></button>`; }).join('') || '<small style="color:#fff">沒有武將</small>'}</div></div>`;
+      <div class="pool">${sqb}${pool.map(k => { const d = GEN_DEF[k]; return `<button class="pg ${B.pick.includes(k) ? 'on' : ''}" data-pg="${k}">${B.pick.includes(k) ? `<span class="rw ${RW[k]}" data-row="${k}">${ROWN[RW[k]]}</span>` : ''}<i>${d.i}</i><small>${'★'.repeat(starOf(k))}</small><b>${d.s}</b><small style="color:#6b4a2a">${BNAME[d.kind]}・${power(k)}</small></button>`; }).join('') || '<small style="color:#fff">沒有武將</small>'}</div></div>`;
     return;
   }
   if (B.lu) {
@@ -1842,32 +1846,11 @@ function placeCam() { cam.position.set(CAMB.x, CAMB.y, CAMZ); cam.lookAt(B && B.
 // 鏡頭：自動跟著打得最兇的地方；手指左右拖可以自己看
 function camTick(dt) {
   if (!B) return;
-  if (B.prep && !CAMDRAG) CAMZ += (0 - CAMZ) * Math.min(1, dt * 3); else if (!CAMDRAG || performance.now() - CAMDRAG > 2500) { let sz = 0, n = 0; for (const u of B.U) if (!u.dead && !u.onWall) { sz += u.z; n++; } const tz = n ? sz / n : 0; CAMZ += (Math.max(-26, Math.min(26, tz)) - CAMZ) * Math.min(1, dt * 1.5); }
+  if (B.prep && !CAMDRAG) CAMZ += (4 - CAMZ) * Math.min(1, dt * 3); else if (!CAMDRAG || performance.now() - CAMDRAG > 2500) { let sz = 0, n = 0; for (const u of B.U) if (!u.dead && !u.onWall) { sz += u.z; n++; } const tz = n ? sz / n : 0; CAMZ += (Math.max(-26, Math.min(26, tz)) - CAMZ) * Math.min(1, dt * 1.5); }
   placeCam();
 }
-let camPX = null, DRAG = null;
-const RAY = new THREE.Raycaster(), GPL = new THREE.Plane(new V3(0, 1, 0), 0);
-function groundAt(e) { const r = cv.getBoundingClientRect(); RAY.setFromCamera({ x: (e.clientX - r.left) / r.width * 2 - 1, y: -(e.clientY - r.top) / r.height * 2 + 1 }, cam); const p = new V3(); return RAY.ray.intersectPlane(GPL, p) ? p : null; }
-// 開打前：手指按住自己的武將或士兵拖，就能換位置（士兵整隊一起動）
-cv.addEventListener('pointerdown', e => {
-  if (!B || !B.prep) return; const g = groundAt(e); if (!g) return;
-  let best = null, bd = 9; for (const u of B.U) { if (u.side !== 0 || u.dead) continue; const d = (u.x - g.x) ** 2 + (u.z - g.z) ** 2 - (u.gen ? 3 : 0); if (d < bd) { bd = d; best = u; } }
-  if (!best) return; const us = best.gen ? [best] : B.U.filter(u => u.side === 0 && !u.gen && u.army === best.army);
-  DRAG = { us, last: g, tot: [0, 0], gen: best.gen ? best.gen.id : null, army: best.army }; for (const u of us) u.sel = 1; sfx('card');
-}, true);
-cv.addEventListener('pointermove', e => {
-  if (!DRAG) return; e.stopImmediatePropagation(); const g = groundAt(e); if (!g) return;
-  let dx = g.x - DRAG.last.x, dz = g.z - DRAG.last.z;
-  if (!DRAG.us.every(u => inZone(u.x + dx, u.z))) dx = 0; if (!DRAG.us.every(u => inZone(u.x + dx, u.z + dz))) dz = 0;
-  for (const u of DRAG.us) { u.x += dx; u.z += dz; u.y = hgt(u.x, u.z); } DRAG.tot[0] += dx; DRAG.tot[1] += dz; DRAG.last = g;
-}, true);
-addEventListener('pointerup', () => {
-  if (!DRAG) return; const D = DRAG; DRAG = null; for (const u of D.us) u.sel = 0;
-  if (D.gen) { const u = D.us[0]; FORM().g[D.gen] = [+u.x.toFixed(1), +u.z.toFixed(1)]; }
-  else { const o = FORM().s[D.army] || [0, 0]; FORM().s[D.army] = [+(o[0] + D.tot[0]).toFixed(1), +(o[1] + D.tot[1]).toFixed(1)]; }
-  save();
-});
-cv.addEventListener('pointerdown', e => { if (DRAG) return; camPX = e.clientX; });
+let camPX = null;
+cv.addEventListener('pointerdown', e => { camPX = e.clientX; });
 cv.addEventListener('pointermove', e => { if (camPX === null || !B) return; const dx = e.clientX - camPX; camPX = e.clientX; CAMZ = Math.max(-34, Math.min(34, CAMZ + dx * 0.08)); CAMDRAG = performance.now(); });
 addEventListener('pointerup', () => { camPX = null; });
 addEventListener('resize', resize);
