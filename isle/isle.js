@@ -790,13 +790,46 @@ function gain(c, why) {
   for (const k in c) {
     if (!c[k]) continue;
     const left = addItem(k, c[k]), got = c[k] - left; full += left;
+    if (left) dropFront(k, left);
     if (got) { STAT.got[k] = (STAT.got[k] || 0) + got; feed(`${info(k)[0]} ${info(k)[1]} +${got}`); }
   }
   if (why) toast(why);
-  if (full) toast('背包滿了，有些東西拿不下');
+  if (full) toast('背包滿了，拿不下的放在你前面的地上');
   renderBar(); if (!$('#panel').hidden && $('#bagw')) renderBag();
   dirty = true; checkGuide();
 }
+// ---------------- 地上的物品（背包放不下、丟掉的東西）：照規格書永久留著、誰都可以撿 ----------------
+const DROPS = [];
+const sackGeo = mergeGeometries([prep(new THREE.SphereGeometry(0.26, 10, 8), 0xc9a978, mat(0, 0.22, 0, 0, 0, 0, 1)), prep(new THREE.CylinderGeometry(0.09, 0.13, 0.12, 8), 0xb8975f, mat(0, 0.47, 0)), prep(new THREE.TorusGeometry(0.1, 0.025, 5, 10), 0x6b4a2a, mat(0, 0.44, 0, Math.PI / 2))]);
+function dropModel(id) {
+  const g = new THREE.Group(); let m;
+  if (DUR[id]) { m = toolMesh(id); m.rotation.set(0, 0, Math.PI / 2); m.position.y = 0.06; g.add(m); return g; }
+  if (id === 'stone') { for (let i = 0; i < 3; i++) { const s2 = new THREE.Mesh(PEBBLE_GEO, vcFlat); s2.position.set((i - 1) * 0.2, 0, (i % 2) * 0.15); s2.scale.setScalar(1.3); g.add(s2); } return g; }
+  if (id === 'wood') { for (let i = 0; i < 2; i++) { const l = new THREE.Mesh(prep(new THREE.CylinderGeometry(0.12, 0.12, 0.9, 7), 0x8a5a33), vcFlat); l.rotation.z = Math.PI / 2; l.position.set(0, 0.12 + i * 0.2, i * 0.05); g.add(l); } return g; }
+  if (id === 'stick' || id === 'fiber') { const b2 = new THREE.Mesh(STICK_GEO, vcFlat); b2.scale.setScalar(1.2); g.add(b2); const b3 = b2.clone(); b3.rotation.y = 0.4; b3.position.y = 0.08; g.add(b3); return g; }
+  if (isPiece(id)) { const c = new THREE.Mesh(prep(new THREE.BoxGeometry(0.6, 0.35, 0.45), 0xb4804b), vcFlat); c.position.y = 0.18; g.add(c); return g; }
+  // 泥土、沙、黏土、碎石、礦：裝在麻袋裡，袋口綁一圈那種材料的顏色
+  const sk = new THREE.Mesh(sackGeo, vcFlat); g.add(sk);
+  const mt = { dirt: 2, sand: 3, clay: 4, gravel: 5, coal: 7, copper: 8, iron: 9 }[id];
+  if (mt) { const c = MATINFO[mt].col; const top = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshLambertMaterial({ color: new THREE.Color(c[0], c[1], c[2]) })); top.position.y = 0.53; top.scale.y = 0.6; g.add(top); }
+  return g;
+}
+function dropItem(id, n, dur, x, z, y) {
+  if (y === undefined) y = groundAt(x, z, P.pos.y + 0.5);
+  if (!DUR[id]) { const d = DROPS.find(o => o.id === id && Math.hypot(o.x - x, o.z - z) < 1.5 && Math.abs(o.y - y) < 1); if (d) { d.n += n; dirty = true; return d; } }
+  const o = { id, n, dur, x, y, z, rot: Math.random() * 6.28, obj: dropModel(id) };
+  o.obj.position.set(x, y, z); o.obj.rotation.y = o.rot; o.obj.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  scene.add(o.obj); DROPS.push(o); dirty = true; return o;
+}
+function pickDrop(o) {
+  const left = addItem(o.id, o.n, o.dur), got = o.n - left;
+  if (!got) { toast('背包滿了，拿不下'); sfx('no'); return; }
+  feed(`${info(o.id)[0]} ${info(o.id)[1]} +${got}`); sfx('tick');
+  if (left) o.n = left; else { scene.remove(o.obj); DROPS.splice(DROPS.indexOf(o), 1); }
+  renderBar(); dirty = true;
+}
+function dropFront(id, n, dur) { const f = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); return dropItem(id, n, dur, P.pos.x + f.x * 1.1, P.pos.z + f.z * 1.1); }
+
 function feed(t) { const d = document.createElement('div'); d.className = 'feed'; d.textContent = t; $('#inv').appendChild(d); setTimeout(() => d.remove(), 2600); while ($('#inv').children.length > 5) $('#inv').firstChild.remove(); }
 
 // ---------------- 介面 ----------------
@@ -855,7 +888,7 @@ function nearBench() { return PCS.some(p => p.t === 'bench' && Math.hypot(p.x - 
 let BAGSEL = null;
 function renderBag() {
   const sel = BAGSEL !== null ? SLOTS[BAGSEL] : null;
-  const selInfo = sel ? `<b>${info(sel.id)[0]} ${info(sel.id)[1]}</b>${sel.n > 1 ? ` × ${sel.n}` : ''}${DUR[sel.id] ? `　還能用 ${sel.dur} 次` : ''}<br><small>再點一個格子就搬過去（同樣的東西會疊在一起）</small><button id="bDrop">丟掉</button>` : '<small>點一個格子選它，再點別的格子就能搬。下面那排是快捷欄，工具和建材放在快捷欄才拿得出來。</small>';
+  const selInfo = sel ? `<b>${info(sel.id)[0]} ${info(sel.id)[1]}</b>${sel.n > 1 ? ` × ${sel.n}` : ''}${DUR[sel.id] ? `　還能用 ${sel.dur} 次` : ''}<br><small>再點一個格子就搬過去（同樣的東西會疊在一起）</small><button id="bDrop">放到地上</button>` : '<small>點一個格子選它，再點別的格子就能搬。下面那排是快捷欄，工具和建材放在快捷欄才拿得出來。</small>';
   openPanel(`<div id="bagw"><div class="bagL"><h3>背包 <small class="wt">27 格＋快捷欄 9 格</small></h3>
     <div class="grid">${SLOTS.slice(NH).map((s, i) => slotHTML(s, i + NH, BAGSEL === i + NH ? ' sel' : '')).join('')}</div>
     <div class="lbl">快捷欄</div><div class="grid hb">${SLOTS.slice(0, NH).map((s, i) => slotHTML(s, i, (BAGSEL === i ? ' sel' : '') + (HB === i ? ' cur' : ''))).join('')}</div>
@@ -888,7 +921,7 @@ $('#bCraft').onclick = () => { BAGSEL = null; renderBag(); sfx('tick'); };
 $('#pBody').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.s !== undefined) { bagTap(+b.dataset.s); return; }
-  if (b.id === 'bDrop' && BAGSEL !== null) { if (b.dataset.sure) { const it = SLOTS[BAGSEL]; SLOTS[BAGSEL] = null; BAGSEL = null; syncInv(); renderBar(); refreshHeld(); toast(`丟掉了 ${info(it.id)[1]}`); renderBag(); dirty = true; } else { b.dataset.sure = 1; b.textContent = '確定丟掉？'; } return; }
+  if (b.id === 'bDrop' && BAGSEL !== null) { if (b.dataset.sure) { const it = SLOTS[BAGSEL]; SLOTS[BAGSEL] = null; BAGSEL = null; syncInv(); renderBar(); refreshHeld(); dropFront(it.id, it.n, it.dur); toast(`${info(it.id)[1]} 放在地上了，誰都可以撿`); renderBag(); dirty = true; } else { b.dataset.sure = 1; b.textContent = '確定放到地上？'; } return; }
   if (b.dataset.c) {
     const r = RECIPES.find(x => x.id === b.dataset.c); if (!r.hand && !nearBench()) { toast('要走到工作台旁邊'); return; } if (!canPay(r.need)) return;
     pay(r.need); if (addItem(r.id, 1)) { toast('背包滿了'); gain(r.need); return; }
@@ -1100,6 +1133,7 @@ function aimUpdate() {
     else t = raySphere(o.x, o.y + 0.12, o.z, 0.45);
     if (t !== null && t < bt) { bt = t; best = { kind: 'res', o }; }
   }
+  for (const o of DROPS) { if (Math.abs(o.x - _ro.x) > 5 || Math.abs(o.z - _ro.z) > 5) continue; const t = raySphere(o.x, o.y + 0.25, o.z, 0.45); if (t !== null && t < bt) { bt = t; best = { kind: 'drop', o }; } }
   let pt = 1e9;
   for (const pc of PCS) {
     if (Math.abs(pc.x - _ro.x) > 9 || Math.abs(pc.z - _ro.z) > 9) continue;
@@ -1133,6 +1167,7 @@ function findTarget() {
     const sc = d + ang * 1.1 + (o.type === 'stick' || o.type === 'pebble' ? -0.3 : 0) + (held === 'axe' && o.type === 'tree' ? -0.6 : 0) + (held === 'pick' && o.type === 'rock' ? -0.6 : 0);
     if (sc < bs) { bs = sc; best = { kind: 'res', o }; }
   }
+  for (const o of DROPS) { const d = Math.hypot(o.x - px, o.z - pz); if (d < 1.8 && d - 0.4 < bs) { bs = d - 0.4; best = { kind: 'drop', o }; } }
   const cy = P.pos.y + 1;
   for (const pc of PCS) {
     const b = pc.box; if (Math.abs(pc.x - px) > 4 || Math.abs(pc.z - pz) > 4) continue;
@@ -1148,6 +1183,7 @@ function findTarget() {
 }
 function actLabel() {
   if (held === 'place') return '放';
+  if (target && target.kind === 'drop') return '撿';
   if (held === 'shovel') return digFill ? '填' : '挖';
   if (!target) return (held === 'pick' || held === 'hand') && (VIEW !== 'fp' || AIM.ground) ? '挖' : '—';
   const o = target.o;
@@ -1161,6 +1197,7 @@ const DMG = { hand: { wood: 3, stone: 1 }, axe: { wood: 18, stone: 5 }, pick: { 
 function doAction() {
   P.swing = 0.32;
   if (held === 'place') return buildAction();
+  if (target && target.kind === 'drop') return pickDrop(target.o);
   if (held === 'shovel') return digAction(false);
   if (!target) { if (held === 'pick') digAction(true); else if (held === 'hand') digAction(false); return; }
   const o = target.o;
@@ -1245,20 +1282,21 @@ function digAction(rockTool) {
     sfx(rocky > res.total / 2 ? 'pick' : 'dig');
     const m0 = +Object.keys(res.vol).sort((a, b) => res.vol[b] - res.vol[a])[0], c = MATINFO[m0].col;
     particles(pt.x, pt.y + 0.1, pt.z, new THREE.Color(c[0], c[1], c[2]).getHex(), 7);
-    // 背包滿了：挖出來的量先記著，不會不見，空出位置後下次挖會一起給
+    // 背包滿了：變成一袋一袋的物品放在旁邊地上（不是土堆），之後可以撿
     let full = false; const got = {};
-    for (const k in give) { const left = addItem(k, give[k]); if (left) { DIGACC[k] += left * UNIT; full = true; } if (give[k] - left) { got[k] = give[k] - left; STAT.got[k] = (STAT.got[k] || 0) + got[k]; feed(`${info(k)[0]} ${info(k)[1]} +${got[k]}`); } }
-    if (full) toast('背包滿了，挖出來的先記著，空出位置再給');
+    for (const k in give) { const left = addItem(k, give[k]); if (left) { dropFront(k, left); full = true; } if (give[k] - left) { got[k] = give[k] - left; STAT.got[k] = (STAT.got[k] || 0) + got[k]; feed(`${info(k)[0]} ${info(k)[1]} +${got[k]}`); } }
+    if (full && !digFullTold) { toast('背包滿了，挖出來的裝成袋子放在地上，可以撿'); digFullTold = true; setTimeout(() => digFullTold = false, 8000); }
     renderBar();
   }
   for (const o of RES) if (Math.abs(o.x - pt.x) < 1.5 && Math.abs(o.z - pt.z) < 1.5) { o.y = groundAt(o.x, o.z, o.y + 0.5); setRes(o); }
+  for (const o of DROPS) if (Math.abs(o.x - pt.x) < 1.5 && Math.abs(o.z - pt.z) < 1.5) { o.y = groundAt(o.x, o.z, o.y + 0.5); o.obj.position.y = o.y; }
   VOX.update(P.pos.x, P.pos.z, 8);
   GR.again = true;
   checkGuide();
   if (PCS.some(p => Math.abs(p.x - pt.x) < 4 && Math.abs(p.z - pt.z) < 4)) recomputeSupport();
   dirty = true; voxDirty = true;
 }
-let digHudT = null;
+let digHudT = null, digFullTold = false;
 function digHud(t) {
   const el = $('#digHud'); el.innerHTML = `${t}<br><small>累積挖了 ${(STAT.volTotal || 0).toFixed(2)} m³${STAT.filled ? `・填回 ${STAT.filled.toFixed(2)} m³` : ''}</small>`;
   el.classList.add('on'); clearTimeout(digHudT); digHudT = setTimeout(() => el.classList.remove('on'), 2500);
@@ -1412,7 +1450,7 @@ function save() {
   const dh = []; for (let k = 0; k < H.length; k++) { const d = H[k] - H0[k]; if (Math.abs(d) > 0.004) dh.push(k, Math.round(d * 100)); }
   const w = new Uint8Array(WEAR.length); for (let k = 0; k < WEAR.length; k++) w[k] = Math.round(WEAR[k] * 255);
   const data = {
-    v: 1, hour, day, digacc: DIGACC, fillc: fillCredit, p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2), +P.yaw.toFixed(2)], cam: [+camYaw.toFixed(2), +camPitch.toFixed(2)],
+    v: 1, hour, day, digacc: DIGACC, fillc: fillCredit, drops: DROPS.map(o => [o.id, o.n, o.dur || 0, +o.x.toFixed(2), +o.y.toFixed(2), +o.z.toFixed(2)]), p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2), +P.yaw.toFixed(2)], cam: [+camYaw.toFixed(2), +camPitch.toFixed(2)],
     slots: SLOTS.map(x => x ? [x.id, x.n, x.dur || 0] : 0), hb: HB, view: VIEW, fpp: +fpPitch.toFixed(2), stat: STAT, gi, guideOff, dh, wear: b64(w),
     res: RES.map((o, i) => o.gone || o.hp < RDEF[o.type].hp ? [i, o.gone, o.hp] : null).filter(Boolean),
     pcs: PCS.map(p => [p.t, p.m, p.x, +p.y.toFixed(3), p.z, p.r, p.hp, p.open ? 1 : 0]),
@@ -1428,7 +1466,8 @@ function load() {
   else if (d.slots) { for (const x of d.slots) if (x && (ITEM[x[0]] || DUR[x[0]])) addItem(x[0], x[1], x[2] || undefined); }
   else { for (const t of d.owned || []) if (DUR[t]) addItem(t, 1); for (const k in d.inv || {}) if (d.inv[k] > 0 && ITEM[k]) addItem(k, d.inv[k]); }   // 舊存檔搬進格子
   if (d.view) VIEW = d.view; if (d.fpp !== undefined) fpPitch = d.fpp;
-  Object.assign(STAT, d.stat); Object.assign(DIGACC, d.digacc || {}); fillCredit = d.fillc || 0; gi = d.gi; guideOff = !!d.guideOff;
+  Object.assign(STAT, d.stat); Object.assign(DIGACC, d.digacc || {}); fillCredit = d.fillc || 0;
+  for (const x of d.drops || []) dropItem(x[0], x[1], x[2] || undefined, x[3], x[5], x[4]); gi = d.gi; guideOff = !!d.guideOff;
   P.pos.set(d.p[0], d.p[1], d.p[2]); P.yaw = d.p[3]; if (d.cam) { camYaw = d.cam[0]; camPitch = d.cam[1]; }
   for (const [i, gone, hp] of d.res) if (RES[i]) { RES[i].gone = gone; RES[i].hp = hp; }
   for (const p of d.pcs) addPiece(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]);
@@ -1509,18 +1548,19 @@ function tick(dt) {
   } else { ghost.visible = false; BUILD.spot = null; }
   // 目標顯示
   const lab = actLabel(); if ($('#bAct').textContent !== lab) $('#bAct').textContent = lab;
-  const showT = target && held !== 'place' && held !== 'shovel';
+  const showT = target && held !== 'place' && (held !== 'shovel' || target.kind === 'drop');
   $('#bTake').hidden = !(target && target.kind === 'pc');
   if (VIEW === 'fp' && (held === 'shovel' || (held === 'pick' && !target))) $('#xh').classList.toggle('dig', !!AIM.ground); else $('#xh').classList.remove('dig');
   marker.visible = !!showT && VIEW !== 'fp';
   $('#xh').classList.toggle('on', !!target);
   if (showT) {
     const o = target.o;
-    if (target.kind === 'res') marker.position.set(o.x, o.y + (o.type === 'tree' ? 4.6 * o.s : o.type === 'rock' ? 1.6 * o.s : 0.9), o.z);
+    if (target.kind === 'drop') marker.position.set(o.x, o.y + 1.0, o.z);
+    else if (target.kind === 'res') marker.position.set(o.x, o.y + (o.type === 'tree' ? 4.6 * o.s : o.type === 'rock' ? 1.6 * o.s : 0.9), o.z);
     else marker.position.set((o.box[0] + o.box[3]) / 2, o.box[4] + 0.5, (o.box[2] + o.box[5]) / 2);
     marker.position.y += Math.sin(t * 5) * 0.08; marker.rotation.y = t * 2;
-    const name = target.kind === 'res' ? RDEF[o.type].n : `${PDEF[o.t].one ? '' : MATN[o.m]}${PDEF[o.t].n}`;
-    const hp = target.kind === 'res' ? (o.type === 'tree' || o.type === 'rock' ? o.hp / RDEF[o.type].hp : -1) : o.hp / o.mx;
+    const name = target.kind === 'drop' ? `${info(o.id)[1]}${o.n > 1 ? ' × ' + o.n : ''}` : target.kind === 'res' ? RDEF[o.type].n : `${PDEF[o.t].one ? '' : MATN[o.m]}${PDEF[o.t].n}`;
+    const hp = target.kind === 'drop' ? -1 : target.kind === 'res' ? (o.type === 'tree' || o.type === 'rock' ? o.hp / RDEF[o.type].hp : -1) : o.hp / o.mx;
     $('#tgt').classList.add('on'); $('#tgtN').textContent = name;
     $('#tgtHp').classList.toggle('no', hp < 0); $('#tgtHp').firstChild.style.width = Math.max(0, hp * 100) + '%';
   } else $('#tgt').classList.remove('on');
@@ -1574,7 +1614,7 @@ function frame() {
   if (VIEW === 'fp') { renderer.clearDepth(); vm.position.copy(camera.position); vm.quaternion.copy(camera.quaternion); vmHemi.intensity = hemi.intensity; vmSun.intensity = sun.intensity * 0.8; vmSun.color.copy(sun.color); renderer.render(vmScene, camera); }
   requestAnimationFrame(frame);
 }
-const I = window.__I = { manual: false, P, INV, PCS, RES, BUILD, STAT, owned, tick, input, setHeld: (id, n = 1) => { if (id === 'hand') { const e = SLOTS.slice(0, NH).findIndex(x => !x); selectHB(e < 0 ? NH - 1 : e); return; } if (!SLOTS.some(x => x && x.id === id)) addItem(id, n); let i = SLOTS.slice(0, NH).findIndex(x => x && x.id === id); if (i < 0) { const j = SLOTS.findIndex(x => x && x.id === id); [SLOTS[NH - 1], SLOTS[j]] = [SLOTS[j], SLOTS[NH - 1]]; i = NH - 1; } selectHB(i); }, addItem, takePiece, get target() { return target; }, SLOTS, get view() { return VIEW; }, set view(v) { setView(v); }, set fp(v) { fpPitch = v; }, aim: () => AIM, get hour() { return hour; }, set hour(v) { hour = v; }, set cam(v) { [camYaw, camPitch, camDist] = v; }, doAction, save, recomputeSupport, get VOX() { return VOX; }, digAction, DIGACC, saveVox, loadVox, set digFill(v) { digFill = v; }, addPiece, hAt, WEAR, stampWear, gain };
+const I = window.__I = { manual: false, P, INV, PCS, RES, BUILD, STAT, owned, tick, input, setHeld: (id, n = 1) => { if (id === 'hand') { const e = SLOTS.slice(0, NH).findIndex(x => !x); selectHB(e < 0 ? NH - 1 : e); return; } if (!SLOTS.some(x => x && x.id === id)) addItem(id, n); let i = SLOTS.slice(0, NH).findIndex(x => x && x.id === id); if (i < 0) { const j = SLOTS.findIndex(x => x && x.id === id); [SLOTS[NH - 1], SLOTS[j]] = [SLOTS[j], SLOTS[NH - 1]]; i = NH - 1; } selectHB(i); }, addItem, takePiece, get target() { return target; }, SLOTS, get view() { return VIEW; }, set view(v) { setView(v); }, set fp(v) { fpPitch = v; }, aim: () => AIM, get hour() { return hour; }, set hour(v) { hour = v; }, set cam(v) { [camYaw, camPitch, camDist] = v; }, doAction, save, recomputeSupport, DROPS, dropItem, get VOX() { return VOX; }, digAction, DIGACC, saveVox, loadVox, set digFill(v) { digFill = v; }, addPiece, hAt, WEAR, stampWear, gain };
 
 // ---------------- 開始 ----------------
 resize();
