@@ -16922,7 +16922,7 @@ function renderSettings(body){
   { const id = Cloud.userId || myId || ''; const r = el('div', 'field setid'); r.appendChild(el('label', '', 'ID')); const v = el('span', 'setidv ignore-opencc', id ? id.slice(0, 8).toUpperCase() : '—'); r.appendChild(v);
     if (id){ const b = el('button', 'tbtn', '複製'); b.addEventListener('click', () => { try { navigator.clipboard.writeText(id.slice(0, 8).toUpperCase()); toast('ID 複製好了'); } catch(e){ toast('沒辦法複製，請自己記下來'); } }); r.appendChild(b); }
     C.acc.appendChild(r); try { renderCloudBox(C.acc); } catch(e){} }
-  { const g = el('div', 'setbtns'); for (const [l, fn] of [['❓ 玩法說明', () => openSheet('help')], ['👕 人物造型', () => { try { openSheet('closet'); } catch(e){} }]]){ const b = el('button', 'tbtn', l); b.addEventListener('click', fn); g.appendChild(b); } C.etc.appendChild(g); }
+  { const g = el('div', 'setbtns'); for (const [l, fn] of [...((UI3.on && !Phone.via) ? [] : [['❓ 玩法說明', () => openSheet('help')]]), ['👕 人物造型', () => { try { openSheet('closet'); } catch(e){} }]]){ const b = el('button', 'tbtn', l); b.addEventListener('click', fn); g.appendChild(b); } C.etc.appendChild(g); }
   { const f = field('🌐 語言'), seg = el('div', 'seg'), cur = LS.get('tide.lang', 'tw');
     [['tw', '繁體中文'], ['cn', '简体中文'], ['en', 'English (beta)'], ['id', 'Bahasa Indonesia (beta)']].forEach(([k, l]) => { const b = el('button', 'ignore-opencc', l); b.setAttribute('aria-pressed', String(cur === k)); b.addEventListener('click', () => { if (cur === k) return; LS.set('tide.lang', k); toast(k === 'cn' ? '切换成简体中文，马上重新载入…' : k === 'en' ? 'Switching to English (beta), reloading…' : k === 'id' ? 'Beralih ke Bahasa Indonesia (beta), memuat ulang…' : '切換成繁體中文，馬上重新載入…'); setTimeout(() => location.reload(), 700); }); seg.appendChild(b); });
     f.appendChild(seg); f.appendChild(el('p', 'sub', '換語言會重新載入遊戲（紀錄都在，不會不見）。English、Bahasa Indonesia 是測試版：遊戲裡的字幾乎都翻好了，看到奇怪的翻譯請告訴作者。' + ((cur === 'cn' || cur === 'en' || cur === 'id') && !OCC ? '簡體字轉換沒有載入成功，請檢查網路後重新整理。' : ''))); }
@@ -21306,7 +21306,7 @@ setInterval(ui2Tick, 2000); setTimeout(ui2Tick, 1200);
 function renderBag(body){ const SECS = [];
   const sec = (title, sub) => { const S = { title, sub, items: [] }; SECS.push(S); return S; };
   const row = (S, ic, name, meta, btnTxt, fn, on) => { S.items.push({ ic, name, meta, btnTxt, fn, on }); };
-  { const w = el('div', 'bagwallet'); w.innerHTML = `<span>🪙 <b>${rec.coins.toLocaleString()}</b> 金幣</span><span>💙 <b>${rec.love || 0}</b> 愛海點數</span>${shrimpLeft() ? `<span>🎫 釣蝦 <b>${mmss(shrimpLeft())}</b></span>` : ''}<span>🧺 魚簍 <b>${rec.tank.length}</b> 條</span>`; body.appendChild(w); }
+  if (shrimpLeft()){ const w = el('div', 'bagwallet'); w.innerHTML = `<span>🎫 釣蝦 <b>${mmss(shrimpLeft())}</b></span>`; body.appendChild(w); }   /* v1096 維護室：金幣、愛海點數畫面最上面就有，背包裡不再重複；只剩釣蝦券剩下的時間 */
   /* v440 腳踏車收在背包裡：拿出來就騎上去；騎著的時候可以收起來 */
   { const ul = sec('🚲 交通工具', '拿出來就能騎；下車以後車會停在原地，走回去按「騎車」'); const ok = Bike.on || canRide();
     row(ul, '🚲', '腳踏車', Bike.on ? '正在騎' : ok ? (Bike.park ? '停在外面，拿出來會直接到你身邊' : '收在背包裡') : '現在不能騎（在船上、屋子裡、釣魚或潛水的時候）', Bike.on ? '收起來' : '拿出來騎', !ok ? null : () => { if (Bike.on){ bikeOff(); Bike.park = null; SFX.click(); renderTab(); } else { closeSheet(); bikeOn(); } }, Bike.on); }
@@ -21329,7 +21329,7 @@ function renderBag(body){ const SECS = [];
   let cur = SECS.find(S => S.title === renderBag.sel) || SECS[0];
   for (const S of SECS){ const m = /^(\S+)\s+(.*)$/.exec(S.title) || [0, '🎒', S.title], b = el('button', 'bagcat' + (S === cur ? ' sel' : '')); b.appendChild(el('span', 'bcic', m[1])); b.appendChild(el('span', 'bct', m[2])); if (S.items.length > 1) b.appendChild(el('span', 'bcn', String(S.items.length))); if (S.items.some(it => it.on)) b.classList.add('using');
     b.addEventListener('click', () => { renderBag.sel = S.title; renderTab(); }); cats.appendChild(b); }
-  { const mo = el('div', 'bagcatmore'); for (const [l, tab] of [['🐟 魚缸', 'tank'], ['👕 造型', 'style']]){ const t = el('button', 'bagcat ghost', l); t.addEventListener('click', () => { curTab = tab; renderTab(); }); mo.appendChild(t); } cats.appendChild(mo); }
+  /* v1096 維護室：背包左下的「魚缸」「造型」捷徑拿掉（魚簍在上面的分頁，造型在選單裡） */
   if (!cur){ pane.appendChild(el('p', 'sub', '背包裡還沒有東西。釣魚、種田、做料理拿到的東西會放在這裡。')); return; }
   /* v943 作者：「東西太多時怎麼辦？越來越多時」→ 背包裡超過 10 樣就出現搜尋框（打字會找全部分類）；一類超過 6 樣卡片變小一點、一排放更多；左邊分類固定不動，只有右邊捲 */
   const total = SECS.reduce((n, S) => n + S.items.length, 0), q = (renderBag.q || '').trim();
@@ -24744,7 +24744,7 @@ function renderTab(){ const same = renderTab.last === curTab, b = $('#sheetBody'
 function renderTab0(){
   try { ui3Tabs(); } catch(e){}
   $$('#tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === curTab)));
-  { let h = $('#sheetTitle'); if (!h){ h = document.createElement('h2'); h.id = 'sheetTitle'; $('#sheet header').insertBefore(h, $('#closeSheet')); } h.textContent = SHEET_TITLE[curTab] || ''; }
+  { let h = $('#sheetTitle'); if (!h){ h = document.createElement('h2'); h.id = 'sheetTitle'; $('#sheet header').insertBefore(h, $('#closeSheet')); } h.textContent = SHEET_TITLE[curTab] || ''; { const T = $('#tabs'); h.hidden = !!(UI3.on && T && !T.hidden && !(curTab === 'island' && Isle2.boxOnly)); } }   /* v1096 維護室：上面有一排分頁時，大標題跟選到的分頁寫一樣的字（包包｜包包、設定｜設定）→ 只留分頁 */
   let body = $('#sheetBody'); body.textContent = '';
   if (renderTab.last !== curTab){ renderTab.last = curTab; body.scrollTop = 0; const bx = $('#sheet .box'); if (bx) bx.scrollTop = 0; }   /* v257 換頁時捲回最上面（從包包按「打開魚缸」不會停在下面） */
   $('#sheet').classList.toggle('closet', curTab === 'closet'); $('#sheet').classList.toggle('ishopm', curTab === 'island'); $('#sheet').classList.toggle('boxonly', curTab === 'island' && !!Isle2.boxOnly);   /* v884 小島商店跟造型頁一樣撐滿 */ $('#sheet').classList.toggle('tk2on', TK2_ON && curTab === 'tank' && !FishCard.t && (!Tank2.view || Tank2.view === 'lab') && rec.tank.length > 0); $('#sheet').classList.toggle('phone', curTab === 'phone'); $('#sheet').classList.toggle('wsOn', curTab === 'craft'); { const wp = $('#wsPick'), wo = $('#wsPop'); if (curTab !== 'craft'){ if (wp) wp.remove(); if (wo) wo.remove(); } }
@@ -26621,6 +26621,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1096', d:'11/30', items:[['🧹','面板上面的大標題跟分頁寫一樣的字（包包｜包包、設定｜設定），現在只留分頁那排'], ['🎒','背包裡重複的東西拿掉：金幣、愛海點數（最上面就有）、魚缸和造型捷徑']] },
   { id:'u1095', d:'11/30', items:[['🔨','小島沒有地的限制了：整座島都可以蓋、可以種，不用再一格一格開地。在自己的小島上，右上「今天」旁邊多一顆 🔨 建造，按了就進建造模式，再按一次「完成」']] },
   { id:'u1094', d:'11/30', items:[['🧺','魚簍只放魚簍裡的魚：放在「我的海」的魚不會出現在魚簍；我的海改到小島處理（手機 → 我的島 → 🌊 我的海，在自己的小島上放進去、拿出來）。魚簍裡的繁殖、配種缸先拿掉']] },
   { id:'u1093', d:'11/30', items:[['🧺','魚簍畫面重新整理：左邊一格一格的魚（下面寫重量），上面切全部、我的海、收藏；右邊是選到的那條魚的大圖、名字和四個按鈕；繁殖、配種缸在右下角']] },

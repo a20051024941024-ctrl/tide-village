@@ -10458,5 +10458,7 @@
  "魚簍是空的，去釣魚吧！": "Your basket is empty. Go fishing!",
  "小島沒有地的限制了：整座島都可以蓋、可以種，不用再一格一格開地。在自己的小島上，右上「今天」旁邊多一顆 🔨 建造，按了就進建造模式，再按一次「完成」": "No more land limits on your island: you can build and plant anywhere on it without unlocking tiles one by one. On your own island, a 🔨 Build button now sits next to \"Today\" in the top right; tap it to start building and tap \"Done\" to finish",
  "🔨 在自己的小島上，按右上「今天」旁邊的「建造」就能蓋東西，整座島都可以用": "🔨 On your own island, tap Build next to \"Today\" at the top right to build; the whole island is yours to use",
- "在屋子裡擺家具，用左上的「擺家具」": "To arrange furniture indoors, use \"Furniture\" at the top left"
+ "在屋子裡擺家具，用左上的「擺家具」": "To arrange furniture indoors, use \"Furniture\" at the top left",
+ "面板上面的大標題跟分頁寫一樣的字（包包｜包包、設定｜設定），現在只留分頁那排": "Panel titles no longer repeat the selected tab (Bag | Bag, Settings | Settings); only the tab row stays",
+ "背包裡重複的東西拿掉：金幣、愛海點數（最上面就有）、魚缸和造型捷徑": "Removed duplicates from the bag: coins and Ocean Love points (already shown at the top), and the fish tank and style shortcuts"
 }
