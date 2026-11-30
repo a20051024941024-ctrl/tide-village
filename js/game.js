@@ -19146,7 +19146,7 @@ async function fishRename(x, name){ name = String(name || '').trim().slice(0, 8)
   saveRecLocal(); FishCard.edit = false; toast(name ? `🏷️ 牠現在叫「${esc(name)}」` : '名字拿掉了'); renderTab(); }
 function renderFishCard(body, x, inCage){
   const f = FISH_BY_ID[x.f], gx = gpyFish(x), days = Math.max(0, Math.floor((Date.now() - x.t) / 86400000)), dt = new Date(x.t), shown = (rec.show || []).includes(x.t);
-  const back = el('button', 'tbtn ghost', inCage ? '← 回箱網' : '← 回魚缸'); back.addEventListener('click', () => { FishCard.t = 0; renderTab(); }); body.appendChild(back);
+  const back = el('button', 'tbtn ghost', inCage ? '← 回箱網' : '← 回魚簍'); back.addEventListener('click', () => { FishCard.t = 0; renderTab(); }); body.appendChild(back);
   const card = el('div', 'fcard'); body.appendChild(card);
   const top = el('div', 'fc-top'); top.appendChild(fishCanvas(gx, true, 150, 96)); const tt = el('div', 'fc-tt');
   tt.appendChild(el('div', 'fc-name', x.n || fishNameOf(x))); tt.appendChild(el('div', 'fc-sp', `${x.n ? fishNameOf(x) + '・' : ''}${sexIcon(x) ? sexIcon(x) + '・' : ''}${f.rarity}${f.of ? '・✨變種' : ''}`));
@@ -19199,25 +19199,16 @@ const TK2_RING = { '常見': '#a9c4cf', '稀有': '#4aa3ff', '傳說': '#f0a23a'
 function tk2List(){ let list = rec.tank.slice(); if (tankSort === 'fav'){ tankSort = 'new'; Tank2.grp = 'fav'; } if (Tank2.grp === 'fav') list = list.filter(x => x.k); else if (Tank2.grp === 'sea'){ const sh = new Set(shownFish().map(x => x.t)); list = list.filter(x => sh.has(x.t)); } if (tankSort === 'big') list.sort((a, b) => b.w - a.w); else if (tankSort === 'rare') list.sort((a, b) => RARITY_ORDER[FISH_BY_ID[b.f].rarity] - RARITY_ORDER[FISH_BY_ID[a.f].rarity] || b.w - a.w); return list; }
 function renderTank2(body){ const T = Tank2;
   if (T.view === 'lab'){ renderLab2(body); return; }
-  if (T.view){ const toLab = T.view === 'labhelp', back = el('button', 'tk2-back', toLab ? '← 回配種缸' : '← 回魚缸'); back.addEventListener('click', () => { T.view = toLab ? 'lab' : null; Lab.pick = null; renderTab(); }); body.appendChild(back);
+  if (T.view){ const toLab = T.view === 'labhelp', back = el('button', 'tk2-back', toLab ? '← 回配種缸' : '← 回魚簍'); back.addEventListener('click', () => { T.view = toLab ? 'lab' : null; Lab.pick = null; renderTab(); }); body.appendChild(back);
     if (T.view === 'breed'){ Breed.open = true; breedTank(); renderBreedGuide(body); }
     else if (toLab){ for (const t of ['🧬 自己挑一公一母（同一種），每一缸每天可以配一次，生 1～3 條魚苗。', '魚苗從爸媽各拿一半的特徵：主色、花紋、鰭、光澤、體型。有的特徵要爸媽兩邊都帶著才會顯出來，所以看起來普通的魚也可能藏著特別的基因。', '每條魚苗有 5% 機會突變出爸媽都沒有的特徵，0.5% 機會出現稀有突變（白化、金鱗、黑化、夜光、寶石眼）。', '❄️ 冷水：藍、紫、青比較容易出現。🔥 溫水：紅、橘、黃、粉比較容易出現。🎨 色揚飼料：顏色、花紋比較容易傳下去。💪 高蛋白：魚苗大一點。🌿 水草：特別的鰭比較容易傳下去。這些只是機率多一點，不是保證。', '🐣 魚苗隔天長大才看得出樣子，長大後可以再配。兄弟姊妹互配，體型會變小。', `有基因的魚最多養 60 條。會在魚缸生小魚的有：${[...TANK_BREED].map(id => FISH_BY_ID[id] && FISH_BY_ID[id].name).filter(Boolean).join('、')}。`]) body.appendChild(el('p', 'tk2-help', t)); }
     else { const nShow = (rec.show || []).length; for (const t of [`🌊 我的海：最喜歡的魚按「我的海」，牠就會在你小島底下的海裡游（現在 ${nShow} / ${mySeaCap()} 條），來你島上的朋友也看得到。`, '⭐ 收藏：收藏的魚不會被賣掉，也不能放流。', '💙 放流：把魚放回大海，拿愛海點數。', '📖 卡片：看這條魚的詳細資料、幫牠取名字、做魚拓、掛標籤放流。', '🐣 繁殖、🧬 配種缸：在魚缸下面的兩塊木牌。']) body.appendChild(el('p', 'tk2-help', t)); }
     return; }
   const list = tk2List(); if (!list.some(x => x.t === T.sel)) T.sel = list.length ? list[0].t : (rec.tank[0] && rec.tank[0].t) || 0;
   const cur = rec.tank.find(x => x.t === T.sel) || rec.tank[0], shown = new Set(shownFish().map(x => x.t)), pick = t => { T.sel = t; renderTab(); };
-  const wrap = el('div', 'tk2'), aq = el('div', 'tk2-aq'), water = el('div', 'tk2-water'), side = el('div', 'tk2-side'); wrap.append(aq, side); body.appendChild(wrap); aq.appendChild(water);
-  /* 水族箱：最多 12 條（選到的、放在我的海的、收藏的先進去） */
-  for (let i = 0; i < 3; i++){ const w = el('i', 'tk2-weed'); w.style.left = [12, 68, 86][i] + '%'; w.style.height = [34, 46, 28][i] + '%'; w.style.animationDelay = (-i * 1.3) + 's'; water.appendChild(w); }
-  for (let i = 0; i < 6; i++){ const b = el('i', 'tk2-bub'); b.style.left = (8 + i * 16 + (i % 2) * 5) + '%'; b.style.animationDelay = (-i * 1.7) + 's'; b.style.animationDuration = (6 + (i % 3) * 2) + 's'; water.appendChild(b); }
-  const swim = cur ? [cur] : [], fishEls = [];   /* v1092 作者：「魚缸變太亂了」→ 魚簍只游你選的那一條；想讓魚在家裡游，放進家裡的魚缸家具 */
-  swim.forEach((x, i) => { const f = FISH_BY_ID[x.f], big = clamp(0.75 + Math.log10(Math.max(0.05, x.w) + 1) * 0.55, 0.7, 1.45), cv = fishCanvas(gpyFish(x), true, 78, 50); cv.className = 'tk2-fish' + (x === cur ? ' sel' : ''); cv.title = fishNameOf(x);
-    let P = T.pos.get(x.t); if (!P){ P = { x: 0.1 + Math.random() * 0.8, y: 0.12 + Math.random() * 0.62, v: (0.018 + Math.random() * 0.03) * (Math.random() < 0.5 ? -1 : 1), ph: Math.random() * 6.28 }; T.pos.set(x.t, P); }
-    cv.addEventListener('click', () => pick(x.t)); water.appendChild(cv); fishEls.push({ cv, P, big }); });
-  { const plate = el('div', 'tk2-plate'), G = T.grp; plate.innerHTML = G === 'sea' ? `🌊 我的海 <b>${shown.size}</b> / ${mySeaCap()} 條・在你小島底下的海裡游` : G === 'fav' ? `⭐ 收藏 <b>${list.length}</b> 條・不會被賣掉` : `魚簍裡 <b>${rec.tank.length}</b> 條魚・想看魚游，放進家裡的魚缸`; aq.appendChild(plate); }
-  cancelAnimationFrame(T.raf); let last = performance.now(); const tick = now => { if (!wrap.isConnected) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; const W = water.clientWidth, H = water.clientHeight;
-    for (const o of fishEls){ const P = o.P; P.x += P.v * dt; if (P.x > 0.93){ P.x = 0.93; P.v = -Math.abs(P.v); } else if (P.x < 0.07){ P.x = 0.07; P.v = Math.abs(P.v); } const y = P.y + Math.sin(now / 1000 * 0.7 + P.ph) * 0.03;
-      o.cv.style.transform = `translate(${(P.x * W - 39).toFixed(1)}px, ${(y * H - 25).toFixed(1)}px) scale(${(P.v > 0 ? 1 : -1) * o.big}, ${o.big})`; } T.raf = requestAnimationFrame(tick); }; T.raf = requestAnimationFrame(tick);
+  /* v1093 作者：「越來越混亂了」→ 魚簍照設計圖的「背包」排：左邊一大格一格的魚（上面切全部／我的海／收藏），右邊是選到的那條魚：大圖、名字、四個按鈕；繁殖、配種缸放在右下角兩顆小按鈕。不再畫一缸水 */
+  const wrap = el('div', 'tk2 tk3'), left = el('div', 'tk3-left'), side = el('div', 'tk2-side tk3-side'); wrap.append(left, side); body.appendChild(wrap);
+  if (cur){ const pic = el('div', 'tk3-pic'); pic.appendChild(fishCanvas(gpyFish(cur), true, 220, 130)); side.appendChild(pic); }
   /* 右邊：這條魚 */
   if (cur){ const f = FISH_BY_ID[cur.f], hd = el('div', 'tk2-hd'); hd.appendChild(el('div', 'tk2-name', `${cur.n || fishNameOf(cur)} ${sexIcon(cur)}`));
     hd.appendChild(el('div', 'tk2-meta', `${cur.n ? fishNameOf(cur) + '・' : ''}${cur.w.toFixed(2)} kg・${f.rarity}${f.of ? '・變種' : ''}`));
@@ -19232,14 +19223,14 @@ function renderTank2(body){ const T = Tank2;
   /* 一排圓圓的魚 */
   { const grp = el('div', 'tk2-grp'), nFav = rec.tank.filter(x => x.k).length; [['all', '全部', rec.tank.length], ['sea', '🌊 我的海', `${shown.size}/${mySeaCap()}`], ['fav', '⭐ 收藏', nFav]].forEach(([k, l, n]) => { const b = el('button', T.grp === k ? 'on' : ''); b.append(el('span', '', l), el('b', '', String(n))); b.addEventListener('click', () => { T.grp = k; renderTab(); }); grp.appendChild(b); });
     { const SO = [['new', '最新'], ['big', '最重'], ['rare', '稀有']], i = Math.max(0, SO.findIndex(q => q[0] === (tankSort || 'new'))), sb = el('button', 'tk2-so', '↕ ' + SO[i][1]); sb.title = '換排序：最新、最重、稀有'; sb.addEventListener('click', () => { tankSort = SO[(i + 1) % 3][0]; renderTab(); }); grp.appendChild(sb); }   /* 排序縮成一顆小按鈕，點一下換：最新 → 最重 → 稀有 */
-    side.appendChild(grp); }
-  const grid = el('div', 'tk2-grid'); list.forEach(x => { const f = FISH_BY_ID[x.f], b = el('button', 'tk2-tok' + (cur && x.t === cur.t ? ' sel' : '')); b.style.setProperty('--ring', TK2_RING[f.rarity] || '#b58be0'); b.appendChild(fishCanvas(gpyFish(x), true, 44, 28));
-    const mk = x.k ? '⭐' : shown.has(x.t) ? '🌊' : gnIsFry(x) ? '🐣' : x.gn ? '🧬' : ''; if (mk) b.appendChild(el('i', '', mk)); b.addEventListener('click', () => pick(x.t)); grid.appendChild(b); });
-  if (!list.length) grid.appendChild(el('p', 'tk2-none', T.grp === 'sea' ? '還沒有魚在我的海。在「全部」選一條魚，按「🌊 我的海」，牠就會在你小島底下的海裡游。' : T.grp === 'fav' ? '還沒有收藏的魚。在「全部」選一條魚，按「⭐ 收藏」，牠就不會被賣掉。' : '魚缸還是空的，去釣魚吧！')); side.appendChild(grid);
+    left.appendChild(grp); }
+  const grid = el('div', 'tk2-grid tk3-grid'); list.forEach(x => { const f = FISH_BY_ID[x.f], b = el('button', 'tk2-tok' + (cur && x.t === cur.t ? ' sel' : '')); b.style.setProperty('--ring', TK2_RING[f.rarity] || '#b58be0'); b.appendChild(fishCanvas(gpyFish(x), true, 44, 28));
+    const mk = x.k ? '⭐' : shown.has(x.t) ? '🌊' : gnIsFry(x) ? '🐣' : x.gn ? '🧬' : ''; if (mk) b.appendChild(el('i', '', mk)); b.appendChild(el('small', '', x.w >= 10 ? x.w.toFixed(0) + 'kg' : x.w.toFixed(1) + 'kg')); b.addEventListener('click', () => pick(x.t)); grid.appendChild(b); });
+  if (!list.length) grid.appendChild(el('p', 'tk2-none', T.grp === 'sea' ? '還沒有魚在我的海。在「全部」選一條魚，按「🌊 我的海」，牠就會在你小島底下的海裡游。' : T.grp === 'fav' ? '還沒有收藏的魚。在「全部」選一條魚，按「⭐ 收藏」，牠就不會被賣掉。' : '魚簍還是空的，去釣魚吧！')); left.appendChild(grid);
   requestAnimationFrame(() => { const s = grid.querySelector('.sel'); if (s && s.scrollIntoView) try { s.scrollIntoView({ block: 'nearest' }); } catch(e){} });
   /* 木牌 */
   const signs = el('div', 'tk2-signs'), sign = (ic, lab, sub, v) => { const b = el('button', 'tk2-sign'); b.append(el('i', '', ic), el('b', '', lab)); if (sub) b.appendChild(el('small', '', sub)); b.addEventListener('click', () => { T.view = v; renderTab(); }); signs.appendChild(b); };
-  const pairs = tankPairs().filter(p => p.pairs > 0).length, fry = rec.tank.filter(gnIsFry).length; sign('🐣', '繁殖', pairs ? `${pairs} 種配對中` : '', 'breed'); sign('🧬', '配種缸', fry ? `${fry} 條魚苗` : '', 'lab'); sign('？', '', '', 'help'); aq.appendChild(signs); }
+  const pairs = tankPairs().filter(p => p.pairs > 0).length, fry = rec.tank.filter(gnIsFry).length; sign('🐣', '繁殖', pairs ? `${pairs} 種配對中` : '', 'breed'); sign('🧬', '配種缸', fry ? `${fry} 條魚苗` : '', 'lab'); sign('？', '', '', 'help'); side.appendChild(signs); }
 /* v753 配種缸照魚缸樣本的想法重排（作者「對」）：左邊是配種缸——爸爸媽媽面對面、中間一顆心；右邊用圖示選水溫、飼料、水草，一顆大按鈕配種；說明收進「？」 */
 function renderLab2(body){ const T = Tank2, wrap = el('div', 'tk2 lb2'), aq = el('div', 'tk2-aq'), water = el('div', 'tk2-water lb2-water'), side = el('div', 'tk2-side'); wrap.append(aq, side); body.appendChild(wrap); aq.appendChild(water);
   const back = el('button', 'lb2-back', '← 魚缸'); back.addEventListener('click', () => { T.view = null; Lab.pick = null; renderTab(); }); aq.appendChild(back);
@@ -26616,6 +26607,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1093', d:'11/30', items:[['🧺','魚簍畫面重新整理：左邊一格一格的魚（下面寫重量），上面切全部、我的海、收藏；右邊是選到的那條魚的大圖、名字和四個按鈕；繁殖、配種缸在右下角']] },
   { id:'u1092', d:'11/30', items:[['🐠','魚缸變成家具：原本的「魚缸」改叫「🧺 魚簍」，釣到的魚都先放這裡，只游你選的那一條。家具店有小魚缸（4 條）、方形魚缸（8 條）、大水族箱（15 條），擺在家裡，走到前面按「🐟 放魚」，從魚簍挑魚放進去，魚簍就少一條，魚會在家裡的魚缸游；按「拿出來」就回到魚簍']] },
   { id:'u1091', d:'11/30', items:[['🌊','「我的海」可以放更多魚：一開始 60 條（以前 30 條），海底花園每多種一株珊瑚再 +2，最多 100 條']] },
   { id:'u1090', d:'11/30', items:[['📅','「今天」和「活動」合在一起：右上角的「今天」（選單裡也是）打開後，上面有「今天」「活動」兩個分頁']] },

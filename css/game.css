@@ -2998,3 +2998,18 @@ body.photo #side3, body.photo #cur3, body.fish3 #side3, body.fish3 #cur3, body.s
 .ft-grid{max-height:none!important;overflow:visible!important}
 .ft-grid .tk2-tok:disabled{opacity:.45}
 .ft-grid .tk2-none{grid-column:1/-1}
+/* v1093 魚簍：照設計圖的背包排（左邊格子、右邊大圖和按鈕） */
+.tk3{grid-template-columns:minmax(0,58fr) minmax(0,42fr)}
+.tk3-left{min-width:0;min-height:0;display:flex;flex-direction:column;background:#eaf4fa;border-radius:16px;padding:8px;box-shadow:inset 0 0 0 2px #d2e6f1}
+.tk3-grid{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))!important;gap:8px!important}
+.tk3-grid .tk2-tok{aspect-ratio:1;border-radius:14px;background:linear-gradient(#ffffff,#eef7fc);box-shadow:inset 0 0 0 2px var(--ring,#a9c4cf),0 2px 0 rgba(24,51,74,.12);display:flex;flex-direction:column;justify-content:center;gap:0}
+.tk3-grid .tk2-tok canvas{width:78%}
+.tk3-grid .tk2-tok small{font-size:10.5px;font-weight:800;color:#5f7d92;line-height:1}
+.tk3-grid .tk2-tok.sel{box-shadow:inset 0 0 0 3px var(--ring,#a9c4cf),0 0 0 3px #17364f}
+.tk3-side{background:#fff;border-radius:16px;padding:8px 10px;box-shadow:inset 0 0 0 2px #d2e6f1;overflow:auto}
+.tk3-pic{display:grid;place-items:center;height:92px;border-radius:12px;background:radial-gradient(circle at 50% 40%,#e9f8ff,#bfe4f3 75%);margin-bottom:6px}
+.tk3-pic canvas{max-height:84px;width:auto}
+.tk3-side .tk2-name{font-size:21px}
+.tk3-side .tk2-signs{height:auto;justify-content:flex-start;margin-top:auto;padding-top:6px}
+.tk3-side .tk2-sign{top:0;border-radius:999px;height:32px;padding:0 12px}
+.tk3-side .tk2-sign::before,.tk3-side .tk2-sign::after{content:none}

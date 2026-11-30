@@ -10446,5 +10446,8 @@
  "大水族箱（放 15 條）": "Big Aquarium (15 fish)",
  "朋友放的": "Friend's",
  "魚缸裡還有魚，先把魚拿出來才能收掉": "There are still fish in this tank. Take them out before removing it",
- "魚缸還是空的，從下面的魚簍挑幾條放進來吧": "The tank is empty. Pick some fish from your basket below"
+ "魚缸還是空的，從下面的魚簍挑幾條放進來吧": "The tank is empty. Pick some fish from your basket below",
+ "魚簍畫面重新整理：左邊一格一格的魚（下面寫重量），上面切全部、我的海、收藏；右邊是選到的那條魚的大圖、名字和四個按鈕；繁殖、配種缸在右下角": "The Fish Basket is tidier: fish sit in neat squares on the left (with their weight), switch between All, My Sea and Favourites at the top; the right side shows the selected fish large with its name and four buttons; Breeding and the Breeding Tank are at the bottom right",
+ "魚簍還是空的，去釣魚吧！": "Your basket is empty. Go fishing!",
+ "← 回魚簍": "← Back to basket"
 }
