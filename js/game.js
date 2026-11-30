@@ -16755,7 +16755,8 @@ function ownBoatSync(){ if (!W2 || !W2.posts) return; const on = !!W2S.on; for (
   const k = on ? boatSel() : null, K = W2.posts.kayak || [], d = K[0];
   if (OwnB.b && (OwnB.b.kind !== k || !d) && OwnB.b !== myBoat){ scene.remove(OwnB.b.m); const i = boats.indexOf(OwnB.b); if (i >= 0) boats.splice(i, 1); OwnB.b = null; }
   if (!OwnB.b && k && d){ const m = makeBoatMesh(k); m.position.set(d.x, WATER_LEVEL, d.z); m.rotation.y = d.rot; scene.add(m); OwnB.b = { m, dock: { id: 'own', x: d.x, z: d.z, rot: d.rot }, own: true, kind: k }; boats.push(OwnB.b); } }
-function renderBoatShop(body){ const head = el('div', 'shophead'); head.innerHTML = `<b>⛵ 潮汐船行</b><span class="coinpill">🪙 ${rec.coins.toLocaleString()}</span>`; body.appendChild(head);
+function renderBoatShop(body){ { const dv = el('button', 'tbtn ghost', '🤿 潛水用品（潛水衣、氧氣瓶、潛水燈）'); dv.style.cssText = 'width:100%;margin:0 0 8px'; dv.addEventListener('click', () => { shopName = '潛水用品'; shopMode = 'dive'; openSheet('shop'); }); body.appendChild(dv); }   /* v1096 潛水用品從釣具店搬到船行 */
+  const head = el('div', 'shophead'); head.innerHTML = `<b>⛵ 潮汐船行</b><span class="coinpill">🪙 ${rec.coins.toLocaleString()}</span>`; body.appendChild(head);
   body.appendChild(el('p', 'sub', '買了的船會停在港口西邊棧橋旁邊你自己的位子，走過去就能上船。坐上雙人、四人的船，附近的朋友會收到「一起上船？」，按了就坐到你船上的空位。'));
   const own = rec.boats || [], sel = boatSel(), ul = el('ul', 'shoplist');
   for (const k of BOAT_ORDER){ const B = BOAT_KINDS[k], li = el('li', own.includes(k) ? 'on' : ''); li.appendChild(el('span', 'tci', B.ic)); const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', `${B.name}・坐 ${B.seats} 人`)); d.appendChild(el('div', 'sub2', B.desc)); li.appendChild(d);
@@ -20846,6 +20847,13 @@ function renderFkitShop(body){ body.appendChild(el('div', 'dexhead', '🎣 釣�
         if (Cloud.on){ b.disabled = true; const row = await cloudCall('buy_tool', { p_tool: UMB_ID }); if (row) done(); renderTab(); return; }
         rec.owned.push(UMB_ID); addCoins(-UMB_PRICE); saveRecLocal(); done(); renderTab(); }); li.appendChild(b); }
     ul3.appendChild(li); body.appendChild(ul3); } }
+function mktBoard(body){ if (Cloud.on && Date.now() - ECON.at > 60000) loadEcon();
+  const L = Object.entries(ECON.m || {}).map(([id, e]) => [FISH_BY_ID[id], +(e && e.m) || 1]).filter(([f, m]) => f && !f.of && Math.abs(m - 1) >= 0.05), up = L.filter(x => x[1] > 1).sort((a, b) => b[1] - a[1]).slice(0, 4), dn = L.filter(x => x[1] < 1).sort((a, b) => a[1] - b[1]).slice(0, 3);
+  const B = el('div', 'mkt-board'); B.appendChild(el('div', 'mkt-bt', '📈 今日行情'));
+  if (!up.length && !dn.length){ B.appendChild(el('div', 'mkt-none', Cloud.on ? '今天的魚價都很平穩，照原價收' : '連上雲端才看得到今天的行情')); }
+  else { const row = (list, cls, sign) => { const r = el('div', 'mkt-row'); for (const [f, m] of list){ const c = el('span', 'mkt-c ' + cls); c.appendChild(fishCanvas(f, true, 40, 26)); c.appendChild(el('b', '', f.name)); c.appendChild(el('i', '', `${sign}${Math.round(Math.abs(m - 1) * 100)}%`)); r.appendChild(c); } return r; };
+    if (up.length){ B.appendChild(el('div', 'mkt-k up', '漲價：多釣這幾種來賣')); B.appendChild(row(up, 'up', '▲')); } if (dn.length){ B.appendChild(el('div', 'mkt-k dn', '跌價：大家賣太多了')); B.appendChild(row(dn, 'dn', '▼')); } }
+  body.appendChild(B); }
 function renderShop(body){
   if (shopMode === 'sell' && shopName === '魚市場・賣魚') fishHallSeg(body, 'shop');
   if (shopName === '魚市場・賣魚' && !inShopHall() && !onIsle && !House.on){ const D = shDoor('market'); if (Math.hypot(me.pos.x - D.x, me.pos.z - D.z) < 8){ const b = el('button', 'tbtn ghost', '🚪 走進去逛（冰台上今天的魚）'); b.style.cssText = 'width:100%;margin:4px 0 8px'; b.addEventListener('click', () => { closeSheet(); enterShopHall('market'); }); body.appendChild(b); } }   /* v899 門口照樣直接賣，想看再進去 */
@@ -20854,10 +20862,16 @@ function renderShop(body){
     const wx = WX_SAY[Env.wx] || esc(W.desc);
     const td = /乾|退/.test(Env.tide.name) ? '水在退，海邊不太好釣，河邊湖邊比較穩。' : '正在漲潮，海邊、外海最好釣。';
     tip.innerHTML = `<b>老闆說</b><span>「今天${sp ? esc(sp.label) : ''}那邊${tf ? '的' + esc(tf.name) : ''}特別多，晚了就被釣光囉。」</span><span>「${esc(SEASONS[SEASON].name)}了，${sf.map(esc).join('、')}這幾種現在最多。」</span><span>「${wx}${SEA_SPOTS.size ? td : ''}」</span>`; body.appendChild(tip); }
+  /* v1096 作者：「我們一開始是釣魚然後去魚市場接著去釣具店，所以魚市場跟釣具店我們必須好好設計」→ 兩間店分開：魚市場只賣魚（上面是今日行情板），釣具店只賣釣具；潛水用品搬到船行，愛海點數換東西搬到手機 */
+  if (shopName === '釣具店') LS.set('tide.guideTackle', true);
+  const isMkt = shopName === '魚市場・賣魚', isTackle = shopName === '釣具店', isDive = shopName === '潛水用品', isLove = shopName === '愛海點數';
+  if (isMkt){ shopMode = 'sell'; mktBoard(body); }
+  if (isTackle && !['rod', 'bait', 'rig', 'tool'].includes(shopMode)) shopMode = 'rod';
+  if (isDive){ renderDiveShop(body); return; } if (isLove) shopMode = 'love';
   const seg = el('div', 'seg'), tailor = shopName === '阿綾服裝店';
   /* 衣服都搬到阿綾服裝店：店裡有原本的服飾，也有阿綾自己設計的 */
   if (tailor && !['wear', 'ling'].includes(shopMode)) shopMode = 'wear'; if (!tailor && ['wear', 'ling'].includes(shopMode)) shopMode = 'sell';
-  (tailor ? [['wear', '👕 服飾'], ['ling', '👗 阿綾設計']] : [['sell','賣魚'],['rod','釣竿'],['tool','🧰工具'],['rig','釣法'],['bait','魚餌'],['dive','🤿潛水'],['love','💙愛海']]).forEach(([k, l]) => { const b = el('button', '', l); b.setAttribute('aria-pressed', String(shopMode === k)); b.addEventListener('click', () => { shopMode = k; sellConfirm = 0; renderTab(); }); seg.appendChild(b); });
+  (tailor ? [['wear', '👕 服飾'], ['ling', '👗 阿綾設計']] : isTackle ? [['rod', '🎣 釣竿'], ['bait', '🪱 魚餌'], ['rig', '🪢 釣法'], ['tool', '🧰 工具']] : (isMkt || isLove) ? [] : [['sell','賣魚'],['rod','釣竿'],['tool','🧰工具'],['rig','釣法'],['bait','魚餌'],['dive','🤿潛水'],['love','💙愛海']]).forEach(([k, l]) => { const b = el('button', '', l); b.setAttribute('aria-pressed', String(shopMode === k)); b.addEventListener('click', () => { shopMode = k; sellConfirm = 0; renderTab(); }); seg.appendChild(b); });
   body.appendChild(seg);
   if (shopMode === 'wear'){ renderWardrobe(body); return; }
   if (shopMode === 'ling'){ if (Market.mode !== 'ling'){ Market.mode = 'ling'; Market.list = null; } renderMarket(body, true); return; }
@@ -20895,7 +20909,7 @@ function renderShop(body){
     if (Cloud.on && !Cargo.info) loadCargo(); if (Cloud.on && Cargo.info && Cargo.info.cargo && Cargo.info.cargo.length){ const r = el('div', 'tmrow'), b = el('button', 'tbtn', `🚢 船上還有 ${Cargo.info.cargo.length} 條魚，拿去賣掉`);   /* v1019 跑船生意拿掉了，船上剩下的魚還是可以賣 */ b.addEventListener('click', () => { openSheet('cargo'); loadCargo(); }); r.appendChild(b); body.appendChild(r); }
     const locked = new Set(rec.show || []);
     const favN = rec.tank.filter(x => x.k).length, list = rec.tank.filter(x => !locked.has(x.t) && !FISH_BY_ID[x.f].rs && !x.k).sort((a, b) => fishPrice(FISH_BY_ID[b.f], b.w) - fishPrice(FISH_BY_ID[a.f], a.w));
-    body.appendChild(el('p', 'sub', `「越重越值錢。」${favN ? `收藏⭐的 ${favN} 條不會出現在這裡，也不會被賣掉。` : '想留下來的魚，在魚缸按 ☆ 收藏就不會被賣掉。'}${locked.size ? `水族館展示中的 ${locked.size} 條在最下面，也可以直接賣（會自動從水族館拿出來）。` : ''}`));
+    body.appendChild(el('p', 'sub', `「越重越值錢。」${favN ? `收藏⭐的 ${favN} 條不會出現在這裡，也不會被賣掉。` : '想留下來的魚，在魚簍按 ☆ 收藏就不會被賣掉。'}${locked.size ? `水族館展示中的 ${locked.size} 條在最下面，也可以直接賣（會自動從水族館拿出來）。` : ''}`));
     const shownList = rec.tank.filter(x => locked.has(x.t) && !FISH_BY_ID[x.f].rs && !x.k).sort((a, b) => fishPrice(FISH_BY_ID[b.f], b.w) - fishPrice(FISH_BY_ID[a.f], a.w));
     if (!list.length && !shownList.length){ body.appendChild(el('div', 'empty', '沒有可以賣的魚。去釣幾條再回來吧！')); return; }
     const commons = list.filter(x => FISH_BY_ID[x.f].rarity === '常見'), csum = commons.reduce((a, x) => a + itemPrice(x), 0);
@@ -20922,15 +20936,17 @@ function renderShop(body){
         acts.appendChild(b); li.appendChild(acts); u2.appendChild(li); }
       body.appendChild(u2); }
   } else if (shopMode === 'rod'){
-    { const k = careLeft(), box = el('div', 'field'); box.appendChild(el('label', '', '🧴 保養釣竿')); box.appendChild(el('p', 'sub', k ? `保養的效果還有 ${k} 次拋竿（收線快 10%、線比較不容易斷）。用完再來。` : `幫釣竿上油、換導環。接下來 ${CARE.casts} 次拋竿收線快 10%、線比較不容易斷。釣竿不會壞，沒保養也可以照常釣。`)); const b = el('button', 'tbtn', k ? `還有 ${k} 次` : `保養　🪙${CARE.price}`); b.disabled = k > 0 || rec.coins < CARE.price; b.addEventListener('click', rodCare); box.appendChild(b); body.appendChild(box); }
+    let careBox = null; { const k = careLeft(), box = el('div', 'field'); box.appendChild(el('label', '', '🧴 保養釣竿')); box.appendChild(el('p', 'sub', k ? `保養的效果還有 ${k} 次拋竿（收線快 10%、線比較不容易斷）。用完再來。` : `幫釣竿上油、換導環。接下來 ${CARE.casts} 次拋竿收線快 10%、線比較不容易斷。釣竿不會壞，沒保養也可以照常釣。`)); const b = el('button', 'tbtn', k ? `還有 ${k} 次` : `保養　🪙${CARE.price}`); b.disabled = k > 0 || rec.coins < CARE.price; b.addEventListener('click', rodCare); box.appendChild(b); careBox = box; }
     body.appendChild(el('p', 'sub', '「竿子不用買一堆。挑一支順手的，回去包包的釣組慢慢升級。在對的地方，練過的專用竿比王者竿還好用。」'));
     let ul = null, lastT = null;
     for (const r of ['bamboo', 'r_lure', 'king', 'r_pole', 'r_surf', 'r_iso'].map(id => RODS.find(x => x.id === id)).filter(Boolean)){
       if (rodType(r) !== lastT){ lastT = rodType(r); const T = ROD_TYPES[lastT]; const h = el('div', 'dexhead', `${T.icon} ${T.name}`); h.appendChild(el('small', '', T.fit ? '最適合：' + T.fit.map(id => SPOT_BY_ID[id].label).join('、') : '哪裡都可以用')); body.appendChild(h); ul = el('ul', 'shoplist'); body.appendChild(ul); }
       const owned = rec.rods.includes(r.id), using = rec.rod === r.id, li = el('li', using ? 'on' : '');
       const sw = el('span', 'rodsw rodshot'); sw.style.background = r.color; li.appendChild(sw); thumbLater(sw, 'rod3:' + r.id, () => rodShotMesh(r), r.name);   /* v895 釣竿也用 3D 小圖（作者：「那些店可以參考寵物店嗎」） */
-      const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', r.name)); if (r.best){ const bt = el('div', 'meta', r.best); bt.style.cssText = 'color:#2f7d5b;font-weight:700'; d.appendChild(bt); } d.appendChild(el('div', 'meta', r.desc)); if (owned && rodMemo(r.id)){ const mm = el('div', 'meta', rodMemo(r.id)); mm.style.color = '#b2783a'; d.appendChild(mm); } li.appendChild(d);
-      const b = el('button', 'tbtn' + (using ? ' ghost' : ''), using ? '使用中' : owned ? '換上' : `買 🪙${r.price.toLocaleString()}`);
+      const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', r.name)); if (r.best){ const bt = el('div', 'meta', r.best); bt.style.cssText = 'color:#2f7d5b;font-weight:700'; d.appendChild(bt); } d.appendChild(el('div', 'meta', r.desc)); { const R0 = RODS.find(x => x.id === rec.rod) || RODS[0], st = q => [['💪 力量', clamp((1.1 - q.tension) / 0.5, 0.05, 1)], ['⚡ 收線', clamp((q.reel - 0.9) / 0.5, 0.05, 1)], ['✨ 稀有', clamp(((q.rare + q.legend) / 2 - 0.9) / 0.6, 0.05, 1)]], A = st(r), Z = st(R0), bx = el('div', 'rodstat');   /* v1096 三條長條：跟你現在用的竿子比 */
+        A.forEach(([lab, v], i) => { const row = el('div', 'rs-row'), bar = el('i', 'rs-bar'), f = el('b'), dv = v - Z[i][1]; f.style.width = Math.round(v * 100) + '%'; bar.appendChild(f); row.append(el('span', '', lab), bar, el('em', dv > 0.04 ? 'up' : dv < -0.04 ? 'dn' : '', using ? '' : dv > 0.04 ? '▲' : dv < -0.04 ? '▼' : '＝')); bx.appendChild(row); }); d.appendChild(bx); }
+      if (owned && rodMemo(r.id)){ const mm = el('div', 'meta', rodMemo(r.id)); mm.style.color = '#b2783a'; d.appendChild(mm); } li.appendChild(d);
+      const short = !owned && rec.coins < r.price, b = el('button', 'tbtn' + (using ? ' ghost' : short ? ' short' : ''), using ? '使用中' : owned ? '換上' : short ? `還差 🪙${(r.price - rec.coins).toLocaleString()}` : `買 🪙${r.price.toLocaleString()}`);
       b.disabled = using;
       b.addEventListener('click', async () => {
         if (!owned && rec.coins < r.price){ toast(`金幣不夠，還差 🪙${(r.price - rec.coins).toLocaleString()}`); return; }
@@ -20940,7 +20956,7 @@ function renderShop(body){
       });
       li.appendChild(b); ul.appendChild(li);
     }
-    body.appendChild(ul);
+    body.appendChild(ul); if (careBox) body.appendChild(careBox);   /* 保養放在竿子下面 */
   } else {
     body.appendChild(el('p', 'sub', '「掛哪種餌，就來哪種魚。拋一次用一個，用完就換回普通的餌，不用錢。」'));
     const ul = el('ul', 'shoplist');
@@ -21545,6 +21561,7 @@ $('#ccShow').addEventListener('click', () => { if (ccEarly()) return;   // 釣�
 const GUIDE = [   /* v1012 作者 11/28：「新手教學」→ 換新主島後重排：釣魚 → 賣魚 → 叫潮搭Go → 跟人打招呼 → 換地方釣到 4 種魚（水裡的地形） */
   { t:'釣一條魚', h:() => { const n = nearestSpot(), can = n && (n.d < 1.7 || shoreSpot()); return can ? '到了！按住右下的「拋竿」，放開就甩出去。' : (isTouch ? '用左下的搖桿，走到地上發光的地方。' : '用 WASD 走到地上發光的地方。'); }, at:() => { const n = nearestSpot(); return n && n.spot && n.d > 1.5 ? n.spot.pos : null; }, ok:() => rec.total >= 1 },
   { t:'把魚賣掉', h:() => W2S.on ? '卡片上有寫在哪裡釣到的，像「在水草邊」，記著。魚放久了不新鮮，拿去中央市場旁邊的魚市場賣掉，捨不得的先養在魚缸。' : '魚放久了不新鮮。拿去港邊的魚市場賣掉，捨不得的先養在魚缸。', at:() => { const d = W2S.on && W2 && (W2.doors || []).find(q => q.k === 'market'); return d ? new THREE.Vector3(d.x, 0, d.z) : LANDMARKS.find(l => l.id === 'shop').pos; },   /* v935 新主島：帶去新主島的魚市場門口 */ ok:() => !!LS.get('tide.guideSold', false) },
+  { t:'去釣具店看看', h:'賣魚的錢存起來，可以到釣具店買更好的竿子和魚餌。走進釣具店，看看下一支竿子要多少錢。', at:() => { const d = W2S.on && W2 && (W2.doors || []).find(q => q.k === 'tackle'); return d ? new THREE.Vector3(d.x, 0, d.z) : LANDMARKS.find(l => l.id === 'tackle').pos; }, ok:() => !!LS.get('tide.guideTackle', false) },   /* v1096 作者：「釣魚 → 魚市場 → 釣具店」 */
   { t:'叫潮搭Go', h:'走路太慢。右上角「地圖」點「港口」，按「🚕 叫車」，阿萬會開車過來載你。', at:() => null, ok:() => !!LS.get('tide.guideTaxi', false), mp:true },
   { t:'跟人打招呼', h:'港口人比較多。點聊天列旁邊的 😀，選「揮手」跟大家打招呼。別人說的話，點一下可以回表情。', at:() => null, ok:() => !!LS.get('tide.guideHi', false) },
   { t:'釣到 4 種不同的魚', h:() => `水裡的水草、礁石、棧橋的柱子底下，躲的魚都不一樣，換地方試試看。（${Math.min(4, guideKinds())}/4 種）`, at:() => { const n = nearestSpot(); return n && n.spot && n.d > 1.5 ? n.spot.pos : null; }, ok:() => guideKinds() >= 4 },
@@ -26616,11 +26633,12 @@ const PHONE_APPS = [
   ['出門', [['tidego', '🚕', '潮搭Go'], ['map', '🗺️', '地圖']]],
   ['村子裡', [['phfeed', '🔔', '快訊'], ['upd', '🆕', '最近更新'], ['quest', '📅', '今天'], ['news', '📰', '村報'], ['story', '🏘️', '村民']]],   /* v1018 作者：「節慶跟活動應該是一起的」→ 節慶收進活動的公告欄 */
   ['大家', [['chumhot', '🍚', '熱門窩點'], ['people', '👫', '好友'], ['duelhub', '⚔️', '對決'], ['tboard', '🎣', '釣友隊'], ['board', '📌', '留言板'], ['rank', '🏆', '排行榜']]],
-  ['我的', [['photo', '📷', '拍照'], ['dex', '📖', '圖鑑'], ['gyotaku', '🖋️', '魚拓'], ['tank', '🧺', '魚簍'], ['pets', '🐾', '寵物'], ['island', '🛒', '小島商店'], ['isleapp', '⛵', '我的島'], ['closet', '👕', '造型'], ['ach', '🎖️', '成就'], ['seachart', '🧭', '航海圖'], ['help', '❓', '玩法'], ['settings', '⚙️', '設定']]] ];
+  ['我的', [['photo', '📷', '拍照'], ['dex', '📖', '圖鑑'], ['gyotaku', '🖋️', '魚拓'], ['tank', '🧺', '魚簍'], ['pets', '🐾', '寵物'], ['island', '🛒', '小島商店'], ['isleapp', '⛵', '我的島'], ['closet', '👕', '造型'], ['ach', '🎖️', '成就'], ['loveshop', '💙', '愛海點數'], ['seachart', '🧭', '航海圖'], ['help', '❓', '玩法'], ['settings', '⚙️', '設定']]] ];
 /* ===== v687 有新東西時提醒老玩家一次（作者 11/22：「每當有新東西，可以給原本在玩的玩家加一個小提醒，提醒一次」→ 同意設計）
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1096', d:'11/30', items:[['🎣','魚市場和釣具店分開了：魚市場只賣魚，門口一塊「今日行情」黑板，寫今天哪幾種魚漲價、哪幾種跌價；釣具店只賣釣竿、魚餌、釣法、工具，每支竿子有力量、收線、稀有三條長條，跟你手上那支比（▲ 比較好、▼ 比較差），錢不夠會寫還差多少。潛水用品搬到船行，愛海點數換東西搬到選單。新手教學賣完魚會帶你去釣具店看看']] },
   { id:'u1096', d:'11/30', items:[['🧹','面板上面的大標題跟分頁寫一樣的字（包包｜包包、設定｜設定），現在只留分頁那排'], ['🎒','背包裡重複的東西拿掉：金幣、愛海點數（最上面就有）、魚缸和造型捷徑']] },
   { id:'u1095', d:'11/30', items:[['🔨','小島沒有地的限制了：整座島都可以蓋、可以種，不用再一格一格開地。在自己的小島上，右上「今天」旁邊多一顆 🔨 建造，按了就進建造模式，再按一次「完成」']] },
   { id:'u1094', d:'11/30', items:[['🧺','魚簍只放魚簍裡的魚：放在「我的海」的魚不會出現在魚簍；我的海改到小島處理（手機 → 我的島 → 🌊 我的海，在自己的小島上放進去、拿出來）。魚簍裡的繁殖、配種缸先拿掉']] },
@@ -26994,7 +27012,7 @@ if (NEWBIE) LS.set('tide.updSeen', UPD[0].id);   /* 第一次玩的人不跳，�
 setTimeout(function updWait(){ if (!UPD[0] || LS.get('tide.updSeen') === UPD[0].id) return; if (!updCanPop()){ setTimeout(updWait, 3000); return; } updPop(); }, 9000);
 SHEET_TITLE.phone = '📱 手機'; SHEET_TITLE.wild = '🏝️ 荒島背包'; SHEET_TITLE.phfeed = '🔔 快訊';
 function phoneOpen(){ Phone.via = true; openSheet('phone'); }
-function phoneGo(tab){ Phone.via = true;
+function phoneGo(tab){ Phone.via = true; if (tab === 'loveshop'){ shopName = '愛海點數'; shopMode = 'love'; openSheet('shop'); return; }   /* v1096 愛海點數換東西搬到手機 */
   if (tab === 'photo'){ closeSheet(); setTimeout(() => { try { enterPhoto(); } catch(e){} }, 80); return; }   /* v628 作者：「拍照功能去哪了」→ 頭像選單裡的📷被「今天」擋住看不到，手機也放一個 */
   if (tab === 'seachart'){ openSheet('seachart'); return; }
   try { ui3Open(tab); } catch(e){}

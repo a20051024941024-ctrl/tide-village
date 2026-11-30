@@ -1211,7 +1211,7 @@
  "想要什麼顏色的衣服？我下次畫給你": "Mau baju warna apa? Lain kali kugambarkan",
  "愛心眼": "Mata hati",
  "愛打扮": "Suka dandan",
- "愛海點數": "Poin cinta laut",
+ "愛海點數": "Poin Cinta Laut",
  "愛海點數不夠": "Poin cinta laut tidak cukup",
  "愛海點數不夠，還差 💙": "Poin cinta laut kurang, kurang 💙",
  "愛海點數可以去商店換限定的衣服": "Poin cinta laut bisa ditukar baju terbatas di toko",
@@ -7415,7 +7415,7 @@
  "在外海潛水，偶爾會有巨大的藍鯨從頭頂慢慢游過。座頭鯨也會在遠處浮上來噴水。": "Saat menyelam di laut lepas, kadang paus biru raksasa berenang pelan di atas kepala. Paus bungkuk juga muncul menyembur di kejauhan.",
  "浮上水面了": "Muncul ke permukaan",
  "浮潛": "Snorkeling",
- "潛水用品": "Perlengkapan selam",
+ "潛水用品": "Alat Selam",
  "潛水點": "Titik selam",
  "潛水（進階玩法）": "Menyelam (cara main lanjutan)",
  "潛水（進階）": "Menyelam (lanjutan)",
@@ -10185,5 +10185,14 @@
  "🔨 在自己的小島上，按右上「今天」旁邊的「建造」就能蓋東西，整座島都可以用": "🔨 Di pulau sendiri, ketuk Bangun di samping \"Hari Ini\" di kanan atas untuk membangun; seluruh pulau bisa dipakai",
  "在屋子裡擺家具，用左上的「擺家具」": "Untuk menata perabot di dalam rumah, pakai \"Perabot\" di kiri atas",
  "面板上面的大標題跟分頁寫一樣的字（包包｜包包、設定｜設定），現在只留分頁那排": "Judul panel tidak lagi mengulang tab yang dipilih (Tas | Tas, Pengaturan | Pengaturan); hanya baris tab yang tersisa",
- "背包裡重複的東西拿掉：金幣、愛海點數（最上面就有）、魚缸和造型捷徑": "Hapus yang dobel di tas: koin dan poin Cinta Laut (sudah ada di atas), serta pintasan akuarium dan gaya"
+ "背包裡重複的東西拿掉：金幣、愛海點數（最上面就有）、魚缸和造型捷徑": "Hapus yang dobel di tas: koin dan poin Cinta Laut (sudah ada di atas), serta pintasan akuarium dan gaya",
+ "魚市場和釣具店分開了：魚市場只賣魚，門口一塊「今日行情」黑板，寫今天哪幾種魚漲價、哪幾種跌價；釣具店只賣釣竿、魚餌、釣法、工具，每支竿子有力量、收線、稀有三條長條，跟你手上那支比（▲ 比較好、▼ 比較差），錢不夠會寫還差多少。潛水用品搬到船行，愛海點數換東西搬到選單。新手教學賣完魚會帶你去釣具店看看": "Pasar ikan dan toko pancing sekarang terpisah: pasar ikan hanya membeli ikan dan punya papan \"Harga Hari Ini\" yang menunjukkan ikan mana yang naik atau turun; toko pancing hanya menjual joran, umpan, teknik dan alat, dan setiap joran punya bar Kekuatan, Gulung dan Langka dibandingkan joran yang kamu pakai (▲ lebih baik, ▼ lebih buruk), serta berapa koin yang masih kurang. Alat selam pindah ke toko perahu, dan toko poin cinta laut pindah ke Menu. Tutorial sekarang mengajakmu ke toko pancing setelah menjual ikan pertama",
+ "📈 今日行情": "📈 Harga Hari Ini",
+ "漲價：多釣這幾種來賣": "Naik: tangkap lebih banyak ini untuk dijual",
+ "跌價：大家賣太多了": "Turun: semua orang menjual terlalu banyak",
+ "今天的魚價都很平穩，照原價收": "Harga ikan stabil hari ini",
+ "連上雲端才看得到今天的行情": "Sambungkan ke cloud untuk melihat harga hari ini",
+ "去釣具店看看": "Kunjungi toko pancing",
+ "賣魚的錢存起來，可以到釣具店買更好的竿子和魚餌。走進釣具店，看看下一支竿子要多少錢。": "Simpan uang hasil menjual ikan untuk membeli joran dan umpan yang lebih baik di toko pancing. Masuk dan lihat harga joran berikutnya.",
+ "🤿 潛水用品（潛水衣、氧氣瓶、潛水燈）": "🤿 Alat selam (baju selam, tabung, lampu selam)"
 }

@@ -3014,3 +3014,16 @@ body.photo #side3, body.photo #cur3, body.fish3 #side3, body.fish3 #cur3, body.s
 .tk3-side .tk2-sign{top:0;border-radius:999px;height:32px;padding:0 12px}
 .tk3-side .tk2-sign::before,.tk3-side .tk2-sign::after{content:none}
 body.ui3 #menu .mbtn.g3[hidden]{display:none!important}
+/* v1096 魚市場的今日行情板、釣具店的竿子長條 */
+.mkt-board{margin:4px 0 10px;padding:8px 12px 10px;border-radius:14px;background:linear-gradient(#2f3d36,#26332d);box-shadow:inset 0 0 0 4px #8c5d3b,0 3px 0 rgba(0,0,0,.2);color:#f4f1e0}
+.mkt-bt{font-weight:900;font-size:16px;letter-spacing:1px;margin-bottom:4px}
+.mkt-none{font-size:13px;opacity:.85}
+.mkt-k{font-size:12px;margin:4px 0 2px;opacity:.9}.mkt-k.up{color:#ffd27a}.mkt-k.dn{color:#9fd6ff}
+.mkt-row{display:flex;flex-wrap:wrap;gap:6px}
+.mkt-c{display:inline-flex;align-items:center;gap:4px;padding:2px 8px 2px 4px;border-radius:999px;background:rgba(255,255,255,.1);font-size:13px}
+.mkt-c canvas{width:34px;height:auto}.mkt-c i{font-style:normal;font-weight:900}.mkt-c.up i{color:#ffb84d}.mkt-c.dn i{color:#7fc4ff}
+.rodstat{display:grid;gap:2px;margin:4px 0 2px;max-width:280px}
+.rs-row{display:grid;grid-template-columns:52px 1fr 16px;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:#33566e}
+.rs-bar{display:block;height:8px;border-radius:99px;background:#e3eff6;overflow:hidden}.rs-bar b{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ffd27a,#ff9a2e)}
+.rs-row em{font-style:normal;font-weight:900;color:#9aaab5}.rs-row em.up{color:#2f9d5b}.rs-row em.dn{color:#d9534f}
+.tbtn.short{background:#e9eef2!important;color:#7d8f9c!important;box-shadow:none!important}

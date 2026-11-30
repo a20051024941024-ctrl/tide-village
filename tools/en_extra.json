@@ -1010,7 +1010,7 @@
  "往右竄！": "Darting right!",
  "往左竄！": "Darting left!",
  "快去釣！": "Go catch it!",
- "愛海點數": "Sea Love points",
+ "愛海點數": "Ocean Love Points",
  "慢慢游著": "Swimming slowly",
  "懸賞魚：": "Bounty fish:",
  "我的寵物": "My pets",
@@ -6976,7 +6976,7 @@
  "好舒服～": "So relaxing~",
  "擺家具": "Furniture",
  "共同島主": "Co-owner",
- "潛水用品": "Diving gear",
+ "潛水用品": "Diving Gear",
  "魚的生態": "Fish ecology",
  "進去釣蝦": "Go in to fish shrimp",
  "珍珠奶茶": "Bubble tea",
@@ -10460,5 +10460,14 @@
  "🔨 在自己的小島上，按右上「今天」旁邊的「建造」就能蓋東西，整座島都可以用": "🔨 On your own island, tap Build next to \"Today\" at the top right to build; the whole island is yours to use",
  "在屋子裡擺家具，用左上的「擺家具」": "To arrange furniture indoors, use \"Furniture\" at the top left",
  "面板上面的大標題跟分頁寫一樣的字（包包｜包包、設定｜設定），現在只留分頁那排": "Panel titles no longer repeat the selected tab (Bag | Bag, Settings | Settings); only the tab row stays",
- "背包裡重複的東西拿掉：金幣、愛海點數（最上面就有）、魚缸和造型捷徑": "Removed duplicates from the bag: coins and Ocean Love points (already shown at the top), and the fish tank and style shortcuts"
+ "背包裡重複的東西拿掉：金幣、愛海點數（最上面就有）、魚缸和造型捷徑": "Removed duplicates from the bag: coins and Ocean Love points (already shown at the top), and the fish tank and style shortcuts",
+ "魚市場和釣具店分開了：魚市場只賣魚，門口一塊「今日行情」黑板，寫今天哪幾種魚漲價、哪幾種跌價；釣具店只賣釣竿、魚餌、釣法、工具，每支竿子有力量、收線、稀有三條長條，跟你手上那支比（▲ 比較好、▼ 比較差），錢不夠會寫還差多少。潛水用品搬到船行，愛海點數換東西搬到選單。新手教學賣完魚會帶你去釣具店看看": "The fish market and tackle shop are now separate: the fish market only buys fish and has a \"Today's Prices\" board showing which fish are up or down today; the tackle shop only sells rods, bait, rigs and tools, and every rod shows Power, Reel and Rare bars compared with the rod you are using (▲ better, ▼ worse), plus how many coins you still need. Diving gear moved to the boat shop, and the ocean love points shop moved to the Menu. The tutorial now takes you to the tackle shop after you sell your first fish",
+ "📈 今日行情": "📈 Today's Prices",
+ "漲價：多釣這幾種來賣": "Up: catch more of these to sell",
+ "跌價：大家賣太多了": "Down: everyone sold too many",
+ "今天的魚價都很平穩，照原價收": "Fish prices are steady today",
+ "連上雲端才看得到今天的行情": "Connect to the cloud to see today's prices",
+ "去釣具店看看": "Visit the tackle shop",
+ "賣魚的錢存起來，可以到釣具店買更好的竿子和魚餌。走進釣具店，看看下一支竿子要多少錢。": "Save the money from selling fish to buy better rods and bait at the tackle shop. Walk in and see what the next rod costs.",
+ "🤿 潛水用品（潛水衣、氧氣瓶、潛水燈）": "🤿 Diving gear (wetsuit, tanks, dive light)"
 }
