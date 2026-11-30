@@ -649,8 +649,8 @@ function recomputeSupport() {
   for (let i = 0; i < n; i++) { PCS[i].sup = s[i]; if (s[i] <= 0) fall.push(PCS[i]); }
   if (fall.length) {
     const back = {};
-    for (const p of fall) { removePiece(p); collapseFx(p.obj); const c = costOf(p.t, p.m); for (const k in c) back[k] = (back[k] || 0) + Math.floor(c[k] / 2); }
-    gain(back, '倒塌撿回');
+    for (const p of fall) { removePiece(p); collapseFx(p.obj); const id = pieceId(p.t, p.m); back[id] = (back[id] || 0) + 1; }
+    gain(back, '垮下來了，撿回背包');
     sfx('crash');
     dirty = true;
   }
@@ -698,30 +698,38 @@ function fellTree(o, fromX, fromZ) {
 // ---------------- 遊戲狀態 ----------------
 const INV = { stick: 0, stone: 0, wood: 0, fiber: 0, dirt: 0 };   // 各種材料加起來有幾個（從格子算出來的）
 const ITEM = { stick: ['🌿', '樹枝'], stone: ['🪨', '石頭'], wood: ['🪵', '木頭'], fiber: ['🌾', '草繩'], dirt: ['🟫', '泥土'] };
-const TOOLS = { hand: ['✋', '手'], axe: ['🪓', '石斧'], pick: ['⛏️', '石鎬'], shovel: ['🪏', '木鏟'], hammer: ['🔨', '建造槌'] };
-const STACK = { stick: 100, stone: 100, wood: 100, fiber: 100, dirt: 50 };   // 一格最多疊幾個
-const DUR = { axe: 250, pick: 250, shovel: 200, hammer: 400 };             // 工具用幾次會壞
-const WT = { stick: 0.1, stone: 0.5, wood: 0.5, fiber: 0.05, dirt: 0.4, axe: 2, pick: 2, shovel: 2, hammer: 1.5 };
-const MAXW = 120;   // 背得動的重量，超過走路會變慢
-// 0～7 是下面的快捷欄，8～37 是背包
-const SLOTS = new Array(38).fill(null); let HB = 0;
-const BAG_ORDER = [...Array(30).keys()].map(i => i + 8).concat([0, 1, 2, 3, 4, 5, 6, 7]);
-const owned = ['hand']; let held = 'hand';
-const info = id => ITEM[id] || TOOLS[id];
-function weight() { let w = 0; for (const s of SLOTS) if (s) w += (WT[s.id] || 0.2) * s.n; return w; }
+const TOOLS = { hand: ['✋', '手'], axe: ['🪓', '石斧'], pick: ['⛏️', '石鎬'], shovel: ['🪏', '木鏟'] };
+const PICON = { floor: '🟫', wall: '🧱', door: '🚪', window: '🪟', pillar: '🏛️', stairs: '🪜', roof: '🛖', fire: '🔥', torch: '🕯️', bench: '🛠️' };
+const STACK = { stick: 100, stone: 100, wood: 100, fiber: 100, dirt: 100 };   // 一格最多疊幾個（零件一格 20）
+const DUR = { axe: 250, pick: 250, shovel: 200 };             // 工具用幾次會壞
+// 照規格書：0～8 是下面的快捷欄（9 格），9～35 是背包（27 格），背包不算重量
+const NH = 9, NS = 36;
+const SLOTS = new Array(NS).fill(null); let HB = 0;
+const HB_IDX = [...Array(NH).keys()];
+const BAG_ORDER = [...Array(NS - NH).keys()].map(i => i + NH).concat(HB_IDX);
+const owned = ['hand']; let held = 'hand', heldPiece = null;
+// 零件（地板、牆…）也是物品：id 寫成 p:種類:材料，例如 p:wall:stone
+const isPiece = id => id.startsWith('p:');
+const pieceOf = id => { const [, t, m] = id.split(':'); return { t, m: m || 'wood' }; };
+const pieceId = (t, m) => PDEF[t].one ? `p:${t}` : `p:${t}:${m}`;
+const info = id => { if (isPiece(id)) { const { t, m } = pieceOf(id); return [PICON[t], (PDEF[t].one ? '' : MATN[m]) + PDEF[t].n]; } return ITEM[id] || TOOLS[id] || ['❔', id]; };
 function syncInv() {
   for (const k in INV) INV[k] = 0;
   owned.length = 0; owned.push('hand');
   for (const s of SLOTS) if (s) { if (s.id in INV) INV[s.id] += s.n; if (DUR[s.id] && !owned.includes(s.id)) owned.push(s.id); }
-  const h = SLOTS[HB]; held = h && DUR[h.id] ? h.id : 'hand';
+  const h = SLOTS[HB];
+  heldPiece = h && isPiece(h.id) ? Object.assign(pieceOf(h.id), { id: h.id }) : null;
+  held = heldPiece ? 'place' : h && DUR[h.id] ? h.id : 'hand';
+  if (heldPiece && (BUILD.t !== heldPiece.t || BUILD.m !== heldPiece.m)) { BUILD.t = heldPiece.t; BUILD.m = heldPiece.m; BUILD.lv = 0; if (typeof rebuildGhost === 'function') rebuildGhost(); }
 }
 function addItem(id, n, dur) {
   let left = n;
-  if (DUR[id]) { for (const i of [0, 1, 2, 3, 4, 5, 6, 7].concat(BAG_ORDER.slice(0, 30))) if (!SLOTS[i] && left > 0) { SLOTS[i] = { id, n: 1, dur: dur || DUR[id] }; left--; } }
+  if (DUR[id]) { for (const i of HB_IDX.concat(BAG_ORDER.slice(0, NS - NH))) if (!SLOTS[i] && left > 0) { SLOTS[i] = { id, n: 1, dur: dur || DUR[id] }; left--; } }
   else {
-    const mx = STACK[id] || 100;
+    const mx = isPiece(id) ? 20 : (STACK[id] || 100);
     for (const i of BAG_ORDER) if (left > 0 && SLOTS[i] && SLOTS[i].id === id && SLOTS[i].n < mx) { const a = Math.min(left, mx - SLOTS[i].n); SLOTS[i].n += a; left -= a; }
-    for (const i of BAG_ORDER) if (left > 0 && !SLOTS[i]) { const a = Math.min(left, mx); SLOTS[i] = { id, n: a }; left -= a; }
+    // 建材先放快捷欄的空格，拿出來就能用；材料先放背包
+    for (const i of isPiece(id) ? HB_IDX.concat(BAG_ORDER) : BAG_ORDER) if (left > 0 && !SLOTS[i]) { const a = Math.min(left, mx); SLOTS[i] = { id, n: a }; left -= a; }
   }
   syncInv(); return left;
 }
@@ -737,12 +745,16 @@ function useTool() {
   dirty = true;
 }
 const STAT = { got: {}, crafted: {}, placed: {}, felled: 0, dug: 0 };
+// 製作表：hand = 不用工作台，隨地可以做
 const RECIPES = [
-  { id: 'axe', need: { stick: 3, stone: 2, fiber: 2 }, d: '砍樹、砍木頭零件' },
-  { id: 'pick', need: { stick: 3, stone: 3, fiber: 2 }, d: '敲大石頭、敲石頭零件' },
-  { id: 'shovel', need: { stick: 2, wood: 2, fiber: 1 }, d: '挖地、填土' },
-  { id: 'hammer', need: { stick: 2, wood: 2, stone: 1 }, d: '蓋房子；拆自己蓋的會全部退回' },
+  { id: 'p:bench', need: { stick: 6, stone: 3, fiber: 2 }, d: '放下來之後，站在旁邊才能做工具和建材', hand: 1, g: '隨地' },
+  { id: 'p:fire', need: { wood: 3, stone: 4 }, d: '晚上照明、取暖', hand: 1, g: '隨地' },
+  { id: 'p:torch', need: { stick: 1, fiber: 1 }, d: '插在地上照亮四周', hand: 1, g: '隨地' },
+  { id: 'axe', need: { stick: 3, stone: 2, fiber: 2 }, d: '砍樹、砍木頭零件', g: '工具' },
+  { id: 'pick', need: { stick: 3, stone: 3, fiber: 2 }, d: '敲大石頭、挖岩石', g: '工具' },
+  { id: 'shovel', need: { stick: 2, wood: 2, fiber: 1 }, d: '挖泥土、沙土，填土', g: '工具' },
 ];
+for (const t of ['floor', 'wall', 'door', 'window', 'pillar', 'stairs', 'roof']) for (const m of ['wood', 'stone']) RECIPES.push({ id: `p:${t}:${m}`, need: PDEF[t].cost[m], d: '', g: m === 'wood' ? '木頭建材' : '石頭建材' });
 const P = { pos: new V3(), vy: 0, yaw: 0, ground: true, speed: 0, swing: 0, walk: 0 };
 let camYaw = 0, camPitch = 0.42, camDist = 7.5, shake = 0;
 let VIEW = 'fp', fpPitch = -0.1;   // fp = 第一人稱（預設）、tp = 第三人稱
@@ -774,42 +786,31 @@ function slotHTML(s, i, extra = '') {
 }
 let lastHeld = null;
 function renderBar() {
-  $('#bar').innerHTML = SLOTS.slice(0, 8).map((s, i) => slotHTML(s, i, (i === HB ? ' on' : '')).replace('</button>', `<span>${i + 1}</span></button>`)).join('');
+  $('#bar').innerHTML = SLOTS.slice(0, NH).map((s, i) => slotHTML(s, i, (i === HB ? ' on' : '')).replace('</button>', `<span>${i + 1}</span></button>`)).join('');
   const nm = SLOTS[HB] ? info(SLOTS[HB].id)[1] : '空手';
   $('#barName').textContent = nm;
   $('#bMode').hidden = held !== 'shovel';
-  $('#build').hidden = held !== 'hammer';
-  if (held === 'hammer' && lastHeld !== 'hammer') renderBuild();
-  else if (held === 'hammer') renderBuildCost();
-  if (held !== 'hammer') ghost.visible = false;
+  $('#build').hidden = held !== 'place';
+  if (held !== 'place') ghost.visible = false;
   lastHeld = held;
 }
 function updBarDur() { const s = SLOTS[HB], b = $(`#bar [data-s="${HB}"] em`); if (s && b) b.style.width = Math.max(3, s.dur / DUR[s.id] * 100) + '%'; }
 function selectHB(i) { HB = i; syncInv(); renderBar(); refreshHeld(); sfx('tick'); }
 $('#bar').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); selectHB(+b.dataset.s); });
-function renderBuildCost() { for (const b of document.querySelectorAll('#bPieces button')) b.classList.toggle('poor', !canPay(costOf(b.dataset.p, BUILD.m))); }
-function renderBuild() {
-  $('#bPieces').innerHTML = PORDER.map(t => { const c = costOf(t, BUILD.m); return `<button data-p="${t}" class="${t === BUILD.t ? 'on' : ''}${canPay(c) ? '' : ' poor'}">${PDEF[t].n}<small>${Object.keys(c).map(k => ITEM[k][0] + c[k]).join(' ')}</small></button>`; }).join('');
-  $('#bMat').textContent = MATN[BUILD.m];
-  $('#bDel').classList.toggle('on', BUILD.del);
-  rebuildGhost();
-}
-$('#bPieces').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; BUILD.t = b.dataset.p; BUILD.lv = 0; BUILD.del = false; renderBuild(); sfx('tick'); });
-$('#bMat').onclick = () => { BUILD.m = BUILD.m === 'wood' ? 'stone' : 'wood'; renderBuild(); sfx('tick'); };
+function renderBuild() { rebuildGhost(); }
 $('#bRot').onclick = () => { BUILD.r = (BUILD.r + 1) % 4; rebuildGhost(); sfx('tick'); };
 $('#bUp').onclick = () => { BUILD.lv++; sfx('tick'); };
 $('#bDn').onclick = () => { BUILD.lv--; sfx('tick'); };
-$('#bDel').onclick = () => { BUILD.del = !BUILD.del; renderBuild(); sfx('tick'); };
+$('#bTake').onclick = () => { takePiece(); };
 $('#bMode').onclick = () => { digFill = !digFill; $('#bMode').textContent = digFill ? '改挖' : '改填'; $('#bMode').classList.toggle('fill', digFill); sfx('tick'); };
 
 // 引導
 const GUIDE = [
   { t: '撿 5 根樹枝、3 顆石頭、3 把草', d: '走到東西旁邊按「撿」。草叢會給草繩。', ok: () => (STAT.got.stick || 0) >= 5 && (STAT.got.stone || 0) >= 3 && (STAT.got.fiber || 0) >= 3 },
-  { t: '做一個工作台', d: '點右上「背包」，右邊的製作做工作台，會放在你面前。', ok: () => (STAT.placed.bench || 0) >= 1 },
+  { t: '做一個工作台，放在地上', d: '「背包」右邊做工作台，它會進快捷欄，拿出來按「放」。', ok: () => (STAT.placed.bench || 0) >= 1 },
   { t: '在工作台旁邊做石斧', d: '站在工作台旁邊，打開「背包」做。', ok: () => owned.includes('axe') },
   { t: '砍倒一棵樹', d: '拿著石斧，準心對著樹一直按「砍」。', ok: () => STAT.felled >= 1 },
-  { t: '做建造槌', d: '站在工作台旁邊，打開「背包」做。', ok: () => owned.includes('hammer') },
-  { t: '蓋一塊地板', d: '拿建造槌，下面選地板，按「放」。', ok: () => (STAT.placed.floor || 0) >= 1 },
+  { t: '做幾塊木地板，放下來', d: '站在工作台旁邊做，從快捷欄拿出來，準心對著地面按「放」。', ok: () => (STAT.placed.floor || 0) >= 1 },
   { t: '圍 3 面牆、蓋一片屋頂', d: '「↑↓」可以調高低，「轉」換方向。屋頂要放在牆上面。', ok: () => (STAT.placed.wall || 0) + (STAT.placed.door || 0) + (STAT.placed.window || 0) >= 3 && (STAT.placed.roof || 0) >= 1 },
   { t: '天黑前點一堆營火', d: '營火要 3 木頭、4 石頭。', ok: () => (STAT.placed.fire || 0) >= 1 },
   { t: '做木鏟，挖一個坑', d: '鏟子挖泥土；挖到灰色的石層換石鎬，可以一直往下挖、挖出石頭。', ok: () => STAT.dug >= 1 },
@@ -832,11 +833,11 @@ $('#panel').addEventListener('pointerdown', e => { if (e.target.id === 'panel') 
 function nearBench() { return PCS.some(p => p.t === 'bench' && Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < 4 && Math.abs(p.y - P.pos.y) < 2.5); }
 let BAGSEL = null;
 function renderBag() {
-  const sel = BAGSEL !== null ? SLOTS[BAGSEL] : null, w = weight();
-  const selInfo = sel ? `<b>${info(sel.id)[0]} ${info(sel.id)[1]}</b>${sel.n > 1 ? ` × ${sel.n}` : ''}${DUR[sel.id] ? `　還能用 ${sel.dur} 次` : ''}<br><small>再點一個格子就搬過去（同樣的東西會疊在一起）</small><button id="bDrop">丟掉</button>` : '<small>點一個格子選它，再點別的格子就能搬。下面那排是快捷欄，放工具才拿得出來。</small>';
-  openPanel(`<div id="bagw"><div class="bagL"><h3>背包 <small class="wt${w > MAXW ? ' over' : ''}">重量 ${w.toFixed(1)} / ${MAXW}${w > MAXW ? '（太重了，走路變慢）' : ''}</small></h3>
-    <div class="grid">${SLOTS.slice(8).map((s, i) => slotHTML(s, i + 8, BAGSEL === i + 8 ? ' sel' : '')).join('')}</div>
-    <div class="lbl">快捷欄</div><div class="grid hb">${SLOTS.slice(0, 8).map((s, i) => slotHTML(s, i, (BAGSEL === i ? ' sel' : '') + (HB === i ? ' cur' : ''))).join('')}</div>
+  const sel = BAGSEL !== null ? SLOTS[BAGSEL] : null;
+  const selInfo = sel ? `<b>${info(sel.id)[0]} ${info(sel.id)[1]}</b>${sel.n > 1 ? ` × ${sel.n}` : ''}${DUR[sel.id] ? `　還能用 ${sel.dur} 次` : ''}<br><small>再點一個格子就搬過去（同樣的東西會疊在一起）</small><button id="bDrop">丟掉</button>` : '<small>點一個格子選它，再點別的格子就能搬。下面那排是快捷欄，工具和建材放在快捷欄才拿得出來。</small>';
+  openPanel(`<div id="bagw"><div class="bagL"><h3>背包 <small class="wt">27 格＋快捷欄 9 格</small></h3>
+    <div class="grid">${SLOTS.slice(NH).map((s, i) => slotHTML(s, i + NH, BAGSEL === i + NH ? ' sel' : '')).join('')}</div>
+    <div class="lbl">快捷欄</div><div class="grid hb">${SLOTS.slice(0, NH).map((s, i) => slotHTML(s, i, (BAGSEL === i ? ' sel' : '') + (HB === i ? ' cur' : ''))).join('')}</div>
     <div class="selbox">${selInfo}</div></div>
     <div class="bagR"><h3>製作</h3>${craftHTML()}</div></div>`);
 }
@@ -852,32 +853,25 @@ function bagTap(i) {
   sfx('tick'); renderBag();
 }
 function craftHTML() {
-  const nb = nearBench(), bc = PDEF.bench.cost.any;
-  return `<div class="rec"><div class="ic">🛠️</div><div class="tx"><b>工作台</b><br>${nb ? '你旁邊就有一個了。想在別的地方做東西，可以再做一個。' : '要站在工作台旁邊才能做工具。做好會放在你面前。'}<br>${Object.keys(bc).map(k => `<span class="need${INV[k] < bc[k] ? ' no' : ''}">${ITEM[k][0]}${INV[k]}/${bc[k]}</span>`).join('　')}</div><button data-c="bench" ${canPay(bc) ? '' : 'disabled'}>做</button></div>`
-  + (nb ? '' : '<p style="font-size:12px;color:#c0392b;margin:8px 4px 2px;font-weight:700">下面的要走到工作台旁邊才能做</p>') + RECIPES.map(r => {
-    const ok = canPay(r.need) && nb, n = SLOTS.filter(x => x && x.id === r.id).length;
-    return `<div class="rec"><div class="ic">${TOOLS[r.id][0]}</div><div class="tx"><b>${TOOLS[r.id][1]}</b>${n ? `<span class="have">（有 ${n} 把）</span>` : ''}<br>${r.d}，可以用 ${DUR[r.id]} 次<br>${Object.keys(r.need).map(k => `<span class="need${INV[k] < r.need[k] ? ' no' : ''}">${ITEM[k][0]}${INV[k]}/${r.need[k]}</span>`).join('　')}</div><button data-c="${r.id}" ${ok ? '' : 'disabled'}>做</button></div>`;
-  }).join('');
+  const nb = nearBench(); let html = '', g0 = '';
+  for (const r of RECIPES) {
+    if (r.g !== g0) { g0 = r.g; html += `<div class="rg">${g0}${!r.hand && !nb ? '<span>（要站在工作台旁邊）</span>' : ''}</div>`; }
+    const ok = canPay(r.need) && (r.hand || nb), n = SLOTS.reduce((a, x) => a + (x && x.id === r.id ? x.n : 0), 0), [ic, nm] = info(r.id);
+    html += `<div class="rec"><div class="ic">${ic}</div><div class="tx"><b>${nm}</b>${n ? `<span class="have">（有 ${n}）</span>` : ''}${r.d ? `<br>${r.d}${DUR[r.id] ? `，可以用 ${DUR[r.id]} 次` : ''}` : ''}<br>${Object.keys(r.need).map(k => `<span class="need${INV[k] < r.need[k] ? ' no' : ''}">${ITEM[k][0]}${INV[k]}/${r.need[k]}</span>`).join('　')}</div><button data-c="${r.id}" ${ok ? '' : 'disabled'}>做</button></div>`;
+  }
+  return html;
 }
 function renderCraft() { renderBag(); }
 $('#bCraft').onclick = () => { BAGSEL = null; renderBag(); sfx('tick'); };
 $('#pBody').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.c === 'bench') {
-    const c = PDEF.bench.cost.any; if (!canPay(c)) return;
-    const f = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), bx2 = P.pos.x + f.x * 1.6, bz = P.pos.z + f.z * 1.6;
-    pay(c); BAGSEL = null; const pc = addPiece('bench', 'wood', bx2, Math.max(hAt(bx2, bz), groundAt(bx2, bz, P.pos.y + 0.3)), bz, (Math.round(P.yaw / (Math.PI / 2)) % 4 + 4) % 4);
-    pc.obj.scale.setScalar(0.5); FX.push({ t: 0, life: 0.3, upd() { pc.obj.scale.setScalar(0.5 + 0.5 * Math.sin(this.t / 0.3 * Math.PI / 2) + Math.sin(this.t / 0.3 * Math.PI) * 0.1); }, end() { pc.obj.scale.setScalar(1); } });
-    particles(bx2, pc.y + 0.5, bz, 0xd9c9a8, 8, 2); sfx('place'); STAT.placed.bench = (STAT.placed.bench || 0) + 1; recomputeSupport();
-    toast('工作台做好了，站在旁邊就能做工具'); renderCraft(); checkGuide(); dirty = true; return;
-  }
   if (b.dataset.s !== undefined) { bagTap(+b.dataset.s); return; }
   if (b.id === 'bDrop' && BAGSEL !== null) { if (b.dataset.sure) { const it = SLOTS[BAGSEL]; SLOTS[BAGSEL] = null; BAGSEL = null; syncInv(); renderBar(); refreshHeld(); toast(`丟掉了 ${info(it.id)[1]}`); renderBag(); dirty = true; } else { b.dataset.sure = 1; b.textContent = '確定丟掉？'; } return; }
   if (b.dataset.c) {
-    const r = RECIPES.find(x => x.id === b.dataset.c); if (!nearBench()) { toast('要走到工作台旁邊'); return; } if (!canPay(r.need)) return;
+    const r = RECIPES.find(x => x.id === b.dataset.c); if (!r.hand && !nearBench()) { toast('要走到工作台旁邊'); return; } if (!canPay(r.need)) return;
     pay(r.need); if (addItem(r.id, 1)) { toast('背包滿了'); gain(r.need); return; }
-    const hi = SLOTS.slice(0, 8).findIndex(x => x && x.id === r.id && x.dur === DUR[r.id]); if (hi >= 0) HB = hi;
-    syncInv(); STAT.crafted[r.id] = 1; renderBar(); refreshHeld(); renderBag(); toast(`做好了：${TOOLS[r.id][1]}`); sfx('ok'); dirty = true; checkGuide();
+    const hi = SLOTS.slice(0, NH).findIndex(x => x && x.id === r.id && (!DUR[r.id] || x.dur === DUR[r.id])); if (hi >= 0) HB = hi;
+    syncInv(); STAT.crafted[r.id] = (STAT.crafted[r.id] || 0) + 1; renderBar(); refreshHeld(); renderBag(); toast(`做好了：${info(r.id)[1]}，在${hi >= 0 ? '快捷欄' : '背包'}裡`); sfx('ok'); dirty = true; checkGuide();
   }
   if (b.id === 'mReset') { if (b.dataset.sure) { try { localStorage.removeItem(SAVE_KEY); } catch (x) {} location.reload(); } else { b.dataset.sure = 1; b.textContent = '真的要重來？再點一次'; } }
   if (b.id === 'mHelp') showHelp();
@@ -886,10 +880,10 @@ $('#pBody').addEventListener('click', e => {
 });
 function showHelp() {
   openPanel(`<h3>怎麼玩</h3><div class="help">
-  <p>🕹️ 左邊拖曳走路，右邊拖曳看四周，畫面中間的點就是你瞄準的地方。電腦：WASD 走、Shift 跑、空白鍵跳、E 動作、1～8 換快捷欄、I 打開背包。</p>
-  <p>🎒 右上「背包」：上面是背包，下面一排是快捷欄（畫面下方那排）。點一格再點另一格就能搬。工具要放在快捷欄才拿得出來，用久了會壞。東西太重走路會變慢。</p>
+  <p>🕹️ 左邊拖曳走路，右邊拖曳看四周，畫面中間的點就是你瞄準的地方。電腦：WASD 走、Shift 跑、空白鍵跳、E 動作、1～9 換快捷欄、G 收東西、I 打開背包。</p>
+  <p>🎒 右上「背包」：27 格背包＋9 格快捷欄（畫面下方那排），一格最多疊 100 個。點一格再點另一格就能搬。工具用久了會壞。</p>
   <p>✋ 先撿地上的樹枝、小石頭、草叢，做一個工作台，站在工作台旁邊才能做石斧、石鎬這些工具。</p>
-  <p>🔨 建造槌：選零件、按「放」。綠色可以放，紅色不行（太遠沒有東西撐、或材料不夠）。「↑↓」調高低，「轉」換方向，「拆」可以拆掉自己蓋的、材料全退。</p>
+  <p>🧱 建材（地板、牆、門、窗、屋頂…）在工作台做好會進背包。放在快捷欄拿出來，綠色就按「放」，紅色是放不了（太遠、沒東西撐）。「↑↓」調高低，「轉」換方向。對著蓋好的東西按「收」可以整個收回背包。</p>
   <p>🏚️ 每個零件都要有東西撐：貼著地面，或接在有撐的零件上。柱子、牆撐住的往上不會變弱，橫著接出去越遠越弱。把下面打掉，上面會垮。</p>
   <p>🪏 鏟子挖泥土、把土填回去；挖到 1.6 公尺會碰到灰色石層，換石鎬對著地上敲，最深可以挖到 12 公尺，挖出來的是石頭。房子下面挖空也會垮。</p>
   <p>👣 常走的地方草會被踩禿，變成小路；很久沒人走會長回來。</p>
@@ -965,11 +959,12 @@ holdBtn('#bAct', 'act'); holdBtn('#bJump', 'jump');
 addEventListener('keydown', e => {
   if (e.repeat) return; const k = e.key.toLowerCase(); input.keys[k] = true;
   if (k === 'e' || k === 'f') input.act = true; if (k === ' ') input.jump = true;
-  if (/^[1-8]$/.test(k)) selectHB(+k - 1);
+  if (/^[1-9]$/.test(k)) selectHB(+k - 1);
   if (k === 'i' || k === 'tab') { e.preventDefault(); if ($('#panel').hidden) $('#bCraft').onclick(); else closePanel(); }
-  if (k === 'r' && held === 'hammer') $('#bRot').onclick();
-  if (k === 'q' && held === 'hammer') $('#bUp').onclick();
-  if (k === 'z' && held === 'hammer') $('#bDn').onclick();
+  if (k === 'r' && held === 'place') $('#bRot').onclick();
+  if (k === 'q' && held === 'place') $('#bUp').onclick();
+  if (k === 'z' && held === 'place') $('#bDn').onclick();
+  if (k === 'g') takePiece();
 });
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); input.keys[k] = false; if (k === 'e' || k === 'f') input.act = false; if (k === ' ') input.jump = false; });
 // 全螢幕：Android 第一次碰畫面就自動全螢幕、鎖橫向；iPhone 的 Safari 不給網頁全螢幕，要「加入主畫面」
@@ -1124,7 +1119,7 @@ function findTarget() {
   return best;
 }
 function actLabel() {
-  if (held === 'hammer') return BUILD.del ? '拆' : '放';
+  if (held === 'place') return '放';
   if (held === 'shovel') return digFill ? '填' : '挖';
   if (!target) return held === 'pick' ? '挖' : '—';
   const o = target.o;
@@ -1137,7 +1132,7 @@ function actLabel() {
 const DMG = { hand: { wood: 3, stone: 1 }, axe: { wood: 18, stone: 5 }, pick: { wood: 8, stone: 22 }, shovel: { wood: 5, stone: 3 } };
 function doAction() {
   P.swing = 0.32;
-  if (held === 'hammer') return buildAction();
+  if (held === 'place') return buildAction();
   if (held === 'shovel') return digAction(false);
   if (!target) { if (held === 'pick') digAction(true); return; }
   const o = target.o;
@@ -1227,30 +1222,33 @@ function buildSpot() {
   const i = i0 + BUILD.lv;
   const y = i < 0 ? U[0] + i * 0.5 : i >= U.length ? U[U.length - 1] + (i - U.length + 1) * 0.5 : U[i];
   const box = boxWorld(d.box, x, y, z, r);
-  const c = costOf(BUILD.t, BUILD.m);
+  const c = {};
   let why = '';
   if (Math.hypot(x - P.pos.x, z - P.pos.z) > 6.5) why = '太遠了';
   else if (PCS.some(p => p.t === BUILD.t && Math.abs(p.x - x) < 0.05 && Math.abs(p.y - y) < 0.05 && Math.abs(p.z - z) < 0.05 && (p.r % 2) === (r % 2))) why = '這裡已經有了';
   else if (y < hAt(x, z) - 2.4) why = '埋在土裡了';
   else if (supportFor(box) <= 0) why = '沒有東西撐';
-  else if (!canPay(c)) why = '材料不夠';
+  else if (!heldPiece) why = '手上沒有建材';
   return { x, y, z, r, box, why, c };
 }
+// 收起來：對著自己蓋的東西按「收」，整個放回背包（上面靠它撐的會垮）
+function takePiece() {
+  if (!target || target.kind !== 'pc') { toast('對著要收起來的東西按「收」'); sfx('no'); return; }
+  const pc = target.o, id = pieceId(pc.t, pc.m);
+  if (addItem(id, 1)) { toast('背包滿了，收不下'); sfx('no'); return; }
+  removePiece(pc); scene.remove(pc.obj); particles(pc.x, pc.y + 0.8, pc.z, 0xb9a88c, 6);
+  feed(`${info(id)[0]} ${info(id)[1]} +1`);
+  recomputeSupport(); target = null; sfx('place'); renderBar(); dirty = true; GR.again = true;
+}
 function buildAction() {
-  if (BUILD.del) {
-    if (!target || target.kind !== 'pc') { toast('對著要拆的零件按「拆」'); sfx('no'); return; }
-    const pc = target.o; removePiece(pc); scene.remove(pc.obj); particles(pc.x, pc.y + 0.8, pc.z, 0xb9a88c, 6);
-    gain(costOf(pc.t, pc.m), '拆下來');
-    recomputeSupport(); target = null; sfx('place'); renderBuild(); return;
-  }
   const s = BUILD.spot || buildSpot();
   if (s.why) { toast(s.why); sfx('no'); return; }
-  pay(s.c);
+  removeItem(heldPiece.id, 1); renderBar();
   const pc = addPiece(BUILD.t, BUILD.m, s.x, s.y, s.z, s.r);
   pc.obj.scale.setScalar(0.6); FX.push({ t: 0, life: 0.25, upd() { pc.obj.scale.setScalar(0.6 + 0.4 * Math.sin(this.t / 0.25 * Math.PI / 2) + Math.sin(this.t / 0.25 * Math.PI) * 0.08); }, end() { pc.obj.scale.setScalar(1); } });
-  STAT.placed[BUILD.t] = (STAT.placed[BUILD.t] || 0) + 1; useTool();
+  STAT.placed[BUILD.t] = (STAT.placed[BUILD.t] || 0) + 1;
   sfx('place'); particles(s.x, s.y + 0.2, s.z, 0xd9c9a8, 5, 1.5);
-  recomputeSupport(); renderBuild(); checkGuide(); dirty = true; GR.again = true;
+  recomputeSupport(); checkGuide(); dirty = true; GR.again = true;
 }
 
 // ---------------- 第一人稱：看得到自己的手和工具 ----------------
@@ -1344,8 +1342,9 @@ function load() {
   if (!d || d.v !== 1) return false;
   for (let i = 0; i < d.dh.length; i += 2) H[d.dh[i]] = H0[d.dh[i]] + d.dh[i + 1] / 100;
   const w = unb64(d.wear); for (let k = 0; k < WEAR.length && k < w.length; k++) WEAR[k] = w[k] / 255;
-  hour = d.hour; day = d.day; if (d.slots) { d.slots.forEach((x, i) => { SLOTS[i] = x ? { id: x[0], n: x[1], dur: x[2] || undefined } : null; }); HB = d.hb || 0; syncInv(); }
-  else { for (const t of d.owned || []) if (DUR[t]) addItem(t, 1); for (const k in d.inv || {}) if (d.inv[k] > 0) addItem(k, d.inv[k]); }   // 舊存檔搬進格子
+  hour = d.hour; day = d.day; if (d.slots && d.slots.length === NS) { d.slots.forEach((x, i) => { SLOTS[i] = x ? { id: x[0], n: x[1], dur: x[2] || undefined } : null; }); HB = d.hb || 0; syncInv(); }
+  else if (d.slots) { for (const x of d.slots) if (x && (ITEM[x[0]] || DUR[x[0]])) addItem(x[0], x[1], x[2] || undefined); }
+  else { for (const t of d.owned || []) if (DUR[t]) addItem(t, 1); for (const k in d.inv || {}) if (d.inv[k] > 0 && ITEM[k]) addItem(k, d.inv[k]); }   // 舊存檔搬進格子
   if (d.view) VIEW = d.view; if (d.fpp !== undefined) fpPitch = d.fpp;
   Object.assign(STAT, d.stat); gi = d.gi; guideOff = !!d.guideOff;
   P.pos.set(d.p[0], d.p[1], d.p[2]); P.yaw = d.p[3]; if (d.cam) { camYaw = d.cam[0]; camPitch = d.cam[1]; }
@@ -1393,11 +1392,10 @@ function tick(dt) {
     [nx, nz] = moveCollide(nx, nz);
     _lp.copy(P.pos); P.pos.x = nx; P.pos.z = nz;
     if (P.ground && !inWater) { wearAcc += Math.hypot(P.pos.x - _lp.x, P.pos.z - _lp.z); if (wearAcc > 0.5) { wearAcc = 0; stampWear(P.pos.x, P.pos.z); } }
-  } else if (held === 'hammer') {
+  } else if (held === 'place') {
     const ty = camYaw + Math.PI; let dy = ty - P.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; P.yaw += dy * Math.min(1, dt * 6);
   }
   if (VIEW === 'fp') P.yaw = camYaw + Math.PI;
-  if (weight() > MAXW) sp *= 0.55;
   P.speed = sp;
   // 重力
   const g = groundAt(P.pos.x, P.pos.z, P.pos.y);
@@ -1418,16 +1416,17 @@ function tick(dt) {
   // 動作
   actCd -= dt;
   tgtTimer -= dt; if (tgtTimer <= 0) { tgtTimer = VIEW === 'fp' ? 0.05 : 0.1; target = findTarget(); }
-  if (input.act && actCd <= 0) { actCd = held === 'hammer' ? 0.35 : 0.42; doAction(); if (held === 'hammer') input.act = false; }
+  if (input.act && actCd <= 0) { actCd = held === 'place' ? 0.35 : 0.42; doAction(); if (held === 'place') input.act = false; }
   // 建造的影子
-  if (held === 'hammer' && !BUILD.del) {
+  if (held === 'place') {
     const s = buildSpot(); BUILD.spot = s;
     ghost.visible = true; ghost.position.set(s.x, s.y, s.z); ghost.rotation.y = s.r * Math.PI / 2;
     const m = s.why ? ghostNo : ghostOk; ghost.traverse(o => { if (o.isMesh) o.material = m; });
   } else { ghost.visible = false; BUILD.spot = null; }
   // 目標顯示
   const lab = actLabel(); if ($('#bAct').textContent !== lab) $('#bAct').textContent = lab;
-  const showT = target && !(held === 'hammer' && !BUILD.del) && held !== 'shovel';
+  const showT = target && held !== 'place' && held !== 'shovel';
+  $('#bTake').hidden = !(target && target.kind === 'pc');
   if (VIEW === 'fp' && (held === 'shovel' || (held === 'pick' && !target))) $('#xh').classList.toggle('dig', !!AIM.ground); else $('#xh').classList.remove('dig');
   marker.visible = !!showT && VIEW !== 'fp';
   $('#xh').classList.toggle('on', !!target);
@@ -1438,7 +1437,7 @@ function tick(dt) {
     marker.position.y += Math.sin(t * 5) * 0.08; marker.rotation.y = t * 2;
     const name = target.kind === 'res' ? RDEF[o.type].n : `${PDEF[o.t].one ? '' : MATN[o.m]}${PDEF[o.t].n}`;
     const hp = target.kind === 'res' ? (o.type === 'tree' || o.type === 'rock' ? o.hp / RDEF[o.type].hp : -1) : o.hp / o.mx;
-    $('#tgt').classList.add('on'); $('#tgtN').textContent = name + (BUILD.del && target.kind === 'pc' ? '（拆掉退全部材料）' : '');
+    $('#tgt').classList.add('on'); $('#tgtN').textContent = name;
     $('#tgtHp').classList.toggle('no', hp < 0); $('#tgtHp').firstChild.style.width = Math.max(0, hp * 100) + '%';
   } else $('#tgt').classList.remove('on');
   // 搖晃中的樹、石頭
@@ -1490,7 +1489,7 @@ function frame() {
   if (VIEW === 'fp') { renderer.clearDepth(); vm.position.copy(camera.position); vm.quaternion.copy(camera.quaternion); vmHemi.intensity = hemi.intensity; vmSun.intensity = sun.intensity * 0.8; vmSun.color.copy(sun.color); renderer.render(vmScene, camera); }
   requestAnimationFrame(frame);
 }
-const I = window.__I = { manual: false, P, INV, PCS, RES, BUILD, STAT, owned, tick, input, setHeld: id => { if (id === 'hand') { const e = SLOTS.slice(0, 8).findIndex(x => !x); selectHB(e < 0 ? 7 : e); return; } if (!owned.includes(id)) addItem(id, 1); let i = SLOTS.slice(0, 8).findIndex(x => x && x.id === id); if (i < 0) { const j = SLOTS.findIndex(x => x && x.id === id); [SLOTS[7], SLOTS[j]] = [SLOTS[j], SLOTS[7]]; i = 7; } selectHB(i); }, SLOTS, get view() { return VIEW; }, set view(v) { setView(v); }, set fp(v) { fpPitch = v; }, aim: () => AIM, get hour() { return hour; }, set hour(v) { hour = v; }, set cam(v) { [camYaw, camPitch, camDist] = v; }, doAction, save, recomputeSupport, addPiece, hAt, WEAR, stampWear, gain };
+const I = window.__I = { manual: false, P, INV, PCS, RES, BUILD, STAT, owned, tick, input, setHeld: (id, n = 1) => { if (id === 'hand') { const e = SLOTS.slice(0, NH).findIndex(x => !x); selectHB(e < 0 ? NH - 1 : e); return; } if (!SLOTS.some(x => x && x.id === id)) addItem(id, n); let i = SLOTS.slice(0, NH).findIndex(x => x && x.id === id); if (i < 0) { const j = SLOTS.findIndex(x => x && x.id === id); [SLOTS[NH - 1], SLOTS[j]] = [SLOTS[j], SLOTS[NH - 1]]; i = NH - 1; } selectHB(i); }, addItem, takePiece, get target() { return target; }, SLOTS, get view() { return VIEW; }, set view(v) { setView(v); }, set fp(v) { fpPitch = v; }, aim: () => AIM, get hour() { return hour; }, set hour(v) { hour = v; }, set cam(v) { [camYaw, camPitch, camDist] = v; }, doAction, save, recomputeSupport, addPiece, hAt, WEAR, stampWear, gain };
 
 // ---------------- 開始 ----------------
 resize();
