@@ -24693,7 +24693,7 @@ function sheetDeco(){ const sh = $('#sheet'); if (!sh || sh.hidden || !(sh.class
   sh.querySelectorAll('#sheetBody .tbtn:not(.buy)').forEach(b => { if (/^買\s/.test(b.textContent) || /^買 ?🪙/.test(b.textContent)) b.classList.add('buy'); }); }   /* v647 要花錢買的按鈕是橘色 */
 { let q = 0; const mo = new MutationObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; try { sheetDeco(); } catch(e){} }); }); const go = () => { const sh = document.getElementById('sheet'); if (sh) mo.observe(sh, { childList:true, subtree:true, attributes:true, attributeFilter:['class'] }); else setTimeout(go, 200); }; go(); }
 const SHEET_WOOD = new Set(['orders', 'shop', 'shrimp', 'cook', 'cargo', 'salon', 'market', 'mu', 'fu', 'gang', 'cai', 'craft', 'ferry', 'board', 'tboard', 'tote', 'cage', 'museum', 'sci', 'news', 'fest', 'cldesign']);
-const SHEET_TITLE = { seachart:'🧭 航海圖', roomsign:'🚪 門的名牌', plush:'🧸 床上的娃娃', rig2:'🎣 釣組', look:'🎨 外觀', gyotaku:'🖋️ 魚拓', map:'🗺️ 地圖', dex:'📖 圖鑑', rank:'🏆 排行榜', tank:'🐟 魚缸', bag:'🎒 包包', island:'🛒 小島商店', quest:'📜 任務', people:'👫 好友', style:'👕 造型', closet:'👕 造型', ach:'🏅 成就', help:'❓ 玩法', settings:'⚙️ 設定', pets:'🐾 寵物', board:'📌 廣場留言板', orders:'📋 訂單板', tboard:'🏆 大看板・釣友隊', cargo:'🚢 跑船生意', salon:'💇 阿萍美髮沙龍', events:'📅 今天的活動', farm:'🌱 田', tote:'🎨 設計我的環保袋' };   /* 商店類的頁面內容裡本來就有自己的標題，這裡不重複 */
+const SHEET_TITLE = { seachart:'🧭 航海圖', roomsign:'🚪 門的名牌', plush:'🧸 床上的娃娃', rig2:'🎣 釣組', look:'🎨 外觀', gyotaku:'🖋️ 魚拓', map:'🗺️ 地圖', dex:'📖 圖鑑', rank:'🏆 排行榜', tank:'🐟 魚缸', bag:'🎒 包包', island:'🛒 小島商店', quest:'📅 今天', people:'👫 好友', style:'👕 造型', closet:'👕 造型', ach:'🏅 成就', help:'❓ 玩法', settings:'⚙️ 設定', pets:'🐾 寵物', board:'📌 廣場留言板', orders:'📋 訂單板', tboard:'🏆 大看板・釣友隊', cargo:'🚢 跑船生意', salon:'💇 阿萍美髮沙龍', events:'📅 今天的活動', farm:'🌱 田', tote:'🎨 設計我的環保袋' };   /* 商店類的頁面內容裡本來就有自己的標題，這裡不重複 */
 /* v586 全服共養的魚種族群（伺服器 199_fish_pop）：圖鑑打開時讀，5 分鐘更新一次 */
 const Pop = { d:{}, at:0, busy:false };
 function popFetch(){ if (Pop.busy || !Cloud.on || !Cloud.sb || Date.now() - Pop.at < 300000) return; Pop.busy = true; Pop.at = Date.now();
@@ -26544,7 +26544,7 @@ initUpdateCheck();
 var UI3 = { on: !/ui2\b/.test(location.hash) && document.body.classList.contains('ui2'), last:{}, mini:null, todayOpen: LS.get('tide.todayOpen', Math.min(innerWidth, innerHeight) >= 500) };   /* v968 手機橫放（螢幕矮）預設收起來，只剩一行「📋 今天 N ▸」，點了才展開（檢查報告第 7 項：壓在搖桿上面） */
 const UI_GROUPS = [
   { k:'map',   ic:'🗺️', lab:'地圖',  tabs:[['map', '地圖']] },
-  { k:'today', ic:'🎁', lab:'今天',  tabs:[['quest', '今天'], ['story', '村民'], ['events', '活動'], ['fest', '節慶']] },
+  { k:'today', ic:'🎁', lab:'今天',  tabs:[['quest', '📅 今天'], ['events', '🎪 活動']] },   /* v1090 作者：「今天、活動合在一起」 */
   { k:'bag',   ic:'🎒', lab:'背包',  tabs:[['bag', '包包'], ['rig2', '🎣 釣組'], ['look', '🎨 外觀'], ['tank', '魚缸'], ['pets', '寵物'], ['wild', '🏝️ 荒島']] },
   { k:'dex',   ic:'📖', lab:'圖鑑',  tabs:[['dex', '圖鑑'], ['gyotaku', '魚拓'], ['rank', '排行榜'], ['ach', '成就']] },
   { k:'fr',    ic:'👥', lab:'朋友',  tabs:[['people', '好友'], ['dm', '💬 訊息']] },
@@ -26556,11 +26556,11 @@ function ui3OpenGroup(k){ const g = UI_GROUPS.find(x => x.k === k); if (!g) retu
 function ui3Tabs(){ if (!UI3.on) return; const T = $('#tabs'); if (!T) return; const g = ui3Group(curTab), key = g ? g.k : '';
   if (g) UI3.last[g.k] = curTab;
   if (T._g !== key){ T._g = key; T.innerHTML = ''; if (g) for (const [tab, lab] of g.tabs){ const b = document.createElement('button'); b.setAttribute('role', 'tab'); b.dataset.tab = tab; b.textContent = lab; b.addEventListener('click', () => { ui3Open(tab); curTab = tab; renderTab(); }); T.appendChild(b); } }
-  T.hidden = !g || g.tabs.length < 2 || (curTab === 'pets' && Pets.turtle) || (Phone.via && g.k !== 'fr'); }   /* v1089 作者：「魚缸最上面那一排只要留魚缸就好了」→ 從手機（選單）打開的頁面不顯示同一組其他分頁；好友、訊息合在一起，那兩個分頁留著 */   /* v986 作者：烏龜屋「最上面那排不相干的直接不要」→ 從店裡打開時不顯示背包那排分頁 */
+  T.hidden = !g || g.tabs.length < 2 || (curTab === 'pets' && Pets.turtle) || (Phone.via && g.k !== 'fr' && g.k !== 'today'); }   /* v1089 作者：「魚缸最上面那一排只要留魚缸就好了」→ 從手機（選單）打開的頁面不顯示同一組其他分頁；好友、訊息合在一起，那兩個分頁留著 */   /* v986 作者：烏龜屋「最上面那排不相干的直接不要」→ 從店裡打開時不顯示背包那排分頁 */
 /* v1087 作者：「整體太亂了」（貼了一張排得很清楚的設計圖）→ 照那張的規則重排，底部不加按鈕：
    右上一排：活動、任務、成就、好友、≡ 選單（手機裡的全部東西）；左邊一直排：地圖、背包、商店、圖鑑；上面中間：金幣、愛海點數、魚收集了幾種。
    所有按鈕同一種樣子（圓的、立體、白邊）；「今天」那塊大面板拿掉，改成「任務」按鈕上的數字。 */
-const UI3_TOP = [['events', '🎪', '活動', '#ff9f43'], ['quest', '📋', '任務', '#4fb07a'], ['ach', '🏆', '成就', '#f2b532'], ['people', '👫', '好友', '#e86a8a'], ['ph', '☰', '選單', '#3f6fd0']];
+const UI3_TOP = [['quest', '📋', '今天', '#4fb07a'], ['ach', '🏆', '成就', '#f2b532'], ['people', '👫', '好友', '#e86a8a'], ['ph', '☰', '選單', '#3f6fd0']];
 const UI3_SIDE = [['map', '🗺️', '地圖', '#3fa0d0'], ['bag', '🎒', '背包', '#e0713f'], ['island', '🛒', '商店', '#8e6bd0'], ['dex', '📖', '圖鑑', '#2fb0a8']];
 function ui3Btn(k, ic, lab, col, fn){ const b = document.createElement('button'); b.className = 'mbtn panel g3'; b.dataset.group = k; b.setAttribute('aria-label', lab); b.style.setProperty('--ic', col);
   b.innerHTML = `<span class="g3i">${ic}</span><span class="g3l">${i18nT(lab)}</span>`; b.addEventListener('click', () => { SFX.click(); fn(); }); return b; }
@@ -26580,13 +26580,14 @@ function ui3Cur(){ const C = $('#cur3'); if (!C) return; for (const id of ['coin
    從手機打開頁面時，角色會拿出手機低頭滑，別人也看得到（presence 的 ph）。 ===== */
 const PHONE_APPS = [
   ['出門', [['tidego', '🚕', '潮搭Go'], ['map', '🗺️', '地圖']]],
-  ['村子裡', [['phfeed', '🔔', '快訊'], ['upd', '🆕', '最近更新'], ['quest', '📅', '今天'], ['events', '🎪', '活動'], ['news', '📰', '村報'], ['story', '🏘️', '村民']]],   /* v1018 作者：「節慶跟活動應該是一起的」→ 節慶收進活動的公告欄 */
+  ['村子裡', [['phfeed', '🔔', '快訊'], ['upd', '🆕', '最近更新'], ['quest', '📅', '今天'], ['news', '📰', '村報'], ['story', '🏘️', '村民']]],   /* v1018 作者：「節慶跟活動應該是一起的」→ 節慶收進活動的公告欄 */
   ['大家', [['chumhot', '🍚', '熱門窩點'], ['people', '👫', '好友'], ['duelhub', '⚔️', '對決'], ['tboard', '🎣', '釣友隊'], ['board', '📌', '留言板'], ['rank', '🏆', '排行榜']]],
   ['我的', [['photo', '📷', '拍照'], ['dex', '📖', '圖鑑'], ['gyotaku', '🖋️', '魚拓'], ['tank', '🐠', '魚缸'], ['pets', '🐾', '寵物'], ['island', '🛒', '小島商店'], ['isleapp', '⛵', '我的島'], ['closet', '👕', '造型'], ['ach', '🎖️', '成就'], ['seachart', '🧭', '航海圖'], ['help', '❓', '玩法'], ['settings', '⚙️', '設定']]] ];
 /* ===== v687 有新東西時提醒老玩家一次（作者 11/22：「每當有新東西，可以給原本在玩的玩家加一個小提醒，提醒一次」→ 同意設計）
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1090', d:'11/30', items:[['📅','「今天」和「活動」合在一起：右上角的「今天」（選單裡也是）打開後，上面有「今天」「活動」兩個分頁']] },
   { id:'u1089', d:'11/30', items:[['👫','好友和訊息合在一起：選單裡按「好友」，上面有「好友」「訊息」兩個分頁，新訊息的數字也算在好友上。從選單打開的頁面（像魚缸）最上面只留它自己，不會再跑出背包那一排']] },
   { id:'u1088', d:'11/30', items:[['🚤','船在海上更像真的：自己的船、阿海的船、別人的船都會跟著浪點頭、左右晃，開快的時候船頭抬起來、濺水花，船尾拖一條白色尾浪；坐船的時候看得到船底下游過去的魚群影子，偶爾還有大魚的影子從船下經過']] },
   { id:'u1087', d:'11/30', items:[['🧭','畫面重新排過，變得比較整齊：右上一排是活動、任務、成就、好友、選單（手機裡的全部東西都在選單），頭像下面一排是地圖、背包、商店、圖鑑，上面中間是金幣、愛海點數和魚收集了幾種；「今天」改成任務按鈕上的數字。釣魚的時候搖桿會留著，拉魚的招式照樣能用']] },

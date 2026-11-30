@@ -4397,7 +4397,7 @@
  "籠子裡有：": "Isi perangkap: ",
  "。已經放進魚缸": ". Sudah masuk akuarium",
  "🏷️ 這條魚身上有標籤！": "🏷️ Ikan ini punya label!",
- "今天": " hari ini",
+ "今天": "Hari Ini",
  "標記放流的": " menandai dan melepas ",
  "（當時": " (dulu ",
  "）。謝謝你找到牠　🪙+50": "). Terima kasih sudah menemukannya　🪙+50",
@@ -9773,7 +9773,7 @@
  "去活動頁看進度": "Lihat progres di halaman event",
  "活動還沒準備好（伺服器要先更新）。": "Event belum siap (server perlu diperbarui dulu).",
  "這週釣到的魚還不夠": "Ikan minggu ini belum cukup",
- "🎪 活動": "🎪 Event",
+ "🎪 活動": "🎪 Acara",
  "名牌框在左上角等級 →「名牌框」換；眼睛顏色在造型 → 臉；聯名釣竿在阿鐵工坊 → 竿子造型；甩竿特效在等級 →「甩竿特效」。拿到的東西一直是你的。": "Ganti bingkai nama dari level (kiri atas) → \"Bingkai nama\"; warna mata di Gaya → Wajah; joran kolaborasi di bengkel A-Tie → Motif joran; efek lemparan dari level → \"Efek lemparan\". Semua yang kamu dapat tetap milikmu.",
  "港口外面繞圈開的漁船改走外海那一圈，不會再穿過碼頭": "Kapal nelayan yang berputar di luar pelabuhan kini berlayar lebih jauh dan tidak lagi menembus dermaga",
  "好友列表顯示每個人自己的新人物大頭照（沒在線上的也看得到；對方要更新遊戲後進來一次）": "Daftar teman kini menampilkan potret karakter masing-masing teman, bahkan saat offline (mereka perlu membuka game versi baru sekali)",
@@ -10157,5 +10157,7 @@
  "🚤 開船的時候往船底下看：會有魚群的影子繞著船游，偶爾有大魚的影子從船下經過": "🚤 Lihat ke bawah perahu saat berlayar: kawanan ikan berenang di sekitarnya, dan kadang bayangan ikan besar lewat di bawah",
  "好友和訊息合在一起：選單裡按「好友」，上面有「好友」「訊息」兩個分頁，新訊息的數字也算在好友上。從選單打開的頁面（像魚缸）最上面只留它自己，不會再跑出背包那一排": "Teman dan Pesan sekarang digabung: ketuk Teman di Menu lalu pilih tab Teman atau Pesan di atas, dan jumlah pesan baru tampil di Teman. Halaman yang dibuka dari Menu (seperti Akuarium) sekarang hanya menampilkan namanya sendiri di atas, bukan seluruh baris Tas",
  "💬 訊息": "💬 Pesan",
- "👫 好友": "👫 Teman"
+ "👫 好友": "👫 Teman",
+ "「今天」和「活動」合在一起：右上角的「今天」（選單裡也是）打開後，上面有「今天」「活動」兩個分頁": "\"Hari Ini\" dan \"Acara\" sekarang digabung: buka Hari Ini dari kanan atas (atau dari Menu) lalu pilih tab Hari Ini atau Acara di atas",
+ "📅 今天": "📅 Hari Ini"
 }

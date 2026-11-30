@@ -4416,7 +4416,7 @@
  "籠子裡有：": "In the trap: ",
  "。已經放進魚缸": ". Added to your tank",
  "🏷️ 這條魚身上有標籤！": "🏷️ This fish has a tag!",
- "今天": " today",
+ "今天": "Today",
  "標記放流的": " tagged and released this ",
  "（當時": " (then ",
  "）。謝謝你找到牠　🪙+50": "). Thanks for finding it　🪙+50",
@@ -10432,5 +10432,7 @@
  "🚤 開船的時候往船底下看：會有魚群的影子繞著船游，偶爾有大魚的影子從船下經過": "🚤 Look under the boat while sailing: schools of fish swim around it, and sometimes a big fish shadow passes underneath",
  "好友和訊息合在一起：選單裡按「好友」，上面有「好友」「訊息」兩個分頁，新訊息的數字也算在好友上。從選單打開的頁面（像魚缸）最上面只留它自己，不會再跑出背包那一排": "Friends and Messages are now together: tap Friends in the Menu and switch between the Friends and Messages tabs at the top, and new message counts show on Friends. Pages opened from the Menu (like the Fish Tank) now show only their own name at the top instead of the whole Bag row",
  "💬 訊息": "💬 Messages",
- "👫 好友": "👫 Friends"
+ "👫 好友": "👫 Friends",
+ "「今天」和「活動」合在一起：右上角的「今天」（選單裡也是）打開後，上面有「今天」「活動」兩個分頁": "\"Today\" and \"Events\" are now together: open Today from the top right (or the Menu) and switch between the Today and Events tabs at the top",
+ "📅 今天": "📅 Today"
 }
