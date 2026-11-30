@@ -10174,5 +10174,11 @@
  "魚缸還是空的，從下面的魚簍挑幾條放進來吧": "Akuarium masih kosong. Pilih beberapa ikan dari keranjang di bawah",
  "魚簍畫面重新整理：左邊一格一格的魚（下面寫重量），上面切全部、我的海、收藏；右邊是選到的那條魚的大圖、名字和四個按鈕；繁殖、配種缸在右下角": "Keranjang Ikan lebih rapi: ikan tersusun dalam kotak di kiri (dengan beratnya), pilih Semua, Lautku atau Favorit di atas; sisi kanan menampilkan ikan yang dipilih dalam ukuran besar dengan nama dan empat tombol; Pembiakan dan Akuarium Pembiakan ada di kanan bawah",
  "魚簍還是空的，去釣魚吧！": "Keranjangmu kosong. Ayo memancing!",
- "← 回魚簍": "← Kembali ke keranjang"
+ "← 回魚簍": "← Kembali ke keranjang",
+ "魚簍只放魚簍裡的魚：放在「我的海」的魚不會出現在魚簍；我的海改到小島處理（手機 → 我的島 → 🌊 我的海，在自己的小島上放進去、拿出來）。魚簍裡的繁殖、配種缸先拿掉": "Keranjang Ikan sekarang hanya berisi ikan keranjang: ikan di \"Lautku\" tidak muncul lagi di sana. Lautku sekarang diatur di pulaumu (Ponsel → Pulauku → 🌊 Lautku, masukkan atau keluarkan ikan saat di pulau sendiri). Pembiakan dan Akuarium Pembiakan dihapus dari keranjang untuk sementara",
+ "🌊 我的海：在自己的小島上打開「手機 → 我的島 → 🌊 我的海」，從魚簍把魚放進海裡或拿出來": "🌊 Lautku: di pulau sendiri buka \"Ponsel → Pulauku → 🌊 Lautku\" untuk memindahkan ikan dari keranjang ke laut atau mengeluarkannya",
+ "🌊 我的海": "🌊 Lautku",
+ "「我的海」是你小島底下的海。到自己的小島上，就能在這裡把魚放進去、拿出來。": "\"Lautku\" adalah laut di bawah pulaumu. Di pulau sendiri kamu bisa memasukkan atau mengeluarkan ikan di sini.",
+ "海裡還沒有你的魚，從下面的魚簍挑幾條放進去吧": "Belum ada ikanmu di laut. Pilih beberapa dari keranjang di bawah",
+ "魚簍是空的，去釣魚吧！": "Keranjangmu kosong. Ayo memancing!"
 }
