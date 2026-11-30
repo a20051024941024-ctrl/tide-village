@@ -108,6 +108,11 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
 .stn.boss{background:linear-gradient(#ffe08a,#e9a640);border-color:#b8501c}
 .stn.lock{filter:grayscale(1);opacity:.55}
 @media(max-width:600px){#stgG{grid-template-columns:repeat(2,1fr)}}
+#stgScr{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 30%,#e9d6a4,#b8955a 70%,#6b4a24);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 8px) max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 8px) max(12px,env(safe-area-inset-left,0px))}
+#stgTop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#stgTop h1{font-size:22px;color:#3a2410;margin-right:auto;text-shadow:0 1px 0 #fff8}
+#stgTop button{min-height:34px;padding:4px 10px;font-size:13px}
+#stgBody{flex:1;overflow:auto;margin:8px 0;max-width:900px;width:100%;align-self:center}
+#stgBot{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 #gacha{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle,#3fb8c0 0%,#126a80 70%,#08384a 100%)}
 #gacha .rays{position:absolute;width:220vmax;height:220vmax;left:50%;top:50%;margin:-110vmax 0 0 -110vmax;background:repeating-conic-gradient(#ffffff22 0 8deg,transparent 8deg 20deg);animation:spin 14s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -163,7 +168,13 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
   <div id="mtop"><h1>霸權・兵團戰</h1><span class="pill" id="mGold">💰 0</span><span class="pill" id="mTurn">第 1 年</span><span class="pill" id="mRoom" hidden></span><button id="bNew" style="min-height:32px;padding:3px 9px;font-size:12px;pointer-events:auto">↺ 重來</button></div>
   <div id="sel" hidden><h3 id="sName"></h3><p id="sInfo"></p><div class="row" id="sBtns"></div></div>
   <div id="alert" hidden><b id="aTxt"></b><div class="row" id="aBtns"></div></div>
-  <div id="mbot"><button id="bStage">📜 副本</button><button id="bTrain">🏯 練兵</button><button id="bArmy">⚔ 軍隊</button><button id="bGen">🎖 武將</button></div>
+  <div id="mbot"><button id="bTrain">🏯 練兵</button><button id="bArmy">⚔ 軍隊</button><button id="bGen">🎖 武將</button></div>
+</div>
+<!-- 副本畫面（另外一個模式） -->
+<div id="stgScr" hidden>
+  <div id="stgTop"><h1>📜 副本</h1><span class="pill" id="sGold"></span><span class="pill" id="sStar"></span><button id="sHome">↩ 主選單</button></div>
+  <div id="stgBody"></div>
+  <div id="stgBot"><button id="sTrain">🏯 練兵</button><button id="sArmy">⚔ 軍隊</button><button id="sGen">🎖 武將</button></div>
 </div>
 <!-- 戰場 -->
 <div id="bt" hidden>
@@ -264,15 +275,17 @@ const TY = {
   horsearcher: { n: '騎射手', i: '🏹', r: '中亞、蒙古', base: 'arc', hp: 115, atk: 12, rng: 18, spd: 6, cd: 1.7, size: 6, cost: 8, time: 28, d: '騎在馬上射箭，跑得快', look: { mount: 'horse', mc: 0x6b4a2a, helm: 0x8a5a33 } },
   crossbow: { n: '諸葛連弩', i: '🏹', r: '中原', base: 'arc', hp: 65, atk: 8, rng: 18, spd: 2.5, cd: 0.8, size: 9, cost: 5, time: 25, d: '一直連射的弩兵', look: { helm: 0xa83232 } },
   rattan: { n: '藤甲兵', i: '🛡', r: '江南', base: 'inf', hp: 195, atk: 12, rng: 1.6, spd: 2.4, cd: 1.1, size: 12, cost: 4, time: 22, d: '藤甲很難砍穿', look: { helm: 0xc9a46a } },
+  ram: { n: '衝車', i: '🪵', base: 'inf', w: 3, hp: 420, atk: 9, rng: 2.4, spd: 1.6, cd: 1.6, size: 3, cost: 30, time: 30, d: '攻城用，撞城門是一般兵的 10 倍', look: { mount: 'ram' } },
   samurai: { n: '武士', i: '⚔', r: '日本', base: 'inf', hp: 140, atk: 24, rng: 1.8, spd: 2.8, cd: 1.0, size: 12, cost: 6, time: 28, d: '刀法最強的步兵', look: { helm: 0x2b2b2b } },
 };
-const unlocked = t => !TY[t].r || TY[t].r.split('、').some(n => C.regions.some(r => r.n === n && r.o === 0));
+const regionMine = n => C.regions.some(r => r.n === n && r.o === 0) || (STAGEMODE && STAGES.some(s => s.rn === n && stStars(s.id) > 0));
+const unlocked = t => !TY[t].r || TY[t].r.split('、').some(regionMine);
 const regionTypes = n => Object.keys(TY).filter(t => TY[t].r && TY[t].r.split('、').includes(n));
 
 const FOE_GEN = [['赤獅・烈鋒', 'inf'], ['赤獅・鷹眼', 'arc'], ['赤獅・奔雷', 'cav']];
 const GREEN_GEN = [['翠林・森嵐', 'inf'], ['翠林・青弦', 'arc']];
 // ---------- 戰役存檔 ----------
-const SAVE = 'baquan_bt_v3';
+let SAVE = 'baquan_bt_v3', STAGEMODE = false;   // 副本是另外一個模式，存檔分開
 let C = null;
 const ARMYCAP = 15;   // 一支軍隊最多 15 個兵（武將另外算）
 function newCampaign() {
@@ -750,19 +763,24 @@ const stStars = id => (C.stg && C.stg[id]) || 0;
 const stOpen = k => k === 0 || stStars(STAGES[k - 1].id) > 0;
 let STGC = 0;
 function stageMap() {
-  if (MP.on) return;
   const c = CHAP[STGC], total = STAGES.reduce((a, s) => a + stStars(s.id), 0);
-  panel(`<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><h2 style="margin:0">📜 副本</h2><span style="margin-left:auto;font-size:13px">⭐ ${total} / ${STAGES.length * 3}・💰 ${C.gold}</span></div>
-    <div id="stgT">${CHAP.map((x, i) => `<button data-ch="${i}" class="${i === STGC ? 'on' : ''}">${x.n.split(' ')[0]}</button>`).join('')}</div>
-    <h3 style="margin:2px 0 6px">${c.n}</h3>
-    <div id="stgG">${STAGES.filter(s => s.ci === STGC).map(s => { const st = stStars(s.id), op = stOpen(s.k); return `<button class="stn ${s.boss ? 'boss' : ''} ${op ? '' : 'lock'}" data-st="${s.k}" ${op ? '' : 'disabled'}><b>${s.boss ? '👑 ' : ''}${s.id}</b><small>${s.rn}・${s.gen}</small><span class="ss">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span></button>`; }).join('')}</div>
-    <p style="font-size:11.5px;margin:6px 0">照順序打，過一關開下一關。👑 是頭目關，第一次打贏會收服那位武將。死掉的兵一樣會少，要回兵營補。</p><button id="pOk">回地圖</button>`, () => {
-    $('#panC').style.width = 'min(700px,100%)';
-    $('#pOk').onclick = closePanel;
-    document.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { STGC = +b.dataset.ch; stageMap(); });
-    document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => stageInfo(STAGES[+b.dataset.st]));
-  });
+  $('#sGold').textContent = `💰 ${C.gold}`; $('#sStar').textContent = `⭐ ${total} / ${STAGES.length * 3}`;
+  $('#stgBody').innerHTML = `<div id="stgT">${CHAP.map((x, i) => `<button data-ch="${i}" class="${i === STGC ? 'on' : ''}">${x.n}</button>`).join('')}</div>
+    <div id="stgG">${STAGES.filter(s => s.ci === STGC).map(s => { const st = stStars(s.id), op = stOpen(s.k); return `<button class="stn ${s.boss ? 'boss' : ''} ${op ? '' : 'lock'}" data-st="${s.k}" ${op ? '' : 'disabled'}><b>${s.boss ? '👑 ' : ''}${s.id}</b><small>${s.rn}・${s.gen}${s.boss ? '・攻城' : ''}</small><span class="ss">${'★'.repeat(st)}<i>${'★'.repeat(3 - st)}</i></span></button>`; }).join('')}</div>
+    <p style="font-size:12px;margin:8px 0 0;color:#3a2410">照順序打，過一關開下一關。👑 是頭目關（攻城戰），第一次打贏會收服那位武將。死掉的兵要回兵營補。打贏一個地方的關卡，就能練那裡的特色兵、招募那裡的武將。</p>`;
+  document.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { STGC = +b.dataset.ch; stageMap(); });
+  document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => stageInfo(STAGES[+b.dataset.st]));
 }
+function startStageMode() {
+  STAGEMODE = true; SAVE = 'baquan_stage_v1'; setMe(0); load(); if (!C.stgInit) { C.gold = 300; C.stgInit = 1; save(); }
+  fixSlots(); closePanel(); $('#map').hidden = true; $('#stgScr').hidden = false; resize(); stageMap();
+}
+// 副本模式：世界地圖不跑，只有兵營在練兵
+function stageTick(dt) {
+  for (const r of C.regions) { if (r.o !== 0 || !r.tr) continue; r.tr.left -= dt; if (r.tr.left <= 0) { C.reserve[r.tr.t] = (C.reserve[r.tr.t] || 0) + r.tr.n; autoFill(); r.tr = null; save(); if (!$('#stgScr').hidden && $('#pan').hidden) stageMap(); } }
+}
+$('#sHome').onclick = () => { save(); location.reload(); };
+$('#sTrain').onclick = () => barracks(); $('#sArmy').onclick = () => $('#bArmy').onclick(); $('#sGen').onclick = () => $('#bGen').onclick();
 function stageInfo(S) {
   const ids = idleArmies(), sp = regionTypes(S.rn).map(t => TY[t].n).join('、'), st = stStars(S.id), owned = !!C.gens[S.gen];
   panel(`<h2>${S.boss ? '👑 ' : ''}${S.id}　${S.rn}</h2>
@@ -771,7 +789,7 @@ function stageInfo(S) {
     星星：⭐ 打贏　⭐⭐ 兵剩一半以上　⭐⭐⭐ 兵剩七成以上而且武將沒倒</p>
     <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">${ids.length ? pickHtml(ids, 'sg') : '<p>沒有能出戰的軍隊（都在路上或沒有兵）。</p>'}</div>
     <button id="pBack" style="margin-top:8px">返回</button>`, () => {
-    $('#pBack').onclick = stageMap;
+    $('#pBack').onclick = () => { closePanel(); stageMap(); };
     pickWire('sg', ai => startStage(S, ai));
   });
 }
@@ -779,15 +797,16 @@ function startStage(S, ai) {
   closePanel(); $('#sel').hidden = true; $('#alert').hidden = true;
   const foe = G2L(S.foeG);
   B = { ai, ri: -1, stage: S, att: 0, def: foe, me: 0, foe, defending: false, third: -1, diff: S.mult, t: 0, U: [], arrows: [], fx: [], over: false, order: 'charge', thirdIn: 'no', thirdSide: -1, skillCd: {}, hostile: null, start: [0, 0], en: {}, slow: 0, shake: 0, local: [], str: S.boss ? 3 : 2, srein: S.boss ? [{ at: 25 + Math.random() * 10, cnt: 8 }] : [] };
-  B.hostile = (a, b) => a !== b;
-  $('#map').hidden = true; $('#bt').hidden = false;
+  B.hostile = (a, b) => a !== b; WALL.visible = false;
+  $('#stgScr').hidden = true; $('#bt').hidden = false;
   $('#foeName').textContent = `${S.boss ? '👑' : '📜'} ${S.id} ${S.gen}`;
   $('#hpFo').style.background = NAT[foe].c;
   setGround({ lon: S.lon, lat: S.lat });
   deploy(0, ai.map(i => { const k = C.slots[i].g; return { u: C.slots[i].u, army: i, gen: { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, gm: genMul(k) }; }), 1);
   const reg = { n: S.rn }, g = S.gen, side2 = Object.keys(GEN_DEF).find(k => GEN_DEF[k].r === S.rn && k !== g && S.boss);
   deploy(1, foeTeams(reg, 2, S.men).map((u, j) => { const k = j === 0 ? g : side2; return { u, gen: k ? { id: 'e' + k, n: k, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind } : null, gm: k ? (S.boss ? 1.15 : 1) : 1 }; }), B.diff);
-  B.start = [0, 1].map(s => armyHp(s)); B.men0 = B.U.filter(u => u.side === 0 && !u.gen).length;
+  if (S.boss) setupSiege(1, Math.round(700 + S.k * 45));
+  B.start = [0, 1].map(s => armyHp(s)); B.men0 = B.U.filter(u => u.side === 0 && !u.gen && !u.onWall).length;
   renderDeck(); resize();
   herald(`${S.boss ? '👑 頭目關 ' : ''}${S.id}　${S.rn}`, `敵將 ${g}・敵人 ${S.men} 人`);
 }
@@ -808,13 +827,12 @@ function endStage(win) {
   const next = STAGES[S.k + 1];
   panel(`<h2 style="text-align:center">${win ? '勝利！' : '戰敗'}</h2><p style="text-align:center;font-size:40px;margin:4px 0;color:#e0a010;letter-spacing:4px">${'★'.repeat(stars)}<span style="color:#0002">${'★'.repeat(3 - stars)}</span></p><p style="text-align:center">${msg}</p>
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button id="sgBack">📜 回副本</button>${win && next ? `<button id="sgNext" style="background:#2f6fd6;color:#fff">下一關 ${next.id}</button>` : ''}<button id="sgAgain">再打一次</button></div>`, () => {
-    const leave = () => { closePanel(); B = null; $('#bt').hidden = true; $('#map').hidden = false; if (AL) showAlert(); drawMap(); };
-    $('#sgBack').onclick = () => { leave(); STGC = S.ci; stageMap(); };
+    const leave = () => { closePanel(); B = null; WALL.visible = false; $('#bt').hidden = true; $('#stgScr').hidden = false; stageMap(); };
+    $('#sgBack').onclick = () => { STGC = S.ci; leave(); };
     $('#sgAgain').onclick = () => { leave(); stageInfo(S); };
     const nx = $('#sgNext'); if (nx) nx.onclick = () => { leave(); STGC = next.ci; stageInfo(next); };
   });
 }
-$('#bStage').onclick = () => stageMap();
 // 武將圖鑑
 let GTAB = 'sum', DEXF = 'all';
 // 裝備：每位武將四格（武器、盔甲、坐騎、寶物），每升一級血和攻擊 +4%
@@ -839,7 +857,7 @@ $('#bGen').onclick = () => {
   }
   const all = Object.keys(GEN_DEF), own = all.filter(k => C.gens[k]);
   const list = all.filter(k => dexHit(k, DEXF)).sort((a, b) => (!!C.gens[b] - !!C.gens[a]) || (C.gens[a] ? power(b) - power(a) : GEN_DEF[b].star - GEN_DEF[a].star));
-  const card = k => { const d = GEN_DEF[k], g = C.gens[k], regOwned = d.r && C.regions.some(r => r.n === d.r && r.o === 0), ar = areaOf(k);
+  const card = k => { const d = GEN_DEF[k], g = C.gens[k], regOwned = d.r && regionMine(d.r), ar = areaOf(k);
     const bg = { 3: 'linear-gradient(160deg,#4f86c6,#22426e)', 4: 'linear-gradient(160deg,#9a62d6,#45207a)', 5: 'linear-gradient(160deg,#ffb020,#b8341c 75%)' }[d.star];
     let foot;
     if (g) foot = `<div class="gear">${GEAR.map(([ic, nm], i) => `<button data-gr="${k}:${i}" title="${nm}" ${C.gold < gearCost(k, i) ? 'disabled' : ''}>${ic}${gearOf(k)[i] ? `<em>+${gearOf(k)[i]}</em>` : ''}</button>`).join('')}</div><button class="lv" data-up="${k}" ${C.gold < 80 * g.lv ? 'disabled' : ''}>LV.${g.lv}　⬆ ${80 * g.lv} 金</button>`;
@@ -867,7 +885,7 @@ $('#bArmy').onclick = () => {
     const opts = Object.keys(C.gens).filter(k => !used.includes(k)).map(k => `<option value="${k}" ${k === S.g ? 'selected' : ''}>${GEN_DEF[k].i} ${GEN_DEF[k].n} ${'★'.repeat(GEN_DEF[k].star)}</option>`).join('');
     const types = [...new Set([...Object.keys(S.u).filter(t => S.u[t] > 0), ...rv.map(([t]) => t)])];
     const rows = types.map(t => `<div class="gen"><i>${TY[t].i}</i><div><b>${TY[t].n}</b>　${S.u[t] || 0} 人<br><small>後備 ${C.reserve[t] || 0}</small></div><button data-mv="${i}:${t}:-1" ${(S.u[t] || 0) && !busy(i) ? '' : 'disabled'}>−</button><button data-mv="${i}:${t}:1" ${(C.reserve[t] || 0) && armyN(i) + W8(t) <= ARMYCAP && !busy(i) ? '' : 'disabled'}>＋</button></div>`).join('');
-    return `<h3 style="margin-top:12px">第 ${i + 1} 軍　<small>${armyN(i)} / ${ARMYCAP} 人・${busy(i) ? '在路上' : '駐守' + C.regions[S.at].n}</small></h3><select data-gs="${i}" ${busy(i) ? 'disabled' : ''} style="font:700 14px 'Noto Sans TC';padding:6px;border-radius:8px;border:2px solid var(--wood);background:#fff8;max-width:100%">${opts}</select>${rows || '<p>沒有兵，先到兵營練兵。</p>'}`; }).join('');
+    return `<h3 style="margin-top:12px">第 ${i + 1} 軍　<small>${armyN(i)} / ${ARMYCAP} 人・${STAGEMODE ? '待命' : busy(i) ? '在路上' : '駐守' + C.regions[S.at].n}</small></h3><select data-gs="${i}" ${busy(i) ? 'disabled' : ''} style="font:700 14px 'Noto Sans TC';padding:6px;border-radius:8px;border:2px solid var(--wood);background:#fff8;max-width:100%">${opts}</select>${rows || '<p>沒有兵，先到兵營練兵。</p>'}`; }).join('');
   panel(`<h2>⚔ 你的軍隊</h2>${rv.length ? '<button id="aFill" style="margin-bottom:6px">📥 把後備全部編進軍隊</button>' : ''}<p style="font-size:13px">每支軍隊一位武將帶隊，最多 ${ARMYCAP} 個兵。兵在「🏯 練兵」練，練好會自動編進還沒滿的軍隊；要換也可以按＋－。死掉的兵就沒了。${rv.length ? '<br>後備：' + rv.map(([t, n]) => `${TY[t].n} ${n}`).join('、') : ''}</p>${html}<button id="pOk" style="margin-top:10px">好</button>`, () => {
     $('#pOk').onclick = closePanel;
     const af = $('#aFill'); if (af) af.onclick = () => { const n = autoFill(); save(); toast(n ? `編進 ${n} 個兵` : '軍隊都滿了'); $('#bArmy').onclick(); };
@@ -879,7 +897,7 @@ $('#bArmy').onclick = () => {
   });
 };
 function panel(html, after) { $('#panC').style.width = ''; $('#panC').innerHTML = html; $('#pan').hidden = false; after && after(); }
-function closePanel() { $('#pan').hidden = true; }
+function closePanel() { $('#pan').hidden = true; if (STAGEMODE && !B && !$('#stgScr').hidden) stageMap(); }
 
 
 // ================== 連線（三四個人一起玩）：用霸權的伺服器，只用即時頻道，不存資料庫 ==================
@@ -941,18 +959,18 @@ function newCampaignMP() {
   genMap(); const h = C.regions.find(r => r.home === 0); if (h) h.bk = 1;
 }
 let STARTED = false;
-function startGame() { STARTED = true; fixSlots(); fixGar(); closePanel(); buildGrid(); WKEY = ''; resize(); drawMap(); $('#bNew').hidden = MP.on; $('#bStage').hidden = MP.on; $('#mRoom').hidden = !MP.on; }
+function startGame() { STARTED = true; fixSlots(); fixGar(); closePanel(); buildGrid(); WKEY = ''; resize(); drawMap(); $('#bNew').hidden = MP.on; $('#mRoom').hidden = !MP.on; }
 // 開始畫面
 function lobby() {
   let nm = ''; try { nm = localStorage.getItem('baquan_nm') || ''; } catch (e) {}
   panel(`<h2>霸權・兵團戰</h2><p style="font-size:13px">一個人跟電腦玩，或開房間找朋友一起玩（最多 4 人，每人一個國家，沒人選的國家由電腦來玩）。</p>
     <p><input id="lNm" maxlength="10" placeholder="你的名字" value="${nm.replace(/"/g, '')}" style="font:700 15px 'Noto Sans TC';padding:8px;border:2px solid var(--wood);border-radius:8px;width:100%"></p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="lSolo">🗡 一個人玩</button><button id="lStage">📜 副本</button><button id="lHost">🏠 開房間</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="lSolo">🌍 世界爭霸</button><button id="lStage">📜 副本闖關</button><button id="lHost">🏠 開房間</button></div>
     <div style="display:flex;gap:8px;margin-top:10px"><input id="lCode" inputmode="numeric" maxlength="4" placeholder="房號 4 碼" style="font:700 15px sans-serif;padding:8px;border:2px solid var(--wood);border-radius:8px;width:120px"><button id="lJoin">🚪 加入房間</button></div>
     <p id="lMsg" style="font-size:13px;color:#a33"></p>`, () => {
     const getNm = () => { const v = ($('#lNm').value || '').trim().slice(0, 10) || '玩家'; try { localStorage.setItem('baquan_nm', v); } catch (e) {} MP.nm = v; return v; };
     $('#lSolo').onclick = () => { getNm(); setMe(0); load(); startGame(); };
-    $('#lStage').onclick = () => { getNm(); setMe(0); load(); startGame(); stageMap(); };
+    $('#lStage').onclick = () => { getNm(); startStageMode(); };
     $('#lHost').onclick = () => { getNm(); pickNation(null, async g => {
       panel('<h2>連線中…</h2><p>正在開房間。</p>');
       try {
@@ -1032,6 +1050,19 @@ function setGround(reg) {
   for (const m of [TRK, LEAF, PINE, ROCK]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 }
 setGround(null);
+// 城牆（打首都、頭目關才有）：一道牆把守方擋在後面，中間是城門
+const WALL = new THREE.Group(); scene.add(WALL); WALL.visible = false;
+{
+  const stone = new THREE.MeshLambertMaterial({ color: 0xa8a294 }), dark = new THREE.MeshLambertMaterial({ color: 0x8a8476 }), wood = new THREE.MeshLambertMaterial({ color: 0x7a4e2c });
+  for (const [x0, x1] of [[-42, -3.2], [3.2, 36]]) {
+    const len = x1 - x0, w = new THREE.Mesh(new THREE.BoxGeometry(len, 3.6, 1.6), stone); w.position.set((x0 + x1) / 2, 1.8, 0); w.castShadow = w.receiveShadow = true; WALL.add(w);
+    for (let x = x0 + 0.6; x < x1 - 0.4; x += 1.6) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.7, 1.7), dark); c.position.set(x, 3.95, 0); WALL.add(c); }
+  }
+  for (const x of [-4.4, 4.4]) { const t = new THREE.Mesh(new THREE.BoxGeometry(2.6, 5.4, 2.6), stone); t.position.set(x, 2.7, 0); t.castShadow = true; WALL.add(t); const r = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.8, 4), new THREE.MeshLambertMaterial({ color: 0xa83a2a })); r.position.set(x, 6.3, 0); r.rotation.y = Math.PI / 4; WALL.add(r); }
+  const gate = new THREE.Mesh(new THREE.BoxGeometry(6.2, 3.2, 0.7), wood); gate.position.set(0, 1.6, 0); gate.castShadow = true; WALL.add(gate); WALL.userData.gate = gate;
+  for (let i = 0; i < 4; i++) { const band = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.18, 0.75), dark); band.position.set(0, -1.1 + i * 0.8, 0); gate.add(band); }
+}
+const WALLH = 3.9;
 // 大營
 function campModel(color) {
   const g = new THREE.Group();
@@ -1086,6 +1117,7 @@ function startBattle(ri, att, def, defending, ai, from, cnt) {
   const third = thirdFor(ri, att);
   const str = defending ? 2 : reg.def, diff = (0.68 + str * 0.1) * (1 + Math.min(0.5, day() * 0.012));
   B = { ai, ri, att, def, me, foe, defending, third, diff, t: 0, U: [], arrows: [], fx: [], over: false, order: 'charge', thirdIn: false, thirdSide: -1, skillCd: {}, hostile: null, start: [0, 0], en: {}, slow: 0, shake: 0, rein: [] };
+  WALL.visible = false;
   B.hostile = (a, b) => a !== b && !(B.thirdSide >= 0 && ((a === 2 && b === B.thirdSide) || (b === 2 && a === B.thirdSide)));
   $('#map').hidden = true; $('#bt').hidden = false;
   $('#foeName').textContent = `${NAT[foe].crest} ${NAT[foe].n}`;
@@ -1099,6 +1131,7 @@ function startBattle(ri, att, def, defending, ai, from, cnt) {
   const pre = foe === 3 ? '豪族' : NAT[foe].n.slice(0, 2);
   B.foeN = defending ? (cnt || 12) : Math.max(4, Math.round(reg.gar ?? 30));
   deploy(1, foeTeams(foe === 3 || !defending ? reg : null, str, Math.min(30, B.foeN)).map((u, j) => { const k = local[j]; const g = k ? { id: 'e' + k, n: k, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind } : { id: 'f' + j, n: FOE_GEN[j][0].replace('赤獅', pre), sk: SKN[FOE_GEN[j][1]], kind: FOE_GEN[j][1] }; return { u, gen: g, gm: 1 }; }), B.diff);
+  if (reg.home !== undefined) setupSiege(defending ? 0 : 1, Math.round((900 + reg.def * 300) * (defending ? 1 : B.diff)));
   B.start = [0, 1].map(s => armyHp(s));
   // 敵方援軍：打到一半可能殺進來（守軍越強越容易來、來越多波）
   // 敵方援軍：從旁邊敵人自己的地派過來，大地圖上看得到他們在路上
@@ -1106,6 +1139,21 @@ function startBattle(ri, att, def, defending, ai, from, cnt) {
   if (!MP.on || MP.host) { let k = 0; for (const j of [...ADJ[ri]].sort(() => Math.random() - .5)) { if (k >= 2 || C.regions[j].o !== foe || foe === 0) continue; const J = C.regions[j]; if ((J.gar || 0) >= 14 && Math.random() < (foe === 3 ? 0.3 : 0.6)) { const c = Math.min(10, Math.floor(J.gar - 8)); J.gar -= c; MA.push({ o: foe, from: j, to: ri, t: 0, dur: 12 + rdist(j, ri) * 0.5 + Math.random() * 10, rein: true, cnt: c }); k++; } } }
   renderDeck(); resize();
   herald(defending ? `守住${reg.n}！` : `進攻${reg.n}！`, `敵人 ${Math.min(30, B.foeN)} 人，全部打光就贏了`);
+}
+// 攻城戰：def 是守方（0 你、1 敵人），城牆在守方前面
+function setupSiege(def, hp) {
+  const z = def === 1 ? -6.5 : 6.5;
+  B.siege = { def, z, hp, max: hp, broken: false };
+  WALL.visible = true; WALL.position.set(0, hgt(0, z) - 0.3, z); WALL.userData.gate.visible = true;
+  const n0 = B.U.length;
+  for (let i = 0; i < 8; i++) { const x = -20 + i * 5.5 + (i >= 4 ? 4 : 0); const u = mkUnit(def, 'arc', x, z, def === 1 ? B.diff : 1); u.onWall = true; u.cd = Math.random() * 2; }
+  for (const u of B.U.slice(n0)) u.y = hgt(u.x, u.z) + WALLH;
+  for (const u of B.U) if (!u.onWall) u.ws = Math.sign(u.z - z) || 1;
+}
+function gateHit(dmg) {
+  const S = B.siege; if (!S || S.broken) return;
+  S.hp -= dmg; for (let i = 0; i < 2; i++) B.fx.push({ p: new V3((Math.random() - .5) * 4, 1.5 + Math.random() * 2, S.z), v: new V3((Math.random() - .5) * 5, 2 + Math.random() * 3, (Math.random() - .5) * 3), t: 0.5 });
+  if (S.hp <= 0) { S.broken = true; WALL.userData.gate.visible = false; herald('💥 城門破了！', S.def === 0 ? '敵人要衝進來了' : '全軍殺進城！'); B.shake = 0.5; sfx('horn'); }
 }
 // 援軍進場：敵人從右邊後面、你的從左邊後面
 function foeRein(a) {
@@ -1175,7 +1223,7 @@ function useSkill(k, side) {
     u.dash = 1.2; u.dashX = dx; u.dashZ = dz; u.hitSet = new Set();
   }
 }
-function nearestFoe(u) { let best = null, bd = 1e9; for (const v of B.U) { if (v.dead || !B.hostile(u.side, v.side)) continue; const d = (v.x - u.x) ** 2 + (v.z - u.z) ** 2; if (d < bd) { bd = d; best = v; } } return best; }
+function nearestFoe(u) { const S = B.siege, wall = S && !S.broken && u.k !== 'arc'; let best = null, bd = 1e9; for (const v of B.U) { if (v.dead || !B.hostile(u.side, v.side)) continue; if (wall && (v.onWall || (v.z - S.z) * (u.z - S.z) < 0)) continue; const d = (v.x - u.x) ** 2 + (v.z - u.z) ** 2; if (d < bd) { bd = d; best = v; } } return best; }
 function hit(v, dmg, from) {
   v.hp -= dmg; dmgNum(v, dmg, from && from.gen);
   if (from && from.side === 0) { const g = B.U.find(w => w.gen && w.side === 0 && w.army === from.army); if (g) B.en[g.gen.id] = Math.min(100, (B.en[g.gen.id] || 0) + (from.gen ? 0 : 1.5)); } for (let i = 0; i < 3; i++) B.fx.push({ p: new V3(v.x, v.y + 1.1 * (v.sc || 1), v.z), v: new V3((Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4), t: 0.45 });
@@ -1209,8 +1257,9 @@ function step(dt) {
   for (const u of B.U) {
     if (u.dead) { u.dead += dt; continue; }
     const T = TY[u.t];
+    if (u.onWall) { u.kx = u.kz = 0; u.vy = 0; u.air = 0; }
     if (u.kx) { u.x += u.kx * dt; u.z += u.kz * dt; u.kx *= 0.9; u.kz *= 0.9; if (Math.abs(u.kx) + Math.abs(u.kz) < 0.3) u.kx = u.kz = 0; }
-    if (u.dash > 0) { u.dash -= dt; u.x += u.dashX * 16 * dt; u.z += u.dashZ * 16 * dt; u.moving = true; u.yaw = Math.atan2(u.dashX, u.dashZ); for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && !u.hitSet.has(v) && Math.hypot(v.x - u.x, v.z - u.z) < 2.2) { u.hitSet.add(v); hit(v, 45 * (u.atk / TY.cav.atk / 2.4), u); v.kx = u.dashX * 8 + (v.x - u.x) * 3; v.kz = u.dashZ * 8 + (v.z - u.z) * 3; v.vy = 6 + Math.random() * 3; } u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-34, Math.min(34, u.z)); u.y = hgt(u.x, u.z); u.ph += dt * 14; continue; }
+    if (u.dash > 0) { u.dash -= dt; u.x += u.dashX * 16 * dt; u.z += u.dashZ * 16 * dt; u.moving = true; u.yaw = Math.atan2(u.dashX, u.dashZ); for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && !u.hitSet.has(v) && Math.hypot(v.x - u.x, v.z - u.z) < 2.2) { u.hitSet.add(v); hit(v, 45 * (u.atk / TY.cav.atk / 2.4), u); v.kx = u.dashX * 8 + (v.x - u.x) * 3; v.kz = u.dashZ * 8 + (v.z - u.z) * 3; v.vy = 6 + Math.random() * 3; } u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-34, Math.min(34, u.z)); u.y = hgt(u.x, u.z); if (B.siege && u.ws && Math.sign(u.z - B.siege.z) !== u.ws && !(B.siege.broken && Math.abs(u.x) < 3)) { u.z = B.siege.z + u.ws * 0.9; u.dash = 0; } u.ph += dt * 14; continue; }
     if (!ready) { u.moving = false; continue; }
     u.rt = (u.rt || 0) - dt;
     if (u.rt <= 0 || !u.tgt || u.tgt.dead) { u.rt = 0.4; u.tgt = nearestFoe(u); }
@@ -1218,17 +1267,29 @@ function step(dt) {
     if (u.tgt) {
       const rng = T.rng * (u.sc || 1), dx = u.tgt.x - u.x, dz = u.tgt.z - u.z, d = Math.hypot(dx, dz) || 1;
       const hold = u.side === 0 && B.order === 'hold' && d > (u.k === 'arc' ? rng : 7);
-      if (d > rng && !hold) { sp = T.spd; u.x += dx / d * sp * dt; u.z += dz / d * sp * dt; if (u.k === 'cav' && d > 7) u.charge = 2; }
+      if (d > rng && !hold && !u.onWall) {
+        sp = T.spd; let mx2 = dx / d, mz2 = dz / d;
+        // 城門破了：目標在牆的另一邊，就先走到城門口再穿過去
+        const S = B.siege; if (S && S.broken && u.ws && (u.tgt.z - S.z) * u.ws < 0 && !u.tgt.onWall) { const wx = Math.max(-1.8, Math.min(1.8, u.x)), wz = Math.abs(u.x) > 2.4 ? S.z + u.ws * 1.6 : S.z - u.ws * 2, ex = wx - u.x, ez = wz - u.z, ed = Math.hypot(ex, ez) || 1; mx2 = ex / ed; mz2 = ez / ed; }
+        u.x += mx2 * sp * dt; u.z += mz2 * sp * dt; if (u.k === 'cav' && d > 7) u.charge = 2; }
       else if (d <= rng && u.cd <= 0) {
         u.cd = T.cd * (0.8 + Math.random() * 0.4); u.sw = 0.35;
         if (u.k === 'arc') B.arrows.push(arrowTo(u, u.tgt.x, u.tgt.z));
         else { hit(u.tgt, u.atk * u.charge * (0.8 + Math.random() * 0.4), u); u.charge = 1; sfx('clang'); }
       }
       u.yaw = Math.atan2(dx, dz);
+    } else if (B.siege && !B.siege.broken && u.side !== B.siege.def && u.k !== 'arc' && !u.onWall) {
+      // 攻方近戰：去撞城門
+      const S = B.siege, gz = S.z + (u.ws || 1) * 1.6, gx = Math.max(-2.6, Math.min(2.6, u.x)), dx = gx - u.x, dz = gz - u.z, d = Math.hypot(dx, dz);
+      if (d > 1.2) { sp = TY[u.t].spd; u.x += dx / d * sp * dt; u.z += dz / d * sp * dt; }
+      else if (u.cd <= 0) { u.cd = TY[u.t].cd; u.sw = 0.35; gateHit(u.atk * (u.t === 'ram' ? 10 : 1) * (u.gen ? 0.5 : 1)); sfx('thud'); }
+      u.yaw = Math.atan2(0, S.z - u.z);
     }
     u.moving = sp > 0; u.ph += dt * (sp + 0.5) * 3;
-    for (const v of B.U) { if (v === u || v.dead) continue; const ex = u.x - v.x, ez = u.z - v.z, d2 = ex * ex + ez * ez, rr = 0.85 * ((u.sc || 1) + (v.sc || 1)) / 2 * (u.k === 'cav' || v.k === 'cav' ? 1.5 : 1); if (d2 < rr * rr && d2 > 1e-4) { const dd = Math.sqrt(d2), k = (rr - dd) / dd * 0.5; u.x += ex * k; u.z += ez * k; } }
+    if (!u.onWall) for (const v of B.U) { if (v === u || v.dead || v.onWall) continue; const ex = u.x - v.x, ez = u.z - v.z, d2 = ex * ex + ez * ez, rr = 0.85 * ((u.sc || 1) + (v.sc || 1)) / 2 * (u.k === 'cav' || v.k === 'cav' ? 1.5 : 1); if (d2 < rr * rr && d2 > 1e-4) { const dd = Math.sqrt(d2), k = (rr - dd) / dd * 0.5; u.x += ex * k; u.z += ez * k; } }
     u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-34, Math.min(34, u.z)); u.y = hgt(u.x, u.z);
+    if (B.siege && !u.onWall) { const S = B.siege, sd = Math.sign(u.z - S.z) || u.ws || 1; if (u.ws === undefined) u.ws = sd; if (sd !== u.ws) { if (S.broken && Math.abs(u.x) < 3) u.ws = sd; else u.z = S.z + u.ws * 0.9; } }
+    if (u.onWall) u.y += WALLH;
   }
   B.U = B.U.filter(u => !(u.dead > 3.5));
   for (const a of B.arrows) {
@@ -1283,7 +1344,7 @@ function draw() {
     const L = TY[u.t].look || {}, mount = L.mount, riding = !!mount;
     const fallen = u.dead ? Math.min(1, u.dead * 3) : 0, s = u.sc || 1;
     // 坐騎大小：馬 1、戰象 1.9、駱駝 高 1.3
-    const ms = mount === 'elephant' ? [1.9, 1.75, 1.5] : mount === 'camel' ? [1, 1.3, 1.1] : [1, 1, 1];
+    const ms = mount === 'elephant' ? [1.9, 1.75, 1.5] : mount === 'camel' ? [1, 1.3, 1.1] : mount === 'ram' ? [1.5, 0.8, 1.9] : [1, 1, 1];
     _b.position.set(u.x, u.y + (u.air || 0), u.z); _b.rotation.set(0, u.dead ? u.fallYaw : u.yaw, 0); _b.scale.setScalar(s * 1.45);
     _t.rotation.set(fallen * Math.PI / 2, 0, 0); _t.position.set(0, fallen * 0.25, 0);
     _body.position.set(0, (riding ? 0.95 * ms[1] + (mount === 'camel' ? 0.25 : 0) : 0) + (u.moving && !u.dead ? Math.abs(Math.sin(u.ph)) * 0.09 : 0), mount === 'elephant' ? -0.3 : 0); _body.rotation.set(0, 0, 0);
@@ -1291,8 +1352,8 @@ function draw() {
     add('tunic', _body, tc); add('head', _body); add('helm', _body, u.gen ? 0xffcc33 : (L.helm ?? (u.dead ? 0x777777 : new THREE.Color(tc).lerp(WHITE, 0.35).getHex()))); add('eyes', _body);
     if (u.gen) { add('cape', _body, tc); add('plume', _body, 0xe63946); }
     if (riding) {
-      const mc = mount === 'elephant' ? 0x8f9096 : mount === 'camel' ? 0xc9a46a : (L.mc ?? 0x8a5a3a), dk = new THREE.Color(mc).multiplyScalar(0.78).getHex();
-      _h.position.set(0, Math.abs(Math.sin(u.ph)) * 0.1 * (u.moving ? 1 : 0), 0); _h.scale.set(ms[0], ms[1], ms[2]); add('horse', _h, mc); add('hhead', _h, dk);
+      const mc = mount === 'elephant' ? 0x8f9096 : mount === 'camel' ? 0xc9a46a : mount === 'ram' ? 0x7a5530 : (L.mc ?? 0x8a5a3a), dk = new THREE.Color(mc).multiplyScalar(0.78).getHex();
+      _h.position.set(0, Math.abs(Math.sin(u.ph)) * 0.1 * (u.moving ? 1 : 0), 0); _h.scale.set(ms[0], ms[1], ms[2]); add('horse', _h, mc); if (mount !== 'ram') add('hhead', _h, dk);
       if (mount === 'elephant') { add('trunk', _h, mc); add('tusk', _h); }
       if (mount === 'camel') add('hump', _h, mc);
       _h.scale.set(ms[0], ms[1], ms[2] * (u.moving && !u.dead ? 0.8 + Math.abs(Math.sin(u.ph)) * 0.3 : 1)); add('hlegs', _h, dk);
@@ -1312,6 +1373,7 @@ function draw() {
 function labels() {
   if (!B) return; let h = '';
   for (const u of B.U) { if (!u.gen || u.dead) continue; const p = new V3(u.x, u.y + 2.6 * (u.sc || 1), u.z).project(cam); if (p.z > 1) continue; const x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight; h += `<div class="gl" style="left:${x | 0}px;top:${y | 0}px">${u.gen.n}<div class="hp"><i style="width:${Math.max(0, u.hp / u.max * 100) | 0}%;background:${NAT[u.side === 0 ? B.me : u.side === 1 ? B.foe : B.third].c}"></i></div></div>`; }
+  if (B.siege && !B.siege.broken) { const S = B.siege, p = new V3(0, hgt(0, S.z) + 6.2, S.z).project(cam); if (p.z < 1) h += `<div class="gl" style="left:${(p.x * 0.5 + 0.5) * innerWidth | 0}px;top:${(-p.y * 0.5 + 0.5) * innerHeight | 0}px">🚪 城門 ${Math.max(0, S.hp | 0)}<div class="hp" style="width:70px"><i style="width:${Math.max(0, S.hp / S.max * 100) | 0}%;background:#c98a10"></i></div></div>`; }
   $('#labels').innerHTML = h;
 }
 function hud() {
@@ -1362,7 +1424,7 @@ function frame(now) {
   const raw = now - last;
   const dt = Math.min(0.05, raw / 1000); last = now; perfTick(now, raw);
   if (B) { const t0 = performance.now(); step(dt); draw(); if (B.shake > 0) { B.shake -= dt; const a = B.shake * 0.9; cam.position.set(CAM0.x + (Math.random() - .5) * a, CAM0.y + (Math.random() - .5) * a, CAM0.z + (Math.random() - .5) * a); } else cam.position.copy(CAM0); R.render(scene, cam); hudT -= dt; if (hudT <= 0) { hudT = 0.2; hud(); labels(); } PERF.bt += performance.now() - t0; }
-  if (STARTED) mapTick(dt);   // 世界一直在跑：打仗、開視窗都不會停
+  if (STARTED) mapTick(dt); else if (STAGEMODE && C) stageTick(dt);   // 世界一直在跑：打仗、開視窗都不會停
   if (MAPON) { const t0 = performance.now(); if (!B) { if (NEEDMAP) { NEEDMAP = false; drawMap(); MAPDIRTY = true; } if (MAPDIRTY || MA.length || AL) { mapFrame(); MAPDIRTY = false; } } PERF.map += performance.now() - t0; }
   requestAnimationFrame(frame);
 }
