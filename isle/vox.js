@@ -171,6 +171,28 @@ export function makeVox(env) {
     }
     return { vol, total, blocked };
   }
+  // 挖完把坑壁抹順一點：相鄰的格子互相分一點土（總量完全不變），尖尖的刺就會變圓
+  function smooth(cx0, cy0, cz0, R = 0.8, iter = 2) {
+    const pts = [];
+    for (let iy = Math.floor((cy0 - R) / VS); iy <= Math.ceil((cy0 + R) / VS); iy++) for (let iz = Math.floor((cz0 - R) / VS); iz <= Math.ceil((cz0 + R) / VS); iz++) for (let ix = Math.floor((cx0 - R) / VS); ix <= Math.ceil((cx0 + R) / VS); ix++) {
+      const dx = ix * VS - cx0, dy = iy * VS - cy0, dz = iz * VS - cz0; if (dx * dx + dy * dy + dz * dz <= R * R) pts.push([ix, iy, iz]);
+    }
+    const inside = new Set(pts.map(p => p.join(',')));
+    for (let it = 0; it < iter; it++) for (const [ix, iy, iz] of pts) for (const [ax, ay, az] of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+      const jx = ix + ax, jy = iy + ay, jz = iz + az; if (!inside.has(jx + ',' + jy + ',' + jz)) continue;
+      const ma = matAt(ix, iy, iz), mb = matAt(jx, jy, jz); if (ma === MAT.BEDROCK || mb === MAT.BEDROCK) continue;
+      const da = dens(ix, iy, iz), db = dens(jx, jy, jz); const fl = Math.trunc((da - db) * (ay ? 0.06 : 0.12)); if (!fl) continue;
+      const ca = ensureChunk(Math.floor(ix / CS), Math.floor(iy / CS), Math.floor(iz / CS)), cb = ensureChunk(Math.floor(jx / CS), Math.floor(jy / CS), Math.floor(jz / CS));
+      const ia = idx(ix - ca.cx * CS, iy - ca.cy * CS, iz - ca.cz * CS), ib = idx(jx - cb.cx * CS, jy - cb.cy * CS, jz - cb.cz * CS);
+      // 土只會從多的地方分給少的地方；兩邊所在的區塊帳一起改，總量不變
+      ca.d[ia] -= fl; cb.d[ib] += fl;
+      const v = Math.abs(fl) / 255 * CELL_M3, from = fl > 0 ? ca : cb, to = fl > 0 ? cb : ca, mt = fl > 0 ? ma : mb;
+      if (fl > 0 && !mb) cb.m[ib] = ma; if (fl < 0 && !ma) ca.m[ia] = mb;
+      if (!ca.d[ia]) ca.m[ia] = MAT.AIR; if (!cb.d[ib]) cb.m[ib] = MAT.AIR;
+      if (from !== to && mt) { from.removed[mt] = (from.removed[mt] || 0) + v; to.added[mt] = (to.added[mt] || 0) + v; }
+      ca.dirty = cb.dirty = true; touch(ix, iy, iz); touch(jx, jy, jz);
+    }
+  }
   // 瞄準的地方，最近的一格實心是什麼材料
   function firstSolid(cx0, cy0, cz0, R = 0.6) {
     let best = 0, bq = 1e9;
@@ -366,5 +388,5 @@ export function makeVox(env) {
   // 實際數一數區塊裡剩下的體積（用來核對帳）
   function countLeft() { let v = 0; for (const c of chunks.values()) for (let i = 0; i < c.d.length; i++) v += c.d[i]; return v / 255 * CELL_M3; }
 
-  return { amount, firstSolid, preview, chunks, cols, meshes, remesh, solidAt, densTri, groundBelow, brush, carveBox, update, flushAll, serialize, restore, stats, countLeft, isCol, matAt, dens, ensureChunk };
+  return { smooth, amount, firstSolid, preview, chunks, cols, meshes, remesh, solidAt, densTri, groundBelow, brush, carveBox, update, flushAll, serialize, restore, stats, countLeft, isCol, matAt, dens, ensureChunk };
 }

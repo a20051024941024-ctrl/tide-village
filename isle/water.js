@@ -31,46 +31,49 @@ export function makeWater(env) {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * M + i; G[c] = NaN; active.add(c); dirtyTiles.add(tileOf(c)); }
   }
 
-  const NB = [1, -1, 0, 0];
+  // 「虛擬水管」模型：每格跟上下左右之間有一條水管，水面高的一邊會把水推過去，
+  // 水管裡的水會保留上一刻的流速，所以水是一股一股流過去、會沖過頭再回來，看起來像真的水。
+  const F = [new Float32Array(NN), new Float32Array(NN), new Float32Array(NN), new Float32Array(NN)];   // 往 +x、-x、+z、-z 流出去的量（m³/s）
+  const DI = [1, -1, 0, 0], DJ = [0, 0, 1, -1], OPP = [1, 0, 3, 2];
+  const A2 = WC * WC, PIPE = 9.8 * A2 / WC;
+  const levelOf = c => { const sl = S[c]; return Number.isNaN(sl) ? gAt(c) + W[c] : sl; };
   let stat = { moved: 0 };
-  // 一步：每格跟上下左右比水面
-  function step() {
-    next = new Set(); let moved = 0;
-    for (const c of active) {
-      if (!Number.isNaN(S[c])) continue;
-      const i = c % M, j = (c / M) | 0;
-      const g = gAt(c); let w = W[c];
-      let changed = false;
+  function nb(c, k) { const i = c % M + DI[k], j = ((c / M) | 0) + DJ[k]; return i < 0 || j < 0 || i >= M || j >= M ? -1 : j * M + i; }
+  function step(dt = 0.0125) {
+    const list = [...active], recv = new Set(list);
+    // 1. 算每條水管的流量
+    for (const c of list) {
+      const src = !Number.isNaN(S[c]), hc = levelOf(c);
+      let tot = 0;
       for (let k = 0; k < 4; k++) {
-        const ni = i + (k === 0 ? 1 : k === 1 ? -1 : 0), nj = j + (k === 2 ? 1 : k === 3 ? -1 : 0);
-        let L = g + w;
-        if (ni < 0 || nj < 0 || ni >= M || nj >= M) {             // 地圖外面是海
-          if (w > 0 && L > 0) { const mv = Math.min(w, (L - 0) * 0.25); w -= mv; moved += mv; changed = true; }
-          else if (L < 0) { const mv = Math.min((0 - L) * 0.25, 0.08); w += mv; moved += mv; changed = true; }
-          continue;
-        }
-        const n = nj * M + ni, sl = S[n];
-        if (!Number.isNaN(sl)) {                                   // 旁邊是河或海
-          if (L < sl - 0.002) { const mv = Math.min((sl - L) * 0.4, 0.15); w += mv; moved += mv; changed = true; }
-          else if (w > 0 && L > sl + 0.0004) { const mv = Math.min(w * 0.25, (L - sl) * 0.4); w -= mv; moved += mv; changed = true; }
-          continue;
-        }
-        if (w <= 0) continue;
-        const Ln = gAt(n) + W[n];
-        if (L > Ln + 0.0004) {
-          const mv = Math.min(w * 0.25, (L - Ln) * 0.4);
-          w -= mv; W[n] += mv; moved += mv; changed = true;
-          next.add(n); if (W[n] > 0.0005) wet.add(n); dirtyTiles.add(tileOf(n));
-        }
+        const n = nb(c, k);
+        const hn = n < 0 ? 0 : levelOf(n);
+        let f = F[k][c] * 0.998 + dt * PIPE * (hc - hn);
+        if (f < 0 || (src && n >= 0 && !Number.isNaN(S[n]))) f = 0;
+        F[k][c] = f; tot += f;
+        if (f > 0 && n >= 0) recv.add(n);
       }
-      if (w < 0.0001) w = 0;
-      W[c] = w;
-      if (w > 0) wet.add(c); else wet.delete(c);
-      if (changed) { next.add(c); dirtyTiles.add(tileOf(c)); for (let k = 0; k < 4; k++) { const ni = i + (k === 0 ? 1 : k === 1 ? -1 : 0), nj = j + (k === 2 ? 1 : k === 3 ? -1 : 0); if (ni >= 0 && nj >= 0 && ni < M && nj < M) next.add(nj * M + ni); } }
+      if (!src && tot > 0) { const vol = W[c] * A2, out = tot * dt; if (out > vol) { const K = vol / out; for (let k = 0; k < 4; k++) F[k][c] *= K; } }
     }
+    // 2. 流進來減流出去 = 水深的變化
+    next = new Set(); let moved = 0;
+    for (const c of recv) {
+      if (!Number.isNaN(S[c])) { let any = false; for (let k = 0; k < 4; k++) if (F[k][c] > 1e-6) any = true; if (any) next.add(c); else for (let k = 0; k < 4; k++) F[k][c] = 0; continue; }
+      let fin = 0, fout = 0;
+      for (let k = 0; k < 4; k++) { fout += F[k][c]; const n = nb(c, k); if (n >= 0) fin += F[OPP[k]][n]; }
+      const dv = dt * (fin - fout) / A2;
+      W[c] = Math.max(0, W[c] + dv); if (W[c] < 1e-5) W[c] = 0;
+      moved += Math.abs(dv);
+      if (W[c] > 0) wet.add(c); else wet.delete(c);
+      if (Math.abs(dv) > 2e-6 || fin + fout > 1e-5) { next.add(c); dirtyTiles.add(tileOf(c)); for (let k = 0; k < 4; k++) { const n = nb(c, k); if (n >= 0) next.add(n); } }
+      else for (let k = 0; k < 4; k++) F[k][c] = 0;
+    }
+    for (const c of active) if (!next.has(c)) for (let k = 0; k < 4; k++) F[k][c] = 0;
     active = next; stat.moved = moved;
     return moved;
   }
+  // 流得快的地方（給畫面起白浪）
+  function speedAt(c) { let f = 0; for (let k = 0; k < 4; k++) f += F[k][c]; return f; }
   // 下雨：附近隨機的格子加一點水；滲水：沒水源的水慢慢變少
   function rain(px, pz, amount, radius = 40) {
     const n = Math.round(radius * radius * 4 * 0.12);
@@ -105,7 +108,8 @@ export function makeWater(env) {
       const [y00, d00] = corner(i, j), [y01, d01] = corner(i, j + 1), [y10, d10] = corner(i + 1, j), [y11, d11] = corner(i + 1, j + 1);
       const x0 = i * WC, x1 = (i + 1) * WC, z0 = j * WC, z1 = (j + 1) * WC;
       pos.push(x0, y00, z0, x0, y01, z1, x1, y10, z0, x1, y10, z0, x0, y01, z1, x1, y11, z1);
-      for (const d of [d00, d01, d10, d10, d01, d11]) dep.push(Math.min(d * 1.5, 6));
+      const foam = Math.min(1, speedAt(c) * 6);
+      for (const d of [d00, d01, d10, d10, d01, d11]) dep.push(Math.min(d * 1.5, 6) * (1 - foam * 0.85));
     }
     if (!pos.length) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('depth', new THREE.Float32BufferAttribute(dep, 1)); g.computeVertexNormals(); g.computeBoundingSphere();

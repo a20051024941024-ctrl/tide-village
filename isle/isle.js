@@ -2,8 +2,9 @@
 // 地形（可以挖）、河、白天晚上、撿砍敲、零件蓋房子（支撐、倒塌）、走出來的路、地圖、存在手機裡。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeWater, WC } from './water.js?v=2';
-import { makeVox, MAT, MATINFO, VS as VOXS, CW as VOXCW } from './vox.js?v=5';
+import { makeWater, WC } from './water.js?v=3';
+import { makePhys } from './phys.js?v=1';
+import { makeVox, MAT, MATINFO, VS as VOXS, CW as VOXCW } from './vox.js?v=6';
 
 const VERSION = 'v0.0.1';
 const SAVE_KEY = 'isle_v0';
@@ -539,7 +540,7 @@ PDEF.roof.cost.thatch = { leaves: 6, stick: 2 };
 PDEF.wall.cost.thatch = { leaves: 8, stick: 3 };
 const PORDER = ['floor', 'wall', 'door', 'window', 'pillar', 'stairs', 'roof', 'fire', 'torch'];
 const MATN = { wood: '木', stone: '石', brick: '磚', thatch: '茅草' };
-const SMAX = 6;
+const SMAX = 4;   // 從貼地的地方橫著接出去，最多 3 格
 const PCS = [];
 let pid = 1;
 const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa940 }), flameMat2 = new THREE.MeshBasicMaterial({ color: 0xfff0a0 });
@@ -678,10 +679,17 @@ function removePiece(pc) {
   const f = FLAMES.indexOf(pc); if (f >= 0) FLAMES.splice(f, 1);
 }
 function touch(a, b) { const t = 0.07; return a[0] <= b[3] + t && b[0] <= a[3] + t && a[1] <= b[4] + t && b[1] <= a[4] + t && a[2] <= b[5] + t && b[2] <= a[5] + t; }
+// 貼著地面：底下 9 個點至少要 3 個（長條的牆、柱子：3 個點至少 2 個）踩在土上，只碰到一角不算
 function grounded(box) {
   const xs = [box[0] + 0.05, (box[0] + box[3]) / 2, box[3] - 0.05], zs = [box[2] + 0.05, (box[2] + box[5]) / 2, box[5] - 0.05];
-  for (const x of xs) for (const z of zs) { if (VOX && VOX.isCol(x, z)) { if (VOX.solidAt(x, box[1] - 0.15, z) || VOX.solidAt(x, box[1] + 0.1, z)) return true; } else if (hAt(x, z) >= box[1] - 0.3) return true; }
-  return false;
+  const thin = Math.min(box[3] - box[0], box[5] - box[2]) < 0.6;
+  let n = 0, tot = 0;
+  for (const x of xs) for (const z of zs) {
+    if (thin && ((box[3] - box[0] < 0.6 && x !== xs[1]) || (box[5] - box[2] < 0.6 && z !== zs[1]))) continue;
+    tot++;
+    if (VOX && VOX.isCol(x, z)) { if (VOX.solidAt(x, box[1] - 0.15, z) || VOX.solidAt(x, box[1] + 0.1, z)) n++; } else if (hAt(x, z) >= box[1] - 0.3) n++;
+  }
+  return n >= Math.min(tot, tot >= 9 ? 3 : 2);
 }
 function supFrom(src, dstBox) {
   const above = dstBox[1] >= src.box[4] - 0.15;
@@ -703,8 +711,8 @@ function recomputeSupport() {
   for (let i = 0; i < n; i++) { PCS[i].sup = s[i]; if (s[i] <= 0) fall.push(PCS[i]); }
   if (fall.length) {
     const back = {};
-    for (const p of fall) { removePiece(p); collapseFx(p.obj); const id = pieceId(p.t, p.m); back[id] = (back[id] || 0) + 1; }
-    gain(back, '垮下來了，撿回背包');
+    for (const p of fall) { removePiece(p); toDebris(p); }
+    toast('垮下來了！殘骸可以撿回來（對著按「收」）');
     sfx('crash');
     dirty = true;
   }
@@ -722,6 +730,27 @@ function particles(x, y, z, col, n = 7, sp = 2.5) {
     const v = new V3((Math.random() - 0.5) * sp, 1.5 + Math.random() * sp, (Math.random() - 0.5) * sp);
     FX.push({ t: 0, life: 0.7 + Math.random() * 0.3, upd(dt) { v.y -= 12 * dt; o.position.addScaledVector(v, dt); o.rotation.x += dt * 8; const k = 1 - this.t / this.life; o.scale.setScalar(Math.max(0.01, k)); }, end() { scene.remove(o); } });
   }
+}
+// ---------- 殘骸：垮下來的零件真的會倒、會滾，停下來就留在那裡，可以撿回來 ----------
+const DEBRIS = [];
+const DENS = { wood: 550, stone: 2400, brick: 1900, thatch: 150 };
+function toDebris(pc) {
+  const lb = PDEF[pc.t].box, half = new V3((lb[3] - lb[0]) / 2, (lb[4] - lb[1]) / 2, (lb[5] - lb[2]) / 2), lc = new V3((lb[0] + lb[3]) / 2, (lb[1] + lb[4]) / 2, (lb[2] + lb[5]) / 2);
+  const q = pc.obj.quaternion.clone(), center = lc.clone().applyQuaternion(q).add(pc.obj.position);
+  const mass = Math.max(5, half.x * half.y * half.z * 8 * (DENS[pc.m] || 600) * 0.35);
+  particles(center.x, center.y, center.z, 0xb9a88c, 6);
+  PHYS.add(pc.obj, center, half, mass, { quat: q, offset: lc, vel: new V3((Math.random() - 0.5) * 1.2, -0.5, (Math.random() - 0.5) * 1.2), ang: new V3((Math.random() - 0.5) * 2, (Math.random() - 0.5), (Math.random() - 0.5) * 2),
+    onSleep(b) { DEBRIS.push({ t: pc.t, m: pc.m, obj: pc.obj, c: b.pos.clone(), r: Math.max(half.x, half.y, half.z) }); sfx('thud'); dirty = true; } });
+  sfx('crash');
+}
+function addDebris(t, m, p, q) {
+  const obj = makePieceObj(t, m); obj.position.set(p[0], p[1], p[2]); obj.quaternion.set(q[0], q[1], q[2], q[3]); scene.add(obj);
+  const lb = PDEF[t].box, lc = new V3((lb[0] + lb[3]) / 2, (lb[1] + lb[4]) / 2, (lb[2] + lb[5]) / 2).applyQuaternion(obj.quaternion).add(obj.position);
+  DEBRIS.push({ t, m, obj, c: lc, r: Math.max(lb[3] - lb[0], lb[4] - lb[1], lb[5] - lb[2]) / 2 });
+}
+function takeDebris(d) {
+  const id = pieceId(d.t, d.m); if (addItem(id, 1)) { toast('背包滿了'); sfx('no'); return; }
+  scene.remove(d.obj); DEBRIS.splice(DEBRIS.indexOf(d), 1); feed(`${info(id)[0]} ${info(id)[1]} +1`); sfx('place'); renderBar(); dirty = true;
 }
 function collapseFx(obj) {
   const v = new V3((Math.random() - 0.5) * 1.5, 0, (Math.random() - 0.5) * 1.5), w = new V3((Math.random() - 0.5) * 3, 0, (Math.random() - 0.5) * 3);
@@ -836,7 +865,7 @@ let VIEW = 'fp', fpPitch = -0.1;   // fp = 第一人稱（預設）、tp = 第�
 let hour = 7.5, day = 1, dirty = false;
 const BUILD = { t: 'floor', m: 'wood', r: 0, lv: 0, del: false, spot: null };
 let digFill = false;
-let VOX = null, WATER = null;
+let VOX = null, WATER = null, PHYS = null;
 // 天氣：會下雨
 const WX = { rain: false, t: 0, next: 6 };
 
@@ -897,7 +926,16 @@ function pickDrop(o) {
   if (left) o.n = left; else { scene.remove(o.obj); DROPS.splice(DROPS.indexOf(o), 1); }
   renderBar(); dirty = true;
 }
-function dropFront(id, n, dur) { const f = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw)); return dropItem(id, n, dur, P.pos.x + f.x * 1.1, P.pos.z + f.z * 1.1); }
+function dropFront(id, n, dur) {
+  const f = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
+  const o = dropItem(id, n, dur, P.pos.x + f.x * 1.1, P.pos.z + f.z * 1.1);
+  if (o && !o.flying && PHYS && o.n === n) {   // 新的一袋：從手上拋出去，掉到哪就停在哪
+    o.flying = true;
+    PHYS.add(o.obj, new V3(P.pos.x + f.x * 0.6, P.pos.y + 1.2, P.pos.z + f.z * 0.6), new V3(0.25, 0.25, 0.25), 20, { offset: new V3(0, 0.25, 0), vel: new V3(f.x * 3, 2.5, f.z * 3), ang: new V3(Math.random() - 0.5, 0, Math.random() - 0.5), bounce: 0.25,
+      onSleep(b) { o.flying = false; o.x = o.obj.position.x; o.y = o.obj.position.y; o.z = o.obj.position.z; dirty = true; } });
+  }
+  return o;
+}
 
 function feed(t) { const d = document.createElement('div'); d.className = 'feed'; d.textContent = t; $('#inv').appendChild(d); setTimeout(() => d.remove(), 2600); while ($('#inv').children.length > 5) $('#inv').firstChild.remove(); }
 
@@ -1019,7 +1057,7 @@ function showHelp() {
   <p>🎒 右上「背包」：27 格背包＋9 格快捷欄（畫面下方那排），一格最多疊 100 個。點一格再點另一格就能搬。工具用久了會壞。</p>
   <p>✋ 先撿地上的樹枝、小石頭、草叢，做一個工作台，站在工作台旁邊才能做石斧、石鎬這些工具。</p>
   <p>🧱 建材（地板、牆、門、窗、屋頂…）在工作台做好會進背包。放在快捷欄拿出來，綠色就按「放」，紅色是放不了（太遠、沒東西撐）。「↑↓」調高低，「轉」換方向。對著蓋好的東西按「收」可以整個收回背包。</p>
-  <p>🏚️ 每個零件都要有東西撐：貼著地面，或接在有撐的零件上。柱子、牆撐住的往上不會變弱，橫著接出去越遠越弱。把下面打掉，上面會垮。</p>
+  <p>🏚️ 每個零件都要有東西撐：底下要有一大半踩在土上，或接在有撐的零件上。柱子、牆往上撐不會變弱，橫著接出去最多 3 格。把下面的土挖空或把柱子打掉，上面會真的倒下來、滾到洞裡，留下殘骸，對著殘骸按「收」可以撿回來。</p>
   <p>🪏 挖一下 = 1 份（1 份 = 一個 46 公分見方的箱子那麼多）。鏟子：泥土、沙一下 1 份，黏土、碎石 2 下 1 份。石鎬：岩石 3 下 1 份，礦更硬。空手也能挖鬆土，4 下 1 份。對著地面會先看到一顆黃色的球，就是這一下要挖掉的大小。按「改填」可以把土填回去，填一下也是 1 份。</p>
   <p>👣 常走的地方草會被踩禿，變成小路；很久沒人走會長回來。</p>
   <p>🌙 一天 20 分鐘，晚上 6 分鐘。現在是 ${VERSION}，晚上還沒有怪物，存檔只在這支手機。</p></div>`);
@@ -1423,6 +1461,7 @@ function aimUpdate() {
     if (t !== null && t < bt) { bt = t; best = { kind: 'res', o }; }
   }
   for (const o of DROPS) { if (Math.abs(o.x - _ro.x) > 5 || Math.abs(o.z - _ro.z) > 5) continue; const t = raySphere(o.x, o.y + 0.25, o.z, 0.45); if (t !== null && t < bt) { bt = t; best = { kind: 'drop', o }; } }
+  for (const d of DEBRIS) { if (Math.abs(d.c.x - _ro.x) > 6 || Math.abs(d.c.z - _ro.z) > 6) continue; const t = raySphere(d.c.x, d.c.y, d.c.z, Math.min(1, d.r + 0.2)); if (t !== null && t < bt) { bt = t; best = { kind: 'debris', o: d }; } }
   for (const a of ANIMALS) { if (a.gone || Math.abs(a.x - _ro.x) > 6 || Math.abs(a.z - _ro.z) > 6) continue; const D = ADEF[a.type]; const t = raySphere(a.x, a.y + D.size * (a.dead ? 0.3 : 0.9), a.z, D.size * 0.9 + 0.1); if (t !== null && t < bt) { bt = t; best = { kind: 'ani', o: a }; } }
   let pt = 1e9;
   for (const pc of PCS) {
@@ -1475,6 +1514,7 @@ function findTarget() {
 function actLabel() {
   if (held === 'place') return '放';
   if (target && target.kind === 'drop') return '撿';
+  if (target && target.kind === 'debris') return '收';
   if (held === 'bow') return '射';
   if (target && target.kind === 'ani') return target.o.dead ? '剝' : held === 'axe' ? '砍' : '打';
   if (held === 'shovel') return digFill ? '填' : '挖';
@@ -1492,6 +1532,7 @@ function doAction() {
   P.swing = 0.32;
   if (held === 'place') return buildAction();
   if (target && target.kind === 'drop') return pickDrop(target.o);
+  if (target && target.kind === 'debris') return takeDebris(target.o);
   if (held === 'bow') return shoot();
   if (target && target.kind === 'ani') { const a = target.o; if (a.dead) return butcher(a); hitAnimal(a, (ADMG[held] || 2) * tier); if (held !== 'hand') useTool(); return; }
   if (held === 'shovel') return digAction(false);
@@ -1503,7 +1544,7 @@ function doAction() {
     o.hp -= (DMG[held] || DMG.hand)[o.m === 'wood' || o.m === 'thatch' ? 'wood' : 'stone'] * tier; useTool();
     sfx(o.m === 'stone' ? 'stone' : 'chop'); particles((o.box[0] + o.box[3]) / 2, P.pos.y + 1.1, (o.box[2] + o.box[5]) / 2, o.m === 'stone' ? 0x9a958c : 0xb4804b, 4);
     o.obj.position.x = o.x + (Math.random() - 0.5) * 0.08; setTimeout(() => o.obj.position.x = o.x, 90);
-    if (o.hp <= 0) { if (o.t === 'chest') for (const it of o.data.s) if (it) dropItem(it.id, it.n, it.dur, o.x + (Math.random() - 0.5), o.z + (Math.random() - 0.5)); removePiece(o); collapseFx(o.obj); toast(`${PDEF[o.t].n}被打壞了`); recomputeSupport(); target = null; }
+    if (o.hp <= 0) { if (o.t === 'chest') for (const it of o.data.s) if (it) dropItem(it.id, it.n, it.dur, o.x + (Math.random() - 0.5), o.z + (Math.random() - 0.5)); removePiece(o); scene.remove(o.obj); particles((o.box[0] + o.box[3]) / 2, o.y + 0.8, (o.box[2] + o.box[5]) / 2, 0xb9a88c, 10); toast(`${PDEF[o.t].n}被打壞了`); recomputeSupport(); target = null; }
     dirty = true; return;
   }
   if (o.type === 'stick') { pickRes(o); gain({ stick: 1 }); sfx('tick'); return; }
@@ -1626,6 +1667,7 @@ function digAction(rockTool) {
   }
   for (const o of RES) if (Math.abs(o.x - pt.x) < 1.5 && Math.abs(o.z - pt.z) < 1.5) { o.y = groundAt(o.x, o.z, o.y + 0.5); setRes(o); }
   for (const o of DROPS) if (Math.abs(o.x - pt.x) < 1.5 && Math.abs(o.z - pt.z) < 1.5) { o.y = groundAt(o.x, o.z, o.y + 0.5); o.obj.position.y = o.y; }
+  VOX.smooth(pt.x, pt.y, pt.z, 0.8, 2);
   VOX.update(P.pos.x, P.pos.z, 8);
   WATER.touch(pt.x, pt.z, 1.2);
   GR.again = true;
@@ -1794,7 +1836,7 @@ function save() {
   const dh = []; for (let k = 0; k < H.length; k++) { const d = H[k] - H0[k]; if (Math.abs(d) > 0.004) dh.push(k, Math.round(d * 100)); }
   const w = new Uint8Array(WEAR.length); for (let k = 0; k < WEAR.length; k++) w[k] = Math.round(WEAR[k] * 255);
   const data = {
-    v: 1, hour, day, wx: [WX.rain ? 1 : 0, +WX.t.toFixed(2), +WX.next.toFixed(2)], digacc: DIGACC, fillc: fillCredit, drops: DROPS.map(o => [o.id, o.n, o.dur || 0, +o.x.toFixed(2), +o.y.toFixed(2), +o.z.toFixed(2)]), p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2), +P.yaw.toFixed(2)], cam: [+camYaw.toFixed(2), +camPitch.toFixed(2)],
+    v: 1, hour, day, debris: DEBRIS.map(d => [d.t, d.m, ...d.obj.position.toArray().map(v => +v.toFixed(3)), ...d.obj.quaternion.toArray().map(v => +v.toFixed(4))]), wx: [WX.rain ? 1 : 0, +WX.t.toFixed(2), +WX.next.toFixed(2)], digacc: DIGACC, fillc: fillCredit, drops: DROPS.map(o => [o.id, o.n, o.dur || 0, +o.x.toFixed(2), +o.y.toFixed(2), +o.z.toFixed(2)]), p: [+P.pos.x.toFixed(2), +P.pos.y.toFixed(2), +P.pos.z.toFixed(2), +P.yaw.toFixed(2)], cam: [+camYaw.toFixed(2), +camPitch.toFixed(2)],
     slots: SLOTS.map(x => x ? [x.id, x.n, x.dur || 0] : 0), hb: HB, view: VIEW, fpp: +fpPitch.toFixed(2), stat: STAT, gi, guideOff, dh, wear: b64(w),
     res: RES.map((o, i) => o.gone || o.hp < RDEF[o.type].hp ? [i, o.gone, o.hp] : null).filter(Boolean),
     pcs: PCS.map(p => [p.t, p.m, p.x, +p.y.toFixed(3), p.z, p.r, p.hp, p.open ? 1 : 0, p.data || 0]),
@@ -1812,6 +1854,7 @@ function load() {
   if (d.view) VIEW = d.view; if (d.fpp !== undefined) fpPitch = d.fpp;
   if (d.wx) { WX.rain = !!d.wx[0]; WX.t = d.wx[1]; WX.next = d.wx[2]; }
   Object.assign(STAT, d.stat); Object.assign(DIGACC, d.digacc || {}); fillCredit = d.fillc || 0;
+  for (const x of d.debris || []) addDebris(x[0], x[1], x.slice(2, 5), x.slice(5, 9));
   for (const x of d.drops || []) dropItem(x[0], x[1], x[2] || undefined, x[3], x[5], x[4]); gi = d.gi; guideOff = !!d.guideOff;
   P.pos.set(d.p[0], d.p[1], d.p[2]); P.yaw = d.p[3]; if (d.cam) { camYaw = d.cam[0]; camPitch = d.cam[1]; }
   for (const [i, gone, hp] of d.res) if (RES[i]) { RES[i].gone = gone; RES[i].hp = hp; }
@@ -1920,12 +1963,13 @@ function tick(dt) {
   if (showT) {
     const o = target.o;
     if (target.kind === 'drop') marker.position.set(o.x, o.y + 1.0, o.z);
+    else if (target.kind === 'debris') marker.position.set(o.c.x, o.c.y + o.r + 0.4, o.c.z);
     else if (target.kind === 'ani') marker.position.set(o.x, o.y + ADEF[o.type].size * 2 + 0.4, o.z);
     else if (target.kind === 'res') marker.position.set(o.x, o.y + (o.type === 'tree' ? 4.6 * o.s : o.type === 'rock' ? 1.6 * o.s : 0.9), o.z);
     else marker.position.set((o.box[0] + o.box[3]) / 2, o.box[4] + 0.5, (o.box[2] + o.box[5]) / 2);
     marker.position.y += Math.sin(t * 5) * 0.08; marker.rotation.y = t * 2;
-    const name = target.kind === 'ani' ? ADEF[o.type].n + (o.dead ? '（倒下了）' : '') : target.kind === 'drop' ? `${info(o.id)[1]}${o.n > 1 ? ' × ' + o.n : ''}` : target.kind === 'res' ? RDEF[o.type].n : `${PDEF[o.t].one ? '' : MATN[o.m]}${PDEF[o.t].n}`;
-    const hp = target.kind === 'ani' ? (o.dead ? -1 : o.hp / ADEF[o.type].hp) : target.kind === 'drop' ? -1 : target.kind === 'res' ? (o.type === 'tree' || o.type === 'rock' ? o.hp / RDEF[o.type].hp : -1) : o.hp / o.mx;
+    const name = target.kind === 'debris' ? `${PDEF[o.t].one ? '' : MATN[o.m]}${PDEF[o.t].n}的殘骸` : target.kind === 'ani' ? ADEF[o.type].n + (o.dead ? '（倒下了）' : '') : target.kind === 'drop' ? `${info(o.id)[1]}${o.n > 1 ? ' × ' + o.n : ''}` : target.kind === 'res' ? RDEF[o.type].n : `${PDEF[o.t].one ? '' : MATN[o.m]}${PDEF[o.t].n}`;
+    const hp = target.kind === 'debris' ? -1 : target.kind === 'ani' ? (o.dead ? -1 : o.hp / ADEF[o.type].hp) : target.kind === 'drop' ? -1 : target.kind === 'res' ? (o.type === 'tree' || o.type === 'rock' ? o.hp / RDEF[o.type].hp : -1) : o.hp / o.mx;
     $('#tgt').classList.add('on'); $('#tgtN').textContent = name;
     $('#tgtHp').classList.toggle('no', hp < 0); $('#tgtHp').firstChild.style.width = Math.max(0, hp * 100) + '%';
   } else $('#tgt').classList.remove('on');
@@ -1935,8 +1979,8 @@ function tick(dt) {
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t += dt; f.upd(dt); if (f.t >= f.life) { f.end && f.end(); FX.splice(i, 1); } }
   // 地形顏色、路長回來
   if (VOX.update(P.pos.x, P.pos.z, 2)) GR.again = true;
-  furnaceTick(dt); animalTick(dt); arrowTick(dt);
-  waterAcc += dt; let ws = 0; while (waterAcc >= 0.05 && ws < 3) { waterAcc -= 0.05; for (let q = 0; q < 4; q++) WATER.step(); ws++; } if (waterAcc > 0.2) waterAcc = 0;
+  furnaceTick(dt); animalTick(dt); arrowTick(dt); PHYS.step(Math.min(dt, 0.033));
+  waterAcc += dt; let ws = 0; while (waterAcc >= 0.05 && ws < 3) { waterAcc -= 0.05; for (let q = 0; q < 4; q++) WATER.step(0.0125); ws++; } if (waterAcc > 0.2) waterAcc = 0;
   WATER.draw(3);
   weatherTick(dt);
   if (usingPc && !$('#panel').hidden && Math.hypot(usingPc.x - P.pos.x, usingPc.z - P.pos.z) > 5) { closePanel(); usingPc = null; }   // 走開超過 5 公尺就關掉
@@ -1985,7 +2029,7 @@ function frame() {
   if (VIEW === 'fp') { renderer.clearDepth(); vm.position.copy(camera.position); vm.quaternion.copy(camera.quaternion); vmHemi.intensity = hemi.intensity; vmSun.intensity = sun.intensity * 0.8; vmSun.color.copy(sun.color); renderer.render(vmScene, camera); }
   requestAnimationFrame(frame);
 }
-const I = window.__I = { manual: false, P, INV, PCS, RES, BUILD, STAT, owned, tick, input, setHeld: (id, n = 1) => { if (id === 'hand') { const e = SLOTS.slice(0, NH).findIndex(x => !x); selectHB(e < 0 ? NH - 1 : e); return; } if (!SLOTS.some(x => x && x.id === id)) addItem(id, n); let i = SLOTS.slice(0, NH).findIndex(x => x && x.id === id); if (i < 0) { const j = SLOTS.findIndex(x => x && x.id === id); [SLOTS[NH - 1], SLOTS[j]] = [SLOTS[j], SLOTS[NH - 1]]; i = NH - 1; } selectHB(i); }, addItem, takePiece, get target() { return target; }, SLOTS, get view() { return VIEW; }, set view(v) { setView(v); }, set fp(v) { fpPitch = v; }, aim: () => AIM, get hour() { return hour; }, set hour(v) { hour = v; }, set cam(v) { [camYaw, camPitch, camDist] = v; }, doAction, save, recomputeSupport, ANIMALS, hitAnimal, get WATER() { return WATER; }, WX, get RIVER() { return RIVER; }, DROPS, dropItem, get VOX() { return VOX; }, digAction, DIGACC, saveVox, loadVox, set digFill(v) { digFill = v; }, addPiece, hAt, WEAR, stampWear, gain };
+const I = window.__I = { manual: false, P, INV, PCS, RES, BUILD, STAT, owned, tick, input, setHeld: (id, n = 1) => { if (id === 'hand') { const e = SLOTS.slice(0, NH).findIndex(x => !x); selectHB(e < 0 ? NH - 1 : e); return; } if (!SLOTS.some(x => x && x.id === id)) addItem(id, n); let i = SLOTS.slice(0, NH).findIndex(x => x && x.id === id); if (i < 0) { const j = SLOTS.findIndex(x => x && x.id === id); [SLOTS[NH - 1], SLOTS[j]] = [SLOTS[j], SLOTS[NH - 1]]; i = NH - 1; } selectHB(i); }, addItem, takePiece, get target() { return target; }, SLOTS, get view() { return VIEW; }, set view(v) { setView(v); }, set fp(v) { fpPitch = v; }, aim: () => AIM, get hour() { return hour; }, set hour(v) { hour = v; }, set cam(v) { [camYaw, camPitch, camDist] = v; }, doAction, save, recomputeSupport, DEBRIS, get PHYS() { return PHYS; }, toDebris, ANIMALS, hitAnimal, get WATER() { return WATER; }, WX, get RIVER() { return RIVER; }, DROPS, dropItem, get VOX() { return VOX; }, digAction, DIGACC, saveVox, loadVox, set digFill(v) { digFill = v; }, addPiece, hAt, WEAR, stampWear, gain };
 
 // ---------------- 開始 ----------------
 resize();
@@ -2015,6 +2059,11 @@ const RSRC = new Float32Array((N / WC) ** 2).fill(NaN);
 { const M = N / WC; for (const p of RIVER) { const lv = Math.max(p.bed + 1.2, 0.02); for (let j = Math.floor((p.z - 3.6) / WC); j <= (p.z + 3.6) / WC; j++) for (let i = Math.floor((p.x - 3.6) / WC); i <= (p.x + 3.6) / WC; i++) { if (i < 0 || j < 0 || i >= M || j >= M) continue; const x = (i + 0.5) * WC, z = (j + 0.5) * WC; if (Math.hypot(x - p.x, z - p.z) > 3.5 || hAt(x, z) > lv + 0.05) continue; const c = j * M + i; if (Number.isNaN(RSRC[c]) || RSRC[c] < lv) RSRC[c] = lv; } } }
 WATER = makeWater({ N, scene, material: seaMat, ground: waterGround,
   srcLevel(x, z) { if (h0At(x, z) < 0.3) return 0; const M = N / WC, i = Math.floor(x / WC), j = Math.floor(z / WC); return RSRC[j * M + i]; } });
+const _nT = new V3();
+PHYS = makePhys({
+  groundAt: (x, z, yTop) => groundAt(x, z, yTop - 0.6),
+  normalAt(x, z, out, y) { const e = 0.3; const hx = groundAt(x + e, z, y) - groundAt(x - e, z, y), hz = groundAt(x, z + e, y) - groundAt(x, z - e, y); out.set(-hx, 2 * e, -hz).normalize(); if (out.y < 0.3) out.set(0, 1, 0); return out; },
+});
 const had = load();
 initAnimals();
 if (had) for (const c of chunks) updChunk(c, true);
