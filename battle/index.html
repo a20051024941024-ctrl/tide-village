@@ -612,10 +612,10 @@ function mapTick(dt) {
     if (a.kind === 'aimove') { MA.splice(MA.indexOf(a), 1); if (tr.o === a.o) tr.gar = (tr.gar || 0) + a.cnt; else if (tr.o === 0) ALQ.push({ r: a.to, n: a.o, left: 15, cnt: a.cnt }); continue; }
     if (a.me && a.kind === 'move') { MA.splice(MA.indexOf(a), 1); a.ai.forEach(i => C.slots[i].at = a.to); toast(`🛡 ${a.ai.map(gname).join('、')}到${tr.n}駐守了`); drawMap(); continue; }
     if (a.me) {
-      if (B) { if (B.ri === a.to && !B.over && !MP.on) { MA.splice(MA.indexOf(a), 1); joinBattle(a.ai); } continue; }   // 打仗中：同一塊地就加入，不然等打完
+      if (B || PRE) { if (B && B.ri === a.to && !B.over && !MP.on) { MA.splice(MA.indexOf(a), 1); joinBattle(a.ai); } continue; }   // 打仗中：同一塊地就加入，不然等打完
       MA.splice(MA.indexOf(a), 1);
       if (tr.o === 0) { a.ai.forEach(i => C.slots[i].at = a.to); toast(`${tr.n}已經是你的了，軍隊留在那裡駐守`); drawMap(); continue; }
-      startBattle(a.to, 0, tr.o, false, a.ai, a.from); continue;
+      if (PRE) { MA.push(a); a.t = a.dur - 0.01; continue; } preBattle(a.to, 0, tr.o, false, a.ai, a.from); continue;
     }
     MA.splice(MA.indexOf(a), 1);
     if (a.rein) { if (B && B.ri === a.to && !B.over && B.foe === a.o) { foeRein(a); continue; } if (tr.o !== 0 || tr.o === a.o) continue; }   // 援軍沒趕上：如果地被你拿走，就直接打過來
@@ -654,7 +654,7 @@ function alertBtns() {
   $('#aBtns').innerHTML = (ids.length ? pickHtml(ids, 'dg') : '') + '<button data-def="">讓守軍自己擋</button>';
   if (!ids.length) $('#aTxt').dataset.none = 1;
   $('[data-def]').onclick = () => { if (AL) autoDefend(); };
-  pickWire('dg', ai => { if (!AL) return; const a = AL; AL = null; $('#alert').hidden = true; startBattle(a.r, a.n, 0, true, ai, undefined, a.cnt); });
+  pickWire('dg', ai => { if (!AL) return; const a = AL; AL = null; $('#alert').hidden = true; preBattle(a.r, a.n, 0, true, ai, undefined, a.cnt); });
 }
 function mapFrame() {
   if (!C || !base.width) return;
@@ -862,7 +862,7 @@ function lineupEditor(S) {
   const types = BASES.filter(t => (C.reserve[t] || 0) > 0);
   const sqRow = i => { const q = L.sq[i]; return `<div class="lusq"><b>第 ${i + 1} 隊</b><select data-sqt="${i}"><option value="">（不帶）</option>${types.map(t => `<option value="${t}" ${q && q.t === t ? 'selected' : ''}>${TY[t].i} ${tyName(t)}（兵力 ${C.reserve[t]}）</option>`).join('')}</select>${q ? `<span>帶 <b>${sqN(L, i)}</b> 人</span>` + styleSel(`data-sqs="${i}"`, q) : ''}</div>`; };
   const info = S ? `<h2>${S.boss ? '👑 ' : ''}${S.id}　${S.rn}${S.boss ? '（攻城戰）' : ''}</h2><p style="font-size:13px;margin:2px 0 6px">敵將 <b>${S.gen}</b> ${'★'.repeat(GEN_DEF[S.gen].star)}・敵人 ${S.men} 人${sp ? `，有${sp}` : ''}<br>獎勵：${st ? `💰 ${Math.round(S.gold / 3)}（已經打過）` : `第一次 💰 ${S.gold}${S.boss ? `＋收服 <b>${S.gen}</b>${owned ? '（已有，改升一級）' : ''}` : ''}`}　⭐ 打贏 ⭐⭐ 兵剩一半 ⭐⭐⭐ 兵剩七成、武將沒倒</p>` : '<h2>⚔ 布陣</h2>';
-  panel(`${info}<b>上陣武將 ${L.gens.length} / ${LUMAX}</b>（點已上陣的可以換下來）<div id="luG">${slots}</div><div id="luPool">${pool || '<small>沒有其他武將了，去召喚吧</small>'}</div>
+  panel(`${info}${S ? foeHtml(stageFoePlan(S)) : ''}<b>上陣武將 ${L.gens.length} / ${LUMAX}</b>（點已上陣的可以換下來）<div id="luG">${slots}</div><div id="luPool">${pool || '<small>沒有其他武將了，去召喚吧</small>'}</div>
     <b>士兵（兩隊，各最多 15 人，從兵力池出）</b>${sqRow(0)}${sqRow(1)}
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;position:sticky;bottom:-16px;background:var(--parch);padding:6px 0">${S ? `<button id="luGo" style="background:#2f6fd6;color:#fff">⚔ 出戰</button>` : ''}<button id="pBack">${S ? '返回' : '好'}</button></div>`, () => {
     $('#panC').style.width = 'min(720px,100%)';
@@ -888,8 +888,8 @@ function startStage(S) {
   B.sq = L.sq.slice(0, 2).map((q, i) => q && sqN(L, i) ? { t: q.t, ut: q.sk && unlocked(q.sk) ? q.sk : q.t, n: sqN(L, i), mode: q.mode, army: 's' + i } : null).filter(Boolean);
   B.sq.forEach((q, i) => { const cx = (i - (B.sq.length - 1) / 2) * 14, base = TY[q.t].base, z = base === 'arc' ? 16 : 11; for (let k = 0; k < q.n; k++) mkUnit(0, q.ut, cx + (k % 4 - 1.5) * 1.35, z + Math.floor(k / 4) * 1.4, 1, null, q.army); });
   L.gens.forEach((k, i) => mkUnit(0, GEN_DEF[k].kind, (i - (L.gens.length - 1) / 2) * 5, 8, genMul(k), { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, 'g'));
-  const reg = { n: S.rn }, g = S.gen, side2 = Object.keys(GEN_DEF).find(k => GEN_DEF[k].r === S.rn && k !== g && S.boss);
-  deploy(1, foeTeams(reg, 2, S.men).map((u, j) => { const k = j === 0 ? g : side2; return { u, gen: k ? { id: 'e' + k, n: k, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind } : null, gm: k ? (S.boss ? 1.15 : 1) : 1 }; }), B.diff);
+  const g = S.gen, F = stageFoePlan(S);
+  deploy(1, F.teams.map((u, j) => ({ u, gen: F.gens[j], gm: F.gens[j] ? (S.boss ? 1.15 : 1) : 1 })), B.diff);
   if (S.boss) setupSiege(1, Math.round(700 + S.k * 45));
   B.start = [0, 1].map(s => armyHp(s)); B.men0 = B.U.filter(u => u.side === 0 && !u.gen && !u.onWall).length; B.used = {}; for (const q of B.sq) B.used[q.t] = (B.used[q.t] || 0) + q.n;
   renderDeck(); resize(); music(S.boss ? 'boss' : 'battle');
@@ -1022,7 +1022,7 @@ function mpState() { return { t: 'st', o: C.regions.map(r => G2L(r.o)), d: C.reg
 function mpTick(dt) {
   if (MP.host) { MP.syncT -= dt; if (MP.syncT <= 0 || (MP.dirty && MP.syncT < 0.75)) { MP.syncT = 1; MP.dirty = false; mpSend(mpState()); } }
   else if (MP.lastSt && performance.now() - MP.lastSt > 12000) { MP.lastSt = 0; toast('⚠ 跟房主斷線了…'); }
-  if (!B && MP.qb.length) { const m = MP.qb.shift(); const R = C.regions[m.r]; if (R.o === 0) toast(`${R.n}已經是你的了`); else startBattle(m.r, 0, R.o, false, m.ai); }
+  if (!B && !PRE && MP.qb.length) { const m = MP.qb.shift(); const R = C.regions[m.r]; if (R.o === 0) toast(`${R.n}已經是你的了`); else preBattle(m.r, 0, R.o, false, m.ai); }
   $('#mRoom').textContent = `🏠 房號 ${MP.code}・${Object.keys(MP.players).length} 人`;
 }
 function mpOn(m) {
@@ -1237,7 +1237,58 @@ function foeTeams(reg, str, total) {
   return [0, 1].slice(0, nt).map(j => { const u = {}; const cap0 = nt === 2 ? (j === 0 ? Math.ceil(total / 2) : Math.floor(total / 2)) : total; let left = cap0; const ks = sp.length && j === 0 ? [sp[0], ...mix[j]] : mix[j];
     ks.forEach((t, i) => { const n = i === ks.length - 1 ? left : Math.min(left, Math.floor(cap0 / ks.length / W8(t)) * W8(t)); u[t] = (u[t] || 0) + Math.floor(n / W8(t)); left -= Math.floor(n / W8(t)) * W8(t); }); return u; });
 }
-function startBattle(ri, att, def, defending, ai, from, cnt) {
+// 敵人這一仗的陣容（開戰前給玩家看，開打時照這個擺）
+function worldFoePlan(ri, att, def, defending, cnt) {
+  const reg = C.regions[ri], foe = defending ? att : def, str = defending ? 2 : reg.def;
+  const local = Object.keys(GEN_DEF).filter(k => GEN_DEF[k].r === reg.n && !C.gens[k] && foe !== 0);
+  const pre = foe === 3 ? '豪族' : NAT[foe].n.slice(0, 2), N = Math.min(30, defending ? (cnt || 12) : Math.max(4, Math.round(reg.gar ?? 30)));
+  const teams = foeTeams(foe === 3 || !defending ? reg : null, str, N);
+  const gens = teams.map((u, j) => { const k = local[j]; return k ? { id: 'e' + k, n: k, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind, star: GEN_DEF[k].star } : { id: 'f' + j, n: FOE_GEN[j][0].replace('赤獅', pre), sk: SKN[FOE_GEN[j][1]], kind: FOE_GEN[j][1], star: 3 }; });
+  return { teams, gens, N, siege: reg.home !== undefined, foe, title: `${NAT[foe].crest} ${NAT[foe].n}・${reg.n}` };
+}
+function stageFoePlan(S) {
+  const reg = { n: S.rn }, side2 = Object.keys(GEN_DEF).find(k => GEN_DEF[k].r === S.rn && k !== S.gen && S.boss);
+  const teams = foeTeams(reg, 2, S.men);
+  return { teams, gens: teams.map((u, j) => { const k = j === 0 ? S.gen : side2; return k ? { id: 'e' + k, n: k, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind, star: GEN_DEF[k].star } : null; }), N: S.men, siege: S.boss, foe: G2L(S.foeG), title: `${S.id} ${S.rn}` };
+}
+// 剋制：騎兵剋弓兵、弓兵剋步兵、步兵剋騎兵（打得多 30%，被剋少 20%）
+const BEATS = { cav: 'arc', arc: 'inf', inf: 'cav' };
+const advMul = (a, v) => { const x = baseOf(a.t) === 'ram' ? 'ram' : TY[a.t].base, y = baseOf(v.t) === 'ram' ? 'ram' : TY[v.t].base; return BEATS[x] === y ? 1.3 : BEATS[y] === x ? 0.8 : 1; };
+const BNAME = { inf: '步兵', arc: '弓兵', cav: '騎兵' };
+function foeHtml(F) {
+  const soldiers = {}; F.teams.forEach(u => { for (const [t, n] of Object.entries(u)) soldiers[t] = (soldiers[t] || 0) + n; });
+  const bases = {}; for (const [t, n] of Object.entries(soldiers)) { const b = TY[t].base; bases[b] = (bases[b] || 0) + n; }
+  const top = Object.entries(bases).sort((a, b) => b[1] - a[1])[0];
+  const counter = top ? Object.keys(BEATS).find(k => BEATS[k] === top[0]) : null;
+  return `<div style="background:#2b1d10;color:#f3e6c4;border-radius:10px;padding:8px 10px;margin-bottom:8px">
+    <b style="color:#ffd166">👁 敵方陣容　${F.title}</b>${F.siege ? '　<span style="color:#ff9a8a">🏰 攻城戰（城牆＋8 個城上弓兵）</span>' : ''}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${F.gens.filter(Boolean).map(g => `<span style="background:#fff2;border-radius:8px;padding:3px 8px;font-size:13px">${KIND_I[g.kind]} <b>${g.n}</b> <span style="color:#ffd84a">${'★'.repeat(g.star || 3)}</span><small>（${BNAME[g.kind]}武將・${g.sk}）</small></span>`).join('') || '<small>沒有武將</small>'}</div>
+    <div style="font-size:13px">士兵 ${F.N} 人：${Object.entries(soldiers).map(([t, n]) => `${TY[t].i}${TY[t].n} ${n}`).join('、')}</div>
+    ${counter ? `<div style="font-size:12.5px;margin-top:3px;color:#9fe08a">💡 對面多是${BNAME[top[0]]}，帶<b>${BNAME[counter]}</b>比較好打（騎兵剋弓兵、弓兵剋步兵、步兵剋騎兵）。${F.siege ? '攻城記得帶衝車。' : ''}</div>` : ''}</div>`;
+}
+// 開戰前：看對面陣容、調整自己的軍隊（換將、外觀、命令），再開打
+let PRE = false;
+function preBattle(ri, att, def, defending, ai, from, cnt) {
+  PRE = true;
+  const F = worldFoePlan(ri, att, def, defending, cnt), i = ai[0], S = C.slots[i];
+  const usedAll = C.slots.flatMap(x => x.gens);
+  const free = Object.keys(C.gens).filter(k => !usedAll.includes(k)).sort((a, b) => power(b) - power(a));
+  const gens = [...Array(LUMAX)].map((_, n) => { const k = S.gens[n]; if (!k) return `<div class="lus" style="width:52px;height:60px">空位</div>`; const d = GEN_DEF[k]; return `<div class="lus on s${Math.min(5, starOf(k))}" style="width:52px;height:60px" data-prm="${n}"><i style="font-size:20px">${d.i}</i><b style="font-size:11px">${d.s}</b></div>`; }).join('');
+  const add = S.gens.length < LUMAX && free.length ? `<select id="preAdd" style="font:700 13px 'Noto Sans TC';padding:4px;border-radius:8px;border:2px solid var(--wood);background:#fff8"><option value="">＋ 臨陣加將（沒在別支軍隊的）</option>${free.map(k => `<option value="${k}">${GEN_DEF[k].i} ${GEN_DEF[k].s} ${'★'.repeat(starOf(k))}（${BNAME[GEN_DEF[k].kind]}）</option>`).join('')}</select>` : '';
+  const sqs = (S.sq || []).map((q, j) => q && q.n ? `<div class="lusq"><b>第 ${j + 1} 隊</b> ${TY[q.sk || q.t].i} ${tyName(q.t)} ${q.n} 人 ${styleSel(`data-pss="${j}"`, q)}</div>` : '').join('');
+  panel(`<h2 style="margin-bottom:4px">${defending ? '🛡 守城' : '⚔ 開戰前'}</h2>${foeHtml(F)}
+    <b>你的第 ${i + 1} 軍</b>（點武將可以換下來）<div id="luG">${gens}</div>${add}${sqs}
+    <div style="display:flex;gap:8px;margin-top:8px;position:sticky;bottom:-16px;background:var(--parch);padding:6px 0"><button id="preGo" style="background:#c8312b;color:#fff">⚔ 開戰</button>${defending ? '' : '<button id="preBack">撤退</button>'}</div>`, () => {
+    $('#panC').style.width = 'min(680px,100%)';
+    const again = () => { save(); PRE = false; preBattle(ri, att, def, defending, ai, from, cnt); };
+    document.querySelectorAll('[data-prm]').forEach(b => b.onclick = () => { S.gens.splice(+b.dataset.prm, 1); again(); });
+    const pa = $('#preAdd'); if (pa) pa.onchange = () => { if (pa.value && S.gens.length < LUMAX) S.gens.push(pa.value); again(); };
+    document.querySelectorAll('[data-pss]').forEach(sel => sel.onchange = () => { const q = S.sq[+sel.dataset.pss]; if (q) q.sk = sel.value || undefined; again(); });
+    $('#preGo').onclick = () => { PRE = false; startBattle(ri, att, def, defending, ai, from, cnt, F); };
+    const bk = $('#preBack'); if (bk) bk.onclick = () => { PRE = false; closePanel(); toast('軍隊撤回了'); };
+  });
+}
+function startBattle(ri, att, def, defending, ai, from, cnt, F) {
   closePanel(); $('#sel').hidden = true; $('#alert').hidden = true;
   const reg = C.regions[ri];
   const me = defending ? def : att, foe = defending ? att : def;
@@ -1256,8 +1307,8 @@ function startBattle(ri, att, def, defending, ai, from, cnt) {
   // 敵人的兩隊：那塊地還沒收服的武將來帶，沒有就用一般將領
   const local = Object.keys(GEN_DEF).filter(k => GEN_DEF[k].r === reg.n && !C.gens[k] && foe !== 0);
   const pre = foe === 3 ? '豪族' : NAT[foe].n.slice(0, 2);
-  B.foeN = defending ? (cnt || 12) : Math.max(4, Math.round(reg.gar ?? 30));
-  deploy(1, foeTeams(foe === 3 || !defending ? reg : null, str, Math.min(30, B.foeN)).map((u, j) => { const k = local[j]; const g = k ? { id: 'e' + k, n: k, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind } : { id: 'f' + j, n: FOE_GEN[j][0].replace('赤獅', pre), sk: SKN[FOE_GEN[j][1]], kind: FOE_GEN[j][1] }; return { u, gen: g, gm: 1 }; }), B.diff);
+  F = F || worldFoePlan(ri, att, def, defending, cnt); B.foeN = F.N;
+  deploy(1, F.teams.map((u, j) => ({ u, gen: F.gens[j], gm: 1 })), B.diff);
   if (reg.home !== undefined) setupSiege(defending ? 0 : 1, Math.round((900 + reg.def * 300) * (defending ? 1 : B.diff)));
   B.start = [0, 1].map(s => armyHp(s));
   // 敵方援軍：打到一半可能殺進來（守軍越強越容易來、來越多波）
@@ -1363,6 +1414,7 @@ function useSkill(k, side) {
 }
 function nearestFoe(u) { const S = B.siege, wall = S && !S.broken && u.k !== 'arc'; let best = null, bd = 1e9; for (const v of B.U) { if (v.dead || !B.hostile(u.side, v.side)) continue; if (wall && (v.onWall || (v.z - S.z) * (u.z - S.z) < 0)) continue; const d = (v.x - u.x) ** 2 + (v.z - u.z) ** 2; if (d < bd) { bd = d; best = v; } } return best; }
 function hit(v, dmg, from) {
+  if (from && from.t && v.t) dmg *= advMul(from, v);
   v.hp -= dmg; dmgNum(v, dmg, from && from.gen);
   if (B.lu && from && from.side === 0 && !from.gen) { for (const k of B.lu.gens) B.en[k] = Math.min(100, (B.en[k] || 0) + 0.5); }
   else if (from && from.side === 0) { const g = B.U.find(w => w.gen && w.side === 0 && w.army === from.army); if (g) B.en[g.gen.id] = Math.min(100, (B.en[g.gen.id] || 0) + (from.gen ? 0 : 1.5)); } for (let i = 0; i < 3; i++) B.fx.push({ p: new V3(v.x, v.y + 1.1 * (v.sc || 1), v.z), v: new V3((Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4), t: 0.45 });
