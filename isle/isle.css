@@ -113,3 +113,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#7cc4e8;font-family:sy
 
 .digrec{margin-top:8px;font-size:12px;background:#fff;border-radius:10px;padding:6px 9px;max-width:420px;line-height:1.5}
 .digrec small{opacity:.65}
+
+#digHud{top:auto!important;bottom:96px;line-height:1.45;text-align:left;white-space:normal;min-width:200px}
+#digHud b{color:#ffd166}
+#digHud .dr{font-size:12.5px;display:flex;align-items:center;gap:5px}
+.nb{display:inline-block;width:46px;height:6px;background:#ffffff33;border-radius:3px;overflow:hidden;margin-left:4px}
+.nb i{display:block;height:100%;background:#2a9d8f}
+#digPv{position:absolute;left:calc(50% + 18px);top:calc(50% - 10px);background:#fff8ecdd;color:#3b2a1a;border-radius:10px;padding:3px 9px;font-size:12px;font-weight:700;opacity:0;transition:opacity .2s;white-space:nowrap}
+#digPv.on{opacity:1}
+#digPv b{color:#c0392b}
+#dropLabels{position:absolute;inset:0;pointer-events:none}
+.dl{position:absolute;transform:translate(-50%,-100%);background:#3b2a1acc;color:#fff8ec;border-radius:9px;padding:2px 8px;font-size:12px;font-weight:800;white-space:nowrap}

@@ -141,6 +141,18 @@ export function makeVox(env) {
   // ---------- 挖／填 ----------
   // tool: { r 半徑, rate 中心一次挖掉多少（0～1）, eff(mat) 對這種材料的效率 0～1 }
   // 回傳 { vol: {材料: m³}, total, blocked }
+  // 預覽：這一下會挖掉多少（不真的挖）
+  function preview(cx0, cy0, cz0, tool) {
+    const R = tool.r, r2 = R * R, vol = {}; let total = 0, blocked = 0;
+    for (let iy = Math.floor((cy0 - R) / VS); iy <= Math.ceil((cy0 + R) / VS); iy++) for (let iz = Math.floor((cz0 - R) / VS); iz <= Math.ceil((cz0 + R) / VS); iz++) for (let ix = Math.floor((cx0 - R) / VS); ix <= Math.ceil((cx0 + R) / VS); ix++) {
+      const dx = ix * VS - cx0, dy = iy * VS - cy0, dz = iz * VS - cz0, q = dx * dx + dy * dy + dz * dz; if (q > r2) continue;
+      const cur = dens(ix, iy, iz); if (!cur) continue;
+      const mt = matAt(ix, iy, iz), e = tool.eff(mt); if (e <= 0) { blocked++; continue; }
+      const dd = Math.min(cur, Math.round(255 * tool.rate * Math.pow(1 - Math.sqrt(q) / R, 0.6) * e)); if (dd <= 0) continue;
+      const v = dd / 255 * CELL_M3; vol[mt] = (vol[mt] || 0) + v; total += v;
+    }
+    return { vol, total, blocked };
+  }
   function brush(cx0, cy0, cz0, tool, sign) {
     const R = tool.r, r2 = R * R;
     const i0 = Math.floor((cx0 - R) / VS), i1 = Math.ceil((cx0 + R) / VS);
@@ -256,7 +268,7 @@ export function makeVox(env) {
       const surfH = env.hAt(wx, wz);
       let r, g, b;
       if (ny > 0.55 && Math.abs(wy - surfH) < 0.22) { env.groundColor(wx, wz, _gc); [r, g, b] = _gc; }
-      else { const ci = MATINFO[mt] || MATINFO[2]; const n = h3(Math.floor(wx * 3), Math.floor(wy * 3), Math.floor(wz * 3)) * 0.1 - 0.05; r = ci.col[0] + n; g = ci.col[1] + n; b = ci.col[2] + n; const dep = Math.min(1, Math.max(0, (surfH - wy) / 10)); r *= 1 - dep * 0.35; g *= 1 - dep * 0.35; b *= 1 - dep * 0.35; }
+      else { const ci = MATINFO[mt] || MATINFO[2]; const n = h3(Math.floor(wx * 3), Math.floor(wy * 3), Math.floor(wz * 3)) * 0.1 - 0.05; r = ci.col[0] + n; g = ci.col[1] + n; b = ci.col[2] + n; const dep = Math.min(1, Math.max(0, (surfH - wy) / 4)), wall = 1 - Math.max(0, ny) ; const k = (1 - dep * 0.45) * (1 - wall * 0.18); r *= k; g *= k; b *= k; }
       vIdx[(y * N2 + z) * N2 + x] = pos.length / 3;
       pos.push(wx, wy, wz); nor.push(nx, ny, nz); col.push(r, g, b);
     }
@@ -315,5 +327,5 @@ export function makeVox(env) {
   // 實際數一數區塊裡剩下的體積（用來核對帳）
   function countLeft() { let v = 0; for (const c of chunks.values()) for (let i = 0; i < c.d.length; i++) v += c.d[i]; return v / 255 * CELL_M3; }
 
-  return { chunks, cols, meshes, remesh, solidAt, densTri, groundBelow, brush, carveBox, update, flushAll, serialize, restore, stats, countLeft, isCol, matAt, dens, ensureChunk };
+  return { preview, chunks, cols, meshes, remesh, solidAt, densTri, groundBelow, brush, carveBox, update, flushAll, serialize, restore, stats, countLeft, isCol, matAt, dens, ensureChunk };
 }

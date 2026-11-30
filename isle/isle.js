@@ -2,7 +2,7 @@
 // 地形（可以挖）、河、白天晚上、撿砍敲、零件蓋房子（支撐、倒塌）、走出來的路、地圖、存在手機裡。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeVox, MAT, MATINFO, VS as VOXS, CW as VOXCW } from './vox.js?v=3';
+import { makeVox, MAT, MATINFO, VS as VOXS, CW as VOXCW } from './vox.js?v=4';
 
 const VERSION = 'v0.0.1';
 const SAVE_KEY = 'isle_v0';
@@ -809,10 +809,22 @@ function dropModel(id) {
   if (id === 'stick' || id === 'fiber') { const b2 = new THREE.Mesh(STICK_GEO, vcFlat); b2.scale.setScalar(1.2); g.add(b2); const b3 = b2.clone(); b3.rotation.y = 0.4; b3.position.y = 0.08; g.add(b3); return g; }
   if (isPiece(id)) { const c = new THREE.Mesh(prep(new THREE.BoxGeometry(0.6, 0.35, 0.45), 0xb4804b), vcFlat); c.position.y = 0.18; g.add(c); return g; }
   // 泥土、沙、黏土、碎石、礦：裝在麻袋裡，袋口綁一圈那種材料的顏色
-  const sk = new THREE.Mesh(sackGeo, vcFlat); g.add(sk);
+  const sk = new THREE.Mesh(sackGeo, vcFlat); sk.scale.setScalar(1.5); g.add(sk);
   const mt = { dirt: 2, sand: 3, clay: 4, gravel: 5, coal: 7, copper: 8, iron: 9 }[id];
-  if (mt) { const c = MATINFO[mt].col; const top = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshLambertMaterial({ color: new THREE.Color(c[0], c[1], c[2]) })); top.position.y = 0.53; top.scale.y = 0.6; g.add(top); }
+  if (mt) { const c = MATINFO[mt].col; const top = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshLambertMaterial({ color: new THREE.Color(c[0], c[1], c[2]) })); top.position.y = 0.8; top.scale.set(1.5, 0.9, 1.5); g.add(top); }
   return g;
+}
+const dropLabelEl = document.createElement('div'); dropLabelEl.id = 'dropLabels'; document.getElementById('hud').appendChild(dropLabelEl);
+const _dv = new V3();
+function dropLabels() {
+  let html = '';
+  for (const o of DROPS) {
+    const d = Math.hypot(o.x - P.pos.x, o.z - P.pos.z); if (d > 12) continue;
+    _dv.set(o.x, o.y + 0.95, o.z).project(camera); if (_dv.z > 1 || Math.abs(_dv.x) > 1.1 || Math.abs(_dv.y) > 1.1) continue;
+    const sx = (_dv.x * 0.5 + 0.5) * innerWidth, sy = (-_dv.y * 0.5 + 0.5) * innerHeight;
+    html += `<div class="dl" style="left:${sx | 0}px;top:${sy | 0}px;opacity:${Math.min(1, (12 - d) / 4).toFixed(2)}">${info(o.id)[0]} ${info(o.id)[1]}${o.n > 1 ? ` ×${o.n}` : ''}</div>`;
+  }
+  if (dropLabelEl._h !== html) { dropLabelEl.innerHTML = html; dropLabelEl._h = html; }
 }
 function dropItem(id, n, dur, x, z, y) {
   if (y === undefined) y = groundAt(x, z, P.pos.y + 0.5);
@@ -893,7 +905,7 @@ function renderBag() {
     <div class="grid">${SLOTS.slice(NH).map((s, i) => slotHTML(s, i + NH, BAGSEL === i + NH ? ' sel' : '')).join('')}</div>
     <div class="lbl">快捷欄</div><div class="grid hb">${SLOTS.slice(0, NH).map((s, i) => slotHTML(s, i, (BAGSEL === i ? ' sel' : '') + (HB === i ? ' cur' : ''))).join('')}</div>
     <div class="selbox">${selInfo}</div>
-    ${STAT.volTotal ? `<div class="digrec">⛏️ 挖掘紀錄：總共 <b>${STAT.volTotal.toFixed(2)} m³</b>（${Object.keys(STAT.vol || {}).map(m => `${MATINFO[m].n} ${STAT.vol[m].toFixed(2)}`).join('、')}）${STAT.filled ? `<br>填回 ${STAT.filled.toFixed(2)} m³` : ''}${fillCredit > 0.001 ? `，手上還有 ${fillCredit.toFixed(2)} m³ 的土沒填完` : ''}<br><small>1 份材料 = 0.1 m³，不滿 1 份的會留著下次一起給</small></div>` : ''}</div>
+    ${STAT.volTotal ? `<div class="digrec">⛏️ 挖掘紀錄：總共挖了 <b>${fen(STAT.volTotal)} 份</b>（${STAT.volTotal.toFixed(2)} 立方公尺）<br>${Object.keys(STAT.vol || {}).map(m => `${MATINFO[m].n} ${fen(STAT.vol[m])} 份`).join('、')}${STAT.filled ? `<br>填回 ${fen(STAT.filled)} 份` : ''}${fillCredit > 0.001 ? `，手上還有 ${fen(fillCredit)} 份沒填完` : ''}<br><small>📦 1 份 = 0.1 立方公尺，差不多是一個 46 公分見方的箱子裝滿。不滿 1 份的會記著，湊滿了才給。</small></div>` : ''}</div>
     <div class="bagR"><h3>製作</h3>${craftHTML()}</div></div>`);
 }
 function bagTap(i) {
@@ -1238,6 +1250,32 @@ const UNIT = 0.1;   // 1 份材料 = 0.1 立方公尺
 const DIGACC = {};  // 還不到 1 份的零頭，留著下次一起給
 let fillCredit = 0; // 填土時已經付了、還沒用完的體積
 const FILLMAT = { dirt: MAT.DIRT, sand: MAT.SAND, clay: MAT.CLAY, gravel: MAT.GRAVEL };
+// 挖之前：準心對著地面時，畫出這一下會挖到的範圍，旁邊寫會挖到多少
+const pvMat = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.28, depthWrite: false });
+const pvMatNo = new THREE.MeshBasicMaterial({ color: 0xff6b6b, transparent: true, opacity: 0.28, depthWrite: false });
+const pvRingMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false });
+const digPv = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), pvMat); digPv.renderOrder = 5; digPv.visible = false; scene.add(digPv);
+const digRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.025, 6, 40), pvRingMat); digRing.renderOrder = 6; digRing.visible = false; scene.add(digRing);
+let pvTimer = 0;
+function digPreviewTick(dt) {
+  const tool = held === 'shovel' ? (digFill ? null : 'shovel') : held === 'pick' && !target ? 'pick' : held === 'hand' && !target ? 'hand' : null;
+  const fillMode = held === 'shovel' && digFill;
+  if ((!tool && !fillMode) || (target && target.kind === 'drop')) { digPv.visible = digRing.visible = false; $('#digPv').classList.remove('on'); return; }
+  const pt = digPoint();
+  if (!pt) { digPv.visible = digRing.visible = false; $('#digPv').classList.remove('on'); return; }
+  const r = fillMode ? 0.6 : DIGTOOL[tool].r;
+  digPv.visible = digRing.visible = true;
+  digPv.position.copy(pt); digPv.scale.setScalar(r);
+  digRing.position.set(pt.x, pt.y + 0.02, pt.z); digRing.rotation.x = Math.PI / 2; digRing.scale.setScalar(r);
+  pvTimer -= dt; if (pvTimer > 0) return; pvTimer = 0.15;
+  const el = $('#digPv');
+  if (fillMode) { const fid = ['dirt', 'sand', 'gravel', 'clay'].find(k => INV[k] > 0); digPv.material = fid || fillCredit > 0 ? pvMat : pvMatNo; el.innerHTML = fid || fillCredit > 0 ? `填土：一下最多填 1 份` : '沒有土可以填'; el.classList.add('on'); return; }
+  const p = VOX.preview(pt.x, pt.y, pt.z, DIGTOOL[tool]);
+  const top = Object.keys(p.vol).sort((a, b) => p.vol[b] - p.vol[a])[0];
+  if (p.total < 0.0005) { digPv.material = pvMatNo; el.innerHTML = p.blocked ? `太硬了，${tool === 'pick' ? '挖不動' : '要用石鎬'}` : '這裡沒東西可挖'; }
+  else { digPv.material = pvMat; el.innerHTML = `這一下大約挖 <b>${fen(p.total)} 份</b> ${MATINFO[top].n}${p.blocked ? '<br><small>旁邊有挖不動的岩石</small>' : ''}`; }
+  el.classList.add('on');
+}
 function digPoint() {
   if (VIEW === 'fp') { aimUpdate(); if (!AIM.ground) return null; return AIM.ground.clone().addScaledVector(_rd, digFill ? -0.25 : 0.15); }
   const f = new V3(Math.sin(P.yaw), 0, Math.cos(P.yaw)), x = P.pos.x + f.x * 1.6, z = P.pos.z + f.z * 1.6;
@@ -1257,7 +1295,7 @@ function digAction(rockTool) {
     fillCredit = Math.max(0, fillCredit - res.total);
     if (res.total <= 0) { toast('這裡已經滿了'); sfx('no'); return; }
     STAT.filled = (STAT.filled || 0) + res.total;
-    digHud(`填回 ${res.total.toFixed(3)} m³`);
+    digHud(`<b>填回 ${fen(res.total)} 份</b>（${res.total.toFixed(2)} 立方公尺）<br><small>手上這份還剩 ${fen(fillCredit)} 份沒填完</small>`);
     sfx('dig'); particles(pt.x, pt.y, pt.z, 0x8a6a45, 5);
   } else {
     const tool = DIGTOOL[rockTool ? 'pick' : held === 'shovel' ? 'shovel' : 'hand'];
@@ -1277,8 +1315,9 @@ function digAction(rockTool) {
       const n = Math.floor(DIGACC[mi.item] / UNIT + 1e-9); if (n > 0) { give[mi.item] = n; DIGACC[mi.item] -= n * UNIT; }
     }
     STAT.dug++; useTool();
-    const parts = Object.keys(res.vol).map(m => `${MATINFO[m].n} ${res.vol[m].toFixed(3)}`).join('、');
-    digHud(`這一下 ${res.total.toFixed(3)} m³（${parts}）`);
+    const depth = Math.max(0, hAt(pt.x, pt.z) - pt.y);
+    const rows = Object.keys(res.vol).sort((a, b) => res.vol[b] - res.vol[a]).map(m => { const it = MATINFO[m].item; return `<div class="dr">${it ? info(it)[0] : '⬛'} ${MATINFO[m].n} <b>+${fen(res.vol[m])} 份</b>${it ? nextBar(it) : ''}</div>`; }).join('');
+    digHud(`這一下挖了 <b>${fen(res.total)} 份</b>（${res.total.toFixed(2)} 立方公尺）${rows}<small>${depth > 0.3 ? `這裡已經挖到地下 ${depth.toFixed(1)} 公尺・` : ''}總共挖了 ${fen(STAT.volTotal)} 份</small>`);
     sfx(rocky > res.total / 2 ? 'pick' : 'dig');
     const m0 = +Object.keys(res.vol).sort((a, b) => res.vol[b] - res.vol[a])[0], c = MATINFO[m0].col;
     particles(pt.x, pt.y + 0.1, pt.z, new THREE.Color(c[0], c[1], c[2]).getHex(), 7);
@@ -1297,10 +1336,13 @@ function digAction(rockTool) {
   dirty = true; voxDirty = true;
 }
 let digHudT = null, digFullTold = false;
+const fen = v => { const n = v / UNIT; return n >= 10 ? Math.round(n) + '' : n.toFixed(1).replace(/\.0$/, ''); };   // 立方公尺 → 份
 function digHud(t) {
-  const el = $('#digHud'); el.innerHTML = `${t}<br><small>累積挖了 ${(STAT.volTotal || 0).toFixed(2)} m³${STAT.filled ? `・填回 ${STAT.filled.toFixed(2)} m³` : ''}</small>`;
-  el.classList.add('on'); clearTimeout(digHudT); digHudT = setTimeout(() => el.classList.remove('on'), 2500);
+  const el = $('#digHud'); el.innerHTML = t;
+  el.classList.add('on'); clearTimeout(digHudT); digHudT = setTimeout(() => el.classList.remove('on'), 3000);
 }
+// 下一份還差多少：小長條
+function nextBar(item) { const f = Math.min(1, (DIGACC[item] || 0) / UNIT); return `<span class="nb"><i style="width:${f * 100}%"></i></span>`; }
 
 function buildSpot() {
   const d = PDEF[BUILD.t], f = camFwd();
@@ -1570,6 +1612,7 @@ function tick(dt) {
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t += dt; f.upd(dt); if (f.t >= f.life) { f.end && f.end(); FX.splice(i, 1); } }
   // 地形顏色、路長回來
   if (VOX.update(P.pos.x, P.pos.z, 2)) GR.again = true;
+  digPreviewTick(dt); dropLabels();
   colTimer -= dt; if (colTimer <= 0) { colTimer = 0.4; let any = false; for (const c of chunks) if (c.dirtyC || c.dirtyG) { updChunk(c, c.dirtyG); any = true; } if (any) GR.again = true; }
   if ((P.pos.x - GR.cx) ** 2 + (P.pos.z - GR.cz) ** 2 > 36 || (GR.again && colTimer > 0.35)) rebuildGrass();
   U.uTime.value = t;
