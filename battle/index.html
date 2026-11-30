@@ -859,11 +859,12 @@ const LUMAX = 5;
 function luDefault() {
   const L = C.lineup || (C.lineup = { gens: [], sq: [] });
   L.gens = L.gens.filter(k => C.gens[k]); if (!L.gens.length) L.gens = Object.keys(C.gens).sort((a, b) => power(b) - power(a)).slice(0, LUMAX);
-  L.sq = (L.sq || []).filter(q => q && TY[q.t]);
+  L.sq = (L.sq || []).map(q => q && TY[q.t] ? q : null); if (L.sqSet) { while (L.sq.length < 2) L.sq.push(null); return L; }   // 自己挑過就照自己的（可以不帶）
+  L.sq = L.sq.filter(Boolean);
   while (L.sq.length < 2) { const used = L.sq.map(q => q.t), t = BASES.filter(t => C.reserve[t] > 0 && !used.includes(t)).sort((a, b) => C.reserve[b] - C.reserve[a])[0]; if (!t) break; L.sq.push({ t, mode: TY[t].base === 'arc' ? 'all' : 'atk' }); }
   return L;
 }
-const sqN = (L, i) => { const q = L.sq[i]; if (!q) return 0; const other = L.sq.reduce((a, x, j) => a + (j < i && x.t === q.t ? Math.min(15 * W8(x.t), C.reserve[x.t] || 0) : 0), 0); return Math.max(0, Math.floor(Math.min(15, ((C.reserve[q.t] || 0) - other)) / W8(q.t))); };
+const sqN = (L, i) => { const q = L.sq[i]; if (!q) return 0; const other = L.sq.reduce((a, x, j) => a + (j < i && x && x.t === q.t ? Math.min(15 * W8(x.t), C.reserve[x.t] || 0) : 0), 0); return Math.max(0, Math.floor(Math.min(15, ((C.reserve[q.t] || 0) - other)) / W8(q.t))); };
 // 副本的兩隊士兵（開打前在戰場上換）
 // 擺陣（學無雙兵團）：近戰隊在前、弓兵隊在後，每隊排成直的一塊；武將站在兩隊中間、上下散開
 const SQZ = q => TY[q.t].base === 'arc' ? 32 : 24;
@@ -881,7 +882,7 @@ function stageSquads() {
   const zs = squadZ(B.sq); B.sq.forEach((q, i) => { placeBlock(0, q.ut, q.n, zs[i], q.army); shiftSquad(q.army); });
 }
 function prepSquad(i, style) {   // 點一下換兵種（沒有→步兵→弓兵…），外觀也是點一下換
-  const L = B.lu; while (L.sq.length < 2) L.sq.push(null);
+  const L = B.lu; L.sqSet = true; while (L.sq.length < 2) L.sq.push(null);
   const q = L.sq[i];
   if (style) { if (!q) return; const opts = [undefined, ...stylesOf(q.t).filter(unlocked)]; q.sk = opts[(opts.indexOf(q.sk) + 1) % opts.length]; }
   else { const opts = [null, ...BASES.filter(t => (C.reserve[t] || 0) > 0)]; const cur = q ? opts.indexOf(q.t) : 0; const t = opts[(cur + 1) % opts.length]; L.sq[i] = t ? { t, mode: TY[t].base === 'arc' ? 'all' : 'atk' } : null; }
