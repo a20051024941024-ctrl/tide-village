@@ -591,7 +591,7 @@ function checkGuide() {
 // 面板
 function openPanel(html) { $('#pBody').innerHTML = html; $('#panel').hidden = false; }
 function closePanel() { $('#panel').hidden = true; }
-$('#pX').onclick = closePanel;
+$('#pX').onclick = () => { sfxUnlock(); closePanel(); };
 $('#panel').addEventListener('pointerdown', e => { if (e.target.id === 'panel') closePanel(); });
 function renderCraft() {
   openPanel(`<h3>製作</h3>` + RECIPES.map(r => {
@@ -692,7 +692,26 @@ addEventListener('keydown', e => {
   if (k === 'z' && held === 'hammer') $('#bDn').onclick();
 });
 addEventListener('keyup', e => { const k = e.key.toLowerCase(); input.keys[k] = false; if (k === 'e' || k === 'f') input.act = false; if (k === ' ') input.jump = false; });
-function sfxUnlock() { if (AC && AC.state === 'suspended') AC.resume(); }
+// 全螢幕：Android 第一次碰畫面就自動全螢幕、鎖橫向；iPhone 的 Safari 不給網頁全螢幕，要「加入主畫面」
+const FS_EL = document.documentElement;
+const canFS = !!(FS_EL.requestFullscreen || FS_EL.webkitRequestFullscreen);
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+let fsTried = false;
+async function goFS() {
+  try { if (!document.fullscreenElement && !document.webkitFullscreenElement) await (FS_EL.requestFullscreen ? FS_EL.requestFullscreen({ navigationUI: 'hide' }) : FS_EL.webkitRequestFullscreen()); } catch (e) {}
+  try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) {}
+  setTimeout(resize, 300);
+}
+function fsBtn() { const on = !!(document.fullscreenElement || document.webkitFullscreenElement); $('#bFs').hidden = standalone || on || (!canFS && !isIOS); }
+$('#bFs').onclick = () => {
+  if (canFS) goFS();
+  else openPanel(`<h3>iPhone 全螢幕</h3><div class="help"><p>iPhone 的 Safari 不讓網頁自己全螢幕，要這樣做一次：</p><p>1. 點下面中間的「分享」按鈕（方框加往上的箭頭）</p><p>2. 選「加入主畫面」</p><p>3. 之後從主畫面的「荒島共居」圖示打開，就是全螢幕了。</p></div>`);
+};
+document.addEventListener('fullscreenchange', () => { fsBtn(); setTimeout(resize, 200); });
+document.addEventListener('webkitfullscreenchange', () => { fsBtn(); setTimeout(resize, 200); });
+function sfxUnlock() {
+  if (!fsTried && canFS && !standalone) { fsTried = true; goFS(); } if (AC && AC.state === 'suspended') AC.resume(); }
 
 // ---------------- 人物、鏡頭 ----------------
 const me = makeChar(); scene.add(me);
@@ -1072,7 +1091,7 @@ const had = load();
 if (had) for (const c of chunks) updChunk(c, true);
 else { const s = spawnPoint(); P.pos.set(s.x, hAt(s.x, s.z), s.z); P.yaw = Math.PI; camYaw = 0; }
 if (had) recomputeSupport();
-renderInv(); renderBar(); refreshHeld(); checkGuide(); updSky();
+renderInv(); renderBar(); refreshHeld(); checkGuide(); updSky(); fsBtn();
 camera.position.set(P.pos.x, P.pos.y + 5, P.pos.z + 8);
 setTimeout(() => { $('#loading').classList.add('off'); if (!had) showHelp(); }, 300);
 requestAnimationFrame(frame);
