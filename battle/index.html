@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>霸權戰場預覽</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Noto+Sans+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a medieval battle game
+   IDEA a battle seen from a hill, with banners and a herald's announcements
+   PICTURE the 3D battlefield fills the whole screen
+   COLOUR fixed palette: meadow green, parchment #f3e6c4, ink #2b1d10, team blue #2f6fd6 red #c8312b green #2e9e4f
+   TYPE Noto Serif TC for headings and announcements, Noto Sans TC for the rest
+   LAYOUT full-screen battlefield; troop bars at the top, buttons at the bottom; banner in the middle */
+:root{color-scheme:light;--parch:#f3e6c4;--ink:#2b1d10;--b:#2f6fd6;--r:#c8312b;--g:#2e9e4f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#8fb7d6;font:15px/1.45 "Noto Sans TC",system-ui,sans-serif;color:var(--ink);touch-action:none;user-select:none;-webkit-user-select:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+#top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 8px) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+.side{flex:1;background:#f3e6c4ee;border:2px solid #6b4a24;border-radius:10px;padding:5px 9px;box-shadow:0 3px 0 #0003}
+.side[hidden]{display:none!important}
+.side b{font:900 14px "Noto Serif TC",serif;display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
+.side b span{font:700 12px "Noto Sans TC";opacity:.8}
+.bar{height:8px;background:#0002;border-radius:4px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;transition:width .3s}
+.st{font-size:11.5px;margin-top:2px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#clock{background:#2b1d10e6;color:var(--parch);border-radius:10px;padding:6px 10px;font:700 13px "Noto Serif TC",serif;white-space:nowrap;align-self:center}
+#herald{position:fixed;left:50%;top:26%;transform:translate(-50%,-10px);max-width:min(560px,90vw);background:var(--parch);border:3px solid #6b4a24;border-radius:6px;padding:12px 20px;text-align:center;font:900 clamp(17px,3.2vw,24px)/1.35 "Noto Serif TC",serif;box-shadow:0 8px 0 #0003;opacity:0;transition:opacity .4s,transform .4s;pointer-events:none}
+#herald.on{opacity:1;transform:translate(-50%,0)}
+#herald small{display:block;font:500 13px "Noto Sans TC";margin-top:4px;opacity:.8}
+#bot{position:fixed;left:0;right:0;bottom:0;padding:0 max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 10px) max(12px,env(safe-area-inset-left,0px));display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#bot button,#end button{font:700 14px "Noto Sans TC";background:var(--parch);color:var(--ink);border:2px solid #6b4a24;border-radius:10px;padding:9px 14px;min-height:44px;box-shadow:0 3px 0 #6b4a24;cursor:pointer}
+#bot button:active,#end button:active{transform:translateY(2px);box-shadow:0 1px 0 #6b4a24}
+#bot button.on{background:#6b4a24;color:var(--parch)}
+#end{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0006;padding:16px}
+#end[hidden]{display:none!important}
+#end .card{background:var(--parch);border:3px solid #6b4a24;border-radius:8px;padding:20px 24px;max-width:420px;width:100%;text-align:center;box-shadow:0 10px 0 #0004}
+#end h2{font:900 clamp(30px,6vw,44px)/1.05 "Noto Serif TC",serif;margin:0 0 8px;letter-spacing:-.02em}
+#end p{margin:6px 0}
+#end table{width:100%;border-collapse:collapse;margin:10px 0 14px;font-size:14px}
+#end td{padding:5px 4px;border-top:1px solid #6b4a2444;text-align:left}
+#end td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+#tip{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 66px);transform:translateX(-50%);font-size:12px;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;pointer-events:none}
+@media(max-width:600px){.st{display:none}#clock{font-size:12px;padding:5px 7px}#bot button{padding:8px 10px;font-size:13px}}
+</style>
+</head>
+<body>
+
+
+<canvas id="cv"></canvas>
+<div id="top">
+  <div class="side" id="sb"><b>🛡 藍鷹王國（你）<span id="nb">70</span></b><div class="bar"><i id="bb" style="background:var(--b);width:100%"></i></div><div class="st" id="tb">步兵 30・弓箭手 20・騎兵 20</div></div>
+  <div id="clock">0:00</div>
+  <div class="side" id="sr"><b>🦁 赤獅帝國<span id="nr">70</span></b><div class="bar"><i id="br" style="background:var(--r);width:100%"></i></div><div class="st" id="tr">步兵 32・弓箭手 18・騎兵 20</div></div>
+  <div class="side" id="sg" hidden><b>🌲 翠林公國<span id="ng">0</span></b><div class="bar"><i id="bg" style="background:var(--g);width:100%"></i></div><div class="st" id="tg">還在路上</div></div>
+</div>
+<div id="herald"></div>
+<div id="tip">拖曳轉動視角・兩指或滾輪縮放</div>
+<div id="bot">
+  <button id="bView">全景</button>
+  <button id="bFollow">跟著主將</button>
+  <button id="bSpeed">速度 1×</button>
+  <button id="bRe">重新開戰</button>
+</div>
+<div id="end" hidden><div class="card"><h2 id="eT">勝利</h2><p id="eP"></p><table id="eTab"></table><button id="bAgain">再打一次</button></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script>
+{
+const V3 = THREE.Vector3;
+const cv = document.getElementById('cv');
+const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+R.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+R.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9cc3e0); scene.fog = new THREE.Fog(0x9cc3e0, 110, 260);
+const cam = new THREE.PerspectiveCamera(50, 1, 0.5, 600);
+scene.add(new THREE.HemisphereLight(0xe8f2ff, 0x5a7a3a, 0.9));
+const sun = new THREE.DirectionalLight(0xfff0d0, 1.1); sun.position.set(-60, 90, 40); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, far: 300 }); scene.add(sun);
+
+// ---------- 地形：起伏的草原，東邊有小山（第三國從那裡出現） ----------
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const hgt = (x, z) => Math.sin(x * 0.045) * 1.2 + Math.cos(z * 0.05 + 1) * 1.0 + Math.max(0, x - 45) * 0.12 + Math.sin(x * 0.11 + z * 0.08) * 0.4;
+{
+  const g = new THREE.PlaneGeometry(320, 320, 120, 120); g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position, col = [];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), y = hgt(x, z); p.setY(i, y);
+    const n = Math.sin(x * 0.3) * Math.cos(z * 0.27) * 0.04 + Math.sin(x * 1.7 + z) * 0.02;
+    col.push(0.36 + n + y * 0.006, 0.55 + n + y * 0.004, 0.25 + n);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); m.receiveShadow = true; scene.add(m);
+  // 戰場邊的樹林
+  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.35, 3, 6), new THREE.MeshLambertMaterial({ color: 0x6b4a2a }), 140);
+  const leaf = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 5, 7), new THREE.MeshLambertMaterial({ color: 0x2f6b3a, flatShading: true }), 140);
+  const M = new THREE.Matrix4(); let k = 0;
+  while (k < 140) { const x = rnd() * 300 - 150, z = rnd() * 300 - 150; if (Math.abs(x) < 70 && Math.abs(z) < 60) continue; const s = 0.8 + rnd() * 0.7, y = hgt(x, z); M.makeScale(s, s, s).setPosition(x, y + 1.5 * s, z); trunk.setMatrixAt(k, M); M.makeScale(s, s, s).setPosition(x, y + 5 * s, z); leaf.setMatrixAt(k, M); k++; }
+  trunk.castShadow = leaf.castShadow = true; scene.add(trunk, leaf);
+}
+
+// ---------- 軍隊 ----------
+const TEAMS = [
+  { n: '藍鷹王國', c: 0x2f6fd6, crest: '🛡' },
+  { n: '赤獅帝國', c: 0xc8312b, crest: '🦁' },
+  { n: '翠林公國', c: 0x2e9e4f, crest: '🌲' },
+];
+const TYPE = {
+  inf: { n: '步兵', hp: 100, atk: 12, rng: 1.5, spd: 2.3, cd: 1.1 },
+  arc: { n: '弓箭手', hp: 60, atk: 10, rng: 28, spd: 2.5, cd: 2.2 },
+  cav: { n: '騎兵', hp: 150, atk: 17, rng: 2.0, spd: 6.8, cd: 1.3 },
+};
+const MAXU = 220;
+const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
+const IM = {};
+function im(name, geo, m, n = MAXU) { const x = new THREE.InstancedMesh(geo, m, n); x.castShadow = true; x.instanceMatrix.setUsage(THREE.DynamicDrawUsage); x.frustumCulled = false; scene.add(x); IM[name] = x; return x; }
+im('tunic', new THREE.BoxGeometry(0.62, 0.75, 0.42).translate(0, 1.05, 0), mat(0xffffff));
+im('head', new THREE.SphereGeometry(0.24, 10, 8).translate(0, 1.66, 0), mat(0xe9be96));
+im('helm', new THREE.SphereGeometry(0.27, 10, 6, 0, Math.PI * 2, 0, 1.5).translate(0, 1.72, 0), mat(0x8d9196));
+im('legL', new THREE.BoxGeometry(0.2, 0.68, 0.22).translate(0, -0.34, 0), mat(0x3c3226), MAXU);
+im('legR', new THREE.BoxGeometry(0.2, 0.68, 0.22).translate(0, -0.34, 0), mat(0x3c3226), MAXU);
+im('spear', new THREE.BoxGeometry(0.06, 0.06, 2.6).translate(0, 0, 0.9), mat(0x8a6236));
+im('tip', new THREE.ConeGeometry(0.08, 0.3, 4).rotateX(Math.PI / 2).translate(0, 0, 2.3), mat(0xc0c4c8));
+im('shield', new THREE.CylinderGeometry(0.38, 0.38, 0.07, 10).rotateZ(Math.PI / 2).translate(-0.38, 1.05, 0.1), mat(0xffffff));
+im('bow', new THREE.TorusGeometry(0.55, 0.035, 5, 14, Math.PI).rotateZ(Math.PI / 2), mat(0x7a4e2c));
+im('horse', new THREE.BoxGeometry(0.7, 0.75, 1.9).translate(0, 1.15, 0), mat(0x7a5236));
+im('hneck', new THREE.BoxGeometry(0.4, 0.9, 0.45).rotateX(-0.6).translate(0, 1.75, 0.95), mat(0x6d4830));
+im('hlegs', new THREE.BoxGeometry(0.55, 0.85, 1.6).translate(0, 0.42, 0), mat(0x4e3424));
+const ARROW = new THREE.InstancedMesh(new THREE.BoxGeometry(0.04, 0.04, 0.8), mat(0x3a2a1a), 400); ARROW.frustumCulled = false; scene.add(ARROW);
+const SPARK = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), new THREE.MeshBasicMaterial({ color: 0xffffff }), 300); SPARK.frustumCulled = false; scene.add(SPARK);
+// 軍旗
+const flags = TEAMS.map(t => {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 4.2, 6).translate(0, 2.1, 0), mat(0x5a3a1e)));
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1, 10, 4).translate(0.75, 3.5, 0), new THREE.MeshLambertMaterial({ color: t.c, side: THREE.DoubleSide }));
+  g.add(cloth); g.userData.cloth = cloth; g.userData.base = cloth.geometry.attributes.position.array.slice(); g.visible = false; scene.add(g); return g;
+});
+
+let U = [], arrows = [], sparks = [], time = 0, speed = 1, over = false, follow = null, greenIn = false, greenSide = -1;
+const HOST = [[0, 1, 1], [1, 0, 1], [1, 1, 0]];   // 誰跟誰打（1 = 敵人）
+function spawn(team, type, x, z, face) { U.push({ team, type, x, z, y: hgt(x, z), yaw: face, hp: TYPE[type].hp, cd: Math.random(), tgt: null, rt: Math.random() * 0.5, ph: Math.random() * 6, dead: 0, flee: false, sw: 0, charge: 1, start: { x, z } }); }
+function army(team, cx, cz, face, inf, arc, cav) {
+  const fz = face === 0 ? -1 : 1;   // 往敵人的方向
+  for (let i = 0; i < inf; i++) spawn(team, 'inf', cx + (i % 15 - 7) * 1.4, cz + Math.floor(i / 15) * 1.5 * -fz, face);
+  for (let i = 0; i < arc; i++) spawn(team, 'arc', cx + (i % 10 - 4.5) * 1.6, cz + (3.5 + Math.floor(i / 10) * 1.6) * -fz, face);
+  for (let i = 0; i < cav; i++) spawn(team, 'cav', cx + (i < cav / 2 ? -1 : 1) * (14 + (i % 5) * 2), cz + (Math.floor((i % (cav / 2)) / 5) * 2.4) * -fz, face);
+}
+function reset() {
+  U = []; arrows = []; sparks = []; time = 0; over = false; greenIn = false; greenSide = -1; follow = null;
+  HOST[0][2] = HOST[2][0] = HOST[1][2] = HOST[2][1] = 1;
+  seed = 11 + Math.floor(Math.random() * 999);
+  army(0, 0, 30, Math.PI, 30, 20, 20);
+  army(1, 0, -30, 0, 32, 18, 20);
+  document.getElementById('sg').hidden = true; document.getElementById('end').hidden = true;
+  setView('wide'); herald('開戰！', '藍鷹王國與赤獅帝國在河谷草原相遇');
+}
+function enemies(a, b) { return HOST[a.team][b.team] === 1; }
+function alive(t) { return U.filter(u => u.team === t && !u.dead); }
+
+// ---------- 宣告 ----------
+let hT = null;
+function herald(t, s) { const h = document.getElementById('herald'); h.innerHTML = ''; const b = document.createElement('div'); b.textContent = t; h.appendChild(b); if (s) { const sm = document.createElement('small'); sm.textContent = s; h.appendChild(sm); } h.classList.add('on'); clearTimeout(hT); hT = setTimeout(() => h.classList.remove('on'), 3600); }
+
+// ---------- 聲音 ----------
+let AC = null; let lastClang = 0;
+function sfx(k) {
+  try {
+    if (!AC) return; const t = AC.currentTime; if (k === 'clang' && t - lastClang < 0.07) return; if (k === 'clang') lastClang = t;
+    const o = AC.createGain(); o.connect(AC.destination);
+    const b = AC.createBuffer(1, AC.sampleRate * 0.15, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+    const s = AC.createBufferSource(); s.buffer = b; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = k === 'clang' ? 2600 + Math.random() * 800 : k === 'horn' ? 300 : 900; s.connect(f); f.connect(o); o.gain.value = k === 'horn' ? 0.4 : 0.12; s.start(t);
+  } catch (e) {}
+}
+addEventListener('pointerdown', () => { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }, { once: true });
+
+// ---------- 戰鬥 ----------
+function nearestEnemy(u) { let best = null, bd = 1e9; for (const v of U) { if (v.dead || v.flee || !enemies(u, v)) continue; const d = (v.x - u.x) ** 2 + (v.z - u.z) ** 2; if (d < bd) { bd = d; best = v; } } return best; }
+function hit(v, dmg, from) {
+  v.hp -= dmg; spark(v.x, v.y + 1.3, v.z, TEAMS[v.team].c);
+  if (v.hp <= 0 && !v.dead) { v.dead = 0.001; v.fallYaw = from ? Math.atan2(v.x - from.x, v.z - from.z) : v.yaw; }
+}
+function spark(x, y, z, c) { for (let i = 0; i < 3; i++) sparks.push({ p: new V3(x, y, z), v: new V3((Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4), t: 0.5, c }); }
+function shoot(u, v) {
+  const p = new V3(u.x, u.y + 1.5, u.z), d = Math.hypot(v.x - u.x, v.z - u.z), tf = d / 26 + 0.15;
+  const vel = new V3((v.x - u.x) / tf + (Math.random() - .5) * 1.5, (v.y + 1 - p.y) / tf + 4.9 * tf, (v.z - u.z) / tf + (Math.random() - .5) * 1.5);
+  arrows.push({ p, v: vel, team: u.team, life: tf + 0.6, from: u });
+}
+function step(dt) {
+  time += dt;
+  // 第三國：打到一半從東邊的山丘出現
+  if (!greenIn && time > 24) {
+    greenIn = true;
+    const nb = alive(0).length, nr = alive(1).length;
+    const r = Math.random();
+    if (r < 0.4) { greenSide = nb < nr ? 0 : 1; }         // 幫比較弱的一邊
+    else if (r < 0.7) { greenSide = nb >= nr ? 0 : 1; }    // 投靠比較強的一邊
+    else greenSide = -1;                                   // 誰都打，趁火打劫
+    if (greenSide >= 0) { HOST[2][greenSide] = HOST[greenSide][2] = 0; }
+    army(2, 75, 0, -Math.PI / 2, 24, 10, 12);
+    for (const u of U) if (u.team === 2) { const ox = u.x - 75, oz = u.z; u.x = 75 + oz * 0.9; u.z = -ox * 0.9; u.y = hgt(u.x, u.z); u.yaw = -Math.PI / 2; }
+    document.getElementById('sg').hidden = false;
+    sfx('horn');
+    if (greenSide === 0) herald('🌲 翠林公國的軍隊從東邊山丘殺到！', '他們決定幫助你，一起打赤獅帝國');
+    else if (greenSide === 1) herald('🌲 翠林公國的軍隊從東邊山丘殺到！', '他們跟赤獅帝國結盟，一起來打你了');
+    else herald('🌲 翠林公國的軍隊從東邊山丘殺到！', '他們誰也不幫，趁亂兩邊一起打');
+  }
+  // 士氣：剩下不到三成就潰逃
+  for (let t = 0; t < 3; t++) { const all = U.filter(u => u.team === t), al = all.filter(u => !u.dead); if (all.length && !TEAMS[t].routed && al.length < all.length * 0.3) { TEAMS[t].routed = true; for (const u of al) u.flee = true; herald(`${TEAMS[t].crest} ${TEAMS[t].n}的軍隊潰逃了！`); } }
+  for (const u of U) {
+    if (u.dead) { u.dead += dt; continue; }
+    const T = TYPE[u.type];
+    u.rt -= dt; if (u.rt <= 0 || !u.tgt || u.tgt.dead || u.tgt.flee) { u.tgt = nearestEnemy(u); u.rt = 0.4 + Math.random() * 0.3; }
+    let mvx = 0, mvz = 0, sp = 0;
+    if (u.flee) {   // 往自己來的方向逃
+      const dx = u.start.x * 3 - u.x, dz = u.start.z * 3 - u.z, l = Math.hypot(dx, dz) || 1; mvx = dx / l; mvz = dz / l; sp = T.spd * 0.9;
+      if (Math.abs(u.x) > 150 || Math.abs(u.z) > 150) { u.dead = 999; u.gone = true; }
+    } else if (u.tgt) {
+      const v = u.tgt, dx = v.x - u.x, dz = v.z - u.z, d = Math.hypot(dx, dz);
+      u.cd -= dt;
+      if (u.type === 'arc' && d < 6 && !u.melee) { mvx = -dx / d; mvz = -dz / d; sp = T.spd; }   // 弓箭手被近身就往後退
+      else if (d > T.rng) { mvx = dx / d; mvz = dz / d; sp = T.spd; if (u.type === 'cav' && d > 8) u.charge = 2.2; }
+      else if (u.cd <= 0) {
+        u.cd = T.cd * (0.8 + Math.random() * 0.4); u.sw = 0.35;
+        if (u.type === 'arc') shoot(u, v);
+        else { hit(v, T.atk * (u.charge || 1) * (0.8 + Math.random() * 0.4), u); u.charge = 1; sfx('clang'); }
+      }
+      if (d > 0.01) u.yaw = Math.atan2(dx, dz);
+    } else if (u.team === 2 && !greenIn) sp = 0;
+    // 互相推開，不重疊
+    let px = 0, pz = 0;
+    for (const v of U) { if (v === u || v.dead) continue; const dx = u.x - v.x, dz = u.z - v.z, d2 = dx * dx + dz * dz, rr = (u.type === 'cav' || v.type === 'cav') ? 1.6 : 0.9; if (d2 < rr * rr && d2 > 1e-4) { const d = Math.sqrt(d2), k = (rr - d) / d; px += dx * k; pz += dz * k; } }
+    u.x += (mvx * sp + px * 2.5) * dt; u.z += (mvz * sp + pz * 2.5) * dt;
+    if (sp > 0 && !u.flee && u.tgt) {} else if (sp > 0) u.yaw = Math.atan2(mvx, mvz);
+    u.y = hgt(u.x, u.z); u.moving = sp > 0.1; u.ph += dt * (sp + 0.5) * (u.type === 'cav' ? 2.2 : 3);
+    u.sw = Math.max(0, u.sw - dt);
+  }
+  U = U.filter(u => !u.gone);
+  // 箭
+  for (const a of arrows) {
+    a.life -= dt; a.v.y -= 9.8 * dt; a.p.addScaledVector(a.v, dt);
+    if (a.p.y < hgt(a.p.x, a.p.z)) { a.life = Math.min(a.life, 0); a.stuck = true; }
+    for (const v of U) { if (v.dead || v.team === a.team || HOST[a.team][v.team] !== 1) continue; if (Math.abs(v.x - a.p.x) < 0.5 && Math.abs(v.z - a.p.z) < 0.5 && a.p.y > v.y && a.p.y < v.y + 2) { hit(v, TYPE.arc.atk * (0.8 + Math.random() * 0.4), a.from); a.life = -1; break; } }
+  }
+  arrows = arrows.filter(a => a.life > -3 && !(a.life < 0 && !a.stuck));
+  if (arrows.length > 380) arrows.splice(0, arrows.length - 380);
+  for (const s of sparks) { s.t -= dt; s.v.y -= 12 * dt; s.p.addScaledVector(s.v, dt); }
+  sparks = sparks.filter(s => s.t > 0);
+  // 結束
+  if (!over && time > 5) {
+    const mine = alive(0).filter(u => !u.flee).length, foes = U.filter(u => !u.dead && !u.flee && HOST[0][u.team] === 1).length;
+    if (!mine || !foes) { over = true; setTimeout(() => finish(mine > 0), 1800); }
+  }
+}
+function finish(win) {
+  document.getElementById('eT').textContent = win ? '勝利！' : '戰敗';
+  document.getElementById('eP').textContent = win ? '藍鷹王國守住了河谷。' : '藍鷹王國的軍隊被打散了。';
+  const rows = [0, 1, 2].filter(t => t < 2 || greenIn).map(t => { const all = U.filter(u => u.team === t).length + (TEAMS[t].lost0 || 0), al = alive(t).length; return `<tr><td><span class="dot" style="background:#${TEAMS[t].c.toString(16)}"></span>${TEAMS[t].n}${t === 0 ? '（你）' : ''}</td><td>剩 ${al} 人</td></tr>`; }).join('');
+  document.getElementById('eTab').innerHTML = rows;
+  document.getElementById('end').hidden = false;
+}
+
+// ---------- 畫出來 ----------
+const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S1 = new V3(1, 1, 1), P0 = new V3(), C = new THREE.Color();
+const TMP = new THREE.Object3D();
+function put(name, i, obj) { obj.updateMatrix(); IM[name].setMatrixAt(i, obj.matrix); }
+function draw() {
+  const cnt = {}; for (const k in IM) cnt[k] = 0;
+  const add = (name, o, color) => { const i = cnt[name]++; if (i >= MAXU) return; put(name, i, o); if (color !== undefined) { IM[name].setColorAt(i, C.set(color)); } };
+  for (const u of U) {
+    const fallen = u.dead ? Math.min(1, u.dead * 3) : 0;
+    const base = new THREE.Object3D(); base.position.set(u.x, u.y, u.z); base.rotation.set(0, u.dead ? u.fallYaw : u.yaw, 0);
+    const tilt = new THREE.Object3D(); base.add(tilt); tilt.rotation.x = fallen * Math.PI / 2; tilt.position.y = fallen * 0.25;
+    const riding = u.type === 'cav', lift = riding ? 1.05 : 0;
+    const body = new THREE.Object3D(); tilt.add(body); body.position.y = lift + (u.moving && !u.dead ? Math.abs(Math.sin(u.ph)) * 0.08 : 0);
+    base.updateMatrixWorld(true);
+    const tc = u.dead ? (u.team === 0 ? 0x3a5a8a : u.team === 1 ? 0x7a3a34 : 0x3a6a46) : TEAMS[u.team].c;
+    const W = (o) => { o.updateMatrixWorld(true); TMP.matrix.copy(o.matrixWorld); return TMP; };
+    const addW = (name, o, color) => { const i = cnt[name]++; if (i >= MAXU) return; o.updateMatrixWorld(true); IM[name].setMatrixAt(i, o.matrixWorld); if (color !== undefined) IM[name].setColorAt(i, C.set(color)); };
+    addW('tunic', body, tc); addW('head', body); addW('helm', body);
+    if (riding) {
+      const h = new THREE.Object3D(); tilt.add(h); h.position.y = Math.abs(Math.sin(u.ph)) * 0.12 * (u.moving ? 1 : 0); addW('horse', h); addW('hneck', h);
+      const hl = new THREE.Object3D(); tilt.add(hl); hl.scale.z = u.moving && !u.dead ? 0.8 + Math.abs(Math.sin(u.ph)) * 0.3 : 1; addW('hlegs', hl);
+    } else {
+      for (const [nm, s] of [['legL', 1], ['legR', -1]]) { const l = new THREE.Object3D(); body.add(l); l.position.set(0.15 * s, 0.68, 0); l.rotation.x = u.moving && !u.dead ? Math.sin(u.ph) * 0.7 * s : 0; addW(nm, l); }
+    }
+    const arm = new THREE.Object3D(); body.add(arm); arm.position.set(0.38, 1.3, 0);
+    if (u.type === 'arc') { arm.rotation.y = -0.2; arm.position.set(0.1, 1.35, 0.45); arm.rotation.x = u.sw > 0 ? -0.3 : 0; addW('bow', arm); }
+    else { arm.rotation.x = u.sw > 0 ? -1.2 + u.sw * 3 : (riding ? -0.25 : -0.45); addW('spear', arm); addW('tip', arm); }
+    if (u.type === 'inf') addW('shield', body, tc);
+  }
+  for (const k in IM) { IM[k].count = Math.min(cnt[k], MAXU); IM[k].instanceMatrix.needsUpdate = true; if (IM[k].instanceColor) IM[k].instanceColor.needsUpdate = true; }
+  let ai = 0; for (const a of arrows) { if (ai >= 400) break; TMP.position.copy(a.p); if (a.v.lengthSq() > 0.1 && !a.stuck) TMP.lookAt(a.p.x + a.v.x, a.p.y + a.v.y, a.p.z + a.v.z); TMP.updateMatrix(); ARROW.setMatrixAt(ai++, TMP.matrix); } ARROW.count = ai; ARROW.instanceMatrix.needsUpdate = true;
+  let si = 0; for (const s of sparks) { if (si >= 300) break; TMP.position.copy(s.p); TMP.rotation.set(0, 0, 0); TMP.scale.setScalar(s.t * 2); TMP.updateMatrix(); SPARK.setMatrixAt(si, TMP.matrix); SPARK.setColorAt(si++, C.set(0xfff2c0)); } SPARK.count = si; SPARK.instanceMatrix.needsUpdate = true; if (SPARK.instanceColor) SPARK.instanceColor.needsUpdate = true;
+  TMP.scale.setScalar(1);
+  // 軍旗：跟著每一軍的中心
+  flags.forEach((f, t) => { const al = alive(t).filter(u => !u.flee); f.visible = al.length > 0; if (!al.length) return; const cx = al.reduce((s, u) => s + u.x, 0) / al.length, cz = al.reduce((s, u) => s + u.z, 0) / al.length; f.position.lerp(new V3(cx, hgt(cx, cz) + 0.5, cz), 0.05); const c = f.userData.cloth.geometry.attributes.position, b = f.userData.base; for (let i = 0; i < c.count; i++) c.setZ(i, b[i * 3 + 2] + Math.sin(performance.now() / 260 + b[i * 3] * 3) * 0.12 * b[i * 3]); c.needsUpdate = true; });
+}
+// ---------- 鏡頭 ----------
+let yaw = 0.6, pitch = 0.5, dist = 58, tgt = new V3(0, 0, 0), want = 'wide';
+function setView(v) { want = v; follow = null; document.getElementById('bView').classList.toggle('on', v === 'wide'); document.getElementById('bFollow').classList.remove('on'); if (v === 'wide') { dist = 58; pitch = 0.5; } }
+function camTick() {
+  if (follow && (follow.dead || follow.gone)) { const al = alive(0); follow = al.length ? al[0] : null; }
+  const c = follow ? new V3(follow.x, follow.y + 1.5, follow.z) : (() => { const al = U.filter(u => !u.dead); if (!al.length) return tgt; const x = al.reduce((s, u) => s + u.x, 0) / al.length, z = al.reduce((s, u) => s + u.z, 0) / al.length; return new V3(x, hgt(x, z), z); })();
+  tgt.lerp(c, 0.04);
+  const d = follow ? Math.min(dist, 18) : dist;
+  cam.position.set(tgt.x + Math.sin(yaw) * Math.cos(pitch) * d, tgt.y + Math.sin(pitch) * d, tgt.z + Math.cos(yaw) * Math.cos(pitch) * d);
+  const gy = hgt(cam.position.x, cam.position.z) + 2; if (cam.position.y < gy) cam.position.y = gy;
+  cam.lookAt(tgt);
+}
+const ptrs = new Map(); let pinch0 = 0;
+cv.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId); document.getElementById('tip').hidden = true; });
+cv.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  if (ptrs.size === 1) { yaw -= (e.clientX - p.x) * 0.006; pitch = Math.min(1.35, Math.max(0.15, pitch + (e.clientY - p.y) * 0.004)); }
+  else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d0 = Math.hypot(a.x - b.x, a.y - b.y); p.x = e.clientX; p.y = e.clientY; const [c2, d2] = [...ptrs.values()]; const d1 = Math.hypot(c2.x - d2.x, c2.y - d2.y); dist = Math.min(180, Math.max(10, dist * d0 / Math.max(1, d1))); return; }
+  p.x = e.clientX; p.y = e.clientY;
+});
+const up = e => ptrs.delete(e.pointerId); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', e => { dist = Math.min(180, Math.max(10, dist * (1 + e.deltaY * 0.001))); }, { passive: true });
+document.getElementById('bView').onclick = () => setView('wide');
+document.getElementById('bFollow').onclick = () => { const al = alive(0).filter(u => u.type === 'cav'); follow = al[0] || alive(0)[0] || null; document.getElementById('bFollow').classList.add('on'); document.getElementById('bView').classList.remove('on'); };
+document.getElementById('bSpeed').onclick = e => { speed = speed === 1 ? 2 : speed === 2 ? 0.5 : 1; e.target.textContent = `速度 ${speed === 0.5 ? '½' : speed}×`; };
+document.getElementById('bRe').onclick = reset; document.getElementById('bAgain').onclick = reset;
+
+function hud() {
+  for (const [t, id] of [[0, 'b'], [1, 'r'], [2, 'g']]) {
+    const all = U.filter(u => u.team === t), al = all.filter(u => !u.dead && !u.flee);
+    const max = t === 2 ? 46 : 70;
+    document.getElementById('n' + id).textContent = al.length;
+    document.getElementById('b' + id).style.width = (al.length / max * 100) + '%';
+    if (t < 2 || greenIn) { const c = k => al.filter(u => u.type === k).length; document.getElementById('t' + id).textContent = TEAMS[t].routed ? '潰逃中' : `步兵 ${c('inf')}・弓箭手 ${c('arc')}・騎兵 ${c('cav')}${t === 2 ? (greenSide === 0 ? '・你的盟友' : greenSide === 1 ? '・敵人的盟友' : '・誰都打') : ''}`; }
+  }
+  const s = Math.floor(time); document.getElementById('clock').textContent = `⚔ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+let last = performance.now(), hudT = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000) * speed; last = now;
+  if (!over || time < 999) step(dt);
+  draw(); camTick(); R.render(scene, cam);
+  hudT -= dt; if (hudT <= 0) { hudT = 0.25; hud(); }
+  requestAnimationFrame(frame);
+}
+reset(); hud();
+requestAnimationFrame(frame);
+window.__B = { step, get U() { return U; }, get time() { return time; }, setSpeed: s => speed = s };
+}
+</script>
+
+</body>
+</html>
