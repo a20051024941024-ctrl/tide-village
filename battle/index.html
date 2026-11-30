@@ -113,6 +113,17 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
 #stgTop button{min-height:34px;padding:4px 10px;font-size:13px}
 #stgBody{flex:1;overflow:auto;margin:8px 0;max-width:900px;width:100%;align-self:center}
 #stgBot{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#luG{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
+.lus{width:64px;height:76px;border-radius:10px;border:2px dashed #b8955a;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;background:#fff6;padding:2px;line-height:1.1;cursor:pointer}
+.lus.on{border:2px solid #c9a45a;background:linear-gradient(#fff6d8,#ead7a6)}.lus.on.s5{background:linear-gradient(#ffe08a,#f0a040)}.lus.on.s4{background:linear-gradient(#ead8ff,#b88ae8)}
+.lus i{font-style:normal;font-size:26px}
+#luPool{display:flex;gap:4px;overflow-x:auto;padding:4px 0}
+#luPool button{flex:0 0 auto;min-height:34px;padding:2px 8px;font-size:12px}
+.lusq{display:flex;align-items:center;gap:6px;margin:4px 0;flex-wrap:wrap}
+.lusq select{font:700 14px 'Noto Sans TC';padding:5px;border:2px solid var(--wood);border-radius:8px;background:#fff8}
+.sqc{width:70px;height:86px;border-radius:12px;padding:3px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:linear-gradient(#dff5c9,#9fd47a);border:3px solid #4a8a2a}
+.sqc .fc{font-size:28px;line-height:1}.sqc b{font:900 11.5px 'Noto Sans TC'}
+.sqc .md{font:900 11px 'Noto Sans TC';background:#2a6a1a;color:#fff;border-radius:6px;padding:1px 5px}
 #gacha{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle,#3fb8c0 0%,#126a80 70%,#08384a 100%)}
 #gacha .rays{position:absolute;width:220vmax;height:220vmax;left:50%;top:50%;margin:-110vmax 0 0 -110vmax;background:repeating-conic-gradient(#ffffff22 0 8deg,transparent 8deg 20deg);animation:spin 14s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -175,7 +186,7 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
 <div id="stgScr" hidden>
   <div id="stgTop"><h1>📜 副本</h1><span class="pill" id="sGold"></span><span class="pill" id="sStar"></span><button id="sHome">↩ 主選單</button></div>
   <div id="stgBody"></div>
-  <div id="stgBot"><button id="sTrain">🏯 練兵</button><button id="sArmy">⚔ 軍隊</button><button id="sGen">🎖 武將</button></div>
+  <div id="stgBot"><button id="sTrain">🏯 練兵</button><button id="sArmy">⚔ 布陣</button><button id="sGen">🎖 武將</button></div>
 </div>
 <!-- 戰場 -->
 <div id="bt" hidden>
@@ -775,56 +786,78 @@ function stageMap() {
 }
 function startStageMode() {
   STAGEMODE = true; SAVE = 'baquan_stage_v1'; setMe(0); load(); if (!C.stgInit) { C.gold = 300; C.stgInit = 1; save(); }
+  if (!C.luInit) { for (const S of C.slots) { for (const [t, n] of Object.entries(S.u)) C.reserve[t] = (C.reserve[t] || 0) + n; S.u = {}; } C.luInit = 1; save(); }   // 副本的兵都放在兵力池，出戰前再挑
   fixSlots(); closePanel(); $('#map').hidden = true; $('#stgScr').hidden = false; resize(); stageMap();
 }
 // 副本模式：世界地圖不跑，只有兵營在練兵
 function stageTick(dt) {
-  for (const r of C.regions) { if (r.o !== 0 || !r.tr) continue; r.tr.left -= dt; if (r.tr.left <= 0) { C.reserve[r.tr.t] = (C.reserve[r.tr.t] || 0) + r.tr.n; autoFill(); r.tr = null; save(); if (!$('#stgScr').hidden && $('#pan').hidden) stageMap(); } }
+  for (const r of C.regions) { if (r.o !== 0 || !r.tr) continue; r.tr.left -= dt; if (r.tr.left <= 0) { C.reserve[r.tr.t] = (C.reserve[r.tr.t] || 0) + r.tr.n; r.tr = null; save(); if (!$('#stgScr').hidden && $('#pan').hidden) stageMap(); } }
 }
 $('#sHome').onclick = () => { save(); location.reload(); };
-$('#sTrain').onclick = () => barracks(); $('#sArmy').onclick = () => $('#bArmy').onclick(); $('#sGen').onclick = () => $('#bGen').onclick();
-function stageInfo(S) {
-  const ids = idleArmies(), sp = regionTypes(S.rn).map(t => TY[t].n).join('、'), st = stStars(S.id), owned = !!C.gens[S.gen];
-  panel(`<h2>${S.boss ? '👑 ' : ''}${S.id}　${S.rn}</h2>
-    <p style="font-size:13.5px">敵將：<b>${S.gen}</b> ${'★'.repeat(GEN_DEF[S.gen].star)}（${GEN_DEF[S.gen].from}）<br>敵人：${S.men} 人${sp ? `，有${sp}` : ''}${S.boss ? '，打到一半會有援軍' : ''}<br>
-    獎勵：${st ? `💰 ${Math.round(S.gold / 3)}（已經打過）` : `第一次 💰 ${S.gold}${S.boss ? `＋收服 <b>${S.gen}</b>${owned ? '（已經有了，改成升一級）' : ''}` : ''}`}<br>
-    星星：⭐ 打贏　⭐⭐ 兵剩一半以上　⭐⭐⭐ 兵剩七成以上而且武將沒倒</p>
-    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">${ids.length ? pickHtml(ids, 'sg') : '<p>沒有能出戰的軍隊（都在路上或沒有兵）。</p>'}</div>
-    <button id="pBack" style="margin-top:8px">返回</button>`, () => {
-    $('#pBack').onclick = () => { closePanel(); stageMap(); };
-    pickWire('sg', ai => startStage(S, ai));
+$('#sTrain').onclick = () => barracks(); $('#sArmy').onclick = () => lineupEditor(null); $('#sGen').onclick = () => $('#bGen').onclick();
+// 布陣：最多五位武將、兩隊士兵（每隊最多 15 人，從兵力池挑）
+const LUMAX = 5;
+function luDefault() {
+  const L = C.lineup || (C.lineup = { gens: [], sq: [] });
+  L.gens = L.gens.filter(k => C.gens[k]); if (!L.gens.length) L.gens = Object.keys(C.gens).sort((a, b) => power(b) - power(a)).slice(0, LUMAX);
+  L.sq = (L.sq || []).filter(q => q && TY[q.t]);
+  while (L.sq.length < 2) { const used = L.sq.map(q => q.t), t = Object.keys(C.reserve).filter(t => C.reserve[t] > 0 && !used.includes(t)).sort((a, b) => C.reserve[b] - C.reserve[a])[0]; if (!t) break; L.sq.push({ t, mode: TY[t].base === 'arc' ? 'all' : 'atk' }); }
+  return L;
+}
+const sqN = (L, i) => { const q = L.sq[i]; if (!q) return 0; const other = L.sq.reduce((a, x, j) => a + (j < i && x.t === q.t ? Math.min(15 * W8(x.t), C.reserve[x.t] || 0) : 0), 0); return Math.max(0, Math.floor(Math.min(15, ((C.reserve[q.t] || 0) - other)) / W8(q.t))); };
+function lineupEditor(S) {
+  const L = luDefault();
+  const sp = S ? regionTypes(S.rn).map(t => TY[t].n).join('、') : '', st = S ? stStars(S.id) : 0, owned = S && !!C.gens[S.gen];
+  const slots = [...Array(LUMAX)].map((_, i) => { const k = L.gens[i]; if (!k) return `<div class="lus">空位<br>點下面的<br>武將加入</div>`; const d = GEN_DEF[k]; return `<div class="lus on s${d.star}" data-rm="${i}"><i>${d.i}</i><b>${d.s}</b><span style="color:#c98a10">${'★'.repeat(d.star)}</span><small>戰力 ${power(k)}</small></div>`; }).join('');
+  const pool = Object.keys(C.gens).filter(k => !L.gens.includes(k)).sort((a, b) => power(b) - power(a)).map(k => `<button data-ad="${k}" ${L.gens.length >= LUMAX ? 'disabled' : ''}>${GEN_DEF[k].i} ${GEN_DEF[k].s} ${'★'.repeat(GEN_DEF[k].star)}</button>`).join('');
+  const types = Object.keys(TY).filter(t => (C.reserve[t] || 0) > 0);
+  const sqRow = i => { const q = L.sq[i]; return `<div class="lusq"><b>第 ${i + 1} 隊</b><select data-sqt="${i}"><option value="">（不帶）</option>${types.map(t => `<option value="${t}" ${q && q.t === t ? 'selected' : ''}>${TY[t].i} ${TY[t].n}（兵力 ${C.reserve[t]}）</option>`).join('')}</select>${q ? `<span>帶 <b>${sqN(L, i)}</b> 人</span>` : ''}</div>`; };
+  const info = S ? `<h2>${S.boss ? '👑 ' : ''}${S.id}　${S.rn}${S.boss ? '（攻城戰）' : ''}</h2><p style="font-size:13px;margin:2px 0 6px">敵將 <b>${S.gen}</b> ${'★'.repeat(GEN_DEF[S.gen].star)}・敵人 ${S.men} 人${sp ? `，有${sp}` : ''}<br>獎勵：${st ? `💰 ${Math.round(S.gold / 3)}（已經打過）` : `第一次 💰 ${S.gold}${S.boss ? `＋收服 <b>${S.gen}</b>${owned ? '（已有，改升一級）' : ''}` : ''}`}　⭐ 打贏 ⭐⭐ 兵剩一半 ⭐⭐⭐ 兵剩七成、武將沒倒</p>` : '<h2>⚔ 布陣</h2>';
+  panel(`${info}<b>上陣武將 ${L.gens.length} / ${LUMAX}</b>（點已上陣的可以換下來）<div id="luG">${slots}</div><div id="luPool">${pool || '<small>沒有其他武將了，去召喚吧</small>'}</div>
+    <b>士兵（兩隊，各最多 15 人，從兵力池出）</b>${sqRow(0)}${sqRow(1)}
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;position:sticky;bottom:-16px;background:var(--parch);padding:6px 0">${S ? `<button id="luGo" style="background:#2f6fd6;color:#fff">⚔ 出戰</button>` : ''}<button id="pBack">${S ? '返回' : '好'}</button></div>`, () => {
+    $('#panC').style.width = 'min(720px,100%)';
+    $('#pBack').onclick = () => { save(); closePanel(); stageMap(); };
+    document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { L.gens.splice(+b.dataset.rm, 1); save(); lineupEditor(S); });
+    document.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => { if (L.gens.length >= LUMAX) return; L.gens.push(b.dataset.ad); save(); lineupEditor(S); });
+    document.querySelectorAll('[data-sqt]').forEach(sel => sel.onchange = () => { const i = +sel.dataset.sqt, t = sel.value; if (!t) L.sq[i] = null; else L.sq[i] = { t, mode: TY[t].base === 'arc' ? 'all' : 'atk' }; L.sq = L.sq.filter((x, j) => x || j < 2); save(); lineupEditor(S); });
+    const go = $('#luGo'); if (go) go.onclick = () => { if (!L.gens.length && !L.sq.some((q, i) => q && sqN(L, i))) { toast('至少要帶一位武將或一隊兵'); return; } save(); startStage(S); };
   });
 }
-function startStage(S, ai) {
+function stageInfo(S) { lineupEditor(S); }
+function startStage(S) {
   closePanel(); $('#sel').hidden = true; $('#alert').hidden = true;
-  const foe = G2L(S.foeG);
-  B = { ai, ri: -1, stage: S, att: 0, def: foe, me: 0, foe, defending: false, third: -1, diff: S.mult, t: 0, U: [], arrows: [], fx: [], over: false, order: 'charge', thirdIn: 'no', thirdSide: -1, skillCd: {}, hostile: null, start: [0, 0], en: {}, slow: 0, shake: 0, local: [], str: S.boss ? 3 : 2, srein: S.boss ? [{ at: 25 + Math.random() * 10, cnt: 8 }] : [] };
+  const foe = G2L(S.foeG), L = luDefault();
+  B = { ai: [], lu: L, ri: -1, stage: S, att: 0, def: foe, me: 0, foe, defending: false, third: -1, diff: S.mult, t: 0, U: [], arrows: [], fx: [], over: false, order: 'charge', thirdIn: 'no', thirdSide: -1, skillCd: {}, hostile: null, start: [0, 0], en: {}, slow: 0, shake: 0, local: [], str: S.boss ? 3 : 2, srein: S.boss ? [{ at: 25 + Math.random() * 10, cnt: 8 }] : [] };
   B.hostile = (a, b) => a !== b; WALL.visible = false;
   $('#stgScr').hidden = true; $('#bt').hidden = false;
   $('#foeName').textContent = `${S.boss ? '👑' : '📜'} ${S.id} ${S.gen}`;
   $('#hpFo').style.background = NAT[foe].c;
   setGround({ lon: S.lon, lat: S.lat }); PUFFS = []; WH = []; PILT = 0; PIL.visible = false;
-  deploy(0, ai.map(i => { const k = C.slots[i].g; return { u: C.slots[i].u, army: i, gen: { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, gm: genMul(k) }; }), 1);
+  // 兩隊士兵：上下兩塊；五位武將站在前排
+  B.sq = L.sq.slice(0, 2).map((q, i) => q && sqN(L, i) ? { t: q.t, n: sqN(L, i), mode: q.mode, army: 's' + i } : null).filter(Boolean);
+  B.sq.forEach((q, i) => { const cx = (i - (B.sq.length - 1) / 2) * 14, base = TY[q.t].base, z = base === 'arc' ? 16 : 11; for (let k = 0; k < q.n; k++) mkUnit(0, q.t, cx + (k % 4 - 1.5) * 1.35, z + Math.floor(k / 4) * 1.4, 1, null, q.army); });
+  L.gens.forEach((k, i) => mkUnit(0, GEN_DEF[k].kind, (i - (L.gens.length - 1) / 2) * 5, 8, genMul(k), { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, 'g'));
   const reg = { n: S.rn }, g = S.gen, side2 = Object.keys(GEN_DEF).find(k => GEN_DEF[k].r === S.rn && k !== g && S.boss);
   deploy(1, foeTeams(reg, 2, S.men).map((u, j) => { const k = j === 0 ? g : side2; return { u, gen: k ? { id: 'e' + k, n: k, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind } : null, gm: k ? (S.boss ? 1.15 : 1) : 1 }; }), B.diff);
   if (S.boss) setupSiege(1, Math.round(700 + S.k * 45));
-  B.start = [0, 1].map(s => armyHp(s)); B.men0 = B.U.filter(u => u.side === 0 && !u.gen && !u.onWall).length;
+  B.start = [0, 1].map(s => armyHp(s)); B.men0 = B.U.filter(u => u.side === 0 && !u.gen && !u.onWall).length; B.used = {}; for (const q of B.sq) B.used[q.t] = (B.used[q.t] || 0) + q.n;
   renderDeck(); resize(); music(S.boss ? 'boss' : 'battle');
   herald(`${S.boss ? '👑 頭目關 ' : ''}${S.id}　${S.rn}`, `敵將 ${g}・敵人 ${S.men} 人`);
 }
 function endStage(win) {
-  const S = B.stage, before = B.ai.reduce((a, i) => a + armyN(i), 0);
-  for (const i of B.ai) { const u = {}; for (const v of B.U) if (v.side === 0 && !v.dead && !v.gen && v.army === i) u[v.t] = (u[v.t] || 0) + 1; C.slots[i].u = u; }
-  const left = B.ai.reduce((a, i) => a + armyN(i), 0), ratio = B.men0 ? left / B.men0 : 1, genOk = !B.U.some(u => u.side === 0 && u.gen && u.dead);
+  const S = B.stage, alive0 = {}; for (const v of B.U) if (v.side === 0 && !v.dead && !v.gen && !v.onWall) alive0[v.t] = (alive0[v.t] || 0) + 1;
+  let lostN = 0; for (const t in B.used) { const lost = B.used[t] - (alive0[t] || 0); lostN += lost; C.reserve[t] = Math.max(0, (C.reserve[t] || 0) - lost); }
+  const left = B.men0 - lostN, ratio = B.men0 ? left / B.men0 : 1, genOk = !B.U.some(u => u.side === 0 && u.gen && u.dead);
   const stars = !win ? 0 : ratio >= 0.7 && genOk ? 3 : ratio >= 0.5 ? 2 : 1, first = win && !stStars(S.id);
   let msg = '';
   if (win) {
     C.stg = C.stg || {}; C.stg[S.id] = Math.max(stStars(S.id), stars);
     const gold = first ? S.gold : Math.round(S.gold / 3); C.gold += gold; msg += `💰 +${gold}`; setTimeout(() => sfx('coin'), 900);
     if (first && S.boss) { if (C.gens[S.gen]) { C.gens[S.gen].lv++; msg += `<br>🎖 ${S.gen} 升一級！`; } else { C.gens[S.gen] = { lv: 1, xp: 0 }; msg += `<br>🎖 收服了 <b>${S.gen}</b>！`; } }
-    for (const k of B.ai.map(i => C.slots[i].g)) { const g = C.gens[k]; g.xp += 1; if (g.xp >= g.lv * 3) { g.xp = 0; g.lv++; } }
+    for (const k of B.lu.gens) { const g = C.gens[k]; if (!g) continue; g.xp += 1; if (g.xp >= g.lv * 3) { g.xp = 0; g.lv++; } }
   }
-  msg += `<br>這一仗折損了 ${before - left} 個兵。`;
+  msg += `<br>這一仗折損了 ${lostN} 個兵（兵力池扣掉）。`;
   save();
   const next = STAGES[S.k + 1];
   panel(`<h2 style="text-align:center">${win ? '勝利！' : '戰敗'}</h2><p style="text-align:center;font-size:40px;margin:4px 0;color:#e0a010;letter-spacing:4px">${'★'.repeat(stars)}<span style="color:#0002">${'★'.repeat(3 - stars)}</span></p><p style="text-align:center">${msg}</p>
@@ -1216,12 +1249,19 @@ function mkUnit(side, t, x, z, mult, gen, army) {
 const armyHp = s => B.U.reduce((a, u) => a + (u.side === s && !u.dead ? Math.max(0, u.hp) : 0), 0);
 const alive = s => B.U.filter(u => u.side === s && !u.dead).length;
 function renderDeck() {
+  if (B.lu) {
+    const MODE = { atk: ['出擊', '防禦'], def: ['防禦', '出擊'], all: ['群攻', '單攻'], one: ['單攻', '群攻'] };
+    const sq = B.sq.map((q, i) => { const n = B.U.filter(u => u.army === q.army && !u.dead).length; return `<button class="sqc" data-sq="${i}"><span class="md">${MODE[q.mode][0]}</span><span class="fc">${TY[q.t].i}</span><b>${TY[q.t].n} ${n}</b></button>`; }).join('');
+    const gs = B.lu.gens.map(k => { const d = GEN_DEF[k], on = B.U.find(u => u.gen && u.gen.id === k && !u.dead && u.side === 0); return `<button class="pt" data-sk="${k}" ${on ? '' : 'disabled'}><i class="hpb"></i><span class="fc">${on ? d.i : '💀'}</span><span class="st">${'★'.repeat(d.star)}</span><b>${d.s}</b><small style="font-size:10px">${d.sk}</small><i class="en"></i></button>`; }).join('');
+    $('#cards').innerHTML = `<div style="display:flex;gap:4px">${sq}</div><span style="width:8px"></span>` + gs; return;
+  }
   const ord = `<div style="display:flex;flex-direction:column;gap:4px"><button class="ord ${B.order === 'charge' ? 'on' : ''}" data-o="charge"><i>⚔</i>衝鋒</button><button class="ord ${B.order === 'hold' ? 'on' : ''}" data-o="hold"><i>🛡</i>守住</button></div>`;
   const sk = B.ai.map(i => C.slots[i].g).map(k => { const d = GEN_DEF[k], on = B.U.find(u => u.gen && u.gen.id === k && !u.dead && u.side === 0); return `<button class="pt" data-sk="${k}" ${on ? '' : 'disabled'}><i class="hpb"></i><span class="fc">${on ? d.i : '💀'}</span><span class="st">${'★'.repeat(d.star)}</span><b>${d.s}</b><small style="font-size:10px">${d.sk}</small><i class="en"></i></button>`; }).join('');
   $('#cards').innerHTML = ord + sk;
 }
 $('#cards').addEventListener('pointerdown', e => {
   const b = e.target.closest('button'); if (!b || !B || B.over || b.disabled) return; e.preventDefault(); unlockAudio();
+  if (b.dataset.sq !== undefined) { const q = B.sq[+b.dataset.sq], sw = { atk: 'def', def: 'atk', all: 'one', one: 'all' }; q.mode = sw[q.mode]; herald(`${TY[q.t].n}：${{ atk: '出擊！', def: '原地防禦', all: '群攻：各打各的', one: '單攻：集中射同一個敵人' }[q.mode]}`); renderDeck(); sfx('horn2'); return; }
   if (b.dataset.o) { B.order = b.dataset.o; herald(B.order === 'charge' ? '全軍衝鋒！' : '原地守住！', B.order === 'charge' ? '' : '弓兵繼續射，敵人靠近才打'); renderDeck(); sfx('horn2'); }
   else if (b.dataset.sk) { if ((B.en[b.dataset.sk] || 0) < 100) return; B.en[b.dataset.sk] = 0; useSkill(b.dataset.sk, 0, true); }
 });
@@ -1246,7 +1286,8 @@ function useSkill(k, side) {
 function nearestFoe(u) { const S = B.siege, wall = S && !S.broken && u.k !== 'arc'; let best = null, bd = 1e9; for (const v of B.U) { if (v.dead || !B.hostile(u.side, v.side)) continue; if (wall && (v.onWall || (v.z - S.z) * (u.z - S.z) < 0)) continue; const d = (v.x - u.x) ** 2 + (v.z - u.z) ** 2; if (d < bd) { bd = d; best = v; } } return best; }
 function hit(v, dmg, from) {
   v.hp -= dmg; dmgNum(v, dmg, from && from.gen);
-  if (from && from.side === 0) { const g = B.U.find(w => w.gen && w.side === 0 && w.army === from.army); if (g) B.en[g.gen.id] = Math.min(100, (B.en[g.gen.id] || 0) + (from.gen ? 0 : 1.5)); } for (let i = 0; i < 3; i++) B.fx.push({ p: new V3(v.x, v.y + 1.1 * (v.sc || 1), v.z), v: new V3((Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4), t: 0.45 });
+  if (B.lu && from && from.side === 0 && !from.gen) { for (const k of B.lu.gens) B.en[k] = Math.min(100, (B.en[k] || 0) + 0.5); }
+  else if (from && from.side === 0) { const g = B.U.find(w => w.gen && w.side === 0 && w.army === from.army); if (g) B.en[g.gen.id] = Math.min(100, (B.en[g.gen.id] || 0) + (from.gen ? 0 : 1.5)); } for (let i = 0; i < 3; i++) B.fx.push({ p: new V3(v.x, v.y + 1.1 * (v.sc || 1), v.z), v: new V3((Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4), t: 0.45 });
   if (v.hp <= 0 && !v.dead) { v.dead = 0.001; for (let i = 0; i < 3; i++) puff(new V3(v.x + (Math.random() - .5) * 0.6, v.y + 0.6, v.z + (Math.random() - .5) * 0.6), 0xeeeeee, 1, 1.1); v.fallYaw = from ? Math.atan2(v.x - from.x, v.z - from.z) : v.yaw; if (v.gen) { herald(`${v.gen.n} 倒下了！`, v.side === 0 ? '武將會在下一場回來' : '敵方士氣大跌'); if (v.side !== 0) for (const w of B.U) if (w.side === v.side && !w.dead) w.atk *= 0.85; renderDeck(); } }
 }
 function step(dt) {
@@ -1282,11 +1323,13 @@ function step(dt) {
     if (u.dash > 0) { if (Math.random() < 0.8) { puff(new V3(u.x, u.y + 0.3, u.z), 0xd9c8a0, 1.2, 0.8); B.fx.push({ p: new V3(u.x + (Math.random() - .5), u.y + 1.5 + Math.random(), u.z), v: new V3(0, 0.5, 0), t: 0.4, c: 0xffe9a0, s: 1.6, g: 0 }); } u.dash -= dt; u.x += u.dashX * 16 * dt; u.z += u.dashZ * 16 * dt; u.moving = true; u.yaw = Math.atan2(u.dashX, u.dashZ); for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && !u.hitSet.has(v) && Math.hypot(v.x - u.x, v.z - u.z) < 2.2) { u.hitSet.add(v); hit(v, 45 * (u.atk / TY.cav.atk / 2.4), u); v.kx = u.dashX * 8 + (v.x - u.x) * 3; v.kz = u.dashZ * 8 + (v.z - u.z) * 3; v.vy = 6 + Math.random() * 3; } u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-34, Math.min(34, u.z)); u.y = hgt(u.x, u.z); if (B.siege && u.ws && Math.sign(u.z - B.siege.z) !== u.ws && !(B.siege.broken && Math.abs(u.x) < 3)) { u.z = B.siege.z + u.ws * 0.9; u.dash = 0; } u.ph += dt * 14; continue; }
     if (!ready) { u.moving = false; continue; }
     u.rt = (u.rt || 0) - dt;
-    if (u.rt <= 0 || !u.tgt || u.tgt.dead) { u.rt = 0.4; u.tgt = nearestFoe(u); }
+    if (u.rt <= 0 || !u.tgt || u.tgt.dead) { u.rt = 0.4; const q = B.lu && u.side === 0 && B.sq.find(x => x.army === u.army);
+      if (q && q.mode === 'one') { if (!B.focus || B.focus.dead) { const pool = B.U.filter(v => !v.dead && B.hostile(0, v.side)); B.focus = pool.filter(v => v.gen).sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))[0] || pool.sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))[0]; } u.tgt = B.focus || nearestFoe(u); }
+      else u.tgt = nearestFoe(u); }
     u.cd -= dt; u.sw = Math.max(0, u.sw - dt); let sp = 0;
     if (u.tgt) {
       const rng = T.rng * (u.sc || 1), dx = u.tgt.x - u.x, dz = u.tgt.z - u.z, d = Math.hypot(dx, dz) || 1;
-      const hold = u.side === 0 && B.order === 'hold' && d > (u.k === 'arc' ? rng : 7);
+      const hold = u.side === 0 && (B.lu ? (B.sq.find(x => x.army === u.army) || {}).mode === 'def' : B.order === 'hold') && d > (u.k === 'arc' ? rng : 7);
       if (d > rng && !hold && !u.onWall) {
         sp = T.spd; let mx2 = dx / d, mz2 = dz / d;
         // 城門破了：目標在牆的另一邊，就先走到城門口再穿過去
@@ -1410,6 +1453,7 @@ function hud() {
   $('#hpMe').style.width = Math.max(0, m * 100) + '%'; $('#hpMeT').textContent = alive(0) + ' 人';
   $('#hpFo').style.width = Math.max(0, f * 100) + '%'; $('#hpFoT').textContent = alive(1) + ' 人';
   const tl = Math.max(0, 150 - B.t); $('#btime').textContent = `⏳ ${Math.floor(tl / 60)}:${String(Math.floor(tl % 60)).padStart(2, '0')}`;
+  if (B.lu) document.querySelectorAll('#cards [data-sq]').forEach(b => { const q = B.sq[+b.dataset.sq]; b.querySelector('b').textContent = `${TY[q.t].n} ${B.U.filter(u => u.army === q.army && !u.dead).length}`; });
   document.querySelectorAll('#cards [data-sk]').forEach(b => { const k = b.dataset.sk, e = B.en[k] || 0, u = B.U.find(v => v.gen && v.gen.id === k && v.side === 0); b.querySelector('.en').style.width = e + '%'; b.querySelector('.hpb').style.width = (u ? Math.max(0, u.hp / u.max * 100) : 0) + '%'; b.classList.toggle('ready', e >= 100 && !b.disabled); });
 }
 // 放大招：武將特寫橫幅
