@@ -74,20 +74,19 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
   <div id="mtop"><h1>霸權・兵團戰</h1><span class="pill" id="mGold">💰 0</span><span class="pill" id="mTurn">第 1 年</span></div>
   <div id="sel" hidden><h3 id="sName"></h3><p id="sInfo"></p><div class="row" id="sBtns"></div></div>
   <div id="alert" hidden><b id="aTxt"></b><div class="row"><button id="aDef">🛡 去守</button><button id="aGive">讓守軍自己擋</button></div></div>
-  <div id="mbot"><button id="bGen">🎖 武將</button><button id="bNew">重新開局</button></div>
+  <div id="mbot"><button id="bArmy">⚔ 軍隊</button><button id="bGen">🎖 武將</button><button id="bNew">重新開局</button></div>
 </div>
 <!-- 戰場 -->
 <div id="bt" hidden>
   <canvas id="cv"></canvas>
   <div id="labels"></div>
   <div id="btop">
-    <div class="camp"><b><span>🛡 你的大營</span><span id="hpMeT">2000</span></b><div class="hp"><i id="hpMe" style="background:var(--b);width:100%"></i></div></div>
+    <div class="camp"><b><span>🛡 你的軍隊</span><span id="hpMeT"></span></b><div class="hp"><i id="hpMe" style="background:var(--b);width:100%"></i></div></div>
     <div id="btime">2:30</div>
-    <div class="camp"><b><span id="foeName">敵方大營</span><span id="hpFoT">2000</span></b><div class="hp"><i id="hpFo" style="background:var(--r);width:100%"></i></div></div>
+    <div class="camp"><b><span id="foeName">敵軍</span><span id="hpFoT"></span></b><div class="hp"><i id="hpFo" style="background:var(--r);width:100%"></i></div></div>
   </div>
-  <div id="tip">點下面的兵牌出兵・點自己這半邊的地面，決定從哪裡出兵</div>
   <div id="herald"></div>
-  <div id="deck"><div id="food"><i></i><span>糧 0 / 10</span></div><div id="cards"></div></div>
+  <div id="deck"><div id="cards"></div></div>
 </div>
 <div class="panel" id="pan" hidden><div class="card" id="panC"></div></div>
 
@@ -114,11 +113,12 @@ const GREEN_GEN = [['翠林・森嵐', 'inf'], ['翠林・青弦', 'arc']];
 const SAVE = 'baquan_bt_v1';
 let C = null;
 function newCampaign() {
-  C = { time: 0, gacc: 0, gold: 120, gens: { luyuan: { lv: 1, xp: 0 }, baiyu: { lv: 1, xp: 0 }, huoqi: { lv: 1, xp: 0 } }, regions: null, log: [] };
+  C = { time: 0, gacc: 0, gold: 120, army: defArmy(), gens: { luyuan: { lv: 1, xp: 0 }, baiyu: { lv: 1, xp: 0 }, huoqi: { lv: 1, xp: 0 } }, regions: null, log: [] };
   genMap(); save();
 }
 function save() { try { localStorage.setItem(SAVE, JSON.stringify(C)); } catch (e) {} }
-function load() { try { C = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { C = null; } if (!C || !C.regions) newCampaign(); C.time = C.time || 0; C.gacc = C.gacc || 0; }
+function load() { try { C = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { C = null; } if (!C || !C.regions) newCampaign(); C.time = C.time || 0; C.gacc = C.gacc || 0; if (!C.army) C.army = defArmy(); }
+function defArmy() { return [{ k: 'inf', n: 12 }, { k: 'inf', n: 12 }, { k: 'arc', n: 9 }, { k: 'cav', n: 6 }]; }
 const day = () => Math.floor(C.time / 30) + 1;   // 30 秒 = 一天
 
 // ---------- 大地圖：12 塊領地 ----------
@@ -213,7 +213,7 @@ function autoDefend() {
   AL = null; $('#alert').hidden = true; save(); drawMap();
 }
 $('#aGive').onclick = () => { if (AL) autoDefend(); };
-$('#aDef').onclick = () => { if (!AL) return; const a = AL; AL = null; $('#alert').hidden = true; startBattle(a.r, a.n, 0, true); };
+$('#aDef').onclick = () => { if (!AL) return; if (!armyN()) { toast('你沒有兵了，只能讓守軍自己擋'); return; } const a = AL; AL = null; $('#alert').hidden = true; startBattle(a.r, a.n, 0, true); };
 function mapFrame() {
   if (!base.width) return;
   mx.drawImage(base, 0, 0);
@@ -241,7 +241,7 @@ mc.addEventListener('click', e => {
   const going = MA.some(a => a.me);
   $('#sBtns').innerHTML = R.o !== 0 && canAttack(r) ? `<button id="bGo" ${going ? 'disabled' : ''}>${going ? '軍隊已經在路上' : '⚔ 出征'}</button>` : '';
   $('#sel').hidden = false;
-  const g = $('#bGo'); if (g) g.onclick = () => { if (MA.some(a => a.me)) return; const from = [...ADJ[r]].find(j => C.regions[j].o === 0); MA.push({ o: 0, from, to: r, t: 0, dur: 4, me: true }); $('#sel').hidden = true; selR = -1; drawMap(); toast(`⚔ 軍隊出發，往${R.n}前進`); };
+  const g = $('#bGo'); if (g) g.onclick = () => { if (MA.some(a => a.me)) return; if (!armyN()) { toast('你沒有兵了，先按「⚔ 軍隊」招兵'); return; } const from = [...ADJ[r]].find(j => C.regions[j].o === 0); MA.push({ o: 0, from, to: r, t: 0, dur: 4, me: true }); $('#sel').hidden = true; selR = -1; drawMap(); toast(`⚔ 軍隊出發，往${R.n}前進`); };
 });
 function thirdFor(r, att) { const def = C.regions[r].o; for (const j of ADJ[r]) { const o = C.regions[j].o; if (o !== att && o !== def) return o; } return -1; }
 
@@ -251,6 +251,18 @@ $('#bGen').onclick = () => {
   panel(`<h2>🎖 武將</h2><p style="font-size:13px">每升一級，血量和攻擊 +15%。打勝仗也會升級。</p>${html}<button id="pOk" style="margin-top:8px">好</button>`, () => {
     $('#pOk').onclick = closePanel;
     document.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const k = b.dataset.up, cost = 80 * C.gens[k].lv; if (C.gold < cost) return; C.gold -= cost; C.gens[k].lv++; save(); drawMap(); $('#bGen').onclick(); });
+  });
+};
+// 軍隊：補兵、招新隊、解散
+const armyN = () => C.army.reduce((a, s) => a + s.n, 0);
+$('#bArmy').onclick = () => {
+  const rows = C.army.map((s, i) => { const d = SQ[s.k], miss = d.size - s.n, cost = miss * d.cost; return `<div class="gen"><i>${d.i}</i><div><b>${d.n}</b>　${s.n} / ${d.size} 人</div>${miss ? `<button data-fill="${i}" ${C.gold < cost ? 'disabled' : ''}>補滿 ${cost} 金</button>` : ''}<button data-del="${i}">解散</button></div>`; }).join('');
+  const add = C.army.length < MAXSQ ? Object.keys(SQ).map(k => `<button data-add="${k}" ${C.gold < SQ[k].size * SQ[k].cost ? 'disabled' : ''}>＋${SQ[k].n} ${SQ[k].size * SQ[k].cost} 金</button>`).join('') : '<p style="font-size:13px">最多 6 隊。</p>';
+  panel(`<h2>⚔ 你的軍隊</h2><p style="font-size:13px">出征或守城時，整支軍隊一起上，三位武將各帶一隊。死掉的兵要花錢補。💰 ${C.gold}</p>${rows || '<p>一個兵都沒有了，快招兵！</p>'}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${add}</div><button id="pOk" style="margin-top:10px">好</button>`, () => {
+    $('#pOk').onclick = closePanel;
+    document.querySelectorAll('[data-fill]').forEach(b => b.onclick = () => { const s = C.army[+b.dataset.fill], c = (SQ[s.k].size - s.n) * SQ[s.k].cost; if (C.gold < c) return; C.gold -= c; s.n = SQ[s.k].size; save(); pills(); $('#bArmy').onclick(); });
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { C.army.splice(+b.dataset.del, 1); save(); $('#bArmy').onclick(); });
+    document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const k = b.dataset.add, c = SQ[k].size * SQ[k].cost; if (C.gold < c || C.army.length >= MAXSQ) return; C.gold -= c; C.army.push({ k, n: SQ[k].size }); save(); pills(); $('#bArmy').onclick(); });
   });
 };
 function panel(html, after) { $('#panC').innerHTML = html; $('#pan').hidden = false; after && after(); }
@@ -287,9 +299,9 @@ function campModel(color) {
   const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.5), new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide })); flag.position.set(1.2, 6.2, 0); g.add(flag);
   g.userData.flag = flag; return g;
 }
-const campMe = campModel(0x2f6fd6), campFo = campModel(0xc8312b); scene.add(campMe, campFo);
+const campMe = campModel(0x2f6fd6), campFo = campModel(0xc8312b); campMe.visible = campFo.visible = false; scene.add(campMe, campFo);
 // 士兵（Q 版：大頭）
-const MAXU = 260, IM = {};
+const MAXU = 400, IM = {};
 const lm = c => new THREE.MeshLambertMaterial({ color: c });
 function im(name, geo, m) { const x = new THREE.InstancedMesh(geo, m, MAXU); x.castShadow = true; x.frustumCulled = false; scene.add(x); IM[name] = x; return x; }
 im('tunic', new THREE.BoxGeometry(0.62, 0.55, 0.46).translate(0, 0.72, 0), lm(0xffffff));
@@ -316,134 +328,146 @@ const UT = {
   arc: { n: '弓兵', hp: 65, atk: 11, rng: 20, spd: 2.5, cd: 2.1 },
   cav: { n: '騎兵', hp: 160, atk: 18, rng: 2.0, spd: 6.0, cd: 1.3 },
 };
-const CARDS = [
-  { k: 'inf', n: '步兵隊', i: '🛡', cost: 3, cnt: 5 },
-  { k: 'arc', n: '弓兵隊', i: '🏹', cost: 3, cnt: 4 },
-  { k: 'cav', n: '騎兵隊', i: '🐎', cost: 5, cnt: 3 },
-];
+// 一隊幾個人、補一個人多少錢
+const SQ = { inf: { n: '步兵隊', i: '🛡', size: 12, cost: 3 }, arc: { n: '弓兵隊', i: '🏹', size: 9, cost: 4 }, cav: { n: '騎兵隊', i: '🐎', size: 6, cost: 7 } };
+const MAXSQ = 6;
+const SKN = { inf: '旋風斬', arc: '箭雨', cav: '鐵騎衝鋒' };
 let B = null;   // 這一場戰鬥
+// 敵人的軍隊：守軍越強、天數越多，隊伍越多
+function foeArmy(str) {
+  const n = Math.min(8, 2 + str + Math.floor(day() / 5)), ks = ['inf', 'inf', 'arc', 'cav', 'inf', 'arc', 'cav', 'inf'];
+  return ks.slice(0, n).map(k => ({ k, n: SQ[k].size }));
+}
 function startBattle(ri, att, def, defending) {
-  closePanel(); $('#sel').hidden = true;
+  closePanel(); $('#sel').hidden = true; $('#alert').hidden = true;
   const reg = C.regions[ri];
   const me = defending ? def : att, foe = defending ? att : def;
   const third = thirdFor(ri, att);
-  const diff = 0.75 + reg.def * 0.18 + Math.min(0.5, day() * 0.015);
-  B = { ri, att, def, me, foe, defending, third, diff, t: 0, U: [], arrows: [], fx: [], food: 5, foeFood: 5, campHp: [2000, 2000], campMax: [2000, Math.round(1600 + reg.def * 300)], over: false, deployX: 0, genUsed: {}, foeGenUsed: 0, thirdIn: false, thirdSide: -1, skillCd: {}, hostile: null };
-  B.campHp[1] = B.campMax[1];
+  const diff = 0.85 + Math.min(0.5, day() * 0.012);
+  B = { ri, att, def, me, foe, defending, third, diff, t: 0, U: [], arrows: [], fx: [], over: false, order: 'charge', thirdIn: false, thirdSide: -1, skillCd: {}, hostile: null, start: [0, 0] };
   B.hostile = (a, b) => a !== b && !(B.thirdSide >= 0 && ((a === 2 && b === B.thirdSide) || (b === 2 && a === B.thirdSide)));
   $('#map').hidden = true; $('#bt').hidden = false;
-  $('#foeName').textContent = `${NAT[foe].crest} ${NAT[foe].n}大營`;
+  $('#foeName').textContent = `${NAT[foe].crest} ${NAT[foe].n}`;
   $('#hpFo').style.background = NAT[foe].c;
-  campFo.children.forEach(c => { if (c.material && c.material.color && c !== campFo.userData.flag && c.geometry.type === 'CylinderGeometry' && c.geometry.parameters.radiusTop > 2) c.material.color.set(NAT[foe].h); }); campFo.userData.flag.material.color.set(NAT[foe].h);
-  campMe.position.set(0, hgt(0, 30), 30); campFo.position.set(0, hgt(0, -30), -30);
-  // 守方先有一些兵
-  for (let i = 0; i < 2 + reg.def; i++) spawnSquad('inf', 1, (i - 1) * 5, -22);
-  spawnSquad('arc', 1, 0, -26);
-  renderCards(); resize();
-  herald(defending ? `守住${reg.n}！` : `進攻${reg.n}！`, `打爆${defending ? '敵方' : NAT[foe].n}的大營就贏了`);
+  // 兩邊整支軍隊擺好陣形
+  deploy(0, C.army, Object.keys(GEN_DEF).map(k => ({ id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind })), 1);
+  const str = defending ? 2 : reg.def, fg = FOE_GEN.slice(0, Math.min(3, str)).map((g, i) => ({ id: 'f' + i, n: NAT[foe].n === NAT[1].n ? g[0] : g[0].replace('赤獅', '翠林'), sk: SKN[g[1]], kind: g[1] }));
+  deploy(1, foeArmy(str), fg, B.diff);
+  B.start = [0, 1].map(s => armyHp(s));
+  renderDeck(); resize();
+  herald(defending ? `守住${reg.n}！` : `進攻${reg.n}！`, '把對方整支軍隊打光就贏了');
 }
-// 隊伍：side 0 = 你，1 = 敵人，2 = 第三國
-function spawnSquad(k, side, x, z, gen) {
-  const T = UT[k], cnt = gen ? 1 : CARDS.find(c => c.k === k).cnt;
-  const lvB = gen && side === 0 ? 1 + (C.gens[gen.id].lv - 1) * 0.15 : side === 1 ? B.diff : 1;
-  for (let i = 0; i < cnt; i++) {
-    const u = { side, k, x: x + (i % 3 - 1) * 1.2 + (Math.random() - .5) * 0.4, z: z + Math.floor(i / 3) * 1.3 * (side === 0 ? 1 : -1), hp: T.hp * lvB, max: T.hp * lvB, atk: T.atk * lvB, cd: Math.random(), ph: Math.random() * 6, dead: 0, sw: 0, yaw: side === 0 ? Math.PI : 0, charge: 1 };
-    if (gen) { u.gen = gen; u.hp *= 6; u.max = u.hp; u.atk *= 2.4; u.sc = 1.55; }
-    u.y = hgt(u.x, u.z); B.U.push(u);
-  }
+// 陣形（從側面看：你在左、敵人在右）：步兵在前排，弓兵在後排，騎兵在上下兩翼；每位武將帶一隊站在隊伍前面
+function deploy(side, army, gens, mult) {
+  const fz = side === 0 ? 1 : -1, front = 11, back = 18;
+  const inf = [], cav = [], arc = [];
+  army.forEach((s, i) => { if (s.n > 0) (s.k === 'inf' ? inf : s.k === 'cav' ? cav : arc).push([s, i]); });
+  const pos = [];
+  inf.forEach(([s, i], j) => pos.push([s, i, (j - (inf.length - 1) / 2) * 6.5, front]));
+  const half = Math.max(1, inf.length) * 3.25 + 3.5;
+  cav.forEach(([s, i], j) => pos.push([s, i, (j % 2 ? -1 : 1) * (half + Math.floor(j / 2) * 6), front + 1]));
+  arc.forEach(([s, i], j) => pos.push([s, i, (j - (arc.length - 1) / 2) * 6.5, back]));
+  pos.forEach(([s, i, x, z]) => block(side, s.k, s.n, x, z * fz, mult, i));
+  // 武將：找跟自己同兵種的隊伍帶，沒有就帶還沒人帶的一隊
+  const used = new Set();
+  gens.forEach((g, j) => {
+    const p = pos.find(q => !used.has(q) && q[0].k === g.kind) || pos.find(q => !used.has(q)) || [null, -1, (j - 1) * 6, front];
+    used.add(p);
+    mkUnit(side, g.kind, p[2], (p[3] - 2.2) * fz, side === 0 ? 1 + (C.gens[g.id].lv - 1) * 0.15 : mult, g);
+  });
 }
-function renderCards() {
-  const gens = Object.keys(GEN_DEF);
-  $('#cards').innerHTML = CARDS.map((c, i) => `<button class="cd" data-c="${i}"><i>${c.i}</i><small>${c.n}</small><small>×${c.cnt}</small><em>${c.cost}</em></button>`).join('')
-    + gens.map(k => { const d = GEN_DEF[k], on = B.U.find(u => u.gen && u.gen.id === k && !u.dead && u.side === 0); if (B.genUsed[k] && !on) return ''; return on ? `<button class="cd sk" data-sk="${k}"><i>${d.i}</i><small>${d.sk}</small><small>Lv${C.gens[k].lv}</small><span class="cool" hidden></span></button>` : `<button class="cd gen" data-g="${k}"><i>${d.i}</i><small>${d.n.split('・')[1]}</small><small>武將</small><em>6</em></button>`; }).join('');
+function block(side, k, n, x, z, mult, sq) {
+  const cols = 4;
+  for (let i = 0; i < n; i++) mkUnit(side, k, x + (i % cols - (cols - 1) / 2) * 1.3, z + Math.floor(i / cols) * 1.35 * (side === 0 ? 1 : -1), mult, null, sq);
+}
+function mkUnit(side, k, x, z, mult, gen, sq) {
+  const T = UT[k];
+  const u = { side, k, sq, x: x + (Math.random() - .5) * 0.3, z, hp: T.hp * mult, max: T.hp * mult, atk: T.atk * mult, cd: Math.random(), ph: Math.random() * 6, dead: 0, sw: 0, yaw: side === 0 ? Math.PI : side === 1 ? 0 : Math.PI / 2, charge: 1 };
+  if (gen) { u.gen = gen; u.hp *= 6; u.max = u.hp; u.atk *= 2.4; u.sc = 1.55; }
+  u.y = hgt(u.x, u.z); B.U.push(u); return u;
+}
+const armyHp = s => B.U.reduce((a, u) => a + (u.side === s && !u.dead ? Math.max(0, u.hp) : 0), 0);
+const alive = s => B.U.filter(u => u.side === s && !u.dead).length;
+function renderDeck() {
+  const ord = `<button class="cd ${B.order === 'charge' ? 'sk' : ''}" data-o="charge"><i>⚔</i><small>全軍衝鋒</small></button><button class="cd ${B.order === 'hold' ? 'sk' : ''}" data-o="hold"><i>🛡</i><small>原地守住</small></button>`;
+  const sk = Object.keys(GEN_DEF).map(k => { const d = GEN_DEF[k], on = B.U.find(u => u.gen && u.gen.id === k && !u.dead && u.side === 0); return `<button class="cd gen" data-sk="${k}" ${on ? '' : 'disabled'}><i>${d.i}</i><small>${d.sk}</small><small>${on ? d.n.split('・')[1] : '倒下了'}</small><span class="cool" hidden></span></button>`; }).join('');
+  $('#cards').innerHTML = ord + '<span style="width:10px"></span>' + sk;
 }
 $('#cards').addEventListener('pointerdown', e => {
-  const b = e.target.closest('button'); if (!b || !B || B.over) return; e.preventDefault(); unlockAudio();
-  if (b.dataset.c !== undefined) { const c = CARDS[+b.dataset.c]; if (B.food < c.cost) return; B.food -= c.cost; spawnSquad(c.k, 0, B.deployX, 21); sfx('horn2'); }
-  else if (b.dataset.g) { if (B.food < 6) return; B.food -= 6; const k = b.dataset.g; B.genUsed[k] = 1; const d = GEN_DEF[k]; spawnSquad(d.kind, 0, B.deployX, 21, { id: k, n: d.n, sk: d.sk }); herald(`${d.n} 出陣！`); renderCards(); sfx('horn'); }
+  const b = e.target.closest('button'); if (!b || !B || B.over || b.disabled) return; e.preventDefault(); unlockAudio();
+  if (b.dataset.o) { B.order = b.dataset.o; herald(B.order === 'charge' ? '全軍衝鋒！' : '原地守住！', B.order === 'charge' ? '' : '弓兵繼續射，敵人靠近才打'); renderDeck(); sfx('horn2'); }
   else if (b.dataset.sk) useSkill(b.dataset.sk, 0);
-});
-// 點地面：選出兵的位置
-cv.addEventListener('pointerdown', e => {
-  if (!B) return; unlockAudio();
-  const r = cv.getBoundingClientRect(), ndc = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
-  const rc = new THREE.Raycaster(); rc.setFromCamera(ndc, cam); const p = new V3(); rc.ray.intersectPlane(new THREE.Plane(new V3(0, 1, 0), 0), p);
-  if (p && p.z > 4) { B.deployX = Math.max(-16, Math.min(16, p.x)); $('#tip').hidden = true; }
 });
 function useSkill(k, side) {
   const u = B.U.find(v => v.gen && v.gen.id === k && !v.dead && v.side === side); if (!u) return;
   if ((B.skillCd[k + side] || 0) > B.t) return;
   B.skillCd[k + side] = B.t + 12;
-  const kind = side === 0 ? GEN_DEF[k].kind : u.k;
+  const kind = u.gen.kind || u.k;
   herald(`${u.gen.n}「${u.gen.sk}」！`); sfx('horn');
+  const fw = side === 0 ? -1 : side === 1 ? 1 : 0;
   if (kind === 'inf') { // 旋風斬
     for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && Math.hypot(v.x - u.x, v.z - u.z) < 5) { hit(v, 90 * (u.atk / UT.inf.atk / 2.4), u); const d = Math.hypot(v.x - u.x, v.z - u.z) || 1; v.kx = (v.x - u.x) / d * 9; v.kz = (v.z - u.z) / d * 9; }
     RING.visible = true; RING.position.set(u.x, u.y + 0.6, u.z); RING.scale.setScalar(0.5); B.ring = 0.5;
-  } else if (kind === 'arc') { // 箭雨
-    const tz = u.z + (side === 0 ? -14 : 14);
-    for (let i = 0; i < 60; i++) { const x = u.x + (Math.random() - .5) * 12, z = tz + (Math.random() - .5) * 10; B.arrows.push({ p: new V3(x + (Math.random() - .5) * 3, 22 + Math.random() * 8, z - (side === 0 ? -6 : 6)), v: new V3(0, -18, side === 0 ? -6 : 6), side: u.side, life: 3, from: u, dmg: 28 }); }
+  } else if (kind === 'arc') { // 箭雨：落在最近的一群敵人身上
+    const t = nearestFoe(u) || { x: u.x, z: u.z + fw * 14 };
+    for (let i = 0; i < 60; i++) { const x = t.x + (Math.random() - .5) * 12, z = t.z + (Math.random() - .5) * 10; B.arrows.push({ p: new V3(x, 24 + Math.random() * 8, z), v: new V3(0, -20, 0), side: u.side, life: 3, from: u, dmg: 28 }); }
   } else { // 鐵騎衝鋒
-    u.dash = 1.2; u.dashDir = side === 0 ? -1 : 1; u.hitSet = new Set();
+    const t = nearestFoe(u); let dx = 0, dz = fw || 1; if (t) { const d = Math.hypot(t.x - u.x, t.z - u.z) || 1; dx = (t.x - u.x) / d; dz = (t.z - u.z) / d; }
+    u.dash = 1.2; u.dashX = dx; u.dashZ = dz; u.hitSet = new Set();
   }
 }
+function nearestFoe(u) { let best = null, bd = 1e9; for (const v of B.U) { if (v.dead || !B.hostile(u.side, v.side)) continue; const d = (v.x - u.x) ** 2 + (v.z - u.z) ** 2; if (d < bd) { bd = d; best = v; } } return best; }
 function hit(v, dmg, from) {
   v.hp -= dmg; for (let i = 0; i < 3; i++) B.fx.push({ p: new V3(v.x, v.y + 1.1 * (v.sc || 1), v.z), v: new V3((Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4), t: 0.45 });
-  if (v.hp <= 0 && !v.dead) { v.dead = 0.001; v.fallYaw = from ? Math.atan2(v.x - from.x, v.z - from.z) : v.yaw; if (v.gen) { herald(`${v.gen.n} 倒下了！`, v.side === 0 ? '武將會在下一場回來' : '敵方士氣大跌'); if (v.side !== 0) for (const w of B.U) if (w.side === v.side && !w.dead) w.atk *= 0.8; renderCards(); } }
+  if (v.hp <= 0 && !v.dead) { v.dead = 0.001; v.fallYaw = from ? Math.atan2(v.x - from.x, v.z - from.z) : v.yaw; if (v.gen) { herald(`${v.gen.n} 倒下了！`, v.side === 0 ? '武將會在下一場回來' : '敵方士氣大跌'); if (v.side !== 0) for (const w of B.U) if (w.side === v.side && !w.dead) w.atk *= 0.85; renderDeck(); } }
 }
 function step(dt) {
   if (!B || B.over) return;
   B.t += dt;
-  B.food = Math.min(10, B.food + dt / 1.15);
-  B.foeFood = Math.min(10, B.foeFood + dt / 1.15 * B.diff);
-  // 敵人出兵
-  if (B.foeFood >= 3 && Math.random() < dt * 0.9) {
-    const threat = B.U.filter(u => u.side === 0 && !u.dead), lane = threat.length ? threat[Math.floor(Math.random() * threat.length)].x : (Math.random() - .5) * 20;
-    const opts = CARDS.filter(c => c.cost <= B.foeFood); let c = opts[Math.floor(Math.random() * opts.length)];
-    if (B.foeFood >= 6 && B.foeGenUsed < Math.min(3, 1 + C.regions[B.ri].def) && Math.random() < 0.35) { const g = FOE_GEN[B.foeGenUsed++]; B.foeFood -= 6; spawnSquad(g[1], 1, lane, -21, { id: 'f' + B.foeGenUsed, n: g[0], sk: g[1] === 'inf' ? '旋風斬' : g[1] === 'arc' ? '箭雨' : '鐵騎衝鋒' }); herald(`${NAT[B.foe].crest} ${g[0]} 出陣！`); }
-    else if (c) { B.foeFood -= c.cost; spawnSquad(c.k, 1, Math.max(-16, Math.min(16, lane + (Math.random() - .5) * 6)), -21); }
-  }
+  const ready = B.t > 2.5;   // 開場 2.5 秒擺陣
+  if (!B.go && ready) { B.go = true; herald('開戰！'); sfx('horn'); }
   // 敵方武將放技能
-  for (const u of B.U) if (u.gen && u.side !== 0 && !u.dead && (B.skillCd[u.gen.id + u.side] || 0) < B.t && B.U.some(v => v.side === 0 && !v.dead && Math.hypot(v.x - u.x, v.z - u.z) < 12) && Math.random() < dt * 0.5) useSkill(u.gen.id, u.side);
+  if (ready) for (const u of B.U) if (u.gen && u.side !== 0 && !u.dead && (B.skillCd[u.gen.id + u.side] || 0) < B.t && B.U.some(v => B.hostile(u.side, v.side) && !v.dead && Math.hypot(v.x - u.x, v.z - u.z) < 12) && Math.random() < dt * 0.5) useSkill(u.gen.id, u.side);
   // 第三國
-  if (B.third >= 0 && !B.thirdIn && B.t > 35 && Math.random() < 0.7) {
-    B.thirdIn = true; const r = Math.random();
-    const mine = B.U.filter(u => u.side === 0 && !u.dead).length + B.campHp[0] / 300, foes = B.U.filter(u => u.side === 1 && !u.dead).length + B.campHp[1] / 300;
-    B.thirdSide = r < 0.4 ? (mine < foes ? 0 : 1) : r < 0.7 ? (mine >= foes ? 0 : 1) : -1;
-    const n = NAT[B.third];
-    herald(`${n.crest} ${n.n}的軍隊從側面殺進來！`, B.thirdSide === 0 ? '他們來幫你了' : B.thirdSide === 1 ? `他們幫${NAT[B.foe].n}打你` : '他們趁亂兩邊一起打');
-    B.thirdWaves = 4; B.thirdT = 0; sfx('horn');
-  } else if (B.third >= 0 && B.t > 35 && !B.thirdIn) B.thirdIn = 'no';
-  if (B.thirdWaves > 0) { B.thirdT -= dt; if (B.thirdT <= 0) { B.thirdT = 4; B.thirdWaves--; const z = (Math.random() - .5) * 24; const ks = ['inf', 'inf', 'arc', 'cav']; spawnSquad(ks[B.thirdWaves % 4], 2, 34, z); if (B.thirdWaves === 3) { const g = GREEN_GEN[Math.floor(Math.random() * 2)]; spawnSquad(g[1], 2, 36, z + 2, { id: 'g', n: g[0], sk: g[1] === 'inf' ? '旋風斬' : '箭雨' }); } for (const u of B.U) if (u.side === 2 && u.yaw === 0) u.yaw = -Math.PI / 2; } }
+  if (B.third >= 0 && !B.thirdIn && B.t > 25) {
+    if (Math.random() < 0.7) {
+      B.thirdIn = true; const r = Math.random();
+      const mine = armyHp(0) / B.start[0], foes = armyHp(1) / B.start[1];
+      B.thirdSide = r < 0.4 ? (mine < foes ? 0 : 1) : r < 0.7 ? (mine >= foes ? 0 : 1) : -1;
+      const n = NAT[B.third];
+      herald(`${n.crest} ${n.n}的軍隊從側面殺進來！`, B.thirdSide === 0 ? '他們來幫你了' : B.thirdSide === 1 ? `他們幫${NAT[B.foe].n}打你` : '他們趁亂兩邊一起打');
+      B.thirdWaves = 3; B.thirdT = 0; sfx('horn');
+    } else B.thirdIn = 'no';
+  }
+  if (B.thirdWaves > 0) { B.thirdT -= dt; if (B.thirdT <= 0) { B.thirdT = 3; B.thirdWaves--; const z = (Math.random() - .5) * 16, k = ['cav', 'arc', 'inf'][B.thirdWaves]; for (let i = 0; i < SQ[k].size; i++) mkUnit(2, k, -32 - Math.floor(i / 4) * 1.3, z + (i % 4 - 1.5) * 1.25, 1); if (B.thirdWaves === 1) { const g = GREEN_GEN[Math.floor(Math.random() * 2)]; mkUnit(2, g[1], -35, z, 1, { id: 'g', n: B.third === 2 ? g[0] : g[0].replace('翠林', NAT[B.third].n.slice(0, 2)), sk: SKN[g[1]], kind: g[1] }); } } }
   // 單位
   for (const u of B.U) {
     if (u.dead) { u.dead += dt; continue; }
     const T = UT[u.k];
     if (u.kx) { u.x += u.kx * dt; u.z += u.kz * dt; u.kx *= 0.9; u.kz *= 0.9; if (Math.abs(u.kx) + Math.abs(u.kz) < 0.3) u.kx = u.kz = 0; }
-    if (u.dash > 0) { u.dash -= dt; u.z += u.dashDir * 16 * dt; u.moving = true; for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && !u.hitSet.has(v) && Math.hypot(v.x - u.x, v.z - u.z) < 2.2) { u.hitSet.add(v); hit(v, 70, u); v.kx = (v.x - u.x) * 4; v.kz = u.dashDir * 8; } u.y = hgt(u.x, u.z); u.ph += dt * 14; continue; }
-    // 目標：最近的敵人，或敵方大營
+    if (u.dash > 0) { u.dash -= dt; u.x += u.dashX * 16 * dt; u.z += u.dashZ * 16 * dt; u.moving = true; u.yaw = Math.atan2(u.dashX, u.dashZ); for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && !u.hitSet.has(v) && Math.hypot(v.x - u.x, v.z - u.z) < 2.2) { u.hitSet.add(v); hit(v, 70, u); v.kx = u.dashX * 8 + (v.x - u.x) * 3; v.kz = u.dashZ * 8 + (v.z - u.z) * 3; } u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-34, Math.min(34, u.z)); u.y = hgt(u.x, u.z); u.ph += dt * 14; continue; }
+    if (!ready) { u.moving = false; continue; }
     u.rt = (u.rt || 0) - dt;
-    if (u.rt <= 0 || !u.tgt || u.tgt.dead) { u.rt = 0.4; let best = null, bd = 1e9; for (const v of B.U) { if (v.dead || !B.hostile(u.side, v.side)) continue; const d = (v.x - u.x) ** 2 + (v.z - u.z) ** 2; if (d < bd) { bd = d; best = v; } } u.tgt = best && bd < 26 * 26 ? best : null; }
-    let tx, tz, rng = T.rng * (u.sc || 1), camp = -1;
-    if (u.tgt) { tx = u.tgt.x; tz = u.tgt.z; }
-    else { camp = u.side === 0 ? 1 : u.side === 1 ? 0 : (B.thirdSide === 0 ? 1 : B.thirdSide === 1 ? 0 : (u.z > 0 ? 0 : 1)); tx = 0; tz = camp === 1 ? -30 : 30; rng = Math.max(rng, 5.5); }
-    const dx = tx - u.x, dz = tz - u.z, d = Math.hypot(dx, dz) || 1;
+    if (u.rt <= 0 || !u.tgt || u.tgt.dead) { u.rt = 0.4; u.tgt = nearestFoe(u); }
     u.cd -= dt; u.sw = Math.max(0, u.sw - dt); let sp = 0;
-    if (d > rng) { sp = T.spd; u.x += dx / d * sp * dt; u.z += dz / d * sp * dt; if (u.k === 'cav' && d > 7) u.charge = 2; }
-    else if (u.cd <= 0) {
-      u.cd = T.cd * (0.8 + Math.random() * 0.4); u.sw = 0.35;
-      if (camp >= 0) { if (u.k === 'arc') B.arrows.push(arrowTo(u, 0, camp === 1 ? -30 : 30, true)); else { B.campHp[camp] -= u.atk * 0.8 * (u.sc ? 3 : 1); sfx('thud'); } }
-      else if (u.k === 'arc') B.arrows.push(arrowTo(u, u.tgt.x, u.tgt.z));
-      else { hit(u.tgt, u.atk * u.charge * (0.8 + Math.random() * 0.4), u); u.charge = 1; sfx('clang'); }
+    if (u.tgt) {
+      const rng = T.rng * (u.sc || 1), dx = u.tgt.x - u.x, dz = u.tgt.z - u.z, d = Math.hypot(dx, dz) || 1;
+      const hold = u.side === 0 && B.order === 'hold' && d > (u.k === 'arc' ? rng : 7);
+      if (d > rng && !hold) { sp = T.spd; u.x += dx / d * sp * dt; u.z += dz / d * sp * dt; if (u.k === 'cav' && d > 7) u.charge = 2; }
+      else if (d <= rng && u.cd <= 0) {
+        u.cd = T.cd * (0.8 + Math.random() * 0.4); u.sw = 0.35;
+        if (u.k === 'arc') B.arrows.push(arrowTo(u, u.tgt.x, u.tgt.z));
+        else { hit(u.tgt, u.atk * u.charge * (0.8 + Math.random() * 0.4), u); u.charge = 1; sfx('clang'); }
+      }
+      u.yaw = Math.atan2(dx, dz);
     }
-    u.yaw = Math.atan2(dx, dz); u.moving = sp > 0; u.ph += dt * (sp + 0.5) * 3;
-    // 推開
+    u.moving = sp > 0; u.ph += dt * (sp + 0.5) * 3;
     for (const v of B.U) { if (v === u || v.dead) continue; const ex = u.x - v.x, ez = u.z - v.z, d2 = ex * ex + ez * ez, rr = 0.85 * ((u.sc || 1) + (v.sc || 1)) / 2 * (u.k === 'cav' || v.k === 'cav' ? 1.5 : 1); if (d2 < rr * rr && d2 > 1e-4) { const dd = Math.sqrt(d2), k = (rr - dd) / dd * 0.5; u.x += ex * k; u.z += ez * k; } }
-    u.x = Math.max(-30, Math.min(40, u.x)); u.z = Math.max(-36, Math.min(36, u.z)); u.y = hgt(u.x, u.z);
+    u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-34, Math.min(34, u.z)); u.y = hgt(u.x, u.z);
   }
   B.U = B.U.filter(u => !(u.dead > 8));
   for (const a of B.arrows) {
-    a.life -= dt; a.v.y -= (a.rain ? 0 : 9.8) * dt; a.p.addScaledVector(a.v, dt);
-    if (a.camp !== undefined && a.p.y < 2 && Math.abs(a.p.z - (a.camp === 1 ? -30 : 30)) < 6) { B.campHp[a.camp] -= (a.dmg || 10); a.life = -1; continue; }
+    a.life -= dt; a.v.y -= 9.8 * dt; a.p.addScaledVector(a.v, dt);
     if (a.p.y < hgt(a.p.x, a.p.z)) { a.life = Math.min(a.life, 0.5); a.stuck = true; a.v.set(0, 0, 0); continue; }
     if (a.stuck) continue;
     for (const v of B.U) { if (v.dead || !B.hostile(a.side, v.side)) continue; if (Math.abs(v.x - a.p.x) < 0.55 && Math.abs(v.z - a.p.z) < 0.55 && a.p.y > v.y && a.p.y < v.y + 2 * (v.sc || 1)) { hit(v, (a.dmg || UT.arc.atk) * (0.8 + Math.random() * 0.4), a.from); a.life = -1; break; } }
@@ -451,26 +475,32 @@ function step(dt) {
   B.arrows = B.arrows.filter(a => a.life > 0); if (B.arrows.length > 480) B.arrows.splice(0, B.arrows.length - 480);
   for (const f of B.fx) { f.t -= dt; f.v.y -= 12 * dt; f.p.addScaledVector(f.v, dt); } B.fx = B.fx.filter(f => f.t > 0);
   if (B.ring !== undefined) { B.ring += dt * 12; RING.scale.setScalar(B.ring); RING.material.opacity = Math.max(0, 1 - B.ring / 5); if (B.ring > 5) { RING.visible = false; B.ring = undefined; } }
-  // 勝負
-  const tl = 150 - B.t;
-  if (B.campHp[1] <= 0 || B.campHp[0] <= 0 || tl <= 0) {
-    B.over = true; const win = B.campHp[1] <= 0 || (tl <= 0 && B.campHp[0] / B.campMax[0] > B.campHp[1] / B.campMax[1]);
+  // 勝負：哪一邊整支軍隊被打光
+  const tl = 150 - B.t, meLeft = alive(0), foeLeft = alive(1) + (B.thirdSide === 1 || (B.thirdIn === true && B.thirdSide < 0) ? alive(2) : 0);
+  if (B.go && (meLeft === 0 || foeLeft === 0 || tl <= 0)) {
+    B.over = true; const win = foeLeft === 0 && meLeft > 0 || (tl <= 0 && armyHp(0) / B.start[0] > armyHp(1) / B.start[1]);
+    herald(win ? '勝利！' : '戰敗…');
     setTimeout(() => endBattle(win), 1500);
   }
 }
-function arrowTo(u, tx, tz, camp) {
+function arrowTo(u, tx, tz) {
   const p = new V3(u.x, u.y + 1.4, u.z), d = Math.hypot(tx - u.x, tz - u.z), tf = d / 24 + 0.15;
-  return { p, v: new V3((tx - u.x) / tf + (Math.random() - .5), (1 - 1.4) / tf + 4.9 * tf, (tz - u.z) / tf + (Math.random() - .5)), side: u.side, life: tf + 1, from: u, camp: camp ? (tz < 0 ? 1 : 0) : undefined };
+  return { p, v: new V3((tx - u.x) / tf + (Math.random() - .5), (1 - 1.4) / tf + 4.9 * tf, (tz - u.z) / tf + (Math.random() - .5)), side: u.side, life: tf + 1, from: u };
 }
 function endBattle(win) {
   const reg = C.regions[B.ri];
+  // 活下來的兵回到你的軍隊
+  const before = C.army.reduce((a, s) => a + s.n, 0);
+  C.army.forEach((s, i) => s.n = B.U.filter(u => u.side === 0 && !u.dead && !u.gen && u.sq === i).length);
+  const lost = before - C.army.reduce((a, s) => a + s.n, 0);
   let msg;
   if (win) {
     if (!B.defending) { reg.o = 0; reg.def = Math.max(1, reg.def - 1); }
-    for (const k in B.genUsed) { const g = C.gens[k]; g.xp += 2; if (g.xp >= g.lv * 3) { g.xp = 0; g.lv++; } }
-    C.gold += 60; msg = B.defending ? `守住了${reg.n}！得到 60 金。` : `打下了${reg.n}！得到 60 金，上場的武將得到經驗。`;
+    for (const k in C.gens) { const g = C.gens[k]; g.xp += 2; if (g.xp >= g.lv * 3) { g.xp = 0; g.lv++; } }
+    C.gold += 60; msg = B.defending ? `守住了${reg.n}！得到 60 金。` : `打下了${reg.n}！得到 60 金，武將得到經驗。`;
   } else { if (B.defending && reg.home === undefined) reg.o = B.foe; msg = B.defending ? `${reg.n}被${NAT[B.foe].n}拿走了。` : `進攻${reg.n}失敗了。`; }
   if (B.thirdIn === true && B.thirdSide < 0 && Math.random() < 0.5 && reg.home === undefined && !win) { reg.o = B.third; msg += `${NAT[B.third].n}趁亂佔走了${reg.n}！`; }
+  msg += `<br>這一仗你折損了 ${lost} 個兵，回地圖按「⚔ 軍隊」可以補兵。`;
   save();
   const allMine = C.regions.every(r => r.o === 0), none = !C.regions.some(r => r.o === 0);
   panel(`<h2>${win ? '勝利！' : '戰敗'}</h2><p>${msg}</p>${allMine ? '<p><b>👑 你統一了天下！</b></p>' : none ? '<p><b>你的國家滅亡了。</b></p>' : ''}<button id="pOk">回到地圖</button>`, () => { $('#pOk').onclick = () => { closePanel(); B = null; $('#bt').hidden = true; $('#map').hidden = false; if (allMine || none) newCampaign(), buildGrid(); drawMap(); }; });
@@ -509,14 +539,11 @@ function labels() {
 }
 function hud() {
   if (!B) return;
-  $('#hpMe').style.width = Math.max(0, B.campHp[0] / B.campMax[0] * 100) + '%'; $('#hpMeT').textContent = Math.max(0, Math.round(B.campHp[0]));
-  $('#hpFo').style.width = Math.max(0, B.campHp[1] / B.campMax[1] * 100) + '%'; $('#hpFoT').textContent = Math.max(0, Math.round(B.campHp[1]));
+  const m = armyHp(0) / B.start[0], f = armyHp(1) / B.start[1];
+  $('#hpMe').style.width = Math.max(0, m * 100) + '%'; $('#hpMeT').textContent = alive(0) + ' 人';
+  $('#hpFo').style.width = Math.max(0, f * 100) + '%'; $('#hpFoT').textContent = alive(1) + ' 人';
   const tl = Math.max(0, 150 - B.t); $('#btime').textContent = `⏳ ${Math.floor(tl / 60)}:${String(Math.floor(tl % 60)).padStart(2, '0')}`;
-  $('#food i').style.width = B.food * 10 + '%'; $('#food span').textContent = `糧 ${Math.floor(B.food)} / 10`;
-  document.querySelectorAll('#cards [data-c]').forEach(b => b.disabled = B.food < CARDS[+b.dataset.c].cost);
-  document.querySelectorAll('#cards [data-g]').forEach(b => b.disabled = B.food < 6);
-  document.querySelectorAll('#cards [data-sk]').forEach(b => { const left = (B.skillCd[b.dataset.sk + 0] || 0) - B.t, c = b.querySelector('.cool'); c.hidden = left <= 0; c.textContent = Math.ceil(left); });
-  if (!document.querySelector('#cards [data-sk]') && B.U.some(u => u.gen && u.side === 0 && !u.dead)) renderCards();
+  document.querySelectorAll('#cards [data-sk]').forEach(b => { const left = (B.skillCd[b.dataset.sk + 0] || 0) - B.t, c = b.querySelector('.cool'); c.hidden = left <= 0 || b.disabled; c.textContent = Math.ceil(left); });
 }
 // ---------- 宣告、聲音 ----------
 let hT = null;
@@ -525,7 +552,7 @@ let AC = null, lastS = 0;
 function unlockAudio() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
 function sfx(k) { try { if (!AC) return; const t = AC.currentTime; if (k === 'clang' && t - lastS < 0.07) return; if (k === 'clang') lastS = t; const o = AC.createGain(); o.connect(AC.destination); const b = AC.createBuffer(1, AC.sampleRate * 0.2, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); const s = AC.createBufferSource(); s.buffer = b; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = { clang: 2700, horn: 280, horn2: 420, thud: 140 }[k] || 900; s.connect(f); f.connect(o); o.gain.value = k === 'clang' ? 0.1 : 0.35; s.start(t); } catch (e) {} }
 // ---------- 鏡頭 ----------
-function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const port = h > w; cam.position.set(0, port ? 80 : 56, port ? 74 : 62); cam.lookAt(0, 0, port ? 8 : 10); if (!$('#map').hidden) drawMap(); }
+function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const port = h > w; cam.position.set(port ? 66 : 40, port ? 56 : 30, 0); cam.lookAt(5, 0, 0); if (!$('#map').hidden) drawMap(); }
 addEventListener('resize', resize);
 let last = performance.now(), hudT = 0;
 function frame(now) {
