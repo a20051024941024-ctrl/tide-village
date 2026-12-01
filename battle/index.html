@@ -1361,7 +1361,7 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
   g.translate(r.cx,r.hip[0][1]);g.rotate(lean);g.translate(-r.cx,-r.hip[0][1]+bob);
   const arm=(q,a,o)=>{const A=r[q];g.save();g.translate(A.at[0]+(o?o[0]:0)+(q==='armb'?bx:0),A.at[1]+(o?o[1]:0));g.rotate(a+(A.r||0));pic(I[q],-A.p[0],-A.p[1]);g.restore()};
   const bd=I.bodyc&&(D>.05||(D<0&&!mv&&!(sw>0)&&t%3.7<.13))?I.bodyc:I.body;const od=af>1.1&&D<0&&!r.ord?['body','armb','armf']:r.ord||['armf','body','armb'];for(const q of od)q==='body'?pic(bd,0,0):arm(q,q==='armf'?af:ab,null)}
-  const KEY = { inf: 'militia', arc: 'archer', cav: 'paladin' }, CELL = 192, GX = 5, GY = 4;
+  const KEY = { inf: 'militia', arc: 'archer', cav: 'paladin' }, CELL = 192, GX = 5, GY = 5;   // 第 5 排（20～24）：武將放技能的動作
   const SIZE = { militia: 4.1, archer: 4.1, paladin: 5.4 };
   const S = { ok: false, mesh: {}, cnt: {}, KEY };
   function atlas(key) {
@@ -1439,6 +1439,10 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     [[-0.35, -10, -0.06, 0.1], [-0.6, -14, -0.1, 0.15], [1.15, 30, 0.1, -0.2], [1.2, 40, 0.12, -0.25], [0.8, 26, 0.06, -0.1], [0.2, 6, 0, 0]].forEach(([af, dx, lean, lb], i) => pose(8 + i, { af, dx, lean, lb, lf: -lb, ab: -af * 0.25 }));
     pose(14, {}); pose(15, { bob: 3, af: 0.03, ab: 0.04 });
     for (let i = 0; i < 4; i++) { const q = (i + 1) / 4; pose(16 + i, { rot: -q * 1.35, dx: -q * 60, af: -q * 0.6, ab: q * 0.8, lb: q * 0.5, lf: -q * 0.3 }); }
+    // 放技能：蹲低蓄力 → 跳起來把槍舉過頭 → 往前大力劈下 → 停住擺姿勢
+    [{ bob: 20, af: -0.35, ab: 0.6, lb: 0.5, lf: -0.5, kb: 0.9, kf: 0.9, lean: -0.12 }, { bob: -60, af: -0.6, ab: -1.2, lb: 0.4, lf: -0.6, kb: 1.2, kf: 0.5, lean: -0.2 },
+     { bob: -35, af: 0.4, ab: -0.6, lb: -0.4, lf: 0.6, kb: 0.4, kf: 0.2, lean: 0.25, dx: 30 }, { bob: 10, af: 1.35, ab: 0.5, lb: -0.7, lf: 0.7, kb: 0.9, kf: 0.1, lean: 0.4, dx: 50 },
+     { bob: 8, af: 1.25, ab: 0.4, lb: -0.6, lf: 0.6, kb: 0.8, kf: 0.1, lean: 0.35, dx: 46 }].forEach((o, i) => pose(20 + i, o));
     return cv;
   }
   function genAtlas(im, cav, atk) {
@@ -1482,6 +1486,8 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     } else for (let i = 0; i < 6; i++) cell(8 + i, () => { const s1 = Math.sin((i + 0.5) / 6 * PI); g.translate(s1 * w * 0.12, 0); g.rotate(s1 * 0.16); g.scale(1 + s1 * 0.06, 1 - s1 * 0.05); whole(); });
     cell(14, whole); cell(15, () => { g.scale(1.012, 0.985); whole(); });
     for (let i = 0; i < 4; i++) cell(16 + i, () => { const q = (i + 1) / 4; g.translate(-q * w * 0.15, 0); g.rotate(-q * 1.2); whole(); });
+    // 放技能：往後蹲 → 跳起來 → 往前出招 → 定格
+    [[0, -0.12, 0.06, 0], [-0.12, -0.18, -0.18, 0], [0.12, 0.08, -0.12, 1], [0.18, 0.1, 0, 1], [0.15, 0.06, 0, 1]].forEach(([dx, rot, up, on], i) => cell(20 + i, () => { g.translate(dx * w, up * h); if (on && atk) pose(0); else { g.rotate(rot); g.scale(1 + (i === 0 ? 0.06 : 0), 1 - (i === 0 ? 0.08 : 0)); whole(); } }));
     return cv;
   }
   S.gm = {}; S.gload = {};
@@ -1502,7 +1508,7 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     if (!m) return false; const i = S.cnt[key] = (S.cnt[key] || 0), _ = S.cnt[key]++; if (i >= m.userData.max) return true; const d = m.userData, s = u.sc ? 1 + (u.sc - 1) * 0.6 : 1;
     if (u.dead > 3.4) return true;   // 倒下一陣子就沉到地下不見
     let f, fallen = u.dead ? Math.min(1, u.dead * 2) : 0;
-    if (u.dead) f = 16 + Math.min(3, Math.floor(fallen * 4)); else if (u.sw > 0) f = 8 + Math.min(5, Math.floor((1 - u.sw / 0.35) * 6)); else if (u.moving) f = Math.floor(((u.ph / 3) % (Math.PI * 2)) / (Math.PI * 2) * 8 + 8) % 8; else f = 14 + (Math.sin(u.ph * 0.3 + u.x) > 0.6 ? 1 : 0);
+    if (u.dead) f = 16 + Math.min(3, Math.floor(fallen * 4)); else if (u.cast > 0 && u.gen) f = 20 + Math.min(4, Math.floor((1 - u.cast / 0.75) * 5)); else if (u.sw > 0) f = 8 + Math.min(5, Math.floor((1 - u.sw / 0.35) * 6)); else if (u.moving) f = Math.floor(((u.ph / 3) % (Math.PI * 2)) / (Math.PI * 2) * 8 + 8) % 8; else f = 14 + (Math.sin(u.ph * 0.3 + u.x) > 0.6 ? 1 : 0);
     const flip = Math.cos(u.dead ? u.fallYaw : u.yaw) > 0 ? 1 : 0;
     const lg = !u.dead && u.sw > 0 && u.lx !== undefined ? Math.sin((1 - u.sw / 0.35) * Math.PI) * (u.gen ? 1.1 : 0.75) : 0, rc = !u.dead && u.rec > 0 ? u.rec * (u.gen ? 2 : 3.5) : 0;   // 砍的時候往前撲、被砍的時候往後退一下
     d.P.setXYZ(i, u.x + (u.lx || 0) * lg + (u.rx || 0) * rc, u.y + (u.air || 0) - (u.dead > 2.6 ? (u.dead - 2.6) * 2.2 : 0) + lg * 0.15, u.z + (u.lz || 0) * lg + (u.rz || 0) * rc); d.D.setXYZW(i, f, flip, d.size * s * (u.gen ? 1.18 : 0.82), u.gen && !u.dead ? 1 : 0); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
@@ -1950,7 +1956,7 @@ function useSkill(k, side) {
   const u = B.U.find(v => v.gen && v.gen.id === k && !v.dead && v.side === side); if (!u) return;
   if (side !== 0 && (B.skillCd[k + side] || 0) > B.t) return;
   B.skillCd[k + side] = B.t + 12;
-  cutIn(u); B.slow = 0.55; B.shake = 0.45; sfx('skill'); PUNCH = 1.1; PUNCHZ = u.z; BLOOM.hot = 6; BLOOM.hold = 1.6; flash(u.side === 0 ? '#fff6c8' : '#ffd0c8', 0.45);
+  u.cast = 0.75; cutIn(u); B.slow = 0.55; B.shake = 0.45; sfx('skill'); PUNCH = 1.1; PUNCHZ = u.z; BLOOM.hot = 6; BLOOM.hold = 1.6; flash(u.side === 0 ? '#fff6c8' : '#ffd0c8', 0.45);
   flat({ x: u.x, z: u.z, y: u.y, s0: 1, s1: 9, t: 0.6, c: 0xffd84a }); GLOW.burst(new V3(u.x, u.y + 1.5, u.z), 26, { t: 0.6, c: 0xffe9a0, s: 1.6, s1: 0.2, sp: 9, drag: 2 }); if ((GEN_DEF[u.gen.id] || GEN_DEF[String(u.gen.id).slice(1)] || {}).star >= 5) pillar(u);
   const kind = u.gen.kind || u.k;
   const fw = side === 0 ? -1 : side === 1 ? 1 : 0;
@@ -1969,7 +1975,7 @@ function useSkill(k, side) {
     for (let i = 0; i < 60; i++) { const x = t.x + (Math.random() - .5) * 12, z = t.z + (Math.random() - .5) * 10; B.arrows.push({ p: new V3(x, 24 + Math.random() * 8, z), v: new V3(0, -20, 0), side: u.side, life: 3, from: u, dmg: 28 * (u.side === 0 ? 1 + (skLv(u.gen.id) - 1) * 0.2 : 1), fire: true }); }
   } else { // 鐵騎衝鋒
     const t = nearestFoe(u); let dx = 0, dz = fw || 1; if (t) { const d = Math.hypot(t.x - u.x, t.z - u.z) || 1; dx = (t.x - u.x) / d; dz = (t.z - u.z) / d; }
-    u.dash = 1.2; u.dashX = dx; u.dashZ = dz; u.hitSet = new Set(); sfx('charge'); sfx('hoof'); setTimeout(() => sfx('hoof'), 300); setTimeout(() => sfx('hoof'), 600);
+    (B.later = B.later || []).push({ at: B.t + 0.75, fn: () => { if (u.dead) return; u.cast = 0; u.dash = 1.2; u.dashX = dx; u.dashZ = dz; u.hitSet = new Set(); sfx('charge'); sfx('hoof'); setTimeout(() => sfx('hoof'), 300); setTimeout(() => sfx('hoof'), 600); } });   // 先擺完出招動作再騎馬衝
   }
 }
 function nearestFoe(u) { const S = B.siege, wall = S && !S.broken && u.k !== 'arc'; let best = null, bd = 1e9;
@@ -2049,7 +2055,7 @@ function step(dt) {
     if (u.rt <= 0 || !u.tgt || u.tgt.dead) { u.rt = 0.4; const q = B.lu && u.side === 0 && B.sq.find(x => x.army === u.army);
       if (q && q.mode === 'one') { if (!B.focus || B.focus.dead) { const pool = B.U.filter(v => !v.dead && B.hostile(0, v.side)); B.focus = pool.filter(v => v.gen).sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))[0] || pool.sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))[0]; } u.tgt = B.focus || nearestFoe(u); }
       else u.tgt = nearestFoe(u); }
-    u.cd -= dt; u.sw = Math.max(0, u.sw - dt); u.rec = Math.max(0, (u.rec || 0) - dt); let sp = 0;
+    u.cd -= dt; u.sw = Math.max(0, u.sw - dt); if (u.cast > 0) { u.cast -= dt; u.moving = false; continue; } u.rec = Math.max(0, (u.rec || 0) - dt); let sp = 0;
     if (u.tgt) {
       const duel = u.gen && u.tgt.gen && u.k !== 'arc' && u.tgt.k !== 'arc' && !u.dash;   // 武將單挑：站在對方左右兩邊面對面砍，不疊在一起
       if (duel) { if (!u.dc || u.dc.t !== u.tgt) u.dc = u.tgt.dc && u.tgt.dc.t === u ? { t: u.tgt, x: u.tgt.dc.x, z: u.tgt.dc.z } : { t: u.tgt, x: (u.x + u.tgt.x) / 2, z: (u.z + u.tgt.z) / 2 };   // 兩個人約好在中間某一點對打，不會越打越偏
