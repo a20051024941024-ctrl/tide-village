@@ -910,7 +910,7 @@ function startStage(S) {
   $('#stgScr').hidden = true; $('#bt').hidden = false;
   $('#foeName').textContent = `${S.boss ? '👑' : '📜'} ${S.id} ${S.gen}`;
   $('#hpFo').style.background = NAT[foe].c;
-  setGround({ lon: S.lon, lat: S.lat }); PUFFS = []; WH = []; PILT = 0; PIL.visible = false; for (const m of [...DECAL, ...RINGS, ...FLAT]) m.visible = false; DOME.visible = false; GLOW.clear(); FLATS = [];
+  setGround({ lon: S.lon, lat: S.lat }); PUFFS = []; WH = []; PILT = 0; PIL.visible = false; for (const m of [...DECAL, ...RINGS, ...FLAT, ...BILL]) m.visible = false; BILLS = []; DOME.visible = false; GLOW.clear(); FLATS = [];
   // 兩隊士兵：上下兩塊；五位武將站在前排
   stageSquads();
   B.prep = true; B.pick = L.gens.filter(k => C.gens[k]).slice(0, LUMAX); B.lu.gens = B.pick; B.garmy = 'g';
@@ -1445,7 +1445,7 @@ function startBattle(ri, att, def, defending, ai, from, cnt, F) {
   $('#foeName').textContent = `${NAT[foe].crest} ${NAT[foe].n}`;
   $('#hpFo').style.background = NAT[foe].c;
   const dn = defending ? me : foe, cap = dn !== 3 && C.regions.find(x => x.home === dn);
-  setGround(cap || reg); PUFFS = []; WH = []; PILT = 0; PIL.visible = false; for (const m of [...DECAL, ...RINGS, ...FLAT]) m.visible = false; DOME.visible = false; GLOW.clear(); FLATS = [];   // 場地：守方國家的家鄉地形（豪族就照那塊地）
+  setGround(cap || reg); PUFFS = []; WH = []; PILT = 0; PIL.visible = false; for (const m of [...DECAL, ...RINGS, ...FLAT, ...BILL]) m.visible = false; BILLS = []; DOME.visible = false; GLOW.clear(); FLATS = [];   // 場地：守方國家的家鄉地形（豪族就照那塊地）
   // 你的軍隊：五位武將＋兩隊士兵，兩隊分開指揮
   B.lu = { gens: [] }; B.sq = []; deployArmies(ai, 0, true);
   { const S0 = C.slots[ai[0]]; B.prep = true; B.pick = S0.gens.slice(0, LUMAX); B.lu.gens = B.pick; B.garmy = 'g' + ai[0]; B.slot = ai[0]; }
@@ -1614,10 +1614,21 @@ const GLOW = (() => {
   };
 })();
 // 地上的發光圖（光圈、火海、裂痕、刀光）：一片平的板子，加亮疊上去
-const FLAT = []; for (let i = 0; i < 24; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: TX.ring, color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; m.renderOrder = 4; scene.add(m); FLAT.push(m); }
+const FLAT = []; for (let i = 0; i < 64; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: TX.ring, color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; m.renderOrder = 4; scene.add(m); FLAT.push(m); }
 let FLI = 0, FLATS = [];
-function flat(o) { const m = FLAT[FLI++ % FLAT.length]; m.material.map = TX[o.tex || 'ring']; m.material.needsUpdate = true; m.material.color.setHex(o.c); m.position.set(o.x, (o.y ?? 0) + 0.12, o.z); m.rotation.set(o.rx || 0, o.ry || 0, 0); m.scale.set(o.w || o.s0, 1, o.h || o.s0); m.visible = true; FLATS = FLATS.filter(f => f.m !== m); FLATS.push(Object.assign({ m, t0: o.t, a: o.a ?? 1, grow: o.grow ?? 1 }, o)); return m; }
+function flat(o) { const m = FLAT[FLI++ % FLAT.length]; m.material.map = TX[o.tex || 'ring'] || FXT[o.tex]; const art = !TX[o.tex || 'ring']; if (m.material.blending !== (art ? THREE.NormalBlending : THREE.AdditiveBlending)) { m.material.blending = art ? THREE.NormalBlending : THREE.AdditiveBlending; m.material.needsUpdate = true; } m.material.needsUpdate = true; m.material.color.setHex(o.c); m.position.set(o.x, (o.y ?? 0) + 0.12, o.z); m.rotation.set(o.rx || 0, o.ry || 0, 0); m.scale.set(o.w || o.s0, 1, o.h || o.s0); m.visible = true; FLATS = FLATS.filter(f => f.m !== m); FLATS.push(Object.assign({ m, t0: o.t, a: o.a ?? 1, grow: o.grow ?? 1 }, o)); return m; }
 function flatTick(dt) { for (const f of FLATS) { f.t -= dt; const q = 1 - f.t / f.t0; const sc = f.s0 + (f.s1 ?? f.s0) * 0 + ((f.s1 ?? f.s0) - f.s0) * Math.pow(q, 0.5); if (!f.w) f.m.scale.set(sc, 1, sc); if (f.spin) f.m.rotation.y += f.spin * dt; f.m.material.opacity = f.a * Math.min(1, (1 - q) * (f.fade || 2.5)) * Math.min(1, q * 12 + 0.2); if (f.t <= 0) f.m.visible = false; } FLATS = FLATS.filter(f => f.t > 0); }
+
+// 美術畫的特效圖（ChatGPT 生，黑底，用加亮疊上去所以黑色會不見）：護罩、火環、地裂、暈眩星星
+const FXT = {}; { const L = new THREE.TextureLoader(); for (const k of ['shield', 'firering', 'crack', 'stars']) FXT[k] = L.load('img/fx_' + k + '.png?v=2', t => { t.userData.ar = t.image.width / t.image.height; }); }
+const BILL = []; for (let i = 0; i < 40; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: FXT.crack, transparent: true, opacity: 0, depthWrite: false })); m.center.set(0.5, 0.1); m.visible = false; m.renderOrder = 6; scene.add(m); BILL.push(m); }
+let BLI = 0, BILLS = [];
+function bill(o) { const m = BILL[BLI++ % BILL.length]; BILLS = BILLS.filter(b => b.m !== m); m.material.map = FXT[o.tex]; m.material.color.setHex(o.c ?? 0xffffff); m.material.rotation = o.rot || 0; m.center.set(0.5, o.cy ?? 0.1); m.position.set(o.x, o.y, o.z); m.visible = true; m.material.opacity = 0;
+  const b = Object.assign({ m, t0: o.t, a: o.a ?? 1, s1: o.s1 ?? o.s0, fin: o.fin ?? 0.12, fout: o.fout ?? 0.35 }, o); BILLS.push(b); return b; }
+function billTick(dt) { for (const b of BILLS) { b.t -= dt; const q = Math.min(1, (b.t0 - b.t) / (b.gt || b.t0)), ar = (b.m.material.map.userData.ar || 1.6), sc = b.s0 + (b.s1 - b.s0) * (1 - Math.pow(1 - q, 3)); b.m.scale.set(sc * ar, sc, 1);
+    if (b.follow) { b.m.position.set(b.follow.x, b.follow.y + (b.dy || 0), b.follow.z); if (b.follow.dead) b.t = Math.min(b.t, 0.2); }
+    if (b.spin) b.m.material.rotation += b.spin * dt; const life = b.t0 - b.t; b.m.material.opacity = b.a * Math.min(1, life / b.fin) * Math.min(1, b.t / b.fout) * (b.pulse ? 0.85 + Math.sin(B.t * b.pulse) * 0.15 : 1); if (b.t <= 0) b.m.visible = false; }
+  BILLS = BILLS.filter(b => b.t > 0); }
 // 放大招：畫面閃一下、鏡頭往前推
 function flash(col, a) { const el = document.getElementById('flash'); if (!el) return; el.style.background = col; el.style.transition = 'none'; el.style.opacity = a ?? 0.55; void el.offsetWidth; el.style.transition = 'opacity .45s'; el.style.opacity = 0; }
 var PUNCH = 0, PUNCHZ = 0;
@@ -1633,12 +1644,14 @@ let DI = 0, RI = 0;
 const FIREC = [0xff4a1a, 0xff8a1f, 0xffc23a, 0xffe680];
 function ringFx(x, y, z, col, t) { const m = RINGS[RI++ % RINGS.length]; m.material.color.setHex(col); m.position.set(x, y, z); m.visible = true; (B.rings = B.rings || []).push({ m, t, t0: t }); }
 function allyCenter(side) { let x = 0, z = 0, n = 0; for (const v of B.U) if (v.side === side && !v.dead && !v.onWall) { x += v.x; z += v.z; n++; } return n ? [x / n, z / n] : [0, 0]; }
+function stunFx(v, sec) { v.stun = B.t + sec; bill({ tex: 'stars', x: v.x, y: v.y, z: v.z, s0: 0.9, s1: 1.3, t: sec, cy: 0.5, follow: v, dy: (v.sc || 1) * 2.8 + (v.k === 'cav' ? 0.8 : 0), fin: 0.1, fout: 0.25, pulse: 9 }); }
 const SKFX = {
   fire(u, side) {   // 火攻：最近一群敵人腳下燒起一片火，站在上面一直掉血
     const t = nearestFoe(u) || { x: u.x, z: u.z + (side === 0 ? -12 : 12) }, m = DECAL[DI++ % DECAL.length];
     m.position.set(t.x, hgt(t.x, t.z) + 0.06, t.z); m.scale.setScalar(5.5); m.material.color.setHex(0xff5a1a); m.visible = true;
     (B.zones = B.zones || []).push({ k: 'fire', x: t.x, z: t.z, r: 5.5, t: 5, t0: 5, side, m, tick: 0, dmg: 14 * (u.atk / TY[u.k].atk / 2.4) });
-    flat({ tex: 'disc', x: t.x, z: t.z, s0: 11, s1: 12, t: 5, c: 0xff5a1a, a: 0.75, fade: 1 }); flat({ x: t.x, z: t.z, s0: 2, s1: 18, t: 0.7, c: 0xffb040 }); flash('#ffb060', 0.35);
+    flat({ tex: 'disc', x: t.x, z: t.z, s0: 11, s1: 12, t: 5, c: 0xff5a1a, a: 0.55, fade: 1 }); flat({ tex: 'firering', x: t.x, z: t.z, w: 15, h: 11, s0: 1, t: 5, c: 0xffffff, a: 1, fade: 1.2, spin: 0.6 });
+    bill({ tex: 'firering', x: t.x, y: 0, z: t.z, s0: 3, s1: 8, t: 1.2, cy: 0.35, a: 1 }); flat({ x: t.x, z: t.z, s0: 2, s1: 18, t: 0.7, c: 0xffb040 }); flash('#ffb060', 0.35);
     GLOW.burst(new V3(t.x, 1, t.z), 90, { t: 0.9, c: 0xffa030, s: 2.4, s1: 0.3, sp: 12, up: 4, g: 6, drag: 1 });
     for (let i = 0; i < 50; i++) { const a = Math.random() * 6.28, r = Math.random() * 5; B.fx.push({ p: new V3(t.x + Math.cos(a) * r, 0.3, t.z + Math.sin(a) * r), v: new V3(0, 4 + Math.random() * 6, 0), t: 0.9, c: FIREC[i % 4], s: 4, g: -2 }); }
     B.shake = 0.5; sfx('gate');
@@ -1648,21 +1661,22 @@ const SKFX = {
     for (let i = 0; i < 14; i++) (B.later = B.later || []).push({ at: B.t + i * 0.06, fn: () => {
       const x = u.x + dx * (2 + i * 1.6), z = u.z + dz * (2 + i * 1.6), y = hgt(x, z);
       for (let j = 0; j < 7; j++) B.fx.push({ p: new V3(x + (Math.random() - .5) * 1.5, y + 0.2, z + (Math.random() - .5) * 1.5), v: new V3((Math.random() - .5) * 5, 7 + Math.random() * 7, (Math.random() - .5) * 5), t: 0.9, c: j % 3 ? 0x6a4a2a : 0x9a8a70, s: 4 + Math.random() * 3 });
-      flat({ tex: 'crack', x, z, y, w: 4.2, h: 1.6, ry: -Math.atan2(dz, dx), s0: 1, t: 2.2, c: 0xffffff, a: 1, fade: 1.5 }); GLOW.burst(new V3(x, y + 0.6, z), 12, { t: 0.6, c: 0xffa040, s: 1.2, s1: 0.1, sp: 9, up: 5, g: 14 }); GLOW.add({ p: new V3(x, y + 0.8, z), t: 0.35, c: 0xffc060, s: 5, s1: 1 });
+      flat({ tex: 'crack', x, z, y, w: 4.2, h: 1.6, ry: -Math.atan2(dz, dx), s0: 1, t: 2.2, c: 0xffffff, a: 1, fade: 1.5 }); if (i % 2 === 0) bill({ tex: 'crack', x, y, z, s0: 1.5, s1: 4.2, t: 0.9, cy: 0.25, fout: 0.5 }); GLOW.burst(new V3(x, y + 0.6, z), 12, { t: 0.6, c: 0xffa040, s: 1.2, s1: 0.1, sp: 9, up: 5, g: 14 }); GLOW.add({ p: new V3(x, y + 0.8, z), t: 0.35, c: 0xffc060, s: 5, s1: 1 });
       puff(new V3(x, y + 0.5, z), 0xcbb89a, 3.4, 1.2); puff(new V3(x + (Math.random() - .5) * 2, y + 1.2, z), 0xb8a888, 2.6, 1); if (i % 3 === 0) B.shake = 0.35;
-      for (const v of B.U) if (!v.dead && B.hostile(side, v.side) && Math.hypot(v.x - x, v.z - z) < 2.4) { hit(v, 45 * (u.atk / TY[u.k].atk / 2.4), u); v.vy = 9 + Math.random() * 3; v.kx = dx * 4; v.kz = dz * 4; }
+      for (const v of B.U) if (!v.dead && B.hostile(side, v.side) && Math.hypot(v.x - x, v.z - z) < 2.4 && !(v.stun > B.t)) { hit(v, 45 * (u.atk / TY[u.k].atk / 2.4), u); v.vy = 9 + Math.random() * 3; v.kx = dx * 4; v.kz = dz * 4; stunFx(v, 2); }
     } });
     sfx('gate');
   },
   roar(u, side) {   // 戰吼：我方全部變強 8 秒（攻擊 +35%），身上冒紅光
     (B.buffs = B.buffs || {})[side] = Object.assign(B.buffs[side] || {}, { atk: B.t + 8 });
+    flat({ tex: 'firering', x: u.x, z: u.z, y: u.y, w: 1, s0: 1, t: 1.4, c: 0xffffff, spin: 2, grow: 1 }).scale.set(4, 1, 3); B.roarF = { m: FLAT[(FLI - 1) % FLAT.length], t: 0 }; bill({ tex: 'firering', x: u.x, y: u.y, z: u.z, s0: 3, s1: 10, t: 1.2, gt: 0.6, cy: 0.35 });
     flat({ x: u.x, z: u.z, y: u.y, s0: 2, s1: 34, t: 1, c: 0xff3020 }); flat({ x: u.x, z: u.z, y: u.y, s0: 1, s1: 22, t: 1.3, c: 0xff9a40 }); flash('#ff5040', 0.4);
-    for (const v of B.U) if (v.side === side && !v.dead) { flat({ tex: 'disc', x: v.x, z: v.z, y: v.y, s0: 2.6, s1: 2.6, t: 1.4, c: 0xff3a20, a: 0.6, fade: 1.5 }); for (let j = 0; j < 7; j++) GLOW.add({ p: new V3(v.x + (Math.random() - .5) * 0.8, v.y + 0.2 + j * 0.5, v.z + (Math.random() - .5) * 0.8), v: new V3(0, 7 + Math.random() * 3, 0), t: 0.7 + j * 0.05, c: j % 2 ? 0xff3a20 : 0xffa060, s: 1.5, s1: 0.2 }); }
+    let ni = 0; for (const v of B.U) if (v.side === side && !v.dead) { if (ni++ % 2 === 0 && ni < 40) flat({ tex: 'disc', x: v.x, z: v.z, y: v.y, s0: 2.6, s1: 2.6, t: 1.4, c: 0xff3a20, a: 0.6, fade: 1.5 }); for (let j = 0; j < 7; j++) GLOW.add({ p: new V3(v.x + (Math.random() - .5) * 0.8, v.y + 0.2 + j * 0.5, v.z + (Math.random() - .5) * 0.8), v: new V3(0, 7 + Math.random() * 3, 0), t: 0.7 + j * 0.05, c: j % 2 ? 0xff3a20 : 0xffa060, s: 1.5, s1: 0.2 }); }
     for (const v of B.U) if (v.side === side && !v.dead) for (let j = 0; j < 4; j++) B.fx.push({ p: new V3(v.x + (Math.random() - .5), v.y + 0.3, v.z + (Math.random() - .5)), v: new V3(0, 5 + Math.random() * 4, 0), t: 0.8, c: j % 2 ? 0xff2a1f : 0xff7a3a, s: 2.6, g: 0 });
     sfx('horn');
   },
   wall(u, side) {   // 鐵壁：藍色護罩罩住我方，受到的傷害減半 8 秒
-    (B.buffs = B.buffs || {})[side] = Object.assign(B.buffs[side] || {}, { def: B.t + 8 }); B.dome = { side, t: 8, t0: 8 }; DOME.visible = true; flash('#a0d8ff', 0.45);
+    (B.buffs = B.buffs || {})[side] = Object.assign(B.buffs[side] || {}, { def: B.t + 8 }); B.dome = { side, t: 8, t0: 8 }; DOME.visible = false; B.dome.b = bill({ tex: 'shield', x: 0, y: 0, z: 0, s0: 2, s1: 10, t: 8, gt: 0.45, cy: 0.12, a: 0.95, fin: 0.3, fout: 0.8, pulse: 5 }); flash('#a0d8ff', 0.45);
     { const [cx, cz] = allyCenter(side); flat({ x: cx, z: cz, s0: 4, s1: 30, t: 0.9, c: 0x6ac0ff }); GLOW.burst(new V3(cx, 1, cz), 60, { t: 0.9, c: 0xbfe6ff, s: 1.4, s1: 0.2, sp: 14, drag: 2 }); }
     for (const v of B.U) if (v.side === side && !v.dead) for (let j = 0; j < 3; j++) B.fx.push({ p: new V3(v.x + (Math.random() - .5), v.y + 0.5 + Math.random() * 2, v.z + (Math.random() - .5)), v: new V3(0, 2 + Math.random() * 2, 0), t: 0.9, c: j % 2 ? 0x3aa0ff : 0xd8f0ff, s: 2.4, g: 0 });
     sfx('horn2');
@@ -1676,10 +1690,11 @@ function skfxTick(dt) {
       if (Math.random() < 0.25) puff(new V3(z.x + (Math.random() - .5) * z.r, 2.5, z.z + (Math.random() - .5) * z.r), 0x4a3a30, 1.8, 1.2);
       if (z.tick <= 0) { z.tick = 0.3; for (const v of B.U) if (!v.dead && B.hostile(z.side, v.side) && Math.hypot(v.x - z.x, v.z - z.z) < z.r) hit(v, z.dmg, null); } }
     for (const z of B.zones) if (z.t <= 0) z.m.visible = false; B.zones = B.zones.filter(z => z.t > 0); }
+  if (B.roarF) { const r = B.roarF; r.t += dt; const k = 1 - Math.pow(1 - Math.min(1, r.t / 0.9), 3); r.m.scale.set(4 + k * 26, 1, 3 + k * 20); if (r.t > 1.4) B.roarF = null; }
   if (B.rings) { for (const r of B.rings) { r.t -= dt; const q = 1 - r.t / r.t0; r.m.scale.setScalar(1 + q * 16); r.m.material.opacity = Math.max(0, 0.85 * (1 - q * q)); if (r.t <= 0) r.m.visible = false; } B.rings = B.rings.filter(r => r.t > 0); }
   if (B.dome) { const D = B.dome; D.t -= dt; const [cx, cz] = allyCenter(D.side); let rr = 6; for (const v of B.U) if (v.side === D.side && !v.dead && !v.onWall) rr = Math.max(rr, Math.hypot(v.x - cx, v.z - cz) + 2.5); rr = Math.min(rr, 22);
-    DOME.position.set(cx, hgt(cx, cz) - 0.2, cz); const grow = Math.min(1, (D.t0 - D.t) / 0.35); DOME.scale.set(rr * grow, rr * 0.55 * grow, rr * grow); DOME.children[1].rotation.y += dt * 0.4;
-    const f = Math.min(1, D.t / 0.6); DOME.children[0].material.uniforms.opacity.value = 0.2 * f; DOME.children[0].material.uniforms.t.value = B.t; if (Math.random() < 0.7) { const a = Math.random() * 6.28; GLOW.add({ p: new V3(cx + Math.cos(a) * rr * Math.random(), 0.3, cz + Math.sin(a) * rr * Math.random()), v: new V3(0, 2 + Math.random() * 2, 0), t: 0.9, c: 0x9ad8ff, s: 0.7, s1: 0.1 }); } DOME.children[1].material.opacity = (0.4 + Math.sin(B.t * 6) * 0.1) * f; if (D.t <= 0) { DOME.visible = false; B.dome = null; } }
+    DOME.position.set(cx, hgt(cx, cz) - 0.2, cz); if (D.b) { D.b.m.position.set(cx, hgt(cx, cz) - 0.5, cz); D.b.s1 = rr * 1.05; D.b.s0 = D.b.s1 * 0.3; } const grow = Math.min(1, (D.t0 - D.t) / 0.35); DOME.scale.set(rr * grow, rr * 0.55 * grow, rr * grow); DOME.children[1].rotation.y += dt * 0.4;
+    const f = Math.min(1, D.t / 0.6); DOME.children[0].material.uniforms.opacity.value = 0.2 * f; DOME.children[0].material.uniforms.t.value = B.t; if (Math.random() < 0.7) { const a = Math.random() * 6.28; GLOW.add({ p: new V3(cx + Math.cos(a) * rr * Math.random(), 0.3, cz + Math.sin(a) * rr * Math.random()), v: new V3(0, 2 + Math.random() * 2, 0), t: 0.9, c: 0x9ad8ff, s: 0.7, s1: 0.1 }); } DOME.children[1].material.opacity = (0.4 + Math.sin(B.t * 6) * 0.1) * f; if (D.t <= 0) { DOME.visible = false; B.dome = null; } else DOME.visible = false; }
   if (B.buffs) for (const sd in B.buffs) if ((B.buffs[sd].atk || 0) > B.t && Math.random() < 0.5) { const al = B.U.filter(v => v.side == sd && !v.dead); const v = al[(Math.random() * al.length) | 0]; if (v) B.fx.push({ p: new V3(v.x, v.y + 0.5, v.z), v: new V3(0, 3, 0), t: 0.6, c: 0xff3a2a, s: 2, g: 0 }); if (v && Math.random() < 0.5) GLOW.add({ p: new V3(v.x, v.y + 0.4, v.z), v: new V3(0, 4, 0), t: 0.5, c: 0xff4a2a, s: 1.4, s1: 0.2 }); }
 }
 function useSkill(k, side) {
@@ -1716,7 +1731,7 @@ function hit(v, dmg, from) {
 function step(dt) {
   if (!B || B.over || B.prep) return;
   if (B.slow > 0) { B.slow -= dt; dt *= 0.3; }
-  B.t += dt; skfxTick(dt); GLOW.tick(dt); flatTick(dt);
+  B.t += dt; skfxTick(dt); GLOW.tick(dt); flatTick(dt); billTick(dt);
   if (B.t > 2.5) for (const u of B.U) if (u.gen && u.side === 0 && !u.dead) B.en[u.gen.id] = Math.min(100, (B.en[u.gen.id] || 0) + dt * 100 / 14);   // 14 秒集滿
   for (const u of B.U) if (u.hitT > 0) u.hitT -= dt;
   for (const u of B.U) if (u.vy || u.air) { u.vy = (u.vy || 0) - 22 * dt; u.air = Math.max(0, (u.air || 0) + u.vy * dt); if (!u.air && u.vy < 0) { u.vy = 0; } }
@@ -1746,6 +1761,7 @@ function step(dt) {
     if (u.kx) { u.x += u.kx * dt; u.z += u.kz * dt; u.kx *= 0.9; u.kz *= 0.9; if (Math.abs(u.kx) + Math.abs(u.kz) < 0.3) u.kx = u.kz = 0; }
     if (u.dash > 0) { for (let j = 0; j < 3; j++) GLOW.add({ p: new V3(u.x + (Math.random() - .5) * 1.5, u.y + 0.4 + Math.random() * 2.2, u.z + (Math.random() - .5) * 1.5), v: new V3(-u.dashX * 3, 0.5, -u.dashZ * 3), t: 0.45, c: j ? 0xffe39a : 0xffffff, s: 1.6, s1: 0.2 }); if (Math.random() < 0.8) { puff(new V3(u.x, u.y + 0.3, u.z), 0xd9c8a0, 1.2, 0.8); B.fx.push({ p: new V3(u.x + (Math.random() - .5), u.y + 1.5 + Math.random(), u.z), v: new V3(0, 0.5, 0), t: 0.4, c: 0xffe9a0, s: 1.6, g: 0 }); } u.dash -= dt; u.x += u.dashX * 16 * dt; u.z += u.dashZ * 16 * dt; u.moving = true; u.yaw = Math.atan2(u.dashX, u.dashZ); for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && !u.hitSet.has(v) && Math.hypot(v.x - u.x, v.z - u.z) < 2.2) { u.hitSet.add(v); hit(v, 45 * (u.atk / TY.cav.atk / 2.4) * (u.side === 0 ? 1 + (skLv(u.gen.id) - 1) * 0.2 : 1), u); v.kx = u.dashX * 8 + (v.x - u.x) * 3; v.kz = u.dashZ * 8 + (v.z - u.z) * 3; v.vy = 6 + Math.random() * 3; } u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-46, Math.min(46, u.z)); u.y = hgt(u.x, u.z); if (B.siege && u.ws && Math.sign(u.z - B.siege.z) !== u.ws && !(B.siege.broken && Math.abs(u.x) < 3)) { u.z = B.siege.z + u.ws * 0.9; u.dash = 0; } u.ph += dt * 14; continue; }
     if (!ready) { u.moving = false; continue; }
+    if (u.stun > B.t) { u.moving = false; u.sw = 0; continue; }   // 被打暈，原地不動
     u.rt = (u.rt || 0) - dt;
     if (u.rt <= 0 || !u.tgt || u.tgt.dead) { u.rt = 0.4; const q = B.lu && u.side === 0 && B.sq.find(x => x.army === u.army);
       if (q && q.mode === 'one') { if (!B.focus || B.focus.dead) { const pool = B.U.filter(v => !v.dead && B.hostile(0, v.side)); B.focus = pool.filter(v => v.gen).sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))[0] || pool.sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))[0]; } u.tgt = B.focus || nearestFoe(u); }
