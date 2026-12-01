@@ -1203,7 +1203,7 @@ const WALL = new THREE.Group(); scene.add(WALL); WALL.visible = false;
 }
 const WALLH = 2.6;
 // 攻城的城堡：作者生的「斜斜一整條城牆」圖，直接立在畫面右邊（永遠面向鏡頭），城門被打破換另一張
-var GX0 = 5, LANE = [-3.5, 4.5];   // 攻城時能打仗的那一條（場地上下的範圍）   // 城門在場上的位置（開打時依城堡圖算出來）
+var GX0 = 5, LANE = [-6.5, 7];   // 攻城時能打仗的那一條（場地上下的範圍）   // 城門在場上的位置（開打時依城堡圖算出來）
 // 攻城的城堡：作者生的「斜斜一整條城牆」圖。像無雙兵團一樣貼在畫面最右邊、從上到下佔滿。
 // 做法：開打時鏡頭固定，把城堡放在很遠的地方剛好填滿右邊；城門底下那一點換算回地面，兵就走去那裡撞門
 const CASTLE2 = (() => { const TL = new THREE.TextureLoader(), t = f => { const x = TL.load('img/' + f + '.png?v=1'); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; return x; };
