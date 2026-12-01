@@ -1395,9 +1395,10 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
 #include <colorspace_fragment>
 }`;
   const MAX = 160;
-  const SIMG = { militia: 's_inf', archer: 's_arc', paladin: 's_cav' };   /* 三國小兵：藤甲步兵、弓兵、騎兵（整張圖，跟武將一樣的做法） */
+  const SIMG = { militia: 's_inf', archer: 's_arc', paladin: 's_cav' }, SQT = { militia: 'inf', archer: 'arc', paladin: 'cav' };   /* 三國小兵：藤甲步兵、弓兵、騎兵（整張圖，跟武將一樣的做法） */
   S.load = () => {
     let left = 0; const NEW = {};
+    for (const key of Object.values(KEY)) { const T = SQT[key]; NEW['sq:' + key] = {}; for (const nm of SQN[T]) { left++; const x = new Image(); x.onload = () => { NEW['sq:' + key][nm] = x; if (--left === 0) build(NEW); }; x.onerror = () => { NEW['sq:' + key].bad = 1; if (--left === 0) build(NEW); }; x.src = 'img/sq_' + T + '_' + nm + '.png?v=1'; } }
     for (const key of Object.values(KEY)) for (const sfx of ['', '_atk']) { left++; const x = new Image(); x.onload = () => { NEW[key + sfx] = x; if (--left === 0) build(NEW); }; x.onerror = () => { if (--left === 0) build(NEW); }; x.src = 'img/' + SIMG[key] + sfx + '.png?v=2'; }
   };
   S.loadOld = () => {
@@ -1416,7 +1417,7 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
   function build(NEW) {
     S.atl = {};
     for (const key of Object.values(KEY)) { let cv, sz = SIZE[key];
-      if (NEW && NEW[key]) { cv = genAtlas(NEW[key], key === 'paladin', NEW[key + '_atk'] || null); sz = SIZE[key] * Math.min(1.9, cv.grow || 1); } else cv = atlas(key);
+      const SQ = NEW && NEW['sq:' + key]; if (SQ && !SQ.bad && Object.keys(SQ).length === SQN[SQT[key]].length) { cv = sqAtlas(SQ, SQT[key]); sz = SIZE[key] * Math.min(1.9, cv.grow || 1); } else if (NEW && NEW[key]) { cv = genAtlas(NEW[key], key === 'paladin', NEW[key + '_atk'] || null); sz = SIZE[key] * Math.min(1.9, cv.grow || 1); } else cv = atlas(key);
       S.mesh[key] = mkMesh(cv, sz, MAX); S.atl[key] = cv; }
     S.ok = true;
   }
@@ -1525,6 +1526,41 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     [{ tB: 0.5, kB: 1.1, tF: -0.8, kF: 1.1, af: 0.6, ef: -0.3, sp: HZ - 0.3, ab: 0.5, lean: -0.08 }, { air: 1, sink: -40, tB: 0.6, kB: 1.4, tF: -0.9, kF: 1.2, af: -2.6, ef: -0.3, sp: HZ + 2.9, ab: -1.2, lean: -0.12 },
      { air: 1, sink: -24, tB: 0.4, kB: 0.6, tF: -0.6, kF: 0.4, af: -1.9, ef: -0.2, sp: HZ + 2.2, lean: 0.18, dx: 16 }, { tB: 0.6, kB: 0.3, tF: -0.8, kF: 0.9, af: -1.2, ef: -0.2, sp: 2.2 + 1.4, ab: 0.5, lean: 0.32, dx: 30 },
      { tB: 0.55, kB: 0.3, tF: -0.75, kF: 0.85, af: -1.15, ef: -0.2, sp: 2.15 + 1.35, ab: 0.4, lean: 0.28, dx: 28 }].forEach((o, i) => pose(20 + i, o));
+    return cv;
+  }
+  /* 三國小兵：築城守土那樣拆零件（身體、腳、兩隻手），程式讓腳走、手揮 */
+  const SQC = {"inf": {"hipB": [94.5, 310.0], "hipF": [144.5, 310.0], "legP": [52.0, 13.0], "A": {"at": [157.0, 212.5], "p": [15.5, 90.5], "back": 1}, "B": {"at": [62.0, 207.5], "p": [13.5, 86.0]}}, "arc": {"hipB": [139.0, 265.5], "hipF": [189.0, 265.5], "legP": [53.0, 7.0], "A": {"at": [181.5, 190.5], "p": [10.5, 169.0]}, "B": {"at": [156.5, 195.5], "p": [8.5, 31.5]}}, "cav": {"hipF": [250.0, 292.0], "hipB": [110.0, 292.0], "pF": [32.5, 8.5], "pB": [46.5, 10.5], "A": {"at": [160.5, 158.0], "p": [23.0, 137.0]}}};
+  const SQN = { inf: ['body', 'leg', 'arma', 'armb'], arc: ['body', 'leg', 'arma', 'armb'], cav: ['body', 'legf', 'legb', 'arma'] };
+  function sqAtlas(P, T) {
+    const C = SQC[T], cav = T === 'cav', cv = document.createElement('canvas'); cv.width = CELL * GX; cv.height = CELL * GY; const g = cv.getContext('2d');
+    const dark = im => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(20,15,10,.25)'; x.fillRect(0, 0, c.width, c.height); return c; };
+    const BW = P.body.width, L = cav ? Math.max(P.legf.height - C.pF[1], P.legb.height - C.pB[1]) : P.leg.height - C.legP[1];
+    const hy = cav ? C.hipF[1] : C.hipF[1], fy = hy + L, fx = cav ? (C.hipF[0] + C.hipB[0]) / 2 : (C.hipB[0] + C.hipF[0]) / 2, H = fy + 10;
+    const sc = Math.min(CELL * 0.84 / H, CELL * 0.46 / Math.max(fx, BW - fx + 60)); cv.grow = (CELL * 0.84 / H) / sc;
+    const kid = (at, ang, piv, im) => { g.save(); g.translate(at[0], at[1]); g.rotate(ang); g.translate(-piv[0], -piv[1]); g.drawImage(im, 0, 0); g.restore(); };
+    const DL = cav ? { f: dark(P.legf), b: dark(P.legb) } : { l: dark(P.leg) };
+    const pose = (i, o) => { g.save(); g.translate((i % GX) * CELL + CELL / 2, Math.floor(i / GX) * CELL + CELL * 0.94); g.beginPath(); g.rect(-CELL / 2, -CELL * 0.94, CELL, CELL); g.clip(); g.scale(sc, sc);
+      g.translate(-fx + (o.dx || 0), -fy + (o.bob || 0)); if (o.rot) { g.translate(fx, fy); g.rotate(o.rot); g.translate(-fx, -fy); }
+      const ft = o.ft || [0, 0, 0, 0];
+      if (cav) { kid([C.hipB[0] + 22, C.hipB[1]], ft[0], C.pB, DL.b); kid([C.hipF[0] + 22, C.hipF[1]], ft[1], C.pF, DL.f); }
+      else { kid(C.hipB, ft[0], C.legP, DL.l); }
+      if (C.A.back) kid([C.A.at[0] + (o.ax || 0), C.A.at[1] + (o.ay || 0)], o.a || 0, C.A.p, P.arma);
+      g.save(); g.translate(fx, fy); g.rotate(o.lean || 0); g.translate(-fx, -fy);
+      if (!cav) kid(C.hipF, ft[1], C.legP, P.leg);
+      g.drawImage(P.body, 0, 0);
+      if (cav) { kid(C.hipB, ft[2], C.pB, P.legb); kid(C.hipF, ft[3], C.pF, P.legf); }
+      if (!C.A.back) kid([C.A.at[0] + (o.ax || 0), C.A.at[1] + (o.ay || 0)], o.a || 0, C.A.p, P.arma);
+      if (C.B) kid([C.B.at[0] + (o.bx || 0), C.B.at[1] + (o.by || 0)], o.b || 0, C.B.p, P.armb);
+      g.restore(); g.restore(); };
+    for (let i = 0; i < 8; i++) { const p = i / 8 * Math.PI * 2, s1 = Math.sin(p), c1 = Math.cos(p);
+      if (cav) pose(i, { ft: [s1 * 0.32, -s1 * 0.36, -s1 * 0.32, s1 * 0.36], bob: -Math.abs(c1) * 8, rot: s1 * 0.03, a: 0.1 + s1 * 0.05 });
+      else pose(i, { ft: [s1 * 0.42, -s1 * 0.42], bob: -Math.abs(c1) * 7, a: T === 'inf' ? 0.25 + s1 * 0.12 : 0, b: T === 'inf' ? 0.2 - s1 * 0.06 : 0, ay: T === 'arc' ? Math.abs(c1) * 2 : 0, by: T === 'arc' ? Math.abs(c1) * 2 : 0 }); }
+    for (let i = 0; i < 6; i++) { const q = i / 5;
+      if (T === 'inf') { const a = q < 0.35 ? -1.3 * q / 0.35 : -1.3 + 2.3 * Math.min(1, (q - 0.35) / 0.3); pose(8 + i, { a, lean: q > 0.35 ? 0.1 : -0.05, dx: q > 0.35 ? 14 : -4, b: 0.15, ft: q > 0.35 ? [0.35, -0.35] : [0, 0] }); }
+      else if (T === 'arc') { const d = q < 0.7 ? q / 0.7 : Math.max(0, 1 - (q - 0.7) / 0.2); pose(8 + i, { bx: -95 * d, b: -0.12 * d, a: -0.05 * d, lean: -0.04 * d }); }
+      else { const t = q < 0.3 ? -q / 0.3 : q < 0.6 ? -1 + 2 * (q - 0.3) / 0.3 : 1 - (q - 0.6) / 0.4; pose(8 + i, { a: 0.1 + 0.55 * Math.max(0, t), ax: 70 * t, dx: 12 * Math.max(0, t), ft: [0.3 * t, -0.3 * t, -0.3 * t, 0.3 * t] }); } }
+    pose(14, { a: T === 'inf' ? 0.25 : 0.1, b: T === 'inf' ? 0.2 : 0 }); pose(15, { bob: 2, a: T === 'inf' ? 0.27 : 0.12, b: T === 'inf' ? 0.22 : 0 });
+    for (let i = 0; i < 4; i++) { const q = (i + 1) / 4; pose(16 + i, { rot: -q * (cav ? 0.5 : 1.2), dx: q * (cav ? 40 : 190), a: T === 'inf' ? 0.25 + q : 0.1, b: T === 'inf' ? 0.2 + q * 0.6 : q * 0.5, ft: cav ? [q, q, q, q] : [q * 0.5, -q * 0.3] }); }
     return cv;
   }
   function genAtlas(im, cav, atk) {
