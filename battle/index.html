@@ -1363,7 +1363,7 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
   g.translate(r.cx,r.hip[0][1]);g.rotate(lean);g.translate(-r.cx,-r.hip[0][1]+bob);
   const arm=(q,a,o)=>{const A=r[q];g.save();g.translate(A.at[0]+(o?o[0]:0)+(q==='armb'?bx:0),A.at[1]+(o?o[1]:0));g.rotate(a+(A.r||0));pic(I[q],-A.p[0],-A.p[1]);g.restore()};
   const bd=I.bodyc&&(D>.05||(D<0&&!mv&&!(sw>0)&&t%3.7<.13))?I.bodyc:I.body;const od=af>1.1&&D<0&&!r.ord?['body','armb','armf']:r.ord||['armf','body','armb'];for(const q of od)q==='body'?pic(bd,0,0):arm(q,q==='armf'?af:ab,null)}
-  const KEY = { inf: 'militia', arc: 'archer', cav: 'paladin' }, CELL = 192, GX = 5, GY = 5;   // 第 5 排（20～24）：武將放技能的動作
+  const KEY = { inf: 'militia', arc: 'archer', cav: 'paladin' }, CELL = 288, GX = 5, GY = 5;   // 圖畫大一點，武將放大也清楚   // 第 5 排（20～24）：武將放技能的動作
   const SIZE = { militia: 4.1, archer: 4.1, paladin: 5.4 };
   const S = { ok: false, mesh: {}, cnt: {}, KEY };
   function atlas(key) {
@@ -1587,7 +1587,7 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     if (u.dead) f = 16 + Math.min(3, Math.floor(fallen * 4)); else if (u.flurry > 0 && !(u.cast > 0)) f = [10, 11, 9, 10, 11, 12][Math.floor(B.t * 28) % 6]; else if (u.cast > 0 && u.gen) f = 20 + Math.min(4, Math.floor((1 - u.cast / 0.75) * 5)); else if (u.sw > 0) f = 8 + Math.min(5, Math.floor((1 - u.sw / 0.35) * 6)); else if (u.moving) f = Math.floor(((u.ph / 3) % (Math.PI * 2)) / (Math.PI * 2) * 8 + 8) % 8; else f = 14 + (Math.sin(u.ph * 0.3 + u.x) > 0.6 ? 1 : 0);
     const flip = Math.cos(u.dead ? u.fallYaw : u.yaw) > 0 ? 1 : 0;
     const lg = !u.dead && u.sw > 0 && u.lx !== undefined ? Math.sin((1 - u.sw / 0.35) * Math.PI) * (u.gen ? 1.1 : 0.75) : 0, rc = !u.dead && u.rec > 0 ? u.rec * (u.gen ? 2 : 3.5) : 0;   // 砍的時候往前撲、被砍的時候往後退一下
-    d.P.setXYZ(i, u.x + (u.lx || 0) * lg + (u.rx || 0) * rc, u.y + (u.air || 0) - (u.dead > (u.gen ? 4.4 : 2.6) ? (u.dead - (u.gen ? 4.4 : 2.6)) * 2.2 : 0) + lg * 0.15, u.z + (u.lz || 0) * lg + (u.rz || 0) * rc); d.D.setXYZW(i, f, flip, d.size * s * (u.gen ? 1.18 : 0.82), u.gen && !u.dead ? 1 : 0); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
+    d.P.setXYZ(i, u.x + (u.lx || 0) * lg + (u.rx || 0) * rc, u.y + (u.air || 0) - (u.dead > (u.gen ? 4.4 : 2.6) ? (u.dead - (u.gen ? 4.4 : 2.6)) * 2.2 : 0) + lg * 0.15, u.z + (u.lz || 0) * lg + (u.rz || 0) * rc); d.D.setXYZW(i, f, flip, d.size * s * (u.gen ? 1.65 : 0.82), u.gen && !u.dead ? 1 : 0); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
     if (!u.dead && S.dn < MAX) { TM.position.set(u.x, u.y + 0.05, u.z); TM.scale.set(0.75 * s * (key === 'paladin' ? 1.5 : 1), 1, 0.55 * s); TM.updateMatrix(); DISK.setMatrixAt(S.dn, TM.matrix); DISK.setColorAt(S.dn++, TC.set(u.gen ? 0xffcc33 : col)); }
     return true;
   };
