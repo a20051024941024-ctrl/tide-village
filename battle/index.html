@@ -268,9 +268,9 @@ const GLIST = [
 const KIND_I = { inf: '🗡', arc: '🏹', cav: '🐎' };
 const SKD = { inf: '身邊一圈的敵人全部打飛', arc: '在最近的一群敵人頭上落下箭雨', cav: '往敵人直衝，撞飛一路的敵人' };
 const GEN_DEF = {
-  luyuan: { n: '鐵壁・陸遠', s: '陸遠', i: '🗡', kind: 'inf', sk: '旋風斬', star: 3, from: '藍鷹王國', r: null },
-  baiyu: { n: '神射・白羽', s: '白羽', i: '🏹', kind: 'arc', sk: '箭雨', star: 3, from: '藍鷹王國', r: null },
-  huoqi: { n: '疾風・霍騎', s: '霍騎', i: '🐎', kind: 'cav', sk: '鐵騎衝鋒', star: 3, from: '藍鷹王國', r: null },
+  luyuan: { n: '樂進', s: '樂進', i: '🗡', kind: 'inf', sk: '先登旋風斬', star: 3, from: '三國', r: null },
+  baiyu: { n: '養由基', s: '養由基', i: '🏹', kind: 'arc', sk: '穿楊箭雨', star: 3, from: '春秋', r: null },
+  huoqi: { n: '馬超', s: '馬超', i: '🐎', kind: 'cav', sk: '西涼鐵騎', star: 3, from: '三國', r: null },
 };
 for (const [n, from, r, kind, star, sk] of GLIST) GEN_DEF[n] = { n, s: n, i: KIND_I[kind], kind, sk, star, from, r };
 for (const k in GEN_DEF) GEN_DEF[k].skd = SKD[GEN_DEF[k].kind];
