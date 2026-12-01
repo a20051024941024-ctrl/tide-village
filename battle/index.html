@@ -283,6 +283,8 @@ const gSrc = k => GIMG[k] ? `img/g_${GIMG[k]}.png?v=3` : null;
 const GATK = new Set(['luyuan', 'baiyu', 'huoqi', '關羽']);   // 有攻擊動作圖的武將
 // 騎兵將平常站著打，放技能（鐵騎衝鋒）才騎馬：有騎馬圖的放這裡（img/g_xxx_ride.png）
 const GRIDE = new Set(['huoqi']);
+// 拆零件的武將：img/g_xxx_body / _leg / _armf / _armb.png，數字是零件接在哪裡（圖上的像素）
+const GRIG = { huoqi: { legTop: [44, 15], hipB: [290, 368], hipF: [330, 370], Fpiv: [9, 292], shF: [352, 272], Apiv: [30, 28], shB: [235, 260] } };
 const gRideSrc = k => GRIDE.has(k) && GIMG[k] ? `img/g_${GIMG[k]}_ride.png?v=1` : null;
 const gAtkSrc = k => GATK.has(k) && GIMG[k] ? `img/g_${GIMG[k]}_atk.png?v=3` : null;
 const gArt = k => gSrc(k) ? `<img src="${gSrc(k)}" alt="" style="max-width:92%;max-height:92%;object-fit:contain;display:block;margin:auto">` : GEN_DEF[k].i;
@@ -1414,6 +1416,26 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
   // 腳的中心（最下面幾排不透明的平均位置），站姿和攻擊圖用這個對齊，人才不會跳來跳去
   function footX(im) { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); let a; try { a = x.getImageData(0, Math.floor(im.height * 0.9), im.width, im.height - Math.floor(im.height * 0.9)).data; } catch (e) { return im.width / 2; }
     let sx = 0, n = 0; for (let i = 3; i < a.length; i += 4) if (a[i] > 60) { sx += ((i - 3) / 4) % im.width; n++; } return n ? sx / n : im.width / 2; }
+  // 武將拆零件（身體、腳、拿武器的手、後手）：程式一節一節擺，走路和攻擊都順（學無雙兵團／築城守土的小兵）
+  function rigAtlas(P, C0) {
+    const cv = document.createElement('canvas'); cv.width = CELL * GX; cv.height = CELL * GY; const g = cv.getContext('2d');
+    const fx = (C0.hipB[0] + C0.hipF[0]) / 2, fy = Math.max(C0.hipB[1], C0.hipF[1]) + P.leg.height - C0.legTop[1], top = Math.min(0, C0.shF[1] - C0.Fpiv[1]), H = fy - top;
+    const right = C0.shF[0] + P.armf.height * 0.95 - fx, half = Math.max(fx, right), sc = Math.min(CELL * 0.84 / H, CELL * 0.47 / half); cv.grow = (CELL * 0.84 / H) / sc;
+    const part = (im, piv, at, ang) => { g.save(); g.translate(at[0], at[1]); g.rotate(ang); g.drawImage(im, -piv[0], -piv[1]); g.restore(); };
+    const pose = (i, o) => { g.save(); g.translate((i % GX) * CELL + CELL / 2, Math.floor(i / GX) * CELL + CELL * 0.94); g.beginPath(); g.rect(-CELL / 2, -CELL * 0.94, CELL, CELL); g.clip(); g.scale(sc, sc);
+      g.translate(-fx + (o.dx || 0), -fy + (o.bob || 0)); if (o.rot) { g.translate(fx, fy); g.rotate(o.rot); g.translate(-fx, -fy); }
+      const lift = (a) => [0, -Math.max(0, a) * 18];
+      part(P.leg, C0.legTop, [C0.hipB[0], C0.hipB[1] + lift(o.lb || 0)[1] * 0], o.lb || 0);
+      part(P.armb, C0.Apiv, C0.shB, o.ab || 0);
+      part(P.leg, C0.legTop, C0.hipF, o.lf || 0);
+      g.save(); g.translate(C0.hipF[0], C0.hipF[1]); g.rotate(o.lean || 0); g.translate(-C0.hipF[0], -C0.hipF[1]); g.drawImage(P.body, 0, 0);
+      part(P.armf, C0.Fpiv, C0.shF, o.af || 0); g.restore(); g.restore(); };
+    for (let i = 0; i < 8; i++) { const p = i / 8 * PI * 2, s1 = Math.sin(p); pose(i, { lb: s1 * 0.45, lf: -s1 * 0.45, ab: -s1 * 0.3, af: s1 * 0.12, bob: -Math.abs(Math.cos(p)) * 14, lean: 0.04 }); }
+    [[-0.35, -10, -0.06, 0.1], [-0.6, -14, -0.1, 0.15], [1.15, 30, 0.1, -0.2], [1.2, 40, 0.12, -0.25], [0.8, 26, 0.06, -0.1], [0.2, 6, 0, 0]].forEach(([af, dx, lean, lb], i) => pose(8 + i, { af, dx, lean, lb, lf: -lb, ab: -af * 0.25 }));
+    pose(14, {}); pose(15, { bob: 3, af: 0.03, ab: 0.04 });
+    for (let i = 0; i < 4; i++) { const q = (i + 1) / 4; pose(16 + i, { rot: -q * 1.35, dx: -q * 60, af: -q * 0.6, ab: q * 0.8, lb: q * 0.5, lf: -q * 0.3 }); }
+    return cv;
+  }
   function genAtlas(im, cav, atk) {
     const cv = document.createElement('canvas'); cv.width = CELL * GX; cv.height = CELL * GY; const g = cv.getContext('2d');
     const W = im.width, H = im.height, f0 = footX(im), fa = atk ? footX(atk) : 0, ox = 0;
@@ -1458,7 +1480,9 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     return cv;
   }
   S.gm = {}; S.gload = {};
-  S.gen = k => { const src = gSrc(k); if (!src || S.gload[k]) return; S.gload[k] = 1; const im = new Image(), as = gAtkSrc(k), at = as ? new Image() : null; let n = as ? 2 : 1;
+  S.gen = k => { const src = gSrc(k); if (!src || S.gload[k]) return; S.gload[k] = 1;
+    if (GRIG[k]) { const P = {}, names = ['body', 'leg', 'armf', 'armb']; let n = names.length; for (const nm of names) { const im = new Image(); im.onload = () => { P[nm] = im; if (--n) return; const cvs = rigAtlas(P, GRIG[k]); S.gm[k] = mkMesh(cvs, 4.1 * Math.min(1.9, cvs.grow || 1), 4); S.cnt['g:' + k] = 0; }; im.src = `img/g_${GIMG[k]}_${nm}.png?v=1`; }
+      const rs = gRideSrc(k); if (rs) { const ri = new Image(); ri.onload = () => { const c2 = genAtlas(ri, true, null); S.gm[k + '#r'] = mkMesh(c2, 5.4 * Math.min(1.9, c2.grow || 1), 4); S.cnt['g:' + k + '#r'] = 0; }; ri.src = rs; } return; } const im = new Image(), as = gAtkSrc(k), at = as ? new Image() : null; let n = as ? 2 : 1;
     const done = () => { if (--n) return; const cav = GEN_DEF[k].kind === 'cav' && !GRIDE.has(k); const cvs = genAtlas(im, cav, at && at.width ? at : null); S.gm[k] = mkMesh(cvs, (cav ? 5.4 : 4.1) * Math.min(1.9, cvs.grow || 1), 4); S.cnt['g:' + k] = 0; };
     const rs = gRideSrc(k); if (rs) { const ri = new Image(); ri.onload = () => { const c2 = genAtlas(ri, true, null); S.gm[k + '#r'] = mkMesh(c2, 5.4 * Math.min(1.9, c2.grow || 1), 4); S.cnt['g:' + k + '#r'] = 0; }; ri.src = rs; }
     im.onload = done; if (at) { at.onload = done; at.onerror = () => { at.width = 0; done(); }; at.src = as; } im.src = src; };
