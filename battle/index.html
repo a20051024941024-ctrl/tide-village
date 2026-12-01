@@ -1235,9 +1235,11 @@ const WALLART = (() => { const TL = new THREE.TextureLoader(), t = f => { const 
   const H = 44, ASP = 941 / 1672, GU = 0.422, GV = 0.579;   // 城門底在圖上的位置（左到右 0.42、上到下 0.58）
   sp.scale.set(H * ASP, H, 1); sp.center.set(GU, 1 - GV);
   return { sp, show(z, broken) { m.map = broken ? tx.broken : tx.ok; m.needsUpdate = true; sp.position.set(GX0, hgt(GX0, z), z); sp.visible = true; },
+    // 圖上的一點 → 從鏡頭看過去落在地上的哪裡（用來算城牆在地上的那條線）
+    ground(u, v) { const P = this.spot(u, v, 0), d = P.sub(cam.position).normalize(); return cam.position.clone().addScaledVector(d, -cam.position.y / d.y); },
     // 圖上的一點（牆頂走道）→ 場上的位置，讓弓兵站在牆上
-    spot(u, v) { cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, R = new V3(e[0], e[1], e[2]), U = new V3(e[4], e[5], e[6]), F = new V3(-e[8], -e[9], -e[10]);
-      return sp.position.clone().addScaledVector(R, (u - GU) * H * ASP).addScaledVector(U, (GV - v) * H).addScaledVector(F, -2); } };
+    spot(u, v, back = -2) { cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, R = new V3(e[0], e[1], e[2]), U = new V3(e[4], e[5], e[6]), F = new V3(-e[8], -e[9], -e[10]);
+      return sp.position.clone().addScaledVector(R, (u - GU) * H * ASP).addScaledVector(U, (GV - v) * H).addScaledVector(F, back); } };
 })();
 // 城堡背景：用城牆、城門、城樓的圖拼成一整座城堡，立在守方最後面（像無雙兵團畫在場景邊上）
 const CASTLE = (() => {
@@ -1519,14 +1521,19 @@ function startBattle(ri, att, def, defending, ai, from, cnt, F) {
   herald(defending ? `守住${reg.n}！` : `進攻${reg.n}！`, '看清楚敵人，點下面的武將上陣，再按「開戰」');
 }
 // 攻城戰：def 是守方（0 你、1 敵人），城牆在守方前面
+const wallZ = x => B.siege.z + (B.siege.k || 0) * (x - GX0);   // 城牆在場上的那條線（x 位置的城牆 z）
+// 城門還沒破的時候，守方躲在城牆後面的兵看不到（在城裡面）
+const inCastle = u => B.siege && !B.siege.broken && !u.onWall && u.side === B.siege.def && (u.z - wallZ(u.x)) * Math.sign(B.siege.z) > 0;
 function setupSiege(def, hp) {   // 原本的擺法：一道立體城牆橫在守方前面，城門在中間，弓兵站在牆上
   const z = def === 1 ? -10 : 10; GX0 = 0;
   B.siege = { def, z, hp, max: hp, broken: false };
-  WALL.visible = false; WALL.position.set(0, hgt(0, z) - 0.3, z); placeCam(); WALLART.show(z, false); WALL.userData.gate.visible = true; WALL.userData.door.visible = true; WALL.userData.gateM.map = WALL.userData.tex.gT; WALL.userData.gateM.needsUpdate = true; CASTLE2.sp.visible = false;
+  WALL.visible = false; WALL.position.set(0, hgt(0, z) - 0.3, z); const pp = B.prep; B.prep = false; placeCam(); WALLART.show(z, false);
+  { const a = WALLART.ground(10 / 941, 390 / 1672), b = WALLART.ground(700 / 941, 1420 / 1672); B.siege.k = (b.z - a.z) / (b.x - a.x); }   // 圖上城牆是斜的：場上的城牆線跟著斜
+  B.prep = pp; placeCam(); WALL.userData.gate.visible = true; WALL.userData.door.visible = true; WALL.userData.gateM.map = WALL.userData.tex.gT; WALL.userData.gateM.needsUpdate = true; CASTLE2.sp.visible = false;
   const n0 = B.U.length;
   for (const [su, sv] of [[0.17, 0.13], [0.25, 0.19], [0.42, 0.31], [0.5, 0.36], [0.66, 0.55], [0.74, 0.61], [0.82, 0.67], [0.32, 0.24]]) { const P = WALLART.spot(su, sv), u = mkUnit(def, 'arc', P.x, P.z, def === 1 ? B.diff : 1); u.onWall = true; u.wy = P.y - hgt(P.x, P.z); u.cd = Math.random() * 2; }
   for (const u of B.U.slice(n0)) u.y = hgt(u.x, u.z) + (u.wy ?? WALLH);
-  for (const u of B.U) if (!u.onWall) u.ws = Math.sign(u.z - z) || 1;
+  for (const u of B.U) if (!u.onWall) u.ws = Math.sign(u.z - wallZ(u.x)) || 1;
 }
 function gateHit(dmg) {
   const S = B.siege; if (!S || S.broken) return;
@@ -1538,7 +1545,7 @@ function deployArmies(ai, back, noGen) {
   ai.forEach((i, ai2) => { const S = C.slots[i], off = back + ai2 * 6;
     const L2 = sqOf(S).slice(0, 2), zs = squadZ(L2), dx = ai2 ? (ai2 % 2 ? 1 : -1) * 6 : 0;
     L2.forEach((q, j) => { const army = `${i}:${j}`, ut = q.sk && unlocked(q.sk) ? q.sk : q.t; B.sq.push({ t: q.t, ut, n: q.n, mode: q.mode || 'atk', army, slot: i, j }); const n0 = B.U.length; placeBlock(0, ut, q.n, zs[j] + off, army); for (const u of B.U.slice(n0)) u.x += dx; });
-    if (!noGen) S.gens.forEach((k, n) => { B.lu.gens.push(k); const gp = genSlot(k, S.gens), u = mkUnit(0, GEN_DEF[k].kind, gp[0], gp[1] + back, genMul(k), { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, 'g' + i); if (B.siege) u.ws = Math.sign(u.z - B.siege.z) || 1; });
+    if (!noGen) S.gens.forEach((k, n) => { B.lu.gens.push(k); const gp = genSlot(k, S.gens), u = mkUnit(0, GEN_DEF[k].kind, gp[0], gp[1] + back, genMul(k), { id: k, n: GEN_DEF[k].n, sk: GEN_DEF[k].sk, kind: GEN_DEF[k].kind }, 'g' + i); if (B.siege) u.ws = Math.sign(u.z - wallZ(u.x)) || 1; });
   });
 }
 // 開打前：武將站在最前排，可以換人；按「開戰」才開始打
@@ -1550,7 +1557,7 @@ function prepPool() {
 }
 function prepGens() {
   B.U = B.U.filter(u => !(u.side === 0 && u.gen && u.army === B.garmy));
-  B.pick.forEach(k => { const u = genU(k), gp = genSlot(k, B.pick); u.x = gp[0]; u.z = gp[1] + (B.zsh ? B.zsh[0] || 0 : 0); u.y = hgt(u.x, u.z); if (B.siege) u.ws = Math.sign(u.z - B.siege.z) || 1; });
+  B.pick.forEach(k => { const u = genU(k), gp = genSlot(k, B.pick); u.x = gp[0]; u.z = gp[1] + (B.zsh ? B.zsh[0] || 0 : 0); u.y = hgt(u.x, u.z); if (B.siege) u.ws = Math.sign(u.z - wallZ(u.x)) || 1; });
   renderDeck();
 }
 function prepToggle(k) {
@@ -1853,7 +1860,7 @@ function useSkill(k, side) {
     u.dash = 1.2; u.dashX = dx; u.dashZ = dz; u.hitSet = new Set(); sfx('hoof'); setTimeout(() => sfx('hoof'), 300); setTimeout(() => sfx('hoof'), 600);
   }
 }
-function nearestFoe(u) { const S = B.siege, wall = S && !S.broken && u.k !== 'arc'; let best = null, bd = 1e9; for (const v of B.U) { if (v.dead || !B.hostile(u.side, v.side)) continue; if (wall && (v.onWall || (v.z - S.z) * (u.z - S.z) < 0)) continue; const d = (v.x - u.x) ** 2 + (v.z - u.z) ** 2; if (d < bd) { bd = d; best = v; } } return best; }
+function nearestFoe(u) { const S = B.siege, wall = S && !S.broken && u.k !== 'arc'; let best = null, bd = 1e9; for (const v of B.U) { if (v.dead || !B.hostile(u.side, v.side)) continue; if (wall && (v.onWall || (v.z - wallZ(v.x)) * (u.z - wallZ(u.x)) < 0)) continue; const d = (v.x - u.x) ** 2 + (v.z - u.z) ** 2; if (d < bd) { bd = d; best = v; } } return best; }
 function hit(v, dmg, from) {
   if (from && from.t && v.t) dmg *= advMul(from, v);
   if (B.buffs) { if (from && B.buffs[from.side] && B.buffs[from.side].atk > B.t) dmg *= 1.35; if (B.buffs[v.side] && B.buffs[v.side].def > B.t) dmg *= 0.5; }
@@ -1907,7 +1914,7 @@ function step(dt) {
       if (d > rng && !hold && !u.onWall) {
         sp = T.spd; let mx2 = dx / d, mz2 = dz / d;
         // 城門破了：目標在牆的另一邊，就先走到城門口再穿過去
-        const S = B.siege; if (S && S.broken && u.ws && (u.tgt.z - S.z) * u.ws < 0 && !u.tgt.onWall) { const wx = Math.max(-1.8, Math.min(1.8, u.x)), wz = Math.abs(u.x) > 2.4 ? S.z + u.ws * 1.6 : S.z - u.ws * 2, ex = wx - u.x, ez = wz - u.z, ed = Math.hypot(ex, ez) || 1; mx2 = ex / ed; mz2 = ez / ed; }
+        const S = B.siege; if (S && S.broken && u.ws && (u.tgt.z - wallZ(u.tgt.x)) * u.ws < 0 && !u.tgt.onWall) { const wx = Math.max(-1.8, Math.min(1.8, u.x)), wz = Math.abs(u.x) > 2.4 ? wallZ(u.x) + u.ws * 1.6 : S.z - u.ws * 2, ex = wx - u.x, ez = wz - u.z, ed = Math.hypot(ex, ez) || 1; mx2 = ex / ed; mz2 = ez / ed; }
         u.x += mx2 * sp * dt; u.z += mz2 * sp * dt; if (u.k === 'cav' && d > 7) u.charge = 2; }
       else if (d <= rng && u.cd <= 0) {
         u.cd = T.cd * (0.8 + Math.random() * 0.4); u.sw = 0.35;
@@ -1926,7 +1933,7 @@ function step(dt) {
     if (sp > 4.5 && Math.random() < dt * 6) puff(new V3(u.x, u.y + 0.2, u.z), 0xcdbb94, 0.8, 0.6);
     if (!u.onWall) for (const v of B.U) { if (v === u || v.dead || v.onWall) continue; const ex = u.x - v.x, ez = u.z - v.z, d2 = ex * ex + ez * ez, rr = 0.85 * ((u.sc || 1) + (v.sc || 1)) / 2 * (u.k === 'cav' || v.k === 'cav' ? 1.5 : 1); if (d2 < rr * rr && d2 > 1e-4) { const dd = Math.sqrt(d2), k = (rr - dd) / dd * 0.5; u.x += ex * k; u.z += ez * k; } }
     u.x = Math.max(-38, Math.min(30, u.x));   // 攻城時場地上下窄一點 u.z = Math.max(-46, Math.min(46, u.z)); u.y = hgt(u.x, u.z);
-    if (B.siege && !u.onWall) { const S = B.siege, sd = Math.sign(u.z - S.z) || u.ws || 1; if (u.ws === undefined) u.ws = sd; if (sd !== u.ws) { if (S.broken && Math.abs(u.x) < 3) u.ws = sd; else u.z = S.z + u.ws * 0.9; } }
+    if (B.siege && !u.onWall) { const S = B.siege, sd = Math.sign(u.z - wallZ(u.x)) || u.ws || 1; if (u.ws === undefined) u.ws = sd; if (sd !== u.ws) { if (S.broken && Math.abs(u.x) < 3) u.ws = sd; else u.z = wallZ(u.x) + u.ws * 0.9; } }
     if (u.onWall) u.y += (u.wy ?? WALLH);
   }
   B.U = B.U.filter(u => !(u.dead > 3.5));
@@ -1985,6 +1992,7 @@ function draw() {
   const add = (name, o, col) => { const i = cnt[name]++; if (i >= MAXU) return; _b.updateMatrixWorld(true); IM[name].setMatrixAt(i, o.matrixWorld); if (col !== undefined) IM[name].setColorAt(i, CL.set(col)); };
   SPR.begin();
   if (B) for (const u of B.U) {
+    if (inCastle(u)) continue;
     if (SPR.ok && SPR.add(u, u.dead ? 0x777777 : NAT[u.side === 0 ? B.me : u.side === 1 ? B.foe : B.third].h)) continue;
     const L = TY[u.t].look || {}, mount = L.mount, riding = !!mount;
     const fallen = u.dead ? Math.min(1, u.dead * 3) : 0, s = u.sc || 1;
@@ -2021,7 +2029,7 @@ function draw() {
 // 武將頭上的名字和血條
 function labels() {
   if (!B) return; let h = '';
-  for (const u of B.U) { if (!u.gen || u.dead) continue; const p = new V3(u.x, u.y + 2.6 * (u.sc || 1), u.z).project(cam); if (p.z > 1) continue; const x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight; h += `<div class="gl" style="left:${x | 0}px;top:${y | 0}px">${u.gen.n}<div class="hp"><i style="width:${Math.max(0, u.hp / u.max * 100) | 0}%;background:${NAT[u.side === 0 ? B.me : u.side === 1 ? B.foe : B.third].c}"></i></div></div>`; }
+  for (const u of B.U) { if (!u.gen || u.dead || inCastle(u)) continue; const p = new V3(u.x, u.y + 2.6 * (u.sc || 1), u.z).project(cam); if (p.z > 1) continue; const x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight; h += `<div class="gl" style="left:${x | 0}px;top:${y | 0}px">${u.gen.n}<div class="hp"><i style="width:${Math.max(0, u.hp / u.max * 100) | 0}%;background:${NAT[u.side === 0 ? B.me : u.side === 1 ? B.foe : B.third].c}"></i></div></div>`; }
   if (B.siege && !B.siege.broken) { const S = B.siege, p = new V3(GX0, hgt(GX0, S.z) + 6.2, S.z).project(cam); if (p.z < 1) h += `<div class="gl" style="left:${(p.x * 0.5 + 0.5) * innerWidth | 0}px;top:${(-p.y * 0.5 + 0.5) * innerHeight | 0}px">🚪 城門 ${Math.max(0, S.hp | 0)}<div class="hp" style="width:70px"><i style="width:${Math.max(0, S.hp / S.max * 100) | 0}%;background:#c98a10"></i></div></div>`; }
   $('#labels').innerHTML = h;
 }
