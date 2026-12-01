@@ -160,7 +160,9 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
 #gacha p{position:relative;color:#fff;font:700 14px "Noto Sans TC";text-shadow:0 1px 3px #000;margin:14px 0 0}
 #dmgL{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .dn{position:absolute;transform:translate(-50%,-50%);font:900 15px/1 "Noto Sans TC",sans-serif;color:#fff;-webkit-text-stroke:3px #3a1a00;paint-order:stroke;animation:dn .8s ease-out forwards;white-space:nowrap}
-.dn.big{font-size:24px;color:#ffd84a}.dn.me{color:#ff6b5a}
+.dn.big{font-size:24px;color:#ffd84a}.dn.me{color:#ff6b5a}.dn.adv{font-size:21px;color:#ff9a2a}.dn.adv.big{font-size:28px}
+#dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .18s;z-index:2}#dim.on{opacity:.38}
+@keyframes stamp{0%{opacity:0;transform:scale(2.6) rotate(-12deg)}60%{opacity:1;transform:scale(.9)}100%{opacity:1;transform:scale(1)}}.stp{display:inline-block;opacity:0;animation:stamp .35s cubic-bezier(.2,1.4,.4,1) forwards}
 @keyframes dn{0%{opacity:0;margin-top:6px;scale:.6}15%{opacity:1;scale:1.25}100%{opacity:0;margin-top:-34px;scale:1}}
 #cutin{position:absolute;left:0;right:0;top:34%;height:92px;pointer-events:none;display:flex;align-items:center;justify-content:center;opacity:0}
 #cutin.on{animation:cut 1.1s ease-out forwards}
@@ -205,7 +207,7 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
 <!-- 戰場 -->
 <div id="bt" hidden>
   <canvas id="cv"></canvas>
-  <div id="flash" style="position:absolute;inset:0;pointer-events:none;opacity:0;z-index:3"></div><div id="labels"></div><div id="dmgL"></div><div id="cutin"><div class="band"></div><div class="face"></div><div class="txt"></div></div>
+  <div id="flash" style="position:absolute;inset:0;pointer-events:none;opacity:0;z-index:3"></div><div id="dim"></div><div id="labels"></div><div id="dmgL"></div><div id="cutin"><div class="band"></div><div class="face"></div><div class="txt"></div></div>
   <div id="btop">
     <div class="camp"><b><span>🛡 你的軍隊</span><span id="hpMeT"></span></b><div class="hp"><i id="hpMe" style="background:var(--b);width:100%"></i></div></div>
     <div id="btime">2:30</div>
@@ -959,6 +961,7 @@ function endStage(win) {
   let msg = '';
   if (win) {
     C.stg = C.stg || {}; C.stg[S.id] = Math.max(stStars(S.id), stars);
+    for (let i = 0; i < stars; i++) setTimeout(() => sfx('thud'), 520 + i * 320);
     const gold = first ? S.gold : Math.round(S.gold / 3); C.gold += gold; msg += `💰 +${gold}`; setTimeout(() => sfx('coin'), 900);
     if (!first && S.boss && C.gens[S.gen]) { C.gens[S.gen].soul = (C.gens[S.gen].soul || 0) + 2; msg += `<br>⭐ ${S.gen} 將魂 +2`; }
     if (first && S.boss) { if (C.gens[S.gen]) { C.gens[S.gen].soul = (C.gens[S.gen].soul || 0) + 8; msg += `<br>⭐ ${S.gen} 將魂 +8`; } else { C.gens[S.gen] = { lv: 1, xp: 0 }; msg += `<br>🎖 收服了 <b>${S.gen}</b>！`; } }
@@ -967,7 +970,7 @@ function endStage(win) {
   msg += `<br>這一仗折損了 ${lostN} 個兵（兵力池扣掉）。`;
   save();
   const next = STAGES[S.k + 1];
-  panel(`<h2 style="text-align:center">${win ? '勝利！' : '戰敗'}</h2><p style="text-align:center;font-size:40px;margin:4px 0;color:#e0a010;letter-spacing:4px">${'★'.repeat(stars)}<span style="color:#0002">${'★'.repeat(3 - stars)}</span></p><p style="text-align:center">${msg}</p>
+  panel(`<h2 style="text-align:center">${win ? '勝利！' : '戰敗'}</h2><p style="text-align:center;font-size:40px;margin:4px 0;color:#e0a010;letter-spacing:4px">${[0, 1, 2].map(i => i < stars ? `<span class="stp" style="animation-delay:${0.35 + i * 0.32}s">★</span>` : '<span style="color:#0002">★</span>').join('')}</p><p style="text-align:center">${msg}</p>
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button id="sgBack">📜 回副本</button>${win && next ? `<button id="sgNext" style="background:#2f6fd6;color:#fff">下一關 ${next.id}</button>` : ''}<button id="sgAgain">再打一次</button></div>`, () => {
     const leave = () => { closePanel(); B = null; music('map'); WALL.visible = false; if (typeof CASTLE !== 'undefined') CASTLE.sp.visible = false; if (typeof CASTLE2 !== 'undefined') CASTLE2.sp.visible = false; WALLART.sp.visible = false; $('#bt').hidden = true; $('#stgScr').hidden = false; stageMap(); };
     $('#sgBack').onclick = () => { STGC = S.ci; leave(); };
@@ -1631,7 +1634,7 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     if (u.dead) f = 16 + Math.min(3, Math.floor(fallen * 4)); else if (u.flurry > 0 && !(u.cast > 0)) f = [10, 11, 9, 10, 11, 12][Math.floor(B.t * 28) % 6]; else if (u.cast > 0 && u.gen) f = 20 + Math.min(4, Math.floor((1 - u.cast / 0.75) * 5)); else if (u.sw > 0) f = 8 + Math.min(5, Math.floor((1 - u.sw / 0.35) * 6)); else if (u.moving) f = Math.floor(((u.ph / 3) % (Math.PI * 2)) / (Math.PI * 2) * 8 + 8) % 8; else f = 14 + (Math.sin(u.ph * 0.3 + u.x) > 0.6 ? 1 : 0);
     const flip = Math.cos(u.dead ? u.fallYaw : u.yaw) > 0 ? 1 : 0;
     const lg = !u.dead && u.sw > 0 && u.lx !== undefined ? Math.sin((1 - u.sw / 0.35) * Math.PI) * (u.gen ? 1.1 : 0.75) : 0, rc = !u.dead && u.rec > 0 ? u.rec * (u.gen ? 2 : 3.5) : 0;   // 砍的時候往前撲、被砍的時候往後退一下
-    d.P.setXYZ(i, u.x + (u.lx || 0) * lg + (u.rx || 0) * rc, u.y + (u.air || 0) - (u.dead > (u.gen ? 4.4 : 2.6) ? (u.dead - (u.gen ? 4.4 : 2.6)) * 2.2 : 0) + lg * 0.15, u.z + (u.lz || 0) * lg + (u.rz || 0) * rc); d.D.setXYZW(i, f, flip, d.size * s * (u.gen ? 1.65 : 0.82), u.dead ? 0 : u.gen ? 1 : 0.5); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
+    d.P.setXYZ(i, u.x + (u.lx || 0) * lg + (u.rx || 0) * rc, u.y + (u.air || 0) - (u.dead > (u.gen ? 4.4 : 2.6) ? (u.dead - (u.gen ? 4.4 : 2.6)) * 2.2 : 0) + lg * 0.15, u.z + (u.lz || 0) * lg + (u.rz || 0) * rc); d.D.setXYZW(i, f, flip, d.size * s * (u.gen ? 1.65 : 0.82), u.dead ? 0 : u.gen ? 1 : 0.5); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 2.3 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
     if (!u.dead && S.dn < MAX) { TM.position.set(u.x, u.y + 0.05, u.z); TM.scale.set(0.75 * s * (key === 'paladin' ? 1.5 : 1), 1, 0.55 * s); TM.updateMatrix(); DISK.setMatrixAt(S.dn, TM.matrix); DISK.setColorAt(S.dn++, TC.set(u.gen ? 0xffcc33 : col)); }
     return true;
   };
@@ -2148,12 +2151,16 @@ function deadTick(u, dt) {
   if (u.dead > (u.gen ? 4.4 : 2.6) && !u.sunk) { u.sunk = true; puff(new V3(u.x, u.y + 0.4, u.z), 0xdddddd, 1.2, 0.8); }   // 沉下去消失
 }
 function hit(v, dmg, from) {
-  if (from && from.t && v.t) dmg *= advMul(from, v);
+  const adv = from && from.t && v.t ? advMul(from, v) : 1; dmg *= adv;
   if (B.buffs) { if (from && B.buffs[from.side] && B.buffs[from.side].atk > B.t) dmg *= 1.35; if (B.buffs[v.side] && B.buffs[v.side].def > B.t) dmg *= 0.5; }
-  v.hp -= dmg; v.hitT = 0.12; if (from && from.x !== undefined) { const ex = v.x - from.x, ez = v.z - from.z, ed = Math.hypot(ex, ez) || 1; v.rec = 0.2; v.rx = ex / ed; v.rz = ez / ed; } dmgNum(v, dmg, from && from.gen);
+  v.hp -= dmg; v.hitT = 0.08; if (from && from.x !== undefined) { const ex = v.x - from.x, ez = v.z - from.z, ed = Math.hypot(ex, ez) || 1; v.rec = 0.2; v.rx = ex / ed; v.rz = ez / ed; } dmgNum(v, dmg, from && from.gen, adv > 1);
+  if (from && from.x !== undefined && (from.gen || v.gen) && Math.hypot(v.x - from.x, v.z - from.z) < 5) {   /* 武將近身重擊：頓一下、刀光、火花、小震 */
+    if (B.t - (B.lastStop || -9) > 0.25) { B.stop = 0.05; B.lastStop = B.t; } B.shake = Math.max(B.shake || 0, from.gen && v.gen ? 0.16 : 0.1);
+    const hp = new V3(v.x, v.y + 1.3 * (v.sc || 1), v.z); GLOW.burst(hp, 8, { t: 0.28, c: 0xffe9a0, s: 0.9, s1: 0.05, sp: 7, g: 4 });
+    if (from.gen) bill({ tex: 'slash', x: v.x, y: v.y + 1.3, z: v.z, s0: 2, s1: 4.5, t: 0.28, gt: 0.1, cy: 0.5, rot: Math.random() * 6.28, spin: 0, fin: 0.02, fout: 0.18 }); }
   if (B.lu && from && from.side === 0 && !from.gen) { for (const k of B.lu.gens) B.en[k] = Math.min(100, (B.en[k] || 0) + 0.5); }
   else if (from && from.side === 0) { const g = B.U.find(w => w.gen && w.side === 0 && w.army === from.army); if (g) B.en[g.gen.id] = Math.min(100, (B.en[g.gen.id] || 0) + (from.gen ? 0 : 1.5)); } for (let i = 0; i < 3; i++) B.fx.push({ p: new V3(v.x, v.y + 1.1 * (v.sc || 1), v.z), v: new V3((Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4), t: 0.45 });
-  if (v.hp <= 0 && !v.dead) { v.dead = 0.001; for (let i = 0; i < 3; i++) puff(new V3(v.x + (Math.random() - .5) * 0.6, v.y + 0.6, v.z + (Math.random() - .5) * 0.6), 0xeeeeee, 1, 1.1); v.fallYaw = from ? Math.atan2(v.x - from.x, v.z - from.z) : v.yaw; deathFx(v); if (v.gen) { herald(`${v.gen.n} 倒下了！`, v.side === 0 ? '武將會在下一場回來' : '敵方士氣大跌'); if (v.side !== 0) for (const w of B.U) if (w.side === v.side && !w.dead) w.atk *= 0.85; renderDeck(); } }
+  if (v.hp <= 0 && !v.dead) { v.dead = 0.001; for (let i = 0; i < 3; i++) puff(new V3(v.x + (Math.random() - .5) * 0.6, v.y + 0.6, v.z + (Math.random() - .5) * 0.6), 0xeeeeee, 1, 1.1); v.fallYaw = from ? Math.atan2(v.x - from.x, v.z - from.z) : v.yaw; deathFx(v); if (v.gen) { B.slow = Math.max(B.slow || 0, 0.5); herald(`${v.gen.n} 倒下了！`, v.side === 0 ? '武將會在下一場回來' : '敵方士氣大跌'); if (v.side !== 0) for (const w of B.U) if (w.side === v.side && !w.dead) w.atk *= 0.85; renderDeck(); } }
 }
 function wallShoot(dt) {   // 城門還沒破：城牆上一直往攻城的人射箭
   const S = B.siege; if (!S || S.broken || B.prep || !S.spots) return; S.shotT -= dt; if (S.shotT > 0) return; S.shotT = 0.3 + Math.random() * 0.25;
@@ -2165,6 +2172,7 @@ function wallShoot(dt) {   // 城門還沒破：城牆上一直往攻城的人�
 function step(dt) {
   if (B && B.siege) wallShoot(dt);
   if (!B || B.over || B.prep) return;
+  if (B.stop > 0) { B.stop -= dt; return; }   /* 頓幀 */
   if (B.slow > 0) { B.slow -= dt; dt *= 0.3; }
   B.t += dt; BLOOM.hot -= dt; BLOOM.hold = (BLOOM.hold || 0) - dt; PUNCH = Math.max(0, PUNCH - dt); skfxTick(dt); GLOW.tick(dt); flatTick(dt); billTick(dt);
   if (B.t > 2.5) for (const u of B.U) if (u.gen && u.side === 0 && !u.dead) B.en[u.gen.id] = Math.min(100, (B.en[u.gen.id] || 0) + dt * 100 / 14);   // 14 秒集滿
@@ -2257,6 +2265,8 @@ function step(dt) {
   // 勝負：哪一邊整支軍隊被打光
   const tl = 180 - B.t, meLeft = alive(0), foeLeft = alive(1) + (B.thirdSide === 1 || (B.thirdIn === true && B.thirdSide < 0) ? alive(2) : 0);
   if (B.go && (meLeft === 0 || foeLeft === 0 || tl <= 0)) {
+    if (!B.endAt) { B.endAt = performance.now() + (tl > 0 ? 1100 : 0); if (tl > 0) { B.slow = 1.1; B.shake = Math.max(B.shake || 0, 0.35); flash('#fff6c8', 0.3); } }   /* 最後一擊慢動作 */
+    if (performance.now() < B.endAt) return;
     B.over = true; const win = foeLeft === 0 && meLeft > 0 || (tl <= 0 && armyHp(0) / B.start[0] > armyHp(1) / B.start[1]);
     herald(win ? '勝利！' : '戰敗…');
     setTimeout(() => endBattle(win), 1500);
@@ -2350,6 +2360,7 @@ function hud() {
 }
 // 放大招：武將特寫橫幅
 function cutIn(u) {
+  const dm = $('#dim'); if (dm) { dm.classList.add('on'); clearTimeout(cutIn.t); cutIn.t = setTimeout(() => dm.classList.remove('on'), 650); } if (B) B.stop = Math.max(B.stop || 0, 0.22);
   const el = $('#cutin'), d = GEN_DEF[u.gen.id] || GEN_DEF[String(u.gen.id).slice(1)] || { i: KIND_I[u.gen.kind] };
   el.style.setProperty('--cc', NAT[u.side === 0 ? B.me : u.side === 1 ? B.foe : B.third].c);
   el.querySelector('.face').textContent = d.i || '⚔';
@@ -2358,10 +2369,10 @@ function cutIn(u) {
 }
 // 跳傷害數字（鏡頭不動，所以算一次位置就好）
 let DNC = 0;
-function dmgNum(v, dmg, big) {
-  if (DNC > 26 || (!big && dmg < 8 && Math.random() < 0.5)) return;
+function dmgNum(v, dmg, big, adv) {
+  if (DNC > 26 || (!big && !adv && dmg < 8 && Math.random() < 0.5)) return;
   const p = new V3(v.x, v.y + 2.4 * (v.sc || 1) + (v.air || 0), v.z).project(cam); if (p.z > 1) return;
-  const el = document.createElement('div'); el.className = 'dn' + (big ? ' big' : '') + (v.side === 0 ? ' me' : '');
+  const el = document.createElement('div'); el.className = 'dn' + (big ? ' big' : '') + (adv ? ' adv' : '') + (v.side === 0 && !adv ? ' me' : '');
   el.textContent = Math.round(dmg); el.style.left = ((p.x * 0.5 + 0.5) * innerWidth + (Math.random() - .5) * 16 | 0) + 'px'; el.style.top = ((-p.y * 0.5 + 0.5) * innerHeight | 0) + 'px';
   $('#dmgL').appendChild(el); DNC++; setTimeout(() => { el.remove(); DNC--; }, 800);
 }
