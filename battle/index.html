@@ -1431,10 +1431,11 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     let key = KEY[u.k], m = S.mesh[key], gk = u.gen && (GEN_DEF[u.gen.id] ? u.gen.id : String(u.gen.id).slice(1));
     if (gk && GEN_DEF[gk]) { S.gen(gk); if (S.gm[gk]) { m = S.gm[gk]; key = 'g:' + gk; } }
     if (!m) return false; const i = S.cnt[key] = (S.cnt[key] || 0), _ = S.cnt[key]++; if (i >= m.userData.max) return true; const d = m.userData, s = u.sc ? 1 + (u.sc - 1) * 0.6 : 1;
-    let f, fallen = u.dead ? Math.min(1, u.dead * 3) : 0;
+    if (u.dead > 3.4) return true;   // 倒下一陣子就沉到地下不見
+    let f, fallen = u.dead ? Math.min(1, u.dead * 2) : 0;
     if (u.dead) f = 16 + Math.min(3, Math.floor(fallen * 4)); else if (u.sw > 0) f = 8 + Math.min(5, Math.floor((1 - u.sw / 0.35) * 6)); else if (u.moving) f = Math.floor(((u.ph / 3) % (Math.PI * 2)) / (Math.PI * 2) * 8 + 8) % 8; else f = 14 + (Math.sin(u.ph * 0.3 + u.x) > 0.6 ? 1 : 0);
     const flip = Math.cos(u.dead ? u.fallYaw : u.yaw) > 0 ? 1 : 0;
-    d.P.setXYZ(i, u.x, u.y + (u.air || 0), u.z); d.D.setXYZW(i, f, flip, d.size * s, 0); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
+    d.P.setXYZ(i, u.x, u.y + (u.air || 0) - (u.dead > 2.6 ? (u.dead - 2.6) * 2.2 : 0), u.z); d.D.setXYZW(i, f, flip, d.size * s, 0); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
     if (!u.dead && S.dn < MAX) { TM.position.set(u.x, u.y + 0.05, u.z); TM.scale.set(0.75 * s * (key === 'paladin' ? 1.5 : 1), 1, 0.55 * s); TM.updateMatrix(); DISK.setMatrixAt(S.dn, TM.matrix); DISK.setColorAt(S.dn++, TC.set(u.gen ? 0xffcc33 : col)); }
     return true;
   };
@@ -1894,13 +1895,27 @@ function useSkill(k, side) {
   }
 }
 function nearestFoe(u) { const S = B.siege, wall = S && !S.broken && u.k !== 'arc'; let best = null, bd = 1e9; for (const v of B.U) { if (v.dead || !B.hostile(u.side, v.side)) continue; if (wall && (v.onWall || (v.z - wallZ(v.x)) * (u.z - wallZ(u.x)) < 0)) continue; const d = (v.x - u.x) ** 2 + (v.z - u.z) ** 2; if (d < bd) { bd = d; best = v; } } return best; }
+// 倒下的動作：被打飛往後、在空中往後倒、落地揚起灰塵；武將更大：金光爆開、地上一圈光、畫面震一下、一道光往上飄
+function deathFx(v) {
+  const g = !!v.gen, a = v.fallYaw ?? v.yaw, k = g ? 9 : 5 + Math.random() * 3;
+  v.dkx = Math.sin(a) * k; v.dkz = Math.cos(a) * k; v.vy = g ? 9 : 5 + Math.random() * 2; v.air = Math.max(v.air || 0, 0.01); v.landed = false;
+  const p = new V3(v.x, v.y + 1.2 * (v.sc || 1), v.z);
+  GLOW.burst(p, g ? 70 : 10, { t: g ? 1 : 0.45, c: g ? 0xffd25a : 0xffffff, s: g ? 2.4 : 1, s1: 0.1, sp: g ? 12 : 5, g: 6 }); if (g) GLOW.burst(p, 30, { t: 0.6, c: 0xffffff, s: 3, s1: 0.2, sp: 6, g: 0 });
+  if (g) { flat({ x: v.x, z: v.z, y: v.y, s0: 2, s1: 18, t: 0.9, c: 0xffc84a, a: 1 }); flat({ tex: 'disc', x: v.x, z: v.z, y: v.y, s0: 6, s1: 7, t: 1.6, c: 0xffd060, a: 0.6, fade: 1 }); BLOOM.hot = Math.max(BLOOM.hot, 2); B.shake = Math.max(B.shake || 0, 0.5); flash('#fff2c0', 0.25); sfx('gate'); }
+}
+function deadTick(u, dt) {
+  if (u.dkx) { u.x += u.dkx * dt; u.z += u.dkz * dt; const f = u.air > 0 ? 0.99 : 0.82; u.dkx *= f; u.dkz *= f; if (Math.abs(u.dkx) + Math.abs(u.dkz) < 0.2) u.dkx = u.dkz = 0; u.y = hgt(u.x, u.z); }
+  if (!u.landed && u.dead > 0.15 && !(u.air > 0)) { u.landed = true; for (let i = 0; i < (u.gen ? 8 : 3); i++) puff(new V3(u.x + (Math.random() - .5) * 1.2, u.y + 0.3, u.z + (Math.random() - .5) * 1.2), 0xcdbb94, u.gen ? 1.8 : 1.1, 0.9); }
+  if (u.gen && u.dead > 0.5 && u.dead < 2.2 && Math.random() < dt * 30) GLOW.add({ p: new V3(u.x + (Math.random() - .5) * 0.8, u.y + 0.5, u.z + (Math.random() - .5) * 0.8), v: new V3(0, 3 + Math.random() * 2, 0), t: 1.1, c: Math.random() < 0.5 ? 0xfff0b0 : 0xffd060, s: 1.2, s1: 0.2 });
+  if (u.dead > 2.6 && !u.sunk) { u.sunk = true; puff(new V3(u.x, u.y + 0.4, u.z), 0xdddddd, 1.2, 0.8); }   // 沉下去消失
+}
 function hit(v, dmg, from) {
   if (from && from.t && v.t) dmg *= advMul(from, v);
   if (B.buffs) { if (from && B.buffs[from.side] && B.buffs[from.side].atk > B.t) dmg *= 1.35; if (B.buffs[v.side] && B.buffs[v.side].def > B.t) dmg *= 0.5; }
   v.hp -= dmg; v.hitT = 0.12; dmgNum(v, dmg, from && from.gen);
   if (B.lu && from && from.side === 0 && !from.gen) { for (const k of B.lu.gens) B.en[k] = Math.min(100, (B.en[k] || 0) + 0.5); }
   else if (from && from.side === 0) { const g = B.U.find(w => w.gen && w.side === 0 && w.army === from.army); if (g) B.en[g.gen.id] = Math.min(100, (B.en[g.gen.id] || 0) + (from.gen ? 0 : 1.5)); } for (let i = 0; i < 3; i++) B.fx.push({ p: new V3(v.x, v.y + 1.1 * (v.sc || 1), v.z), v: new V3((Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4), t: 0.45 });
-  if (v.hp <= 0 && !v.dead) { v.dead = 0.001; for (let i = 0; i < 3; i++) puff(new V3(v.x + (Math.random() - .5) * 0.6, v.y + 0.6, v.z + (Math.random() - .5) * 0.6), 0xeeeeee, 1, 1.1); v.fallYaw = from ? Math.atan2(v.x - from.x, v.z - from.z) : v.yaw; if (v.gen) { herald(`${v.gen.n} 倒下了！`, v.side === 0 ? '武將會在下一場回來' : '敵方士氣大跌'); if (v.side !== 0) for (const w of B.U) if (w.side === v.side && !w.dead) w.atk *= 0.85; renderDeck(); } }
+  if (v.hp <= 0 && !v.dead) { v.dead = 0.001; for (let i = 0; i < 3; i++) puff(new V3(v.x + (Math.random() - .5) * 0.6, v.y + 0.6, v.z + (Math.random() - .5) * 0.6), 0xeeeeee, 1, 1.1); v.fallYaw = from ? Math.atan2(v.x - from.x, v.z - from.z) : v.yaw; deathFx(v); if (v.gen) { herald(`${v.gen.n} 倒下了！`, v.side === 0 ? '武將會在下一場回來' : '敵方士氣大跌'); if (v.side !== 0) for (const w of B.U) if (w.side === v.side && !w.dead) w.atk *= 0.85; renderDeck(); } }
 }
 function wallShoot(dt) {   // 城門還沒破：城牆上一直往攻城的人射箭
   const S = B.siege; if (!S || S.broken || B.prep || !S.spots) return; S.shotT -= dt; if (S.shotT > 0) return; S.shotT = 0.3 + Math.random() * 0.25;
@@ -1937,7 +1952,7 @@ function step(dt) {
   if (B.thirdWaves > 0) { B.thirdT -= dt; if (B.thirdT <= 0) { B.thirdT = 3; B.thirdWaves--; const z = (Math.random() - .5) * 16, k = ['cav', 'arc', 'inf'][B.thirdWaves]; for (let i = 0; i < 5; i++) mkUnit(2, k, -32 - Math.floor(i / 4) * 1.3, z + (i % 4 - 1.5) * 1.25, 1); if (B.thirdWaves === 1) { const g = GREEN_GEN[Math.floor(Math.random() * 2)]; mkUnit(2, g[1], -35, z, 1, { id: 'g', n: B.third === 2 ? g[0] : g[0].replace('翠林', NAT[B.third].n.slice(0, 2)), sk: SKN[g[1]], kind: g[1] }); } } }
   // 單位
   for (const u of B.U) {
-    if (u.dead) { u.dead += dt; continue; }
+    if (u.dead) { u.dead += dt; deadTick(u, dt); continue; }
     const T = TY[u.t];
     if (u.onWall) { u.kx = u.kz = 0; u.vy = 0; u.air = 0; }
     if (u.kx) { u.x += u.kx * dt; u.z += u.kz * dt; u.kx *= 0.9; u.kz *= 0.9; if (Math.abs(u.kx) + Math.abs(u.kz) < 0.3) u.kx = u.kz = 0; }
@@ -2236,7 +2251,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 lobby(); requestAnimationFrame(frame);
-window.__G = { CASTLE2, WALLART, cam, SKFX, startStage: S => startStage(S), STAGES, gateHit, sk: (n, k) => { const u = B.U.find(v => v.gen && v.gen.id === k); if (!u) return; if (n === 'use') { useSkill(k, u.side); return; } cutIn(u); PUNCH = 1.1; PUNCHZ = u.z; BLOOM.hot = n === 'meteor' ? 6 : 5; BLOOM.hold = n === 'meteor' ? 3.4 : 1.6; flash('#fff6c8', 0.45); B.shake = 0.45; SKFX[n](u, u.side); }, pause: false, SPR, scr: (x, z) => { const v = new V3(x, 0, z).project(cam), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
+window.__G = { CASTLE2, WALLART, hit: (v, d, f) => hit(v, d, f), cam, SKFX, startStage: S => startStage(S), STAGES, gateHit, sk: (n, k) => { const u = B.U.find(v => v.gen && v.gen.id === k); if (!u) return; if (n === 'use') { useSkill(k, u.side); return; } cutIn(u); PUNCH = 1.1; PUNCHZ = u.z; BLOOM.hot = n === 'meteor' ? 6 : 5; BLOOM.hold = n === 'meteor' ? 3.4 : 1.6; flash('#fff6c8', 0.45); B.shake = 0.45; SKFX[n](u, u.side); }, pause: false, SPR, scr: (x, z) => { const v = new V3(x, 0, z).project(cam), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
 }
 </script>
 </body>
