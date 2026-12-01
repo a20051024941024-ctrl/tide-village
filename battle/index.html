@@ -1525,7 +1525,9 @@ const wallZ = x => B.siege.z + (B.siege.k || 0) * (x - GX0);
 const wallIn = x => { const I = B.siege.in; return I ? I[1] + I[2] * (x - I[0]) : B.siege.z; };   // 城牆在場上的那條線（x 位置的城牆 z）
 // 城門還沒破的時候，守方躲在城牆後面的兵看不到（在城裡面）
 const inCastle = u => { const S = B.siege; if (!S || !S.in || u.onWall) return false; const g = Math.sign(S.z); return (u.z - wallZ(u.x)) * g > 0 && (u.z - wallIn(u.x)) * g < 0 && !(S.broken && Math.abs(u.x - GX0) < 3); };   // 被城牆擋住的人看不到（在牆的厚度裡）
-function setupSiege(def, hp) {   // 原本的擺法：一道立體城牆橫在守方前面，城門在中間，弓兵站在牆上
+const SIEGE_ON = false;   // 作者說先不要城牆：攻城關先照一般打法（城牆的程式和圖都留著）
+function setupSiege(def, hp) {
+  if (!SIEGE_ON) return;   // 原本的擺法：一道立體城牆橫在守方前面，城門在中間，弓兵站在牆上
   const z = def === 1 ? -10 : 10; GX0 = 0;
   B.siege = { def, z, hp, max: hp, broken: false };
   WALL.visible = false; WALL.position.set(0, hgt(0, z) - 0.3, z); const pp = B.prep; B.prep = false; placeCam(); WALLART.show(z, false);
