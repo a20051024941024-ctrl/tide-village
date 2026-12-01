@@ -1624,7 +1624,7 @@ function flat(o) { const m = FLAT[FLI++ % FLAT.length]; m.material.map = TX[o.te
 function flatTick(dt) { for (const f of FLATS) { f.t -= dt; const q = 1 - f.t / f.t0; const sc = f.s0 + (f.s1 ?? f.s0) * 0 + ((f.s1 ?? f.s0) - f.s0) * Math.pow(q, 0.5); if (!f.w) f.m.scale.set(sc, 1, sc); if (f.spin) f.m.rotation.y += f.spin * dt; f.m.material.opacity = f.a * Math.min(1, (1 - q) * (f.fade || 2.5)) * Math.min(1, q * 12 + 0.2); if (f.t <= 0) f.m.visible = false; } FLATS = FLATS.filter(f => f.t > 0); }
 
 // 美術畫的特效圖（ChatGPT 生，黑底，用加亮疊上去所以黑色會不見）：護罩、火環、地裂、暈眩星星
-const FXT = {}; { const L = new THREE.TextureLoader(); for (const k of ['shield', 'firering', 'crack', 'stars']) FXT[k] = L.load('img/fx_' + k + '.png?v=2', t => { t.userData.ar = t.image.width / t.image.height; }); }
+const FXT = {}; { const L = new THREE.TextureLoader(); for (const k of ['shield', 'firering', 'crack', 'stars', 'slash']) FXT[k] = L.load('img/fx_' + k + '.png?v=2', t => { t.userData.ar = t.image.width / t.image.height; }); }
 const BILL = []; for (let i = 0; i < 40; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: FXT.crack, transparent: true, opacity: 0, depthWrite: false })); m.center.set(0.5, 0.1); m.visible = false; m.renderOrder = 6; scene.add(m); BILL.push(m); }
 let BLI = 0, BILLS = [];
 function bill(o) { const m = BILL[BLI++ % BILL.length]; BILLS = BILLS.filter(b => b.m !== m); m.material.map = FXT[o.tex]; m.material.color.setHex(o.c ?? 0xffffff); m.material.rotation = o.rot || 0; m.center.set(0.5, o.cy ?? 0.1); m.position.set(o.x, o.y, o.z); m.visible = true; m.material.opacity = 0;
@@ -1787,6 +1787,9 @@ function useSkill(k, side) {
   if (kind === 'inf') { // 旋風斬
     for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && Math.hypot(v.x - u.x, v.z - u.z) < 5) { hit(v, 60 * (u.atk / TY.inf.atk / 2.4) * (u.side === 0 ? 1 + (skLv(u.gen.id) - 1) * 0.2 : 1), u); const d = Math.hypot(v.x - u.x, v.z - u.z) || 1; v.kx = (v.x - u.x) / d * 9; v.kz = (v.z - u.z) / d * 9; v.vy = 7 + Math.random() * 3; }
     RING.visible = true; RING.position.set(u.x, u.y + 0.6, u.z); RING.scale.setScalar(0.5); B.ring = 0.5; whirl(u);
+    // 美術畫的大刀光：兩道交叉一前一後劈出去，放大、旋轉、淡出
+    bill({ tex: 'slash', x: u.x, y: u.y + 1.6, z: u.z, s0: 3, s1: 7.5, t: 0.55, gt: 0.22, cy: 0.5, rot: -0.3, spin: -2.2, fin: 0.04, fout: 0.3 });
+    (B.later = B.later || []).push({ at: B.t + 0.16, fn: () => { bill({ tex: 'slash', x: u.x, y: u.y + 1.4, z: u.z, s0: 3.5, s1: 8.5, t: 0.6, gt: 0.22, cy: 0.5, rot: 2.6, spin: 2.6, fin: 0.04, fout: 0.32 }); B.shake = Math.max(B.shake, 0.3); } });
     for (let i = 0; i < 3; i++) flat({ tex: 'arc', x: u.x, z: u.z, y: u.y + 0.3 + i * 0.4, s0: 6 + i * 1.5, s1: 9 + i * 2, t: 0.7, c: i ? 0xbfe8ff : 0xffffff, spin: 16 - i * 3, ry: i * 2 });
     flat({ x: u.x, z: u.z, y: u.y, s0: 2, s1: 15, t: 0.8, c: 0xffe066 }); GLOW.burst(new V3(u.x, u.y + 1, u.z), 70, { t: 0.7, c: 0xfff3c0, s: 1.3, s1: 0.2, sp: 16, drag: 3 });
   } else if (kind === 'arc') { // 箭雨：落在最近的一群敵人身上
