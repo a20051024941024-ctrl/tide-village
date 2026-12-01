@@ -283,7 +283,7 @@ const GIMG = { luyuan: 'luyuan', baiyu: 'baiyu', huoqi: 'huoqi', '關羽': 'guan
 const gSrc = k => GIMG[k] ? `img/g_${GIMG[k]}.png?v=3` : null;
 const GATK = new Set(['luyuan', 'baiyu', 'huoqi', '關羽']);   // 有攻擊動作圖的武將
 // 騎兵將平常站著打，放技能（鐵騎衝鋒）才騎馬：有騎馬圖的放這裡（img/g_xxx_ride.png）
-const GRIDE = new Set([]);   // 馬超不騎馬了（作者）
+const GRIDE = new Set([]); const GFOOT = new Set(['huoqi']);   /* 騎兵將但圖是站著的（不要當馬腿在擺） */   // 馬超不騎馬了（作者）
 // 拆零件的武將：img/g_xxx_body / _leg / _armf / _armb.png，數字是零件接在哪裡（圖上的像素）
 const GRIG = { huoqi_rig: {"v": 3, "hipB": [240, 401], "hipF": [287.5, 404.5], "thP": [47, 7.5], "thK": [48.5, 108.5], "shP": [31.5, 9.5], "shF": [301.5, 281], "shB": [173.5, 267.5], "uaP": [41.5, 34.5], "uaE": [43, 141], "faP": [27, 9], "fist": [38.5, 90], "spG": [30.5, 398.5], "eyes": [[240, 179, 28, 30], [288, 187, 14, 24]], "skin": [276, 215], "hp": [262.5, 401]} };   // 第三版零件（作者照骨架動畫的方式生）：身體、大腿、小腿、上臂、前臂、長槍分開
 const gRideSrc = k => GRIDE.has(k) && GIMG[k] ? `img/g_${GIMG[k]}_ride.png?v=1` : null;
@@ -1554,7 +1554,7 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
       if (cav || !R) { g.translate(0, -Math.abs(Math.sin(p)) * h * 0.05); g.rotate(Math.sin(p) * 0.045); whole(); return; }
       g.translate(-f0 * sc + ox + w / 2, -Math.abs(sn) * h * 0.03); const hy = -h + R.y0 * sc;
       const leg = (c, x0, ang, lift) => { const px = -w / 2 + (x0 + c.width / 2) * sc; g.save(); g.translate(px, hy); g.rotate(ang); g.translate(0, -lift * h * 0.04); g.drawImage(c, -c.width / 2 * sc, -2 * sc, c.width * sc, (c.height + 2) * sc); g.restore(); };
-      leg(R.L, R.Lx, sn * 0.045, Math.max(0, sn) * 0.3); leg(R.Rr, R.Rx, -sn * 0.045, Math.max(0, -sn) * 0.3);   /* 步子小一點 */ g.rotate(sn * 0.02); g.drawImage(R.body, -w / 2, -h, w, h); });
+      leg(R.L, R.Lx, sn * 0.3, Math.max(0, sn)); leg(R.Rr, R.Rx, -sn * 0.3, Math.max(0, -sn));   /* 跟關羽一樣的小碎步 */ g.rotate(sn * 0.02); g.drawImage(R.body, -w / 2, -h, w, h); });
     if (atk) {   // 有攻擊圖：先往後蓄力 → 換攻擊動作往前 → 收回
       const A = [[-0.06, -0.05, 0], [-0.1, -0.08, 0], [0.1, 0, 1], [0.14, 0, 1], [0.07, 0, 1], [0.02, 0, 0]];
       A.forEach(([dx, rot, on], i) => cell(8 + i, () => { if (on) pose(dx * w); else { g.translate(dx * w, 0); g.rotate(rot); whole(); } }));
@@ -1569,7 +1569,7 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
   S.gen = k => { const src = gSrc(k); if (!src || S.gload[k]) return; S.gload[k] = 1;
     if (GRIG[k]) { const v2 = GRIG[k].v === 2, v3 = GRIG[k].v === 3, P = {}, names = v3 ? ['body3', 'thigh', 'shin', 'uarm3', 'farm3', 'spear'] : v2 ? ['body', 'skirt', 'bootb', 'bootf', 'uarm', 'farm', 'buarm', 'bfarm'] : ['body', 'leg', 'armf', 'armb']; let n = names.length; for (const nm of names) { const im = new Image(); im.onload = () => { P[nm] = im; if (--n) return; const cvs = v3 ? rigAtlas3(P, GRIG[k]) : v2 ? rigAtlas2(P, GRIG[k]) : rigAtlas(P, GRIG[k]); S.gm[k] = mkMesh(cvs, 4.1 * 1.75 * (cvs.grow || 1), 4); S.cnt['g:' + k] = 0; }; im.src = `img/g_${GIMG[k]}_${nm}.png?v=4`; }
       const rs = gRideSrc(k); if (rs) { const ri = new Image(); ri.onload = () => { const c2 = genAtlas(ri, true, null); S.gm[k + '#r'] = mkMesh(c2, 5.4 * Math.min(1.9, c2.grow || 1), 4); S.cnt['g:' + k + '#r'] = 0; }; ri.src = rs; } return; } const im = new Image(), as = gAtkSrc(k), at = as ? new Image() : null; let n = as ? 2 : 1;
-    const done = () => { if (--n) return; const cav = GEN_DEF[k].kind === 'cav' && !GRIDE.has(k); const cvs = genAtlas(im, cav, at && at.width ? at : null); S.gm[k] = mkMesh(cvs, (cav ? 5.4 : 4.1) * Math.min(1.9, cvs.grow || 1), 4); S.cnt['g:' + k] = 0; };
+    const done = () => { if (--n) return; const cav = GEN_DEF[k].kind === 'cav' && !GRIDE.has(k) && !GFOOT.has(k); const cvs = genAtlas(im, cav, at && at.width ? at : null); S.gm[k] = mkMesh(cvs, (cav ? 5.4 : 4.1) * Math.min(1.9, cvs.grow || 1), 4); S.cnt['g:' + k] = 0; };
     const rs = gRideSrc(k); if (rs) { const ri = new Image(); ri.onload = () => { const c2 = genAtlas(ri, true, null); S.gm[k + '#r'] = mkMesh(c2, 5.4 * Math.min(1.9, c2.grow || 1), 4); S.cnt['g:' + k + '#r'] = 0; }; ri.src = rs; }
     im.onload = done; if (at) { at.onload = done; at.onerror = () => { at.width = 0; done(); }; at.src = as; } im.src = src; };
   // 腳下的影子和隊伍顏色圈
