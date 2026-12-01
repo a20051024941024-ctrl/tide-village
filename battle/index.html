@@ -285,7 +285,8 @@ const GATK = new Set(['luyuan', 'baiyu', 'huoqi', '關羽']);   // 有攻擊動�
 // 騎兵將平常站著打，放技能（鐵騎衝鋒）才騎馬：有騎馬圖的放這裡（img/g_xxx_ride.png）
 const GRIDE = new Set([]);   // 馬超不騎馬了（作者）
 // 拆零件的武將：img/g_xxx_body / _leg / _armf / _armb.png，數字是零件接在哪裡（圖上的像素）
-const GRIG = { huoqi: {"v": 3, "hipB": [188.5, 384.5], "hipF": [233.5, 389.5], "thP": [34.0, 4.5], "thK": [35.0, 79.5], "shP": [28.0, 10.0], "shF": [272.5, 233.5], "shB": [159.5, 239.5], "uaP": [34.5, 22.5], "uaE": [34.5, 113.5], "faP": [29.5, 7.5], "fist": [40.0, 74.0], "spG": [25.4, 289.0], "eyes": [[226.0, 167.0, 13, 20], [266.0, 168.0, 9, 18]], "skin": [253.5, 202.0], "hp": [211.0, 387.0]} };   // 第三版零件（作者照骨架動畫的方式生）：身體、大腿、小腿、上臂、前臂、長槍分開
+const GRIG = {};   // 作者：武將照關羽那樣用整張站姿圖＋攻擊圖（拆零件版先收起來）
+const GRIG_OFF = { huoqi: {"v": 3, "hipB": [188.5, 384.5], "hipF": [233.5, 389.5], "thP": [34.0, 4.5], "thK": [35.0, 79.5], "shP": [28.0, 10.0], "shF": [272.5, 233.5], "shB": [159.5, 239.5], "uaP": [34.5, 22.5], "uaE": [34.5, 113.5], "faP": [29.5, 7.5], "fist": [40.0, 74.0], "spG": [25.4, 289.0], "eyes": [[226.0, 167.0, 13, 20], [266.0, 168.0, 9, 18]], "skin": [253.5, 202.0], "hp": [211.0, 387.0]} };   // 第三版零件（作者照骨架動畫的方式生）：身體、大腿、小腿、上臂、前臂、長槍分開
 const gRideSrc = k => GRIDE.has(k) && GIMG[k] ? `img/g_${GIMG[k]}_ride.png?v=1` : null;
 const gAtkSrc = k => GATK.has(k) && GIMG[k] ? `img/g_${GIMG[k]}_atk.png?v=3` : null;
 const gArt = k => gSrc(k) ? `<img src="${gSrc(k)}" alt="" style="max-width:92%;max-height:92%;object-fit:contain;display:block;margin:auto">` : GEN_DEF[k].i;
