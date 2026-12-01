@@ -285,7 +285,7 @@ const GATK = new Set(['luyuan', 'baiyu', 'huoqi', '關羽']);   // 有攻擊動�
 // 騎兵將平常站著打，放技能（鐵騎衝鋒）才騎馬：有騎馬圖的放這裡（img/g_xxx_ride.png）
 const GRIDE = new Set([]);   // 馬超不騎馬了（作者）
 // 拆零件的武將：img/g_xxx_body / _leg / _armf / _armb.png，數字是零件接在哪裡（圖上的像素）
-const GRIG = { huoqi: {"v": 2, "sk": [[56.0, 7.5], [189.5, 291.0]], "bb": [[25.0, 9.5], [158.0, 378.5]], "bf": [[19.5, 9.5], [213.5, 380.0]], "ua": [[38.0, 14.5], [228.0, 214.5]], "fa": [[49.0, 84.5], [29.0, 91.0]], "faBase": -0.95, "ba": [[41.0, 11.5], [138.0, 201.0]], "bfa": [[17.5, 11.5], [40.0, 110.5]]} };   // 第二版零件：身體、裙甲、兩隻靴子、前手上臂＋前臂（握槍）、後手上臂＋前臂
+const GRIG = { huoqi: {"v": 2, "sk": [[56.0, 7.5], [189.5, 291.0]], "bb": [[25.0, 9.5], [158.0, 378.5]], "bf": [[19.5, 9.5], [213.5, 380.0]], "ua": [[38.0, 14.5], [228.0, 214.5]], "fa": [[49.0, 84.5], [29.0, 91.0]], "faBase": -0.95, "ba": [[41.0, 11.5], [138.0, 201.0]], "bfa": [[17.5, 11.5], [40.0, 110.5]], "eyes": [[191, 128, 21, 24], [226, 132, 13, 22]], "skin": [214, 160]} };   // 第二版零件：身體、裙甲、兩隻靴子、前手上臂＋前臂（握槍）、後手上臂＋前臂
 const gRideSrc = k => GRIDE.has(k) && GIMG[k] ? `img/g_${GIMG[k]}_ride.png?v=1` : null;
 const gAtkSrc = k => GATK.has(k) && GIMG[k] ? `img/g_${GIMG[k]}_atk.png?v=3` : null;
 const gArt = k => gSrc(k) ? `<img src="${gSrc(k)}" alt="" style="max-width:92%;max-height:92%;object-fit:contain;display:block;margin:auto">` : GEN_DEF[k].i;
@@ -1451,20 +1451,30 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     const cv = document.createElement('canvas'); cv.width = CELL * GX; cv.height = CELL * GY; const g = cv.getContext('2d');
     const fx = (C0.bb[1][0] + C0.bf[1][0]) / 2, fy = Math.max(C0.bb[1][1] + P.bootb.height - C0.bb[0][1], C0.bf[1][1] + P.bootf.height - C0.bf[0][1]) - 4, H = fy + 20;
     const sc = Math.min(CELL * 0.84 / H, CELL * 0.47 / (H * 0.78)); cv.grow = (CELL * 0.84 / H) / sc;
+    const eyeBody = (lvl) => { if (!C0.eyes) return P.body; const c = document.createElement('canvas'); c.width = P.body.width; c.height = P.body.height; const x = c.getContext('2d'); x.drawImage(P.body, 0, 0);
+      const sk = x.getImageData(C0.skin[0], C0.skin[1], 1, 1).data, col = `rgb(${sk[0]},${sk[1]},${sk[2]})`;
+      for (const [ex, ey, ew, eh] of C0.eyes) { const top = lvl === 1 ? eh * 0.55 : eh; x.fillStyle = col; x.fillRect(ex, ey, ew, top); x.strokeStyle = '#3a2418'; x.lineWidth = 2.4; x.lineCap = 'round'; x.beginPath();
+        if (lvl === 1) { x.moveTo(ex, ey + top); x.lineTo(ex + ew, ey + top); } else { x.moveTo(ex, ey + eh * 0.55); x.quadraticCurveTo(ex + ew / 2, ey + eh * 0.85, ex + ew, ey + eh * 0.55); } x.stroke(); }
+      return c; };
+    const BODY = [P.body, eyeBody(1), eyeBody(2)];   // 張眼、半闔、閉眼
     const J = (im, j, ang, kid) => { g.save(); g.translate(j[1][0], j[1][1]); g.rotate(ang); g.translate(-j[0][0], -j[0][1]); g.drawImage(im, 0, 0); if (kid) kid(); g.restore(); };
     const pose = (i, o) => { g.save(); g.translate((i % GX) * CELL + CELL / 2, Math.floor(i / GX) * CELL + CELL * 0.94); g.beginPath(); g.rect(-CELL / 2, -CELL * 0.94, CELL, CELL); g.clip(); g.scale(sc, sc);
       g.translate(-fx + (o.dx || 0), -fy + (o.bob || 0)); if (o.rot) { g.translate(fx, fy); g.rotate(o.rot); g.translate(-fx, -fy); }
-      g.save(); g.translate(0, -(o.liftB || 0)); J(P.bootb, C0.bb, o.lb || 0); g.restore(); g.save(); g.translate(0, -(o.liftF || 0)); J(P.bootf, C0.bf, o.lf || 0); g.restore();
-      const hp = [fx, C0.sk[1][1]]; g.translate(hp[0], hp[1]); g.rotate(o.lean || 0); g.translate(-hp[0], -hp[1]);
-      J(P.skirt, C0.sk, 0); g.drawImage(P.body, 0, 0);
+      g.save(); g.translate(o.sB || 0, -(o.liftB || 0)); J(P.bootb, C0.bb, o.lb || 0); g.restore(); g.save(); g.translate(o.sF || 0, -(o.liftF || 0)); J(P.bootf, C0.bf, o.lf || 0); g.restore();
+      const hp = [fx, C0.sk[1][1]]; g.translate(hp[0], hp[1] + (o.sink || 0)); g.rotate(o.lean || 0); g.translate(-hp[0], -hp[1]);
+      J(P.skirt, C0.sk, 0); g.save(); if (o.head) { g.translate(C0.ua[1][0], C0.ua[1][1]); g.rotate(o.head); g.translate(-C0.ua[1][0], -C0.ua[1][1]); } g.drawImage(BODY[o.eye || 0], 0, 0); g.restore();
       J(P.buarm, C0.ba, o.ab || 0, () => J(P.bfarm, C0.bfa, o.ab2 || 0));
       J(P.uarm, C0.ua, o.af || 0, () => J(P.farm, C0.fa, C0.faBase + (o.ef || 0)));
       g.restore(); };
     pose(14, {}); pose(15, { bob: 2, af: 0.04, ab: -0.05 });
     for (let i = 0; i < 8; i++) { const p = i / 8 * PI * 2, s1 = Math.sin(p), c1 = Math.cos(p);   // 俯身往前跑：槍放平往前，後手大甩
-      pose(i, { lb: s1 * 0.6, lf: -s1 * 0.6, liftB: Math.max(0, -c1) * 12, liftF: Math.max(0, c1) * 12, bob: -Math.abs(c1) * 12 + 8, lean: 0.42, dx: -16, af: -0.75 + s1 * 0.1, ef: 1.85, ab: -s1 * 0.9, ab2: -0.3 - s1 * 0.3 }); }
-    [[1.2, 0.37, 0, -0.05], [1.5, 0.1, -6, -0.08], [-1.8, 3.37, 22, 0.18], [-1.95, 3.5, 30, 0.22], [-1.2, 2.8, 16, 0.12], [-0.3, 1.0, 4, 0.03]].forEach(([af, ef, dx, lean], i) => pose(8 + i, { af, ef, dx, lean, lb: -lean * 2, lf: lean * 2, ab: 0.5, ab2: 0.6 }));
-    for (let i = 0; i < 4; i++) { const q = (i + 1) / 4; pose(16 + i, { rot: -q * 1.35, dx: -q * 50, af: q * 0.8, ef: q * 1.6, ab: q * 1, lb: q * 0.5, lf: -q * 0.3 }); }
+      pose(i, { sB: -s1 * 26, sF: s1 * 26, lb: s1 * 0.45, lf: -s1 * 0.45, liftB: Math.max(0, s1) * 16, liftF: Math.max(0, -s1) * 16, bob: -Math.abs(c1) * 10 + 4, lean: 0.22, dx: -8, af: -0.45 + s1 * 0.08, ef: 1.35, ab: -s1 * 0.8, ab2: -0.4 }); }   // 跑：兩隻腳一前一後跨大步、抬腳，槍斜握往前
+    [[0.45, 1.1, 0, -0.05], [0.7, 0.87, -8, -0.08], [-1.8, 3.37, 22, 0.18], [-1.95, 3.5, 30, 0.22], [-1.2, 2.8, 16, 0.12], [-0.3, 1.0, 4, 0.03]].forEach(([af, ef, dx, lean], i) => pose(8 + i, { af, ef, dx, lean, lb: -lean * 2, lf: lean * 2, ab: 0.5, ab2: 0.6 }));
+    // 倒下：長槍往地上一插 → 單膝跪下 → 低頭、眼睛慢慢闔上
+    [{ sink: 14, af: -1.1, ef: 4.3, lb: 0.6, liftB: -18, sB: -8, lean: 0.05, ab: 0.3 },
+     { sink: 44, af: -1.3, ef: 4.72, lb: 1.45, liftB: -62, sB: -20, lf: -0.35, liftF: -26, sF: 18, lean: 0.08, ab: 0.4 },
+     { sink: 46, af: -1.3, ef: 4.72, lb: 1.45, liftB: -62, sB: -20, lf: -0.35, liftF: -26, sF: 18, lean: 0.14, head: 0.06, ab: 0.5, ab2: 0.3, eye: 1 },
+     { sink: 48, af: -1.3, ef: 4.72, lb: 1.45, liftB: -62, sB: -20, lf: -0.35, liftF: -26, sF: 18, lean: 0.2, head: 0.12, ab: 0.6, ab2: 0.4, eye: 2 }].forEach((o, i) => pose(16 + i, o));
     [{ bob: 18, af: 1.4, ef: 0.2, ab: 0.6, ab2: 0.8, lb: 0.4, lf: -0.4, lean: -0.1 }, { bob: -50, af: -2.8, ef: 4.2, ab: -1.4, ab2: 0.6, lb: 0.5, lf: -0.6, liftB: 20, lean: -0.15 },
      { bob: -30, af: -2.2, ef: 2.8, ab: -0.6, lb: -0.3, lf: 0.5, lean: 0.2, dx: 20 }, { bob: 8, af: -1.9, ef: 3.6, ab: 0.6, ab2: 0.6, lb: -0.6, lf: 0.6, lean: 0.35, dx: 36 },
      { bob: 6, af: -1.85, ef: 3.5, ab: 0.5, ab2: 0.6, lb: -0.55, lf: 0.55, lean: 0.3, dx: 34 }].forEach((o, i) => pose(20 + i, o));
@@ -1531,12 +1541,12 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     let key = KEY[u.k], m = S.mesh[key], gk = u.gen && (GEN_DEF[u.gen.id] ? u.gen.id : String(u.gen.id).slice(1));
     if (gk && GEN_DEF[gk]) { S.gen(gk); if (S.gm[gk]) { m = S.gm[gk]; key = 'g:' + gk; } if (u.dash > 0 && S.gm[gk + '#r']) { m = S.gm[gk + '#r']; key = 'g:' + gk + '#r'; } }
     if (!m) return false; const i = S.cnt[key] = (S.cnt[key] || 0), _ = S.cnt[key]++; if (i >= m.userData.max) return true; const d = m.userData, s = u.sc ? 1 + (u.sc - 1) * 0.6 : 1;
-    if (u.dead > 3.4) return true;   // 倒下一陣子就沉到地下不見
-    let f, fallen = u.dead ? Math.min(1, u.dead * 2) : 0;
+    if (u.dead > (u.gen ? 5.2 : 3.4)) return true;   // 倒下一陣子就沉到地下不見
+    let f, fallen = u.dead ? Math.min(1, u.dead * (u.gen && GRIG[u.gen.id] ? 0.55 : 2)) : 0;   // 拆零件的武將慢慢跪下、闔眼
     if (u.dead) f = 16 + Math.min(3, Math.floor(fallen * 4)); else if (u.flurry > 0 && !(u.cast > 0)) f = [10, 11, 9, 10, 11, 12][Math.floor(B.t * 28) % 6]; else if (u.cast > 0 && u.gen) f = 20 + Math.min(4, Math.floor((1 - u.cast / 0.75) * 5)); else if (u.sw > 0) f = 8 + Math.min(5, Math.floor((1 - u.sw / 0.35) * 6)); else if (u.moving) f = Math.floor(((u.ph / 3) % (Math.PI * 2)) / (Math.PI * 2) * 8 + 8) % 8; else f = 14 + (Math.sin(u.ph * 0.3 + u.x) > 0.6 ? 1 : 0);
     const flip = Math.cos(u.dead ? u.fallYaw : u.yaw) > 0 ? 1 : 0;
     const lg = !u.dead && u.sw > 0 && u.lx !== undefined ? Math.sin((1 - u.sw / 0.35) * Math.PI) * (u.gen ? 1.1 : 0.75) : 0, rc = !u.dead && u.rec > 0 ? u.rec * (u.gen ? 2 : 3.5) : 0;   // 砍的時候往前撲、被砍的時候往後退一下
-    d.P.setXYZ(i, u.x + (u.lx || 0) * lg + (u.rx || 0) * rc, u.y + (u.air || 0) - (u.dead > 2.6 ? (u.dead - 2.6) * 2.2 : 0) + lg * 0.15, u.z + (u.lz || 0) * lg + (u.rz || 0) * rc); d.D.setXYZW(i, f, flip, d.size * s * (u.gen ? 1.18 : 0.82), u.gen && !u.dead ? 1 : 0); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
+    d.P.setXYZ(i, u.x + (u.lx || 0) * lg + (u.rx || 0) * rc, u.y + (u.air || 0) - (u.dead > (u.gen ? 4.4 : 2.6) ? (u.dead - (u.gen ? 4.4 : 2.6)) * 2.2 : 0) + lg * 0.15, u.z + (u.lz || 0) * lg + (u.rz || 0) * rc); d.D.setXYZW(i, f, flip, d.size * s * (u.gen ? 1.18 : 0.82), u.gen && !u.dead ? 1 : 0); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
     if (!u.dead && S.dn < MAX) { TM.position.set(u.x, u.y + 0.05, u.z); TM.scale.set(0.75 * s * (key === 'paladin' ? 1.5 : 1), 1, 0.55 * s); TM.updateMatrix(); DISK.setMatrixAt(S.dn, TM.matrix); DISK.setColorAt(S.dn++, TC.set(u.gen ? 0xffcc33 : col)); }
     return true;
   };
@@ -2040,8 +2050,8 @@ function nearestFoe(u) { const S = B.siege, wall = S && !S.broken && u.k !== 'ar
   return best; }
 // 倒下的動作：被打飛往後、在空中往後倒、落地揚起灰塵；武將更大：金光爆開、地上一圈光、畫面震一下、一道光往上飄
 function deathFx(v) {
-  const g = !!v.gen, a = v.fallYaw ?? v.yaw, k = g ? 9 : 5 + Math.random() * 3;
-  v.dkx = Math.sin(a) * k; v.dkz = Math.cos(a) * k; v.vy = g ? 9 : 5 + Math.random() * 2; v.air = Math.max(v.air || 0, 0.01); v.landed = false; if (!g) sfx('die');
+  const g = !!v.gen, a = v.fallYaw ?? v.yaw, k = g ? 0 : 5 + Math.random() * 3;   // 武將不被打飛，原地跪下
+  v.dkx = Math.sin(a) * k; v.dkz = Math.cos(a) * k; if (!g) { v.vy = 5 + Math.random() * 2; v.air = Math.max(v.air || 0, 0.01); } v.landed = false; if (!g) sfx('die');
   const p = new V3(v.x, v.y + 1.2 * (v.sc || 1), v.z);
   GLOW.burst(p, g ? 70 : 10, { t: g ? 1 : 0.45, c: g ? 0xffd25a : 0xffffff, s: g ? 2.4 : 1, s1: 0.1, sp: g ? 12 : 5, g: 6 }); if (g) GLOW.burst(p, 30, { t: 0.6, c: 0xffffff, s: 3, s1: 0.2, sp: 6, g: 0 });
   if (g) { flat({ x: v.x, z: v.z, y: v.y, s0: 2, s1: 18, t: 0.9, c: 0xffc84a, a: 1 }); flat({ tex: 'disc', x: v.x, z: v.z, y: v.y, s0: 6, s1: 7, t: 1.6, c: 0xffd060, a: 0.6, fade: 1 }); BLOOM.hot = Math.max(BLOOM.hot, 2); B.shake = Math.max(B.shake || 0, 0.5); flash('#fff2c0', 0.25); sfx('gate'); }
@@ -2050,7 +2060,7 @@ function deadTick(u, dt) {
   if (u.dkx) { u.x += u.dkx * dt; u.z += u.dkz * dt; const f = u.air > 0 ? 0.99 : 0.82; u.dkx *= f; u.dkz *= f; if (Math.abs(u.dkx) + Math.abs(u.dkz) < 0.2) u.dkx = u.dkz = 0; u.y = hgt(u.x, u.z); }
   if (!u.landed && u.dead > 0.15 && !(u.air > 0)) { u.landed = true; for (let i = 0; i < (u.gen ? 8 : 3); i++) puff(new V3(u.x + (Math.random() - .5) * 1.2, u.y + 0.3, u.z + (Math.random() - .5) * 1.2), 0xcdbb94, u.gen ? 1.8 : 1.1, 0.9); }
   if (u.gen && u.dead > 0.5 && u.dead < 2.2 && Math.random() < dt * 30) GLOW.add({ p: new V3(u.x + (Math.random() - .5) * 0.8, u.y + 0.5, u.z + (Math.random() - .5) * 0.8), v: new V3(0, 3 + Math.random() * 2, 0), t: 1.1, c: Math.random() < 0.5 ? 0xfff0b0 : 0xffd060, s: 1.2, s1: 0.2 });
-  if (u.dead > 2.6 && !u.sunk) { u.sunk = true; puff(new V3(u.x, u.y + 0.4, u.z), 0xdddddd, 1.2, 0.8); }   // 沉下去消失
+  if (u.dead > (u.gen ? 4.4 : 2.6) && !u.sunk) { u.sunk = true; puff(new V3(u.x, u.y + 0.4, u.z), 0xdddddd, 1.2, 0.8); }   // 沉下去消失
 }
 function hit(v, dmg, from) {
   if (from && from.t && v.t) dmg *= advMul(from, v);
