@@ -281,6 +281,9 @@ for (const k in GEN_DEF) GEN_DEF[k].skd = SKD[GEN_DEF[k].kind];
 const GIMG = { luyuan: 'luyuan', baiyu: 'baiyu', huoqi: 'huoqi', '關羽': 'guanyu' };
 const gSrc = k => GIMG[k] ? `img/g_${GIMG[k]}.png?v=2` : null;
 const GATK = new Set(['luyuan', 'baiyu', 'huoqi', '關羽']);   // 有攻擊動作圖的武將
+// 騎兵將平常站著打，放技能（鐵騎衝鋒）才騎馬：有騎馬圖的放這裡（img/g_xxx_ride.png）
+const GRIDE = new Set([]);
+const gRideSrc = k => GRIDE.has(k) && GIMG[k] ? `img/g_${GIMG[k]}_ride.png?v=1` : null;
 const gAtkSrc = k => GATK.has(k) && GIMG[k] ? `img/g_${GIMG[k]}_atk.png?v=2` : null;
 const gArt = k => gSrc(k) ? `<img src="${gSrc(k)}" alt="" style="max-width:92%;max-height:92%;object-fit:contain;display:block;margin:auto">` : GEN_DEF[k].i;
 const gFace = (k, px) => gSrc(k) ? `<i class="gface" style="width:${px}px;height:${px}px;background-image:url('${gSrc(k)}');${GEN_DEF[k].kind === 'cav' ? 'background-position:38% 4%;background-size:230% auto' : ''}"></i>` : GEN_DEF[k].i;
@@ -1456,7 +1459,8 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
   }
   S.gm = {}; S.gload = {};
   S.gen = k => { const src = gSrc(k); if (!src || S.gload[k]) return; S.gload[k] = 1; const im = new Image(), as = gAtkSrc(k), at = as ? new Image() : null; let n = as ? 2 : 1;
-    const done = () => { if (--n) return; const cav = GEN_DEF[k].kind === 'cav'; const cvs = genAtlas(im, cav, at && at.width ? at : null); S.gm[k] = mkMesh(cvs, (cav ? 5.4 : 4.1) * Math.min(1.9, cvs.grow || 1), 4); S.cnt['g:' + k] = 0; };
+    const done = () => { if (--n) return; const cav = GEN_DEF[k].kind === 'cav' && !GRIDE.has(k); const cvs = genAtlas(im, cav, at && at.width ? at : null); S.gm[k] = mkMesh(cvs, (cav ? 5.4 : 4.1) * Math.min(1.9, cvs.grow || 1), 4); S.cnt['g:' + k] = 0; };
+    const rs = gRideSrc(k); if (rs) { const ri = new Image(); ri.onload = () => { const c2 = genAtlas(ri, true, null); S.gm[k + '#r'] = mkMesh(c2, 5.4 * Math.min(1.9, c2.grow || 1), 4); S.cnt['g:' + k + '#r'] = 0; }; ri.src = rs; }
     im.onload = done; if (at) { at.onload = done; at.onerror = () => { at.width = 0; done(); }; at.src = as; } im.src = src; };
   // 腳下的影子和隊伍顏色圈
   const DISK = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.42, depthWrite: false }), MAX); DISK.frustumCulled = false; DISK.count = 0; DISK.renderOrder = -1; scene.add(DISK);
@@ -1465,7 +1469,7 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
   S.add = (u, col) => {
     const L = TY[u.t].look || {}; if (u.k === 'ram' || L.mount === 'elephant' || L.mount === 'camel') return false;
     let key = KEY[u.k], m = S.mesh[key], gk = u.gen && (GEN_DEF[u.gen.id] ? u.gen.id : String(u.gen.id).slice(1));
-    if (gk && GEN_DEF[gk]) { S.gen(gk); if (S.gm[gk]) { m = S.gm[gk]; key = 'g:' + gk; } }
+    if (gk && GEN_DEF[gk]) { S.gen(gk); if (S.gm[gk]) { m = S.gm[gk]; key = 'g:' + gk; } if (u.dash > 0 && S.gm[gk + '#r']) { m = S.gm[gk + '#r']; key = 'g:' + gk + '#r'; } }
     if (!m) return false; const i = S.cnt[key] = (S.cnt[key] || 0), _ = S.cnt[key]++; if (i >= m.userData.max) return true; const d = m.userData, s = u.sc ? 1 + (u.sc - 1) * 0.6 : 1;
     if (u.dead > 3.4) return true;   // 倒下一陣子就沉到地下不見
     let f, fallen = u.dead ? Math.min(1, u.dead * 2) : 0;
