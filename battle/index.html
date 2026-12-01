@@ -2020,6 +2020,7 @@ function step(dt) {
       const hold = u.side === 0 && (B.lu ? (B.sq.find(x => x.army === u.army) || {}).mode === 'def' : B.order === 'hold') && d > (u.k === 'arc' ? rng : 7) || (B.siege && !B.siege.broken && u.side === B.siege.def && !u.onWall);   // 守軍在城牆後面站好隊形，城門破之前不往前擠
       if (!duel && d > rng && !hold && !u.onWall) {
         sp = T.spd; let mx2 = dx / d, mz2 = dz / d;
+        if (u.k !== 'arc' && d < 12) { const sg = Math.sign(u.z - u.tgt.z) || (u.side === 0 ? 1 : -1), gx = u.tgt.x + Math.max(-1.2, Math.min(1.2, u.x - u.tgt.x)), gz = u.tgt.z + sg * rng * 0.85, ex = gx - u.x, ez = gz - u.z, ed = Math.hypot(ex, ez) || 1; mx2 = ex / ed; mz2 = ez / ed; }   // 站到目標的左邊或右邊打（兩邊對砍），不從上下擠過去
         // 城門破了：目標在牆的另一邊，就先走到城門口再穿過去
         const S = B.siege; if (S && S.broken && u.ws && (u.tgt.z - wallZ(u.tgt.x)) * u.ws < 0 && !u.tgt.onWall) { const wx = Math.max(-1.8, Math.min(1.8, u.x)), wz = Math.abs(u.x) > 2.4 ? wallZ(u.x) + u.ws * 1.6 : S.z - u.ws * 2, ex = wx - u.x, ez = wz - u.z, ed = Math.hypot(ex, ez) || 1; mx2 = ex / ed; mz2 = ez / ed; }
         u.x += mx2 * sp * dt; u.z += mz2 * sp * dt; if (u.k === 'cav' && d > 7) u.charge = 2; }
@@ -2279,7 +2280,7 @@ addEventListener('pointerdown', unlockAudio, { capture: true }); addEventListene
 const CAM0 = new V3();
 const CAMB = new V3(); let CAMZ = 0, CAMDRAG = null;
 function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const port = h > w; CAMB.set(port ? 52 : 33, port ? 60 : 40, 0); CAMZ = 0; placeCam(); if (!$('#map').hidden) drawMap(); }
-function placeCam() { const el = 1.1 - PUNCH, pw = PUNCH <= 0 ? 0 : Math.min(1, el / 0.2, PUNCH / 0.35) ** 0.7, pk = (1 - pw * 0.36) * (B && B.prep ? 0.95 : 0.85), cz = CAMZ + (PUNCHZ - CAMZ) * pw * 0.75; const lx = B && B.prep ? 3 : -1, d = (4 + (CAMB.x - 4) * pk) - lx;
+function placeCam() { const pw = 0, pk = 0.95, cz = CAMZ; const lx = 3, d = (4 + (CAMB.x - 4) * pk) - lx;
   // 攻城時鏡頭往攻方那邊轉一點（像無雙兵團斜斜看到城牆正面）
   const yaw = 0; YAWC += (yaw - YAWC) * 0.08;
   if (false) {   // 攻城：鏡頭放低、從側面看（像無雙兵團的攻城畫面），場地上下變窄
@@ -2291,7 +2292,7 @@ function camTick(dt) { camTick0(dt); }
 function camTick0(dt) {
   if (!B) return;
   const sb = 0;
-  if (B.prep && !CAMDRAG) CAMZ += (4 + sb - CAMZ) * Math.min(1, dt * 3); else if (!CAMDRAG || performance.now() - CAMDRAG > 2500) { let sz = 0, n = 0; for (const u of B.U) if (!u.dead && !u.onWall) { sz += u.z; n++; } const tz = n ? sz / n : 0; CAMZ += (Math.max(-36, Math.min(36, tz + sb)) - CAMZ) * Math.min(1, dt * 1.5); }
+  if (B.prep && !CAMDRAG) CAMZ += (4 + sb - CAMZ) * Math.min(1, dt * 3); else if (!CAMDRAG || performance.now() - CAMDRAG > 2500) { let sz = 0, n = 0; for (const u of B.U) if (!u.dead && !u.onWall) { sz += u.z; n++; } const tz = n ? sz / n : 0; CAMZ += (Math.max(-20, Math.min(20, tz + sb)) - CAMZ) * 0.3 * Math.min(1, dt * 1.5); }
   placeCam();
 }
 let camPX = null;
@@ -2323,7 +2324,7 @@ function perfTick(now, raw) {
 function frame(now) {
   const raw = now - last;
   const dt = Math.min(0.05, raw / 1000); last = now; perfTick(now, raw);
-  if (B) { const t0 = performance.now(); if (!window.__G || !__G.pause) step(dt); camTick(dt); draw(); if (B.shake > 0) { B.shake -= dt; const a = B.shake * 0.9; cam.position.set(CAM0.x + (Math.random() - .5) * a, CAM0.y + (Math.random() - .5) * a, CAM0.z + (Math.random() - .5) * a); } else cam.position.copy(CAM0); if (BLOOM.hot > 0) { BLOOM.dim += ((BLOOM.hold > 0 ? 1 : 0) - BLOOM.dim) * Math.min(1, dt * 6); BLOOM.render(scene, cam); } else { BLOOM.dim = 0; R.render(scene, cam); } hudT -= dt; if (hudT <= 0) { hudT = 0.2; hud(); labels(); } PERF.bt += performance.now() - t0; }
+  if (B) { const t0 = performance.now(); if (!window.__G || !__G.pause) step(dt); camTick(dt); draw(); if (B.shake > 0) { B.shake -= dt; const a = B.shake * 0.35; cam.position.set(CAM0.x, CAM0.y, CAM0.z + (Math.random() - .5) * a); } else cam.position.copy(CAM0); if (BLOOM.hot > 0) { BLOOM.dim += ((BLOOM.hold > 0 ? 1 : 0) - BLOOM.dim) * Math.min(1, dt * 6); BLOOM.render(scene, cam); } else { BLOOM.dim = 0; R.render(scene, cam); } hudT -= dt; if (hudT <= 0) { hudT = 0.2; hud(); labels(); } PERF.bt += performance.now() - t0; }
   if (STARTED) mapTick(dt); else if (STAGEMODE && C) stageTick(dt);   // 世界一直在跑：打仗、開視窗都不會停
   if (MAPON) { const t0 = performance.now(); if (!B) { if (NEEDMAP) { NEEDMAP = false; drawMap(); MAPDIRTY = true; } if (MAPDIRTY || MA.length || AL) { mapFrame(); MAPDIRTY = false; } } PERF.map += performance.now() - t0; }
   requestAnimationFrame(frame);
