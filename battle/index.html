@@ -876,13 +876,13 @@ const sqN = (L, i) => { const q = L.sq[i]; if (!q) return 0; const other = L.sq.
 // 副本的兩隊士兵（開打前在戰場上換）
 // 擺陣（學無雙兵團）：近戰隊在前、弓兵隊在後，每隊排成直的一塊；武將站在兩隊中間、上下散開
 const SQZ = q => TY[q.t].base === 'arc' ? 32 : 24;
-function placeBlock(side, t, n, z, army, mult) { const rows = 5, fz = side === 0 ? 1 : -1; for (let k = 0; k < n; k++) { const r = k % rows, c = Math.floor(k / rows); mkUnit(side, t, (r - (Math.min(rows, n) - 1) / 2) * 2.5 + (c % 2) * 0.6, (z + c * 1.6) * fz, mult || 1, null, army); } }
-function squadZ(list) { const melee = list.filter(q => TY[q.t].base !== 'arc'); return list.map(q => TY[q.t].base === 'arc' ? 33 : 23 + melee.indexOf(q) * 5.5); }
+function placeBlock(side, t, n, z, army, mult) { const rows = 5, fz = side === 0 ? 1 : -1; for (let k = 0; k < n; k++) { const r = k % rows, c = Math.floor(k / rows); mkUnit(side, t, (r - (Math.min(rows, n) - 1) / 2) * 1.7 - c * 0.45, (z + c * 1.25) * fz, mult || 1, null, army); } }   // 排得密一點（像無雙兵團的方陣）
+function squadZ(list) { const melee = list.filter(q => TY[q.t].base !== 'arc'); return list.map(q => TY[q.t].base === 'arc' ? 21.5 : 15 + melee.indexOf(q) * 3.6); }
 // 武將分前排、後排（位置固定，不能拖）：前排最多 3 位站在士兵最前面，後排最多 2 位站在弓兵後面
 const ROWMAX = { f: 3, b: 2 }, ROWN = { f: '前排', b: '後排' };
 const rowPref = k => (C.rows && C.rows[k]) || (GEN_DEF[k] && GEN_DEF[k].kind === 'arc' ? 'b' : 'f');
 function fitRows(list) { const r = {}, c = { f: 0, b: 0 }; for (const k of list) { let w = rowPref(k); if (c[w] >= ROWMAX[w]) w = w === 'f' ? 'b' : 'f'; r[k] = w; c[w]++; } return r; }
-function rowPos(row, n, N) { return row === 'f' ? [(n - (N - 1) / 2) * 6, 19.5] : [(n - (N - 1) / 2) * 7, 39.5]; }
+function rowPos(row, n, N) { return row === 'f' ? [(n - (N - 1) / 2) * 3.4, 12] : [(n - (N - 1) / 2) * 3.8, 27]; }
 function genSlot(k, list) { const R = fitRows(list), mine = list.filter(x => R[x] === R[k]); return rowPos(R[k], mine.indexOf(k), mine.length); }
 function stageSquads() {
   const L = B.lu; B.U = B.U.filter(u => !(u.side === 0 && !u.gen && /^s\d$/.test(u.army)));
@@ -1504,7 +1504,7 @@ function setupSiege(def, hp) {
   let z = def === 1 ? -46 : 46;   // 城堡畫在守方那一頭的最後面，像無雙兵團：場上照常打，城堡是背景，守軍站在城堡前面
   B.siege = { def, z, hp, max: hp, broken: false };
   // 兩軍都往中間靠 14，打仗的地方和城堡都能在同一個畫面裡（像無雙兵團）
-  { const k = def === 1 ? 1 : -1; B.zsh = { [def]: 14 * k, [1 - def]: -14 * k }; for (const u of B.U) u.z += B.zsh[u.side] || 0; }
+  { const k = def === 1 ? 1 : -1; B.zsh = { [def]: 6 * k, [1 - def]: -6 * k }; for (const u of B.U) u.z += B.zsh[u.side] || 0; }
   WALL.visible = false; if (typeof CASTLE !== 'undefined') CASTLE.sp.visible = false; CASTLE2.sp.visible = false;
   const pp = B.prep; B.prep = false; CAMZ = def === 1 ? -6 : 6; PUNCH = 0; placeCam(); const G = CASTLE2.place(); B.prep = pp; GX0 = G.x; B.siege.z = G.z + (def === 1 ? -1.2 : 1.2); CASTLE2.show(false); z = B.siege.z; B.siege.gx = G.x; WALL.userData.gate.visible = true; WALL.userData.door.visible = true; WALL.userData.gateM.map = WALL.userData.tex.gT; WALL.userData.gateM.needsUpdate = true;
   const n0 = B.U.length;
@@ -1581,8 +1581,8 @@ function joinBattle(ai) {
 function deploy(side, teams, mult) {   // 敵人也照同樣擺法：近戰一塊塊在前、弓兵在後、武將在中間
   const fz = side === 0 ? 1 : -1, mel = [], arc = [], gens = [];
   teams.forEach(tm => { for (const [t, n] of Object.entries(tm.u)) for (let i = 0; i < n; i++) (TY[t].base === 'arc' ? arc : mel).push([t, tm.army]); if (tm.gen) gens.push(tm); });
-  const block = (list, z0) => { for (let b = 0; b * 15 < list.length; b++) { const part = list.slice(b * 15, b * 15 + 15), rows = 5; part.forEach(([t, army], k) => { const r = k % rows, c = Math.floor(k / rows); mkUnit(side, t, (r - (Math.min(rows, part.length) - 1) / 2) * 2.5 + (c % 2) * 0.6, (z0 + b * 5.5 + c * 1.6) * fz, mult, null, army); }); } };
-  block(mel, 23); block(arc, 33 + Math.max(0, Math.ceil(mel.length / 15) - 2) * 5.5);
+  const block = (list, z0) => { for (let b = 0; b * 15 < list.length; b++) { const part = list.slice(b * 15, b * 15 + 15), rows = 5; part.forEach(([t, army], k) => { const r = k % rows, c = Math.floor(k / rows); mkUnit(side, t, (r - (Math.min(rows, part.length) - 1) / 2) * 1.7 - c * 0.45, (z0 + b * 3.6 + c * 1.25) * fz, mult, null, army); }); } };
+  block(mel, 15); block(arc, 21.5 + Math.max(0, Math.ceil(mel.length / 15) - 2) * 3.6);
   for (const row of ['f', 'b']) { const L = gens.filter(tm => (tm.gen.kind === 'arc' ? 'b' : 'f') === row); L.forEach((tm, n) => { const p = rowPos(row, n, L.length); mkUnit(side, tm.gen.kind, p[0], p[1] * fz, mult * (tm.gm || 1), tm.gen, tm.army); }); }
 }
 function mkUnit(side, t, x, z, mult, gen, army) {
@@ -2133,7 +2133,7 @@ addEventListener('pointerdown', unlockAudio, { capture: true }); addEventListene
 const CAM0 = new V3();
 const CAMB = new V3(); let CAMZ = 0, CAMDRAG = null;
 function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const port = h > w; CAMB.set(port ? 52 : 33, port ? 60 : 40, 0); CAMZ = 0; placeCam(); if (!$('#map').hidden) drawMap(); }
-function placeCam() { const el = 1.1 - PUNCH, pw = PUNCH <= 0 ? 0 : Math.min(1, el / 0.2, PUNCH / 0.35) ** 0.7, pk = (1 - pw * 0.36) * (B && B.siege && !B.prep ? 0.56 : 1), cz = CAMZ + (PUNCHZ - CAMZ) * pw * 0.75; const lx = B && B.prep ? 9 : -1, d = (4 + (CAMB.x - 4) * pk) - lx;
+function placeCam() { const el = 1.1 - PUNCH, pw = PUNCH <= 0 ? 0 : Math.min(1, el / 0.2, PUNCH / 0.35) ** 0.7, pk = (1 - pw * 0.36) * (B && B.siege && !B.prep ? 0.56 : 0.78), cz = CAMZ + (PUNCHZ - CAMZ) * pw * 0.75; const lx = B && B.prep ? 3 : -1, d = (4 + (CAMB.x - 4) * pk) - lx;
   // 攻城時鏡頭往攻方那邊轉一點（像無雙兵團斜斜看到城牆正面）
   const yaw = 0; YAWC += (yaw - YAWC) * 0.08;
   cam.position.set(lx + d * Math.cos(YAWC), CAMB.y * pk, cz + d * Math.sin(YAWC)); cam.lookAt(lx, 0, cz); CAM0.copy(cam.position); }
