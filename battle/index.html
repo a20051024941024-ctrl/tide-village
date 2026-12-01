@@ -273,7 +273,7 @@ const SKD = { inf: '身邊一圈的敵人全部打飛', arc: '在最近的一群
 const GEN_DEF = {
   luyuan: { n: '樂進', s: '樂進', i: '🗡', kind: 'inf', sk: '先登旋風斬', star: 3, from: '三國', r: null },
   baiyu: { n: '養由基', s: '養由基', i: '🏹', kind: 'arc', sk: '穿楊箭雨', star: 3, from: '春秋', r: null },
-  huoqi: { n: '馬超', s: '馬超', i: '🐎', kind: 'cav', sk: '西涼鐵騎', star: 3, from: '三國', r: null },
+  huoqi: { n: '馬超', s: '馬超', i: '🐎', kind: 'cav', sk: '百鳥朝鳳', star: 3, from: '三國', r: null },
 };
 for (const [n, from, r, kind, star, sk] of GLIST) GEN_DEF[n] = { n, s: n, i: KIND_I[kind], kind, sk, star, from, r };
 for (const k in GEN_DEF) GEN_DEF[k].skd = SKD[GEN_DEF[k].kind];
@@ -282,7 +282,7 @@ const GIMG = { luyuan: 'luyuan', baiyu: 'baiyu', huoqi: 'huoqi', '關羽': 'guan
 const gSrc = k => GIMG[k] ? `img/g_${GIMG[k]}.png?v=3` : null;
 const GATK = new Set(['luyuan', 'baiyu', 'huoqi', '關羽']);   // 有攻擊動作圖的武將
 // 騎兵將平常站著打，放技能（鐵騎衝鋒）才騎馬：有騎馬圖的放這裡（img/g_xxx_ride.png）
-const GRIDE = new Set(['huoqi']);
+const GRIDE = new Set([]);   // 馬超不騎馬了（作者）
 // 拆零件的武將：img/g_xxx_body / _leg / _armf / _armb.png，數字是零件接在哪裡（圖上的像素）
 const GRIG = { huoqi: {"v": 2, "sk": [[56.0, 7.5], [189.5, 291.0]], "bb": [[25.0, 9.5], [158.0, 378.5]], "bf": [[19.5, 9.5], [213.5, 380.0]], "ua": [[38.0, 14.5], [228.0, 214.5]], "fa": [[49.0, 84.5], [29.0, 91.0]], "faBase": -0.95, "ba": [[41.0, 11.5], [138.0, 201.0]], "bfa": [[17.5, 11.5], [40.0, 110.5]]} };   // 第二版零件：身體、裙甲、兩隻靴子、前手上臂＋前臂（握槍）、後手上臂＋前臂
 const gRideSrc = k => GRIDE.has(k) && GIMG[k] ? `img/g_${GIMG[k]}_ride.png?v=1` : null;
@@ -1532,7 +1532,7 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     if (!m) return false; const i = S.cnt[key] = (S.cnt[key] || 0), _ = S.cnt[key]++; if (i >= m.userData.max) return true; const d = m.userData, s = u.sc ? 1 + (u.sc - 1) * 0.6 : 1;
     if (u.dead > 3.4) return true;   // 倒下一陣子就沉到地下不見
     let f, fallen = u.dead ? Math.min(1, u.dead * 2) : 0;
-    if (u.dead) f = 16 + Math.min(3, Math.floor(fallen * 4)); else if (u.cast > 0 && u.gen) f = 20 + Math.min(4, Math.floor((1 - u.cast / 0.75) * 5)); else if (u.sw > 0) f = 8 + Math.min(5, Math.floor((1 - u.sw / 0.35) * 6)); else if (u.moving) f = Math.floor(((u.ph / 3) % (Math.PI * 2)) / (Math.PI * 2) * 8 + 8) % 8; else f = 14 + (Math.sin(u.ph * 0.3 + u.x) > 0.6 ? 1 : 0);
+    if (u.dead) f = 16 + Math.min(3, Math.floor(fallen * 4)); else if (u.flurry > 0 && !(u.cast > 0)) f = [10, 11, 9, 10, 11, 12][Math.floor(B.t * 28) % 6]; else if (u.cast > 0 && u.gen) f = 20 + Math.min(4, Math.floor((1 - u.cast / 0.75) * 5)); else if (u.sw > 0) f = 8 + Math.min(5, Math.floor((1 - u.sw / 0.35) * 6)); else if (u.moving) f = Math.floor(((u.ph / 3) % (Math.PI * 2)) / (Math.PI * 2) * 8 + 8) % 8; else f = 14 + (Math.sin(u.ph * 0.3 + u.x) > 0.6 ? 1 : 0);
     const flip = Math.cos(u.dead ? u.fallYaw : u.yaw) > 0 ? 1 : 0;
     const lg = !u.dead && u.sw > 0 && u.lx !== undefined ? Math.sin((1 - u.sw / 0.35) * Math.PI) * (u.gen ? 1.1 : 0.75) : 0, rc = !u.dead && u.rec > 0 ? u.rec * (u.gen ? 2 : 3.5) : 0;   // 砍的時候往前撲、被砍的時候往後退一下
     d.P.setXYZ(i, u.x + (u.lx || 0) * lg + (u.rx || 0) * rc, u.y + (u.air || 0) - (u.dead > 2.6 ? (u.dead - 2.6) * 2.2 : 0) + lg * 0.15, u.z + (u.lz || 0) * lg + (u.rz || 0) * rc); d.D.setXYZW(i, f, flip, d.size * s * (u.gen ? 1.18 : 0.82), u.gen && !u.dead ? 1 : 0); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
@@ -1825,6 +1825,11 @@ function flatTick(dt) { for (const f of FLATS) { f.t -= dt; const q = 1 - f.t / 
 
 // 美術畫的特效圖（ChatGPT 生，黑底，用加亮疊上去所以黑色會不見）：護罩、火環、地裂、暈眩星星
 const FXT = {}; { const L = new THREE.TextureLoader(); for (const k of ['shield', 'firering', 'crack', 'stars', 'slash']) FXT[k] = L.load('img/fx_' + k + '.png?v=2', t => { t.userData.ar = t.image.width / t.image.height; }); }
+FXT.thrust = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 64; const g = c.getContext('2d');   // 槍影：一道往前刺的亮光，前面尖
+  const gr = g.createLinearGradient(0, 0, 512, 0); gr.addColorStop(0, 'rgba(255,240,200,0)'); gr.addColorStop(0.55, 'rgba(255,240,200,.55)'); gr.addColorStop(0.85, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,1)');
+  g.fillStyle = gr; g.beginPath(); g.moveTo(0, 30); g.lineTo(420, 24); g.lineTo(512, 32); g.lineTo(420, 40); g.lineTo(0, 34); g.closePath(); g.fill();
+  g.globalAlpha = 0.35; g.beginPath(); g.moveTo(60, 26); g.lineTo(430, 14); g.lineTo(512, 32); g.lineTo(430, 50); g.lineTo(60, 38); g.closePath(); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.userData.ar = 8; return t; })();
 const BILL = []; for (let i = 0; i < 40; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: FXT.crack, transparent: true, opacity: 0, depthWrite: false })); m.center.set(0.5, 0.1); m.visible = false; m.renderOrder = 6; scene.add(m); BILL.push(m); }
 let BLI = 0, BILLS = [];
 function bill(o) { const m = BILL[BLI++ % BILL.length]; BILLS = BILLS.filter(b => b.m !== m); m.material.map = FXT[o.tex]; m.material.color.setHex(o.c ?? 0xffffff); m.material.rotation = o.rot || 0; m.center.set(0.5, o.cy ?? 0.1); m.position.set(o.x, o.y, o.z); m.visible = true; m.material.opacity = 0;
@@ -1997,6 +2002,17 @@ function useSkill(k, side) {
     const t = nearestFoe(u) || { x: u.x, z: u.z + fw * 14 };
     flat({ x: t.x, z: t.z, s0: 12, s1: 13, t: 2.2, c: 0xff7a2a, a: 0.8, fade: 1.2 }); flat({ tex: 'disc', x: t.x, z: t.z, s0: 11, s1: 12, t: 2.2, c: 0xff4a1a, a: 0.35, fade: 1.2 });
     for (let i = 0; i < 60; i++) { const x = t.x + (Math.random() - .5) * 12, z = t.z + (Math.random() - .5) * 10; B.arrows.push({ p: new V3(x, 24 + Math.random() * 8, z), v: new V3(0, -20, 0), side: u.side, life: 3, from: u, dmg: 28 * (u.side === 0 ? 1 + (skLv(u.gen.id) - 1) * 0.2 : 1), fire: true }); }
+  } else if (u.gen.id === 'huoqi' || u.gen.id === 'ehuoqi') { // 百鳥朝鳳槍：站穩狂刺一陣，前面爆出一大片槍影，最後一槍把敵人挑飛上天
+    const dir = side === 0 ? -1 : 1, N = 16; u.flurry = N * 0.07 + 0.25;
+    for (let i = 0; i <= N; i++) (B.later = B.later || []).push({ at: B.t + 0.75 + i * 0.07, fn: () => { if (u.dead) return; const last = i === N, fz = u.z + dir * 2;
+      const y = u.y + 1.2 + (Math.random() - .5) * 1.6, ox = (Math.random() - .5) * 2.4;
+      if (!last) for (let j = 0; j < 2; j++) bill({ tex: 'thrust', x: u.x + (Math.random() - .5) * 3, y: u.y + 0.6 + Math.random() * 2.2, z: fz + dir * (2.5 + Math.random() * 2.5), s0: 0.8, s1: 1.2, t: 0.25, fin: 0.01, fout: 0.1, cy: 0.5, rot: (side === 0 ? 0 : Math.PI) + (Math.random() - .5) * 0.5 });
+      bill({ tex: 'thrust', x: u.x + ox, y, z: fz + dir * (last ? 5 : 3.5), s0: last ? 2.2 : 1.1, s1: last ? 3 : 1.5, t: last ? 0.55 : 0.3, fin: 0.01, fout: 0.12, cy: 0.5, rot: (side === 0 ? 0 : Math.PI) + (Math.random() - .5) * 0.3, c: last ? 0xfff3c0 : 0xffffff });
+      GLOW.burst(new V3(u.x + ox, y, fz + dir * 6.5), last ? 30 : 4, { t: 0.35, c: last ? 0xffe08a : 0xffffff, s: last ? 1.8 : 0.9, s1: 0.1, sp: last ? 10 : 4, g: 2 });
+      sfx(last ? 'clang' : 'swing'); if (i % 3 === 0) sfx('clang');
+      for (const v of B.U) { if (v.dead || !B.hostile(side, v.side)) continue; const dz = (v.z - u.z) * dir, dx = Math.abs(v.x - u.x); if (dz < 0 || dz > 9 || dx > 3.2) continue;
+        hit(v, u.atk * (last ? 2.5 : 0.45), u); v.stun = Math.max(v.stun || 0, B.t + 0.25); if (last) { v.vy = 9 + Math.random() * 3; v.air = Math.max(v.air || 0, 0.01); v.kx = 0; v.kz = dir * 5; } }
+      if (last) { B.shake = 0.5; flash('#fff6c8', 0.3); flat({ x: u.x, z: fz + dir * 5, y: u.y, s0: 2, s1: 12, t: 0.6, c: 0xffd84a }); } } });
   } else { // 鐵騎衝鋒
     const t = nearestFoe(u); let dx = 0, dz = fw || 1; if (t) { const d = Math.hypot(t.x - u.x, t.z - u.z) || 1; dx = (t.x - u.x) / d; dz = (t.z - u.z) / d; }
     (B.later = B.later || []).push({ at: B.t + 0.75, fn: () => { if (u.dead) return; u.cast = 0; u.dash = 1.2; u.dashX = dx; u.dashZ = dz; u.hitSet = new Set(); sfx('charge'); sfx('hoof'); setTimeout(() => sfx('hoof'), 300); setTimeout(() => sfx('hoof'), 600); } });   // 先擺完出招動作再騎馬衝
@@ -2079,7 +2095,7 @@ function step(dt) {
     if (u.rt <= 0 || !u.tgt || u.tgt.dead) { u.rt = 0.4; const q = B.lu && u.side === 0 && B.sq.find(x => x.army === u.army);
       if (q && q.mode === 'one') { if (!B.focus || B.focus.dead) { const pool = B.U.filter(v => !v.dead && B.hostile(0, v.side)); B.focus = pool.filter(v => v.gen).sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))[0] || pool.sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))[0]; } u.tgt = B.focus || nearestFoe(u); }
       else u.tgt = nearestFoe(u); }
-    u.cd -= dt; u.sw = Math.max(0, u.sw - dt); if (u.cast > 0) { u.cast -= dt; u.moving = false; continue; } u.rec = Math.max(0, (u.rec || 0) - dt); let sp = 0;
+    u.cd -= dt; u.sw = Math.max(0, u.sw - dt); if (u.cast > 0) { u.cast -= dt; u.moving = false; continue; } if (u.flurry > 0) { u.flurry -= dt; u.moving = false; continue; } u.rec = Math.max(0, (u.rec || 0) - dt); let sp = 0;
     if (u.tgt) {
       const duel = u.gen && u.tgt.gen && u.k !== 'arc' && u.tgt.k !== 'arc' && !u.dash;   // 武將單挑：站在對方左右兩邊面對面砍，不疊在一起
       if (duel) { if (!u.dc || u.dc.t !== u.tgt) u.dc = u.tgt.dc && u.tgt.dc.t === u ? { t: u.tgt, x: u.tgt.dc.x, z: u.tgt.dc.z } : { t: u.tgt, x: (u.x + u.tgt.x) / 2, z: (u.z + u.tgt.z) / 2 };   // 兩個人約好在中間某一點對打，不會越打越偏
