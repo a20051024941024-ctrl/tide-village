@@ -1504,7 +1504,7 @@ function setupSiege(def, hp) {
   let z = def === 1 ? -46 : 46;   // 城堡畫在守方那一頭的最後面，像無雙兵團：場上照常打，城堡是背景，守軍站在城堡前面
   B.siege = { def, z, hp, max: hp, broken: false };
   WALL.visible = false; if (typeof CASTLE !== 'undefined') CASTLE.sp.visible = false; CASTLE2.sp.visible = false;
-  CAMZ = def === 1 ? -14 : 14; PUNCH = 0; placeCam(); const G = CASTLE2.place(); GX0 = G.x; B.siege.z = G.z + (def === 1 ? -1.2 : 1.2); CASTLE2.show(false); z = B.siege.z; B.siege.gx = G.x; WALL.userData.gate.visible = true; WALL.userData.door.visible = true; WALL.userData.gateM.map = WALL.userData.tex.gT; WALL.userData.gateM.needsUpdate = true;
+  CAMZ = def === 1 ? -6 : 6; PUNCH = 0; placeCam(); const G = CASTLE2.place(); GX0 = G.x; B.siege.z = G.z + (def === 1 ? -1.2 : 1.2); CASTLE2.show(false); z = B.siege.z; B.siege.gx = G.x; WALL.userData.gate.visible = true; WALL.userData.door.visible = true; WALL.userData.gateM.map = WALL.userData.tex.gT; WALL.userData.gateM.needsUpdate = true;
   const n0 = B.U.length;
   for (const [su, sv] of [[0.14, 0.22], [0.24, 0.29], [0.34, 0.345], [0.47, 0.39], [0.57, 0.44], [0.13, 0.33]]) { const P = CASTLE2.spot(su, sv, 70), u = mkUnit(def, 'arc', P.x, P.z, def === 1 ? B.diff : 1); u.onWall = true; u.wy = P.y - hgt(P.x, P.z); u.cd = Math.random() * 2; }
   for (const u of B.U.slice(n0)) u.y = hgt(u.x, u.z) + (u.wy ?? WALLH);
@@ -2131,7 +2131,7 @@ addEventListener('pointerdown', unlockAudio, { capture: true }); addEventListene
 const CAM0 = new V3();
 const CAMB = new V3(); let CAMZ = 0, CAMDRAG = null;
 function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const port = h > w; CAMB.set(port ? 52 : 33, port ? 60 : 40, 0); CAMZ = 0; placeCam(); if (!$('#map').hidden) drawMap(); }
-function placeCam() { const el = 1.1 - PUNCH, pw = PUNCH <= 0 ? 0 : Math.min(1, el / 0.2, PUNCH / 0.35) ** 0.7, pk = 1 - pw * 0.36, cz = CAMZ + (PUNCHZ - CAMZ) * pw * 0.75; const lx = B && B.prep ? 9 : -1, d = (4 + (CAMB.x - 4) * pk) - lx;
+function placeCam() { const el = 1.1 - PUNCH, pw = PUNCH <= 0 ? 0 : Math.min(1, el / 0.2, PUNCH / 0.35) ** 0.7, pk = (1 - pw * 0.36) * (B && B.siege ? 0.8 : 1), cz = CAMZ + (PUNCHZ - CAMZ) * pw * 0.75; const lx = B && B.prep && !B.siege ? 9 : -1, d = (4 + (CAMB.x - 4) * pk) - lx;
   // 攻城時鏡頭往攻方那邊轉一點（像無雙兵團斜斜看到城牆正面）
   const yaw = 0; YAWC += (yaw - YAWC) * 0.08;
   cam.position.set(lx + d * Math.cos(YAWC), CAMB.y * pk, cz + d * Math.sin(YAWC)); cam.lookAt(lx, 0, cz); CAM0.copy(cam.position); }
@@ -2139,7 +2139,7 @@ var YAWC = 0;
 // 鏡頭：自動跟著打得最兇的地方；手指左右拖可以自己看
 function camTick(dt) {
   if (!B) return;
-  if (B.siege) { CAMZ = B.siege.def === 1 ? -14 : 14; placeCam(); return; }   // 攻城時鏡頭固定，城堡貼在畫面邊上
+  if (B.siege) { CAMZ = B.siege.def === 1 ? -6 : 6; placeCam(); return; }   // 攻城時鏡頭固定，城堡貼在畫面邊上
   const sb = 0;
   if (B.prep && !CAMDRAG) CAMZ += (4 + sb - CAMZ) * Math.min(1, dt * 3); else if (!CAMDRAG || performance.now() - CAMDRAG > 2500) { let sz = 0, n = 0; for (const u of B.U) if (!u.dead && !u.onWall) { sz += u.z; n++; } const tz = n ? sz / n : 0; CAMZ += (Math.max(-36, Math.min(36, tz + sb)) - CAMZ) * Math.min(1, dt * 1.5); }
   placeCam();
