@@ -880,8 +880,8 @@ const sqN = (L, i) => { const q = L.sq[i]; if (!q) return 0; const other = L.sq.
 // 擺陣（學無雙兵團）：近戰隊在前、弓兵隊在後，每隊排成直的一塊；武將站在兩隊中間、上下散開
 const SQZ = q => TY[q.t].base === 'arc' ? 32 : 24;
 // 一隊兵排成直的細長條（學無雙兵團）：2 排、每個人分開站，看得出一個一個
-const COLDX = 2.7, COLDZ = 2.4;
-function placeBlock(side, t, n, z, army, mult) { const rows = Math.min(5, n), cols = Math.ceil(n / rows), fz = side === 0 ? 1 : -1; for (let k = 0; k < n; k++) { const r = k % rows, c = Math.floor(k / rows); mkUnit(side, t, (r - (rows - 1) / 2) * COLDX, (z + (c - (cols - 1) / 2) * COLDZ) * fz, mult || 1, null, army); } }
+const COLDX = 2.5, COLDZ = 2.9;
+function placeBlock(side, t, n, z, army, mult) { const rows = Math.ceil(n / 2), cols = Math.ceil(n / rows), fz = side === 0 ? 1 : -1; for (let k = 0; k < n; k++) { const r = k % rows, c = Math.floor(k / rows); mkUnit(side, t, (r - (rows - 1) / 2) * COLDX, (z + (c - (cols - 1) / 2) * COLDZ) * fz, mult || 1, null, army); } }
 function squadZ(list) { const melee = list.filter(q => TY[q.t].base !== 'arc'); return list.map(q => TY[q.t].base === 'arc' ? 21.5 : 15 + melee.indexOf(q) * 3.6); }
 // 武將分前排、後排（位置固定，不能拖）：前排最多 3 位站在士兵最前面，後排最多 2 位站在弓兵後面
 const ROWMAX = { f: 3, b: 2 }, ROWN = { f: '前排', b: '後排' };
@@ -889,15 +889,15 @@ const rowPref = k => (C.rows && C.rows[k]) || (GEN_DEF[k] && GEN_DEF[k].kind ===
 function fitRows(list) { const r = {}, c = { f: 0, b: 0 }; for (const k of list) { let w = rowPref(k); if (c[w] >= ROWMAX[w]) w = w === 'f' ? 'b' : 'f'; r[k] = w; c[w]++; } return r; }
 function rowPos(row, n, N) { return row === 'f' ? [(n - (N - 1) / 2) * 3.4, 12] : [(n - (N - 1) / 2) * 3.8, 27]; }
 // 開打前自己排：前・中・後三排，武將和兵團都可以拖到想要的那一排
-const ROWZ = { f: 8, m: 18, b: 28 }, ROW3 = { f: '前', m: '中', b: '後' };
+const ROWZ = { f: 7, m: 18, b: 29 }, ROW3 = { f: '前', m: '中', b: '後' };
 const posPref = (key, kind) => (C.pos && C.pos[key]) || (key.startsWith('sq') ? (kind === 'arc' ? 'b' : 'm') : (kind === 'arc' ? 'b' : 'f'));
 function lineLayout() {   // 每個武將／兵團站哪裡：一排裡武將站最前面一列（上下散開），兵團一隊一隊往後排
   const out = {}, rows = { f: [], m: [], b: [] };
   for (const k of B.pick || []) rows[posPref(k, GEN_DEF[k].kind)].push({ key: k, gen: 1 });
   for (const q of B.sq || []) if (q.i !== undefined) rows[posPref('sq' + q.i, TY[q.t].base)].push({ key: 'sq' + q.i, q });
-  for (const r in rows) { const G = rows[r].filter(x => x.gen), Q = rows[r].filter(x => x.q), ws = (G.length ? [3] : []).concat(Q.map(() => 5.6)), tot = ws.reduce((a, b) => a + b, 0); let z = ROWZ[r] - tot / 2, k = 0;
-    if (G.length) { const zc = z + ws[k++] / 2; G.forEach((g, n) => out[g.key] = { row: r, x: (n - (G.length - 1) / 2) * 3.8, z: zc }); z += 3; }
-    for (const it of Q) { out[it.key] = { row: r, x: 0, z: z + 2.8 }; z += 5.6; } }
+  for (const r in rows) { const G = rows[r].filter(x => x.gen), Q = rows[r].filter(x => x.q), ws = (G.length ? [3.5] : []).concat(Q.map(() => 7)), tot = ws.reduce((a, b) => a + b, 0); let z = ROWZ[r] - tot / 2, k = 0;
+    if (G.length) { const zc = z + ws[k++] / 2; G.forEach((g, n) => out[g.key] = { row: r, x: (n - (G.length - 1) / 2) * 3.8, z: zc }); z += 3.5; }
+    for (const it of Q) { out[it.key] = { row: r, x: 0, z: z + 3.5 }; z += 7; } }
   return out;
 }
 function genSlot(k, list) { const R = fitRows(list), mine = list.filter(x => R[x] === R[k]); return rowPos(R[k], mine.indexOf(k), mine.length); }
@@ -1459,7 +1459,7 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     let f, fallen = u.dead ? Math.min(1, u.dead * 2) : 0;
     if (u.dead) f = 16 + Math.min(3, Math.floor(fallen * 4)); else if (u.sw > 0) f = 8 + Math.min(5, Math.floor((1 - u.sw / 0.35) * 6)); else if (u.moving) f = Math.floor(((u.ph / 3) % (Math.PI * 2)) / (Math.PI * 2) * 8 + 8) % 8; else f = 14 + (Math.sin(u.ph * 0.3 + u.x) > 0.6 ? 1 : 0);
     const flip = Math.cos(u.dead ? u.fallYaw : u.yaw) > 0 ? 1 : 0;
-    d.P.setXYZ(i, u.x, u.y + (u.air || 0) - (u.dead > 2.6 ? (u.dead - 2.6) * 2.2 : 0), u.z); d.D.setXYZW(i, f, flip, d.size * s * (u.gen ? 1.18 : 1), u.gen && !u.dead ? 1 : 0); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
+    d.P.setXYZ(i, u.x, u.y + (u.air || 0) - (u.dead > 2.6 ? (u.dead - 2.6) * 2.2 : 0), u.z); d.D.setXYZW(i, f, flip, d.size * s * (u.gen ? 1.18 : 0.82), u.gen && !u.dead ? 1 : 0); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
     if (!u.dead && S.dn < MAX) { TM.position.set(u.x, u.y + 0.05, u.z); TM.scale.set(0.75 * s * (key === 'paladin' ? 1.5 : 1), 1, 0.55 * s); TM.updateMatrix(); DISK.setMatrixAt(S.dn, TM.matrix); DISK.setColorAt(S.dn++, TC.set(u.gen ? 0xffcc33 : col)); }
     return true;
   };
@@ -1664,7 +1664,7 @@ function joinBattle(ai) {
 function deploy(side, teams, mult) {   // 敵人也照同樣擺法：近戰一塊塊在前、弓兵在後、武將在中間
   const fz = side === 0 ? 1 : -1, mel = [], arc = [], gens = [];
   teams.forEach(tm => { for (const [t, n] of Object.entries(tm.u)) for (let i = 0; i < n; i++) (TY[t].base === 'arc' ? arc : mel).push([t, tm.army]); if (tm.gen) gens.push(tm); });
-  const block = (list, z0) => { for (let b = 0; b * 15 < list.length; b++) { const part = list.slice(b * 15, b * 15 + 15), rows = Math.min(5, part.length), cols = Math.ceil(part.length / rows); part.forEach(([t, army], k) => { const r = k % rows, c = Math.floor(k / rows); mkUnit(side, t, (r - (rows - 1) / 2) * COLDX, (z0 + b * 7.5 + (c - (cols - 1) / 2) * COLDZ) * fz, mult, null, army); }); } };
+  const block = (list, z0) => { for (let b = 0; b * 15 < list.length; b++) { const part = list.slice(b * 15, b * 15 + 15), rows = Math.ceil(part.length / 2), cols = Math.ceil(part.length / rows); part.forEach(([t, army], k) => { const r = k % rows, c = Math.floor(k / rows); mkUnit(side, t, (r - (rows - 1) / 2) * COLDX, (z0 + b * 7.5 + (c - (cols - 1) / 2) * COLDZ) * fz, mult, null, army); }); } };
   block(mel, 15); block(arc, 23 + Math.max(0, Math.ceil(mel.length / 15) - 1) * 7.5);
   for (const row of ['f', 'b']) { const L = gens.filter(tm => (tm.gen.kind === 'arc' ? 'b' : 'f') === row); L.forEach((tm, n) => { const p = rowPos(row, n, L.length); mkUnit(side, tm.gen.kind, p[0], p[1] * fz, mult * (tm.gm || 1), tm.gen, tm.army); }); }
 }
@@ -1921,7 +1921,7 @@ function useSkill(k, side) {
     u.dash = 1.2; u.dashX = dx; u.dashZ = dz; u.hitSet = new Set(); sfx('hoof'); setTimeout(() => sfx('hoof'), 300); setTimeout(() => sfx('hoof'), 600);
   }
 }
-function nearestFoe(u) { const S = B.siege, wall = S && !S.broken && u.k !== 'arc'; let best = null, bd = 1e9; for (const v of B.U) { if (v.dead || !B.hostile(u.side, v.side)) continue; if (wall && (v.onWall || (v.z - wallZ(v.x)) * (u.z - wallZ(u.x)) < 0)) continue; const d = ((v.x - u.x) ** 2 + (v.z - u.z) ** 2) * (!!v.gen === !!u.gen ? 1 : 9); if (d < bd) { bd = d; best = v; } } return best; }   // 武將先找武將、小兵先找小兵（找不到才打別的）
+function nearestFoe(u) { const S = B.siege, wall = S && !S.broken && u.k !== 'arc'; let best = null, bd = 1e9; for (const v of B.U) { if (v.dead || !B.hostile(u.side, v.side)) continue; if (wall && (v.onWall || (v.z - wallZ(v.x)) * (u.z - wallZ(u.x)) < 0)) continue; const d = ((v.x - u.x) ** 2 + (v.z - u.z) ** 2) * (!!v.gen === !!u.gen ? 1 : 9) * (u.k === 'arc' ? 1 : 1 + ((B.tcnt && B.tcnt.get(v)) || 0) * 0.8); if (d < bd) { bd = d; best = v; } } return best; }   // 武將先找武將、小兵先找小兵（找不到才打別的）
 // 倒下的動作：被打飛往後、在空中往後倒、落地揚起灰塵；武將更大：金光爆開、地上一圈光、畫面震一下、一道光往上飄
 function deathFx(v) {
   const g = !!v.gen, a = v.fallYaw ?? v.yaw, k = g ? 9 : 5 + Math.random() * 3;
@@ -1978,6 +1978,7 @@ function step(dt) {
   }
   if (B.thirdWaves > 0) { B.thirdT -= dt; if (B.thirdT <= 0) { B.thirdT = 3; B.thirdWaves--; const z = (Math.random() - .5) * 16, k = ['cav', 'arc', 'inf'][B.thirdWaves]; for (let i = 0; i < 5; i++) mkUnit(2, k, -32 - Math.floor(i / 4) * 1.3, z + (i % 4 - 1.5) * 1.25, 1); if (B.thirdWaves === 1) { const g = GREEN_GEN[Math.floor(Math.random() * 2)]; mkUnit(2, g[1], -35, z, 1, { id: 'g', n: B.third === 2 ? g[0] : g[0].replace('翠林', NAT[B.third].n.slice(0, 2)), sk: SKN[g[1]], kind: g[1] }); } } }
   // 單位
+  B.tcnt = new Map(); for (const u of B.U) if (!u.dead && u.tgt && u.k !== 'arc') B.tcnt.set(u.tgt, (B.tcnt.get(u.tgt) || 0) + 1);
   for (const u of B.U) {
     if (u.dead) { u.dead += dt; deadTick(u, dt); continue; }
     const T = TY[u.t];
@@ -2014,7 +2015,7 @@ function step(dt) {
     }
     u.moving = sp > 0; u.ph += dt * (sp + 0.5) * 3;
     if (sp > 4.5 && Math.random() < dt * 6) puff(new V3(u.x, u.y + 0.2, u.z), 0xcdbb94, 0.8, 0.6);
-    if (!u.onWall) for (const v of B.U) { if (v === u || v.dead || v.onWall) continue; const ex = u.x - v.x, ez = u.z - v.z, d2 = ex * ex + ez * ez, rr = 1.2 * ((u.sc || 1) + (v.sc || 1)) / 2 * (u.k === 'cav' || v.k === 'cav' ? 1.5 : 1); if (d2 < rr * rr && d2 > 1e-4) { const dd = Math.sqrt(d2), k = (rr - dd) / dd * 0.5; u.x += ex * k; u.z += ez * k; } }
+    if (!u.onWall) for (const v of B.U) { if (v === u || v.dead || v.onWall) continue; const ex = u.x - v.x, ez = u.z - v.z, d2 = ex * ex + ez * ez, rr = 1.75 * ((u.sc || 1) + (v.sc || 1)) / 2 * (u.k === 'cav' || v.k === 'cav' ? 1.3 : 1); if (d2 < rr * rr && d2 > 1e-4) { const dd = Math.sqrt(d2), k = (rr - dd) / dd * 0.6; u.x += ex * k; u.z += ez * k; } }
     u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-46, Math.min(46, u.z)); u.y = hgt(u.x, u.z);
     if (B.siege && !u.onWall) { const S = B.siege, sd = Math.sign(u.z - wallZ(u.x)) || u.ws || 1; if (u.ws === undefined) u.ws = sd; if (sd !== u.ws) { if (S.broken && Math.abs(u.x) < 3) u.ws = sd; else u.z = wallZ(u.x) + u.ws * 0.9; } }
     if (u.onWall) u.y += (u.wy ?? WALLH);
