@@ -1215,7 +1215,7 @@ const CASTLE2 = (() => { const TL = new THREE.TextureLoader(), t = f => { const 
       // 城牆跟場地一樣寬：城牆底部（圖上 0.76～1.0）剛好對齊打仗那一條（LANE）
       let H, ny; { const r = new V3(0.86, -0.3, 0.5).unproject(cam).sub(cam.position).normalize(), zc = cam.position.z + r.z * (-cam.position.y / r.y);
         const yf = new V3(LANE[0], 0, zc).project(cam).y, yn = new V3(LANE[1], 0, zc).project(cam).y, Hn = (yf - yn) / (1 - 0.76); H = Hn * hh; ny = yn + Hn / 2; }
-      const W = H * ASP, nx = 1 - (W / hw) * 0.52;   // 城堡有一部分超出右邊，像無雙兵團只看到靠近的那一面
+      const W = H * ASP * 1.7, nx = 1 - (W / hw) * 0.42;   // 城牆拉寬一點（作者要更寬）   // 城堡有一部分超出右邊，像無雙兵團只看到靠近的那一面
       sp.scale.set(W, H, 1); sp.center.set(0.5, 0.5); sp.position.copy(at(nx, ny, D)); o.ndc = { nx, ny, hw, hh, W, H, at };
       // 城門底下那一點在地上的位置
       const gx = nx + (GU - 0.5) * W / hw, gy = ny + (0.5 - GV) * H / hh, v = new V3(gx, gy, 0.5).unproject(cam).sub(cam.position).normalize(), k = -cam.position.y / v.y;
