@@ -1384,9 +1384,9 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     vec3 hsv(vec3 c){ vec4 K = vec4(0., -1./3., 2./3., -1.); vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g)); vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r)); float d = q.x - min(q.w, q.y); return vec3(abs(q.z + (q.w - q.y) / (6. * d + 1e-10)), d / (q.x + 1e-10), q.x); }
     vec3 rgb(vec3 c){ vec3 p = abs(fract(c.xxx + vec3(1., 2./3., 1./3.)) * 6. - 3.); return c.z * mix(vec3(1.), clamp(p - 1., 0., 1.), c.y); }
     void main(){ vec4 c = texture2D(map, vUv);
-      if (c.a < .5) { if (vO < .5) discard; vec2 px = vec2(3.2 / ${CELL * GX}., 3.2 / ${CELL * GY}.); float o = 0.;   // 武將外面描一圈金邊，一眼看得出來
+      if (c.a < .5) { if (vO < .25) discard; float pw = vO > .75 ? 3.2 : 2.2; vec2 px = vec2(pw / ${CELL * GX}., pw / ${CELL * GY}.); float o = 0.;   // 武將外面描一圈金邊，一眼看得出來
         for (int k = 0; k < 8; k++) { float a = float(k) * .785; o = max(o, texture2D(map, vUv + vec2(cos(a), sin(a)) * px).a); }
-        if (o < .5) discard; gl_FragColor = vec4(pow(vec3(1., .78, .2), vec3(2.2)), 1.);
+        if (o < .5) discard; vec3 tc = hsv(vC); tc.y = max(tc.y, .75); tc.z = max(tc.z, .9); gl_FragColor = vec4(pow(vO > .75 ? vec3(1., .78, .2) : rgb(tc), vec3(2.2)), 1.);   /* 小兵描一圈自己隊伍的顏色 */
 #include <colorspace_fragment>
         return; }
       vec3 h = hsv(c.rgb);
@@ -1395,7 +1395,12 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
 #include <colorspace_fragment>
 }`;
   const MAX = 160;
+  const SIMG = { militia: 's_inf', archer: 's_arc', paladin: 's_cav' };   /* 三國小兵：藤甲步兵、弓兵、騎兵（整張圖，跟武將一樣的做法） */
   S.load = () => {
+    let left = 0; const NEW = {};
+    for (const key of Object.values(KEY)) for (const sfx of ['', '_atk']) { left++; const x = new Image(); x.onload = () => { NEW[key + sfx] = x; if (--left === 0) build(NEW); }; x.onerror = () => { if (--left === 0) build(NEW); }; x.src = 'img/' + SIMG[key] + sfx + '.png?v=2'; }
+  };
+  S.loadOld = () => {
     let left = 0;
     for (const key of Object.values(KEY)) { const im = {}; RIG[key].im = im;
       for (const q of ['body', 'leg', 'armf', 'armb']) { left++; const x = new Image(); x.onload = () => { im[q] = x; if (--left === 0) build(); }; x.onerror = () => { console.warn('小人圖載入失敗', key, q); }; x.src = '../zc/img/r_' + key + '_' + q + '.png?v=1'; } }
@@ -1408,9 +1413,11 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: tex } }, vertexShader: VS, fragmentShader: FS }));
     m.frustumCulled = false; m.userData = { P: A('iPos', 3), D: A('iD', 4), C: A('iC', 3), E: A('iE', 2), size, max }; scene.add(m); return m;
   }
-  function build() {
+  function build(NEW) {
     S.atl = {};
-    for (const key of Object.values(KEY)) { const cv = atlas(key); S.mesh[key] = mkMesh(cv, SIZE[key], MAX); S.atl[key] = cv; }
+    for (const key of Object.values(KEY)) { let cv, sz = SIZE[key];
+      if (NEW && NEW[key]) { cv = genAtlas(NEW[key], key === 'paladin', NEW[key + '_atk'] || null); sz = SIZE[key] * Math.min(1.9, cv.grow || 1); } else cv = atlas(key);
+      S.mesh[key] = mkMesh(cv, sz, MAX); S.atl[key] = cv; }
     S.ok = true;
   }
   // 武將：一張站姿圖，自動把腳切成左右兩塊，走路時輪流抬腳（騎馬的改成上下顛）
@@ -1586,7 +1593,7 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     if (u.dead) f = 16 + Math.min(3, Math.floor(fallen * 4)); else if (u.flurry > 0 && !(u.cast > 0)) f = [10, 11, 9, 10, 11, 12][Math.floor(B.t * 28) % 6]; else if (u.cast > 0 && u.gen) f = 20 + Math.min(4, Math.floor((1 - u.cast / 0.75) * 5)); else if (u.sw > 0) f = 8 + Math.min(5, Math.floor((1 - u.sw / 0.35) * 6)); else if (u.moving) f = Math.floor(((u.ph / 3) % (Math.PI * 2)) / (Math.PI * 2) * 8 + 8) % 8; else f = 14 + (Math.sin(u.ph * 0.3 + u.x) > 0.6 ? 1 : 0);
     const flip = Math.cos(u.dead ? u.fallYaw : u.yaw) > 0 ? 1 : 0;
     const lg = !u.dead && u.sw > 0 && u.lx !== undefined ? Math.sin((1 - u.sw / 0.35) * Math.PI) * (u.gen ? 1.1 : 0.75) : 0, rc = !u.dead && u.rec > 0 ? u.rec * (u.gen ? 2 : 3.5) : 0;   // 砍的時候往前撲、被砍的時候往後退一下
-    d.P.setXYZ(i, u.x + (u.lx || 0) * lg + (u.rx || 0) * rc, u.y + (u.air || 0) - (u.dead > (u.gen ? 4.4 : 2.6) ? (u.dead - (u.gen ? 4.4 : 2.6)) * 2.2 : 0) + lg * 0.15, u.z + (u.lz || 0) * lg + (u.rz || 0) * rc); d.D.setXYZW(i, f, flip, d.size * s * (u.gen ? 1.65 : 0.82), u.gen && !u.dead ? 1 : 0); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
+    d.P.setXYZ(i, u.x + (u.lx || 0) * lg + (u.rx || 0) * rc, u.y + (u.air || 0) - (u.dead > (u.gen ? 4.4 : 2.6) ? (u.dead - (u.gen ? 4.4 : 2.6)) * 2.2 : 0) + lg * 0.15, u.z + (u.lz || 0) * lg + (u.rz || 0) * rc); d.D.setXYZW(i, f, flip, d.size * s * (u.gen ? 1.65 : 0.82), u.dead ? 0 : u.gen ? 1 : 0.5); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
     if (!u.dead && S.dn < MAX) { TM.position.set(u.x, u.y + 0.05, u.z); TM.scale.set(0.75 * s * (key === 'paladin' ? 1.5 : 1), 1, 0.55 * s); TM.updateMatrix(); DISK.setMatrixAt(S.dn, TM.matrix); DISK.setColorAt(S.dn++, TC.set(u.gen ? 0xffcc33 : col)); }
     return true;
   };
