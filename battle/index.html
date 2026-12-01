@@ -1463,7 +1463,8 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     let f, fallen = u.dead ? Math.min(1, u.dead * 2) : 0;
     if (u.dead) f = 16 + Math.min(3, Math.floor(fallen * 4)); else if (u.sw > 0) f = 8 + Math.min(5, Math.floor((1 - u.sw / 0.35) * 6)); else if (u.moving) f = Math.floor(((u.ph / 3) % (Math.PI * 2)) / (Math.PI * 2) * 8 + 8) % 8; else f = 14 + (Math.sin(u.ph * 0.3 + u.x) > 0.6 ? 1 : 0);
     const flip = Math.cos(u.dead ? u.fallYaw : u.yaw) > 0 ? 1 : 0;
-    d.P.setXYZ(i, u.x, u.y + (u.air || 0) - (u.dead > 2.6 ? (u.dead - 2.6) * 2.2 : 0), u.z); d.D.setXYZW(i, f, flip, d.size * s * (u.gen ? 1.18 : 0.82), u.gen && !u.dead ? 1 : 0); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
+    const lg = !u.dead && u.sw > 0 && u.lx !== undefined ? Math.sin((1 - u.sw / 0.35) * Math.PI) * (u.gen ? 1.1 : 0.75) : 0, rc = !u.dead && u.rec > 0 ? u.rec * (u.gen ? 2 : 3.5) : 0;   // 砍的時候往前撲、被砍的時候往後退一下
+    d.P.setXYZ(i, u.x + (u.lx || 0) * lg + (u.rx || 0) * rc, u.y + (u.air || 0) - (u.dead > 2.6 ? (u.dead - 2.6) * 2.2 : 0) + lg * 0.15, u.z + (u.lz || 0) * lg + (u.rz || 0) * rc); d.D.setXYZW(i, f, flip, d.size * s * (u.gen ? 1.18 : 0.82), u.gen && !u.dead ? 1 : 0); TC.set(col); d.C.setXYZ(i, TC.r, TC.g, TC.b); d.E.setXY(i, u.dead ? 0.25 : 1, u.dead ? 0.75 : (u.hitT > 0 ? 1.6 : B.buffs && B.buffs[u.side] && B.buffs[u.side].atk > B.t ? 1.18 + Math.sin(B.t * 10) * 0.08 : 1));
     if (!u.dead && S.dn < MAX) { TM.position.set(u.x, u.y + 0.05, u.z); TM.scale.set(0.75 * s * (key === 'paladin' ? 1.5 : 1), 1, 0.55 * s); TM.updateMatrix(); DISK.setMatrixAt(S.dn, TM.matrix); DISK.setColorAt(S.dn++, TC.set(u.gen ? 0xffcc33 : col)); }
     return true;
   };
@@ -1914,26 +1915,34 @@ function useSkill(k, side) {
   const fw = side === 0 ? -1 : side === 1 ? 1 : 0;
   if (kind === 'inf') { // 旋風斬
     for (const v of B.U) if (!v.dead && B.hostile(u.side, v.side) && Math.hypot(v.x - u.x, v.z - u.z) < 5) { hit(v, 60 * (u.atk / TY.inf.atk / 2.4) * (u.side === 0 ? 1 + (skLv(u.gen.id) - 1) * 0.2 : 1), u); const d = Math.hypot(v.x - u.x, v.z - u.z) || 1; v.kx = (v.x - u.x) / d * 9; v.kz = (v.z - u.z) / d * 9; v.vy = 7 + Math.random() * 3; }
-    RING.visible = true; RING.position.set(u.x, u.y + 0.6, u.z); RING.scale.setScalar(0.5); B.ring = 0.5; whirl(u);
+    RING.visible = true; RING.position.set(u.x, u.y + 0.6, u.z); RING.scale.setScalar(0.5); B.ring = 0.5; whirl(u); sfx('whirl');
     // 美術畫的大刀光：兩道交叉一前一後劈出去，放大、旋轉、淡出
     bill({ tex: 'slash', x: u.x, y: u.y + 1.6, z: u.z, s0: 3, s1: 7.5, t: 0.55, gt: 0.22, cy: 0.5, rot: -0.3, spin: -2.2, fin: 0.04, fout: 0.3 });
     (B.later = B.later || []).push({ at: B.t + 0.16, fn: () => { bill({ tex: 'slash', x: u.x, y: u.y + 1.4, z: u.z, s0: 3.5, s1: 8.5, t: 0.6, gt: 0.22, cy: 0.5, rot: 2.6, spin: 2.6, fin: 0.04, fout: 0.32 }); B.shake = Math.max(B.shake, 0.3); } });
     for (let i = 0; i < 3; i++) flat({ tex: 'arc', x: u.x, z: u.z, y: u.y + 0.3 + i * 0.4, s0: 6 + i * 1.5, s1: 9 + i * 2, t: 0.7, c: i ? 0xbfe8ff : 0xffffff, spin: 16 - i * 3, ry: i * 2 });
     flat({ x: u.x, z: u.z, y: u.y, s0: 2, s1: 15, t: 0.8, c: 0xffe066 }); GLOW.burst(new V3(u.x, u.y + 1, u.z), 70, { t: 0.7, c: 0xfff3c0, s: 1.3, s1: 0.2, sp: 16, drag: 3 });
   } else if (kind === 'arc') { // 箭雨：落在最近的一群敵人身上
+    sfx('rain');
     const t = nearestFoe(u) || { x: u.x, z: u.z + fw * 14 };
     flat({ x: t.x, z: t.z, s0: 12, s1: 13, t: 2.2, c: 0xff7a2a, a: 0.8, fade: 1.2 }); flat({ tex: 'disc', x: t.x, z: t.z, s0: 11, s1: 12, t: 2.2, c: 0xff4a1a, a: 0.35, fade: 1.2 });
     for (let i = 0; i < 60; i++) { const x = t.x + (Math.random() - .5) * 12, z = t.z + (Math.random() - .5) * 10; B.arrows.push({ p: new V3(x, 24 + Math.random() * 8, z), v: new V3(0, -20, 0), side: u.side, life: 3, from: u, dmg: 28 * (u.side === 0 ? 1 + (skLv(u.gen.id) - 1) * 0.2 : 1), fire: true }); }
   } else { // 鐵騎衝鋒
     const t = nearestFoe(u); let dx = 0, dz = fw || 1; if (t) { const d = Math.hypot(t.x - u.x, t.z - u.z) || 1; dx = (t.x - u.x) / d; dz = (t.z - u.z) / d; }
-    u.dash = 1.2; u.dashX = dx; u.dashZ = dz; u.hitSet = new Set(); sfx('hoof'); setTimeout(() => sfx('hoof'), 300); setTimeout(() => sfx('hoof'), 600);
+    u.dash = 1.2; u.dashX = dx; u.dashZ = dz; u.hitSet = new Set(); sfx('charge'); sfx('hoof'); setTimeout(() => sfx('hoof'), 300); setTimeout(() => sfx('hoof'), 600);
   }
 }
-function nearestFoe(u) { const S = B.siege, wall = S && !S.broken && u.k !== 'arc'; let best = null, bd = 1e9; for (const v of B.U) { if (v.dead || !B.hostile(u.side, v.side)) continue; if (wall && (v.onWall || (v.z - wallZ(v.x)) * (u.z - wallZ(u.x)) < 0)) continue; const d = ((v.x - u.x) ** 2 + (v.z - u.z) ** 2) * (!!v.gen === !!u.gen ? 1 : 9) * (u.k === 'arc' ? 1 : 1 + ((B.tcnt && B.tcnt.get(v)) || 0) * 0.8); if (d < bd) { bd = d; best = v; } } return best; }   // 武將先找武將、小兵先找小兵（找不到才打別的）
+function nearestFoe(u) { const S = B.siege, wall = S && !S.broken && u.k !== 'arc'; let best = null, bd = 1e9;
+  // 武將一對一：每位武將挑一個還沒人單挑的敵將；敵將都被挑走了，多出來的武將去打小兵
+  const gmode = u.gen ? (B.U.some(v => v.gen && !v.dead && B.hostile(u.side, v.side) && !(wall && (v.z - wallZ(v.x)) * (u.z - wallZ(u.x)) < 0) && (!B.gclaim || !B.gclaim.get(v) || B.gclaim.get(v) === u)) ? 'gen' : 'sol') : null;
+  for (const v of B.U) { if (v.dead || !B.hostile(u.side, v.side)) continue; if (wall && (v.onWall || (v.z - wallZ(v.x)) * (u.z - wallZ(u.x)) < 0)) continue;
+    if (gmode === 'gen' && (!v.gen || (B.gclaim && B.gclaim.get(v) && B.gclaim.get(v) !== u))) continue; if (gmode === 'sol' && v.gen) continue;
+    const d = ((v.x - u.x) ** 2 + (v.z - u.z) ** 2) * (u.gen || !!v.gen === !!u.gen ? 1 : 9) * (u.k === 'arc' || u.gen ? 1 : 1 + ((B.tcnt && B.tcnt.get(v)) || 0) * 0.8); if (d < bd) { bd = d; best = v; } }
+  if (!best && gmode) { const k = u.gen; u.gen = null; best = nearestFoe(u); u.gen = k; }
+  return best; }
 // 倒下的動作：被打飛往後、在空中往後倒、落地揚起灰塵；武將更大：金光爆開、地上一圈光、畫面震一下、一道光往上飄
 function deathFx(v) {
   const g = !!v.gen, a = v.fallYaw ?? v.yaw, k = g ? 9 : 5 + Math.random() * 3;
-  v.dkx = Math.sin(a) * k; v.dkz = Math.cos(a) * k; v.vy = g ? 9 : 5 + Math.random() * 2; v.air = Math.max(v.air || 0, 0.01); v.landed = false;
+  v.dkx = Math.sin(a) * k; v.dkz = Math.cos(a) * k; v.vy = g ? 9 : 5 + Math.random() * 2; v.air = Math.max(v.air || 0, 0.01); v.landed = false; if (!g) sfx('die');
   const p = new V3(v.x, v.y + 1.2 * (v.sc || 1), v.z);
   GLOW.burst(p, g ? 70 : 10, { t: g ? 1 : 0.45, c: g ? 0xffd25a : 0xffffff, s: g ? 2.4 : 1, s1: 0.1, sp: g ? 12 : 5, g: 6 }); if (g) GLOW.burst(p, 30, { t: 0.6, c: 0xffffff, s: 3, s1: 0.2, sp: 6, g: 0 });
   if (g) { flat({ x: v.x, z: v.z, y: v.y, s0: 2, s1: 18, t: 0.9, c: 0xffc84a, a: 1 }); flat({ tex: 'disc', x: v.x, z: v.z, y: v.y, s0: 6, s1: 7, t: 1.6, c: 0xffd060, a: 0.6, fade: 1 }); BLOOM.hot = Math.max(BLOOM.hot, 2); B.shake = Math.max(B.shake || 0, 0.5); flash('#fff2c0', 0.25); sfx('gate'); }
@@ -1947,7 +1956,7 @@ function deadTick(u, dt) {
 function hit(v, dmg, from) {
   if (from && from.t && v.t) dmg *= advMul(from, v);
   if (B.buffs) { if (from && B.buffs[from.side] && B.buffs[from.side].atk > B.t) dmg *= 1.35; if (B.buffs[v.side] && B.buffs[v.side].def > B.t) dmg *= 0.5; }
-  v.hp -= dmg; v.hitT = 0.12; dmgNum(v, dmg, from && from.gen);
+  v.hp -= dmg; v.hitT = 0.12; if (from && from.x !== undefined) { const ex = v.x - from.x, ez = v.z - from.z, ed = Math.hypot(ex, ez) || 1; v.rec = 0.2; v.rx = ex / ed; v.rz = ez / ed; } dmgNum(v, dmg, from && from.gen);
   if (B.lu && from && from.side === 0 && !from.gen) { for (const k of B.lu.gens) B.en[k] = Math.min(100, (B.en[k] || 0) + 0.5); }
   else if (from && from.side === 0) { const g = B.U.find(w => w.gen && w.side === 0 && w.army === from.army); if (g) B.en[g.gen.id] = Math.min(100, (B.en[g.gen.id] || 0) + (from.gen ? 0 : 1.5)); } for (let i = 0; i < 3; i++) B.fx.push({ p: new V3(v.x, v.y + 1.1 * (v.sc || 1), v.z), v: new V3((Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4), t: 0.45 });
   if (v.hp <= 0 && !v.dead) { v.dead = 0.001; for (let i = 0; i < 3; i++) puff(new V3(v.x + (Math.random() - .5) * 0.6, v.y + 0.6, v.z + (Math.random() - .5) * 0.6), 0xeeeeee, 1, 1.1); v.fallYaw = from ? Math.atan2(v.x - from.x, v.z - from.z) : v.yaw; deathFx(v); if (v.gen) { herald(`${v.gen.n} 倒下了！`, v.side === 0 ? '武將會在下一場回來' : '敵方士氣大跌'); if (v.side !== 0) for (const w of B.U) if (w.side === v.side && !w.dead) w.atk *= 0.85; renderDeck(); } }
@@ -1986,7 +1995,7 @@ function step(dt) {
   }
   if (B.thirdWaves > 0) { B.thirdT -= dt; if (B.thirdT <= 0) { B.thirdT = 3; B.thirdWaves--; const z = (Math.random() - .5) * 16, k = ['cav', 'arc', 'inf'][B.thirdWaves]; for (let i = 0; i < 5; i++) mkUnit(2, k, -32 - Math.floor(i / 4) * 1.3, z + (i % 4 - 1.5) * 1.25, 1); if (B.thirdWaves === 1) { const g = GREEN_GEN[Math.floor(Math.random() * 2)]; mkUnit(2, g[1], -35, z, 1, { id: 'g', n: B.third === 2 ? g[0] : g[0].replace('翠林', NAT[B.third].n.slice(0, 2)), sk: SKN[g[1]], kind: g[1] }); } } }
   // 單位
-  B.tcnt = new Map(); for (const u of B.U) if (!u.dead && u.tgt && u.k !== 'arc') B.tcnt.set(u.tgt, (B.tcnt.get(u.tgt) || 0) + 1);
+  B.tcnt = new Map(); B.gclaim = new Map(); for (const u of B.U) { if (u.dead || !u.tgt || u.tgt.dead) continue; if (u.k !== 'arc') B.tcnt.set(u.tgt, (B.tcnt.get(u.tgt) || 0) + 1); if (u.gen && u.tgt.gen && !B.gclaim.has(u.tgt)) B.gclaim.set(u.tgt, u); }
   for (const u of B.U) {
     if (u.dead) { u.dead += dt; deadTick(u, dt); continue; }
     const T = TY[u.t];
@@ -1999,21 +2008,27 @@ function step(dt) {
     if (u.rt <= 0 || !u.tgt || u.tgt.dead) { u.rt = 0.4; const q = B.lu && u.side === 0 && B.sq.find(x => x.army === u.army);
       if (q && q.mode === 'one') { if (!B.focus || B.focus.dead) { const pool = B.U.filter(v => !v.dead && B.hostile(0, v.side)); B.focus = pool.filter(v => v.gen).sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))[0] || pool.sort((a, b) => Math.hypot(a.x - u.x, a.z - u.z) - Math.hypot(b.x - u.x, b.z - u.z))[0]; } u.tgt = B.focus || nearestFoe(u); }
       else u.tgt = nearestFoe(u); }
-    u.cd -= dt; u.sw = Math.max(0, u.sw - dt); let sp = 0;
+    u.cd -= dt; u.sw = Math.max(0, u.sw - dt); u.rec = Math.max(0, (u.rec || 0) - dt); let sp = 0;
     if (u.tgt) {
-      const rng = T.rng * (u.sc || 1), dx = u.tgt.x - u.x, dz = u.tgt.z - u.z, d = Math.hypot(dx, dz) || 1;
+      const duel = u.gen && u.tgt.gen && u.k !== 'arc' && u.tgt.k !== 'arc' && !u.dash;   // 武將單挑：站在對方左右兩邊面對面砍，不疊在一起
+      if (duel) { if (!u.dc || u.dc.t !== u.tgt) u.dc = u.tgt.dc && u.tgt.dc.t === u ? { t: u.tgt, x: u.tgt.dc.x, z: u.tgt.dc.z } : { t: u.tgt, x: (u.x + u.tgt.x) / 2, z: (u.z + u.tgt.z) / 2 };   // 兩個人約好在中間某一點對打，不會越打越偏
+        const sg = u.side === 0 ? 1 : -1, gx = u.dc.x, gz = u.dc.z + sg * 2.7, ex = gx - u.x, ez = gz - u.z, ed = Math.hypot(ex, ez);
+        if (ed > 0.6) { sp = T.spd; u.x += ex / ed * sp * dt; u.z += ez / ed * sp * dt; }
+        else if (u.cd <= 0) { u.cd = T.cd * (0.7 + Math.random() * 0.3); u.sw = 0.35; u.lx = 0; u.lz = -sg; hit(u.tgt, u.atk * (0.8 + Math.random() * 0.4), u); sfx('swing'); sfx('clang'); slash(u, u.tgt); }
+        u.yaw = Math.atan2(0, -sg); }
+      const rng = duel ? -1 : T.rng * (u.sc || 1), dx = u.tgt.x - u.x, dz = u.tgt.z - u.z, d = Math.hypot(dx, dz) || 1;
       const hold = u.side === 0 && (B.lu ? (B.sq.find(x => x.army === u.army) || {}).mode === 'def' : B.order === 'hold') && d > (u.k === 'arc' ? rng : 7) || (B.siege && !B.siege.broken && u.side === B.siege.def && !u.onWall);   // 守軍在城牆後面站好隊形，城門破之前不往前擠
-      if (d > rng && !hold && !u.onWall) {
+      if (!duel && d > rng && !hold && !u.onWall) {
         sp = T.spd; let mx2 = dx / d, mz2 = dz / d;
         // 城門破了：目標在牆的另一邊，就先走到城門口再穿過去
         const S = B.siege; if (S && S.broken && u.ws && (u.tgt.z - wallZ(u.tgt.x)) * u.ws < 0 && !u.tgt.onWall) { const wx = Math.max(-1.8, Math.min(1.8, u.x)), wz = Math.abs(u.x) > 2.4 ? wallZ(u.x) + u.ws * 1.6 : S.z - u.ws * 2, ex = wx - u.x, ez = wz - u.z, ed = Math.hypot(ex, ez) || 1; mx2 = ex / ed; mz2 = ez / ed; }
         u.x += mx2 * sp * dt; u.z += mz2 * sp * dt; if (u.k === 'cav' && d > 7) u.charge = 2; }
       else if (d <= rng && u.cd <= 0) {
-        u.cd = T.cd * (0.8 + Math.random() * 0.4); u.sw = 0.35;
+        u.cd = T.cd * (0.8 + Math.random() * 0.4); u.sw = 0.35; { const dd = Math.hypot(dx, dz) || 1; u.lx = dx / dd; u.lz = dz / dd; }
         if (u.k === 'arc') { B.arrows.push(arrowTo(u, u.tgt.x, u.tgt.z)); sfx('bow'); }
-        else { hit(u.tgt, u.atk * u.charge * (0.8 + Math.random() * 0.4), u); if (u.charge > 1) sfx('hoof'); u.charge = 1; sfx(Math.random() < 0.6 ? 'clang' : 'hit'); slash(u, u.tgt); }
+        else { hit(u.tgt, u.atk * u.charge * (0.8 + Math.random() * 0.4), u); if (u.charge > 1) sfx('hoof'); u.charge = 1; sfx('swing'); sfx(Math.random() < 0.7 ? 'clang' : 'hit'); slash(u, u.tgt); }
       }
-      u.yaw = Math.atan2(dx, dz);
+      if (!duel) u.yaw = Math.atan2(dx, dz);
     } else if (B.siege && !B.siege.broken && u.side !== B.siege.def && u.k !== 'arc' && !u.onWall) {
       // 攻方近戰：去撞城門
       const S = B.siege, gz = S.z + (u.ws || 1) * 1.6, gx = GX0 + Math.max(-2.6, Math.min(2.6, u.x - GX0)), dx = gx - u.x, dz = gz - u.z, d = Math.hypot(dx, dz);
@@ -2176,18 +2191,32 @@ const mf = m => 440 * Math.pow(2, (m - 69) / 12);
 // ---------- 音效 ----------
 function sfx(k) {
   if (!AC || !SND) return; const t = AC.currentTime;
-  const gap = { clang: 0.06, bow: 0.08, thunk: 0.07, hoof: 0.12, hit: 0.05 }[k] || 0; if (gap && t - (lastS[k] || 0) < gap) return; lastS[k] = t;
+  const gap = { clang: 0.05, bow: 0.08, thunk: 0.07, hoof: 0.12, hit: 0.05, swing: 0.04, die: 0.06 }[k] || 0; if (gap && t - (lastS[k] || 0) < gap) return; lastS[k] = t;
   try {
-    if (k === 'clang') { const b = 1800 + Math.random() * 900; for (const [r, v] of [[1, 0.06], [2.76, 0.04], [5.4, 0.025]]) tone(SG, 'sine', b * r, t, 0.002, v, 0.18 + Math.random() * 0.1); noise(SG, t, 0.001, 0.08, 0.05, 'highpass', 3000); }
+    if (k === 'clang') {   // 刀劍互砍：金屬「鏘」＋一點火花聲，每次音高不一樣
+      const b = 1300 + Math.random() * 1400, len = 0.25 + Math.random() * 0.25;
+      for (const [r, v] of [[1, 0.07], [2.41, 0.05], [3.93, 0.035], [5.61, 0.022], [7.2, 0.014]]) tone(SG, 'sine', b * r * (0.99 + Math.random() * 0.02), t, 0.001, v, len * (1.2 - r * 0.1));
+      noise(SG, t, 0.0005, 0.16, 0.035, 'highpass', 2500); noise(SG, t + 0.004, 0.001, 0.05, 0.09, 'bandpass', 6000, 3); tone(SG, 'triangle', 220 + Math.random() * 60, t, 0.001, 0.05, 0.05, 120); }
+    else if (k === 'swing') noise(SG, t, 0.03, 0.06, 0.12, 'bandpass', 600, 2.5, 2600);   // 揮刀的「咻」
+    else if (k === 'die') { tone(SG, 'sine', 180 + Math.random() * 60, t, 0.005, 0.08, 0.18, 90); noise(SG, t + 0.12, 0.002, 0.07, 0.15, 'lowpass', 700); }   // 倒地「碰」
+    else if (k === 'whirl') { for (let i = 0; i < 4; i++) noise(SG, t + i * 0.13, 0.04, 0.16, 0.12, 'bandpass', 500, 3, 3200); for (const [r, v] of [[1, 0.06], [2.41, 0.04], [3.93, 0.03]]) tone(SG, 'sine', 1700 * r, t + 0.05, 0.002, v, 0.6); }
+    else if (k === 'rain') { for (let i = 0; i < 9; i++) { const d = i * 0.06 + Math.random() * 0.05; tone(SG, 'sine', 2600 + Math.random() * 900, t + d, 0.01, 0.025, 0.35, 900); noise(SG, t + 0.7 + d, 0.001, 0.05, 0.05, 'lowpass', 1000); } noise(SG, t, 0.05, 0.08, 0.5, 'bandpass', 1500, 1.5, 5000); }
+    else if (k === 'charge') { tone(SG, 'sawtooth', 140, t, 0.08, 0.06, 0.7, 210); tone(SG, 'sawtooth', 186, t + 0.02, 0.08, 0.04, 0.7, 280); for (let i = 0; i < 8; i++) { tone(SG, 'sine', 95 + Math.random() * 25, t + i * 0.09, 0.002, 0.12, 0.07, 50); noise(SG, t + i * 0.09, 0.001, 0.06, 0.05, 'lowpass', 500); } }
+    else if (k === 'fire') { noise(SG, t, 0.15, 0.3, 1.4, 'lowpass', 400, 0.8, 1800); for (let i = 0; i < 12; i++) noise(SG, t + Math.random() * 1.2, 0.001, 0.05, 0.03, 'highpass', 3000); tone(SG, 'sine', 60, t, 0.05, 0.3, 0.8, 35); }
+    else if (k === 'quake') { tone(SG, 'sine', 48, t, 0.02, 0.55, 1.6, 28); noise(SG, t, 0.02, 0.4, 1.4, 'lowpass', 300, 0.7, 80); for (let i = 0; i < 6; i++) noise(SG, t + 0.1 + i * 0.15, 0.002, 0.16, 0.12, 'bandpass', 700 + Math.random() * 600, 2); }
+    else if (k === 'roar') { for (const f of [110, 147, 165]) tone(SG, 'sawtooth', f, t, 0.1, 0.05, 1, f * 0.8); noise(SG, t, 0.1, 0.12, 0.9, 'bandpass', 700, 2); tone(SG, 'sine', 70, t, 0.01, 0.4, 0.5, 40); }
+    else if (k === 'wall') { for (const [r, v] of [[1, 0.09], [1.5, 0.06], [2, 0.05], [3, 0.03]]) tone(SG, 'sine', 392 * r, t, 0.05, v, 1.4); noise(SG, t, 0.1, 0.05, 0.8, 'bandpass', 2400, 3, 6000); }
+    else if (k === 'meteor') { noise(SG, t, 0.6, 0.25, 0.4, 'bandpass', 300, 1.2, 3500); for (let i = 0; i < 16; i++) { const d = 0.6 + i * 0.15 + Math.random() * 0.05; tone(SG, 'sine', 80, t + d, 0.002, 0.18, 0.18, 35); noise(SG, t + d, 0.001, 0.08, 0.1, 'lowpass', 1500); } }
     else if (k === 'hit') { noise(SG, t, 0.002, 0.12, 0.08, 'bandpass', 900, 1.2); tone(SG, 'sine', 160, t, 0.002, 0.12, 0.08, 70); }
     else if (k === 'bow') { noise(SG, t, 0.01, 0.05, 0.18, 'bandpass', 1800, 2, 4500); tone(SG, 'triangle', 220, t, 0.002, 0.03, 0.06, 140); }
     else if (k === 'thunk') noise(SG, t, 0.001, 0.05, 0.06, 'lowpass', 900);
     else if (k === 'hoof') for (let i = 0; i < 4; i++) { tone(SG, 'sine', 120 + Math.random() * 30, t + i * 0.07, 0.002, 0.05, 0.06, 60); noise(SG, t + i * 0.07, 0.001, 0.03, 0.04, 'lowpass', 600); }
     else if (k === 'thud') { tone(SG, 'sine', 90, t, 0.003, 0.35, 0.35, 40); noise(SG, t, 0.002, 0.18, 0.2, 'lowpass', 500); noise(SG, t + 0.02, 0.001, 0.06, 0.08, 'bandpass', 2400, 3); }
     else if (k === 'gate') { noise(SG, t, 0.02, 0.5, 1.6, 'lowpass', 900, 0.7, 120); tone(SG, 'sine', 70, t, 0.01, 0.4, 1.2, 30); for (let i = 0; i < 6; i++) noise(SG, t + Math.random() * 0.6, 0.001, 0.12, 0.06, 'bandpass', 1500 + Math.random() * 1500, 4); }
-    else if (k === 'skill') { // 大招：鑼聲＋呼嘯
-      for (const [r, v] of [[1, 0.22], [1.48, 0.1], [2.2, 0.07], [3.1, 0.05]]) tone(SG, 'sine', 140 * r, t, 0.005, v, 2.2);
-      noise(SG, t, 0.05, 0.25, 0.7, 'bandpass', 500, 1.5, 3000); tone(SG, 'sawtooth', 110, t, 0.02, 0.06, 0.5, 220);
+    else if (k === 'skill') { // 大招：大鼓「咚」＋拔刀「鏘——」＋往上衝的風聲
+      tone(SG, 'sine', 62, t, 0.003, 0.6, 0.5, 38); noise(SG, t, 0.002, 0.3, 0.18, 'lowpass', 600);
+      for (const [r, v] of [[1, 0.09], [2.41, 0.06], [3.93, 0.04], [5.61, 0.025]]) tone(SG, 'sine', 1500 * r, t + 0.08, 0.001, v, 1.1);
+      noise(SG, t + 0.05, 0.25, 0.22, 0.5, 'bandpass', 400, 1.5, 4500); for (const [r, v] of [[1, 0.12], [1.48, 0.06], [2.2, 0.04]]) tone(SG, 'sine', 140 * r, t + 0.02, 0.005, v, 1.8);
     }
     else if (k === 'horn' || k === 'horn2') { const f0 = k === 'horn' ? 196 : 262; const o = tone(SG, 'sawtooth', f0, t, 0.08, 0.09, 0.7); const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400; tone(SG, 'sawtooth', f0 * 1.5, t + 0.05, 0.08, 0.04, 0.6); }
     else if (k === 'win') { [0, 4, 7, 12, 7, 12, 16].forEach((n, i) => { tone(SG, 'triangle', mf(62 + n), t + i * 0.13, 0.01, 0.12, i === 6 ? 1.2 : 0.18); tone(SG, 'square', mf(50 + n), t + i * 0.13, 0.01, 0.025, 0.15); }); for (let i = 0; i < 4; i++) tone(SG, 'sine', 70, t + i * 0.26, 0.003, 0.35, 0.25, 40); }
