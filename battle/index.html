@@ -279,14 +279,14 @@ for (const [n, from, r, kind, star, sk] of GLIST) GEN_DEF[n] = { n, s: n, i: KIN
 for (const k in GEN_DEF) GEN_DEF[k].skd = SKD[GEN_DEF[k].kind];
 // 武將自己的圖（ChatGPT 照築城守土畫風生的，一張切四位）；沒有圖的還是用小圖示
 const GIMG = { luyuan: 'luyuan', baiyu: 'baiyu', huoqi: 'huoqi', '關羽': 'guanyu' };
-const gSrc = k => GIMG[k] ? `img/g_${GIMG[k]}.png?v=2` : null;
+const gSrc = k => GIMG[k] ? `img/g_${GIMG[k]}.png?v=3` : null;
 const GATK = new Set(['luyuan', 'baiyu', 'huoqi', '關羽']);   // 有攻擊動作圖的武將
 // 騎兵將平常站著打，放技能（鐵騎衝鋒）才騎馬：有騎馬圖的放這裡（img/g_xxx_ride.png）
-const GRIDE = new Set([]);
+const GRIDE = new Set(['huoqi']);
 const gRideSrc = k => GRIDE.has(k) && GIMG[k] ? `img/g_${GIMG[k]}_ride.png?v=1` : null;
-const gAtkSrc = k => GATK.has(k) && GIMG[k] ? `img/g_${GIMG[k]}_atk.png?v=2` : null;
+const gAtkSrc = k => GATK.has(k) && GIMG[k] ? `img/g_${GIMG[k]}_atk.png?v=3` : null;
 const gArt = k => gSrc(k) ? `<img src="${gSrc(k)}" alt="" style="max-width:92%;max-height:92%;object-fit:contain;display:block;margin:auto">` : GEN_DEF[k].i;
-const gFace = (k, px) => gSrc(k) ? `<i class="gface" style="width:${px}px;height:${px}px;background-image:url('${gSrc(k)}');${GEN_DEF[k].kind === 'cav' ? 'background-position:38% 4%;background-size:230% auto' : ''}"></i>` : GEN_DEF[k].i;
+const gFace = (k, px) => gSrc(k) ? `<i class="gface" style="width:${px}px;height:${px}px;background-image:url('${gSrc(k)}');${GEN_DEF[k].kind === 'cav' && !GRIDE.has(k) ? 'background-position:38% 4%;background-size:230% auto' : ''}"></i>` : GEN_DEF[k].i;
 // 武將養成：星級＝原本的星＋升星（用將魂），最多 6 星；技能等級 1～5
 const starOf = k => GEN_DEF[k].star + ((C && C.gens[k] && C.gens[k].up) || 0);
 const starMul = k => 1 + (starOf(k) - 3) * 0.2;
