@@ -1529,12 +1529,12 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     return cv;
   }
   /* 三國小兵：築城守土那樣拆零件（身體、腳、兩隻手），程式讓腳走、手揮 */
-  const SQC = {"inf": {"hipB": [94.5, 310.0], "hipF": [144.5, 310.0], "legP": [52.0, 13.0], "A": {"at": [157.0, 212.5], "p": [15.5, 90.5], "back": 1}, "B": {"at": [62.0, 207.5], "p": [13.5, 86.0]}}, "arc": {"hipB": [139.0, 265.5], "hipF": [189.0, 265.5], "legP": [53.0, 7.0], "A": {"at": [181.5, 190.5], "p": [10.5, 169.0]}, "B": {"at": [156.5, 195.5], "p": [8.5, 31.5]}}, "cav": {"hipF": [250.0, 292.0], "hipB": [110.0, 292.0], "pF": [32.5, 8.5], "pB": [46.5, 10.5], "A": {"at": [160.5, 158.0], "p": [23.0, 137.0]}}};
+  const SQC = {"inf": {"hipB": [94.5, 310.0], "hipF": [144.5, 310.0], "legP": [52.0, 13.0], "A": {"at": [62.0, 207.5], "p": [15.5, 90.5], "top": 1}, "B": {"at": [150.0, 214.0], "p": [13.5, 86.0]}}, "arc": {"hipB": [139.0, 265.5], "hipF": [189.0, 265.5], "legP": [53.0, 7.0], "A": {"at": [181.5, 190.5], "p": [10.5, 169.0]}, "B": {"at": [156.5, 195.5], "p": [8.5, 31.5]}}, "cav": {"hipF": [252.0, 270.0], "hipB": [112.0, 268.0], "pF": [32.5, 8.5], "pB": [46.5, 10.5], "A": {"at": [160.5, 158.0], "p": [23.0, 137.0]}}};
   const SQN = { inf: ['body', 'leg', 'arma', 'armb'], arc: ['body', 'leg', 'arma', 'armb'], cav: ['body', 'legf', 'legb', 'arma'] };
   function sqAtlas(P, T) {
     const C = SQC[T], cav = T === 'cav', cv = document.createElement('canvas'); cv.width = CELL * GX; cv.height = CELL * GY; const g = cv.getContext('2d');
     const dark = im => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(20,15,10,.25)'; x.fillRect(0, 0, c.width, c.height); return c; };
-    const BW = P.body.width, L = cav ? Math.max(P.legf.height - C.pF[1], P.legb.height - C.pB[1]) : P.leg.height - C.legP[1];
+    const BW = P.body.width, L = cav ? 0.8 * Math.max(P.legf.height - C.pF[1], P.legb.height - C.pB[1]) : P.leg.height - C.legP[1];
     const hy = cav ? C.hipF[1] : C.hipF[1], fy = hy + L, fx = cav ? (C.hipF[0] + C.hipB[0]) / 2 : (C.hipB[0] + C.hipF[0]) / 2, H = fy + 10;
     const sc = Math.min(CELL * 0.84 / H, CELL * 0.46 / Math.max(fx, BW - fx + 60)); cv.grow = (CELL * 0.84 / H) / sc;
     const kid = (at, ang, piv, im) => { g.save(); g.translate(at[0], at[1]); g.rotate(ang); g.translate(-piv[0], -piv[1]); g.drawImage(im, 0, 0); g.restore(); };
@@ -1542,15 +1542,17 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     const pose = (i, o) => { g.save(); g.translate((i % GX) * CELL + CELL / 2, Math.floor(i / GX) * CELL + CELL * 0.94); g.beginPath(); g.rect(-CELL / 2, -CELL * 0.94, CELL, CELL); g.clip(); g.scale(sc, sc);
       g.translate(-fx + (o.dx || 0), -fy + (o.bob || 0)); if (o.rot) { g.translate(fx, fy); g.rotate(o.rot); g.translate(-fx, -fy); }
       const ft = o.ft || [0, 0, 0, 0];
-      if (cav) { kid([C.hipB[0] + 22, C.hipB[1]], ft[0], C.pB, DL.b); kid([C.hipF[0] + 22, C.hipF[1]], ft[1], C.pF, DL.f); }
+      const LS = cav ? 0.8 : 1, kl = (at, ang, piv, im) => { g.save(); g.translate(at[0], at[1]); g.rotate(ang); g.scale(LS, LS); g.translate(-piv[0], -piv[1]); g.drawImage(im, 0, 0); g.restore(); };
+      if (cav) { kl([C.hipB[0] + 22, C.hipB[1] - 4], ft[0], C.pB, DL.b); kl([C.hipF[0] + 22, C.hipF[1] - 4], ft[1], C.pF, DL.f); kl(C.hipB, ft[2], C.pB, P.legb); kl(C.hipF, ft[3], C.pF, P.legf); }
       else { kid(C.hipB, ft[0], C.legP, DL.l); }
       if (C.A.back) kid([C.A.at[0] + (o.ax || 0), C.A.at[1] + (o.ay || 0)], o.a || 0, C.A.p, P.arma);
       g.save(); g.translate(fx, fy); g.rotate(o.lean || 0); g.translate(-fx, -fy);
       if (!cav) kid(C.hipF, ft[1], C.legP, P.leg);
       g.drawImage(P.body, 0, 0);
-      if (cav) { kid(C.hipB, ft[2], C.pB, P.legb); kid(C.hipF, ft[3], C.pF, P.legf); }
-      if (!C.A.back) kid([C.A.at[0] + (o.ax || 0), C.A.at[1] + (o.ay || 0)], o.a || 0, C.A.p, P.arma);
+      const armA = () => kid([C.A.at[0] + (o.ax || 0), C.A.at[1] + (o.ay || 0)], o.a || 0, C.A.p, P.arma);
+      if (!C.A.back && !C.A.top) armA();
       if (C.B) kid([C.B.at[0] + (o.bx || 0), C.B.at[1] + (o.by || 0)], o.b || 0, C.B.p, P.armb);
+      if (C.A.top) armA();
       g.restore(); g.restore(); };
     for (let i = 0; i < 8; i++) { const p = i / 8 * Math.PI * 2, s1 = Math.sin(p), c1 = Math.cos(p);
       if (cav) pose(i, { ft: [s1 * 0.32, -s1 * 0.36, -s1 * 0.32, s1 * 0.36], bob: -Math.abs(c1) * 8, rot: s1 * 0.03, a: 0.1 + s1 * 0.05 });
