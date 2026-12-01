@@ -1189,25 +1189,19 @@ function setGround(reg) {
 setGround(null);
 // 城牆（打首都、頭目關才有）：一道牆把守方擋在後面，中間是城門
 const WALL = new THREE.Group(); scene.add(WALL); WALL.visible = false;
-{ // 城牆：用美術畫的圖（城牆一段段接、城門、破城門、城樓）。裡面留一個石頭方塊當牆身（擋影子、上面給弓兵站）
-  const TL = new THREE.TextureLoader(), tex = (f, rep) => { const t = TL.load('img/' + f + '?v=1'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rep) { t.wrapS = THREE.RepeatWrapping; } return t; };
-  const artM = (t) => new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: 0.45, side: THREE.DoubleSide });
-  const stone = new THREE.MeshLambertMaterial({ color: 0xa8a294 });
-  const WH = 6.8, WTW = WH * (1024 / 211);   // 牆圖的高度、一張圖在場上多寬
-  for (const [x0, x1] of [[-42, -3.6], [3.6, 36]]) {
-    const len = x1 - x0, core = new THREE.Mesh(new THREE.BoxGeometry(len, 5.3, 1.4), stone); core.position.set((x0 + x1) / 2, 2.65, 0); core.castShadow = core.receiveShadow = true; WALL.add(core);
-    const t = tex('w_wall.png', true); t.repeat.set(len / WTW, 1);
-    for (const zz of [0.72, -0.72]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(len, WH), artM(t)); pl.position.set((x0 + x1) / 2, WH / 2 - 0.15, zz); WALL.add(pl); }
-  }
-  const GW = 8.6, GH = GW * (807 / 1024), gT = tex('w_gate.png'), gB = tex('w_gate_broken.png');
-  // 城門和城樓用「永遠面向鏡頭」的圖：鏡頭是從側面看城牆，貼在牆面上的圖會被壓扁看不到
-  const gate = new THREE.Group(), gm = new THREE.SpriteMaterial({ map: gT, alphaTest: 0.45 }), gs = new THREE.Sprite(gm); gs.scale.set(17, 17 * 807 / 1024, 1); gs.center.set(0.5, 0.03); gs.position.set(0, -0.3, 0); gate.add(gs);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.4, 1.2), new THREE.MeshLambertMaterial({ color: 0x7a4e2c, transparent: true, opacity: 0 })); door.position.set(0, 1.7, 0); door.castShadow = true; gate.add(door);
-  WALL.add(gate); WALL.userData.gate = gate; WALL.userData.gateM = gm; WALL.userData.door = door; WALL.userData.tex = { gT, gB };
-  // 城樓：兩座，站在城門兩邊再過去一點，永遠面向鏡頭
-  const tT = tex('w_tower.png'); for (const x of [-12.5, 12.5, -27, 25]) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tT, alphaTest: 0.45 })); const th = Math.abs(x) < 13 ? 16 : 14; sp.scale.set(th * 476 / 1024, th, 1); sp.center.set(0.5, 0.02); sp.position.set(x, -0.2, 0); WALL.add(sp); }
+{ // 城牆：照作者畫的草圖，橫拿時城牆是畫面最右邊從上到下一整條。做法：一大片往後倒的城牆面（鏡頭從上面看得到牆面），城門和城樓是面向鏡頭的圖
+  const TL = new THREE.TextureLoader(), tex = (f, rep) => { const t = TL.load('img/' + f + '?v=1'); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) t.wrapS = THREE.RepeatWrapping; return t; };
+  const L = 140, Hh = 15, TH = 0.95, wt = tex('w_wall.png', true); wt.repeat.set(L / (Hh * 1024 / 211), 1);
+  const slab = new THREE.Mesh(new THREE.PlaneGeometry(L, Hh), new THREE.MeshLambertMaterial({ map: wt, transparent: true, alphaTest: 0.45, side: THREE.DoubleSide }));
+  slab.rotation.x = -TH; slab.position.set(-20, Hh / 2 * Math.cos(TH), -Hh / 2 * Math.sin(TH)); slab.receiveShadow = true;
+  const holder = new THREE.Group(); holder.add(slab); WALL.add(holder); WALL.userData.holder = holder;
+  const GW = 15, gT = tex('w_gate.png'), gB = tex('w_gate_broken.png');
+  const gate = new THREE.Group(), gm = new THREE.SpriteMaterial({ map: gT, alphaTest: 0.45 }), gs = new THREE.Sprite(gm); gs.scale.set(GW, GW * 807 / 1024, 1); gs.center.set(0.5, 0.04); gs.position.set(0, -0.3, -1.5); gate.add(gs);
+  const door = new THREE.Object3D(); gate.add(door); holder.add(gate);
+  WALL.userData.gate = gate; WALL.userData.gateM = gm; WALL.userData.door = door; WALL.userData.tex = { gT, gB };
+  const tT = tex('w_tower.png'); for (const x of [-34, -14, 14, 32]) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tT, alphaTest: 0.45 })); const th = 15; sp.scale.set(th * 476 / 1024, th, 1); sp.center.set(0.5, 0.03); sp.position.set(x, 0.5, -3.5); holder.add(sp); }
 }
-const WALLH = 5.5;
+const WALLH = 2.6;   // 城牆上的弓兵站在倒下來的牆面上
 // 城堡背景：用城牆、城門、城樓的圖拼成一整座城堡，立在守方最後面（像無雙兵團畫在場景邊上）
 const CASTLE = (() => {
   const names = ['w_wall', 'w_tower', 'w_gate', 'w_gate_broken'], im = {}; let left = names.length;
@@ -1491,9 +1485,9 @@ function startBattle(ri, att, def, defending, ai, from, cnt, F) {
 function setupSiege(def, hp) {
   const z = def === 1 ? -43 : 43;   // 城堡畫在守方那一頭的最後面，像無雙兵團：場上照常打，城堡是背景，守軍站在城堡前面
   B.siege = { def, z, hp, max: hp, broken: false };
-  WALL.visible = false; if (typeof CASTLE !== 'undefined') CASTLE.sp.visible = false; CASTLE.show(z, false); WALL.position.set(0, hgt(0, z) - 0.3, z); WALL.userData.gate.visible = true; WALL.userData.door.visible = true; WALL.userData.gateM.map = WALL.userData.tex.gT; WALL.userData.gateM.needsUpdate = true;
+  WALL.visible = true; if (typeof CASTLE !== 'undefined') CASTLE.sp.visible = false; WALL.position.set(0, hgt(0, z) - 0.3, z); WALL.userData.holder.rotation.y = def === 1 ? 0 : Math.PI; WALL.userData.gate.visible = true; WALL.userData.door.visible = true; WALL.userData.gateM.map = WALL.userData.tex.gT; WALL.userData.gateM.needsUpdate = true;
   const n0 = B.U.length;
-  for (let i = 0; i < 8; i++) { const x = -20 + i * 5.5 + (i >= 4 ? 4 : 0); const u = mkUnit(def, 'arc', x, z, def === 1 ? B.diff : 1); u.onWall = true; u.cd = Math.random() * 2; }
+  for (let i = 0; i < 8; i++) { const x = -20 + i * 5.5 + (i >= 4 ? 4 : 0); const u = mkUnit(def, 'arc', x, z + (def === 1 ? -3.2 : 3.2), def === 1 ? B.diff : 1); u.onWall = true; u.cd = Math.random() * 2; }
   for (const u of B.U.slice(n0)) u.y = hgt(u.x, u.z) + WALLH;
   for (const u of B.U) if (!u.onWall) u.ws = Math.sign(u.z - z) || 1;
 }
@@ -1501,7 +1495,7 @@ function gateHit(dmg) {
   const S = B.siege; if (!S || S.broken) return;
   S.hp -= dmg; for (let i = 0; i < 2; i++) B.fx.push({ p: new V3((Math.random() - .5) * 4, 1.5 + Math.random() * 2, S.z), v: new V3((Math.random() - .5) * 5, 2 + Math.random() * 3, (Math.random() - .5) * 3), t: 0.5 });
   for (let i = 0; i < 3; i++) B.fx.push({ p: new V3((Math.random() - .5) * 5, 1 + Math.random() * 2.5, S.z), v: new V3((Math.random() - .5) * 6, 3 + Math.random() * 4, (Math.random() - .5) * 6), t: 0.8, c: 0x8a5a33, s: 1.6 });
-  if (S.hp <= 0) { S.broken = true; WALL.userData.door.visible = false; WALL.userData.gateM.map = WALL.userData.tex.gB; WALL.userData.gateM.needsUpdate = true; for (const v of B.U) if (v.onWall && !v.dead && v.side === S.def) hit(v, 1e6, null); CASTLE.show(S.z, true); herald('💥 城門破了！', S.def === 0 ? '敵人要衝進來了' : '全軍殺進城！'); B.shake = 0.8; sfx('gate'); for (let i = 0; i < 40; i++) B.fx.push({ p: new V3((Math.random() - .5) * 6, Math.random() * 3, S.z), v: new V3((Math.random() - .5) * 10, 3 + Math.random() * 7, (Math.random() - .5) * 10), t: 1.2, c: i % 3 ? 0x8a5a33 : 0x6b4a2a, s: 2 }); for (let i = 0; i < 14; i++) puff(new V3((Math.random() - .5) * 7, 1 + Math.random() * 2, S.z + (Math.random() - .5) * 2), 0xc8bfae, 2.4, 1.6); }
+  if (S.hp <= 0) { S.broken = true; WALL.userData.door.visible = false; WALL.userData.gateM.map = WALL.userData.tex.gB; WALL.userData.gateM.needsUpdate = true; for (const v of B.U) if (v.onWall && !v.dead && v.side === S.def) hit(v, 1e6, null); herald('💥 城門破了！', S.def === 0 ? '敵人要衝進來了' : '全軍殺進城！'); B.shake = 0.8; sfx('gate'); for (let i = 0; i < 40; i++) B.fx.push({ p: new V3((Math.random() - .5) * 6, Math.random() * 3, S.z), v: new V3((Math.random() - .5) * 10, 3 + Math.random() * 7, (Math.random() - .5) * 10), t: 1.2, c: i % 3 ? 0x8a5a33 : 0x6b4a2a, s: 2 }); for (let i = 0; i < 14; i++) puff(new V3((Math.random() - .5) * 7, 1 + Math.random() * 2, S.z + (Math.random() - .5) * 2), 0xc8bfae, 2.4, 1.6); }
 }
 function deployArmies(ai, back, noGen) {
   ai.forEach((i, ai2) => { const S = C.slots[i], off = back + ai2 * 6;
@@ -2126,7 +2120,7 @@ var YAWC = 0;
 // 鏡頭：自動跟著打得最兇的地方；手指左右拖可以自己看
 function camTick(dt) {
   if (!B) return;
-  const sb = B.siege ? Math.sign(B.siege.z) * 9 : 0;   // 攻城時鏡頭往城堡那邊偏，城堡才看得到
+  const sb = B.siege ? Math.sign(B.siege.z) * 15 : 0;   // 攻城時鏡頭往城堡那邊偏，城堡才看得到
   if (B.prep && !CAMDRAG) CAMZ += (4 + sb - CAMZ) * Math.min(1, dt * 3); else if (!CAMDRAG || performance.now() - CAMDRAG > 2500) { let sz = 0, n = 0; for (const u of B.U) if (!u.dead && !u.onWall) { sz += u.z; n++; } const tz = n ? sz / n : 0; CAMZ += (Math.max(-30, Math.min(30, tz + sb)) - CAMZ) * Math.min(1, dt * 1.5); }
   placeCam();
 }
