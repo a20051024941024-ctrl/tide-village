@@ -889,15 +889,15 @@ const rowPref = k => (C.rows && C.rows[k]) || (GEN_DEF[k] && GEN_DEF[k].kind ===
 function fitRows(list) { const r = {}, c = { f: 0, b: 0 }; for (const k of list) { let w = rowPref(k); if (c[w] >= ROWMAX[w]) w = w === 'f' ? 'b' : 'f'; r[k] = w; c[w]++; } return r; }
 function rowPos(row, n, N) { return row === 'f' ? [(n - (N - 1) / 2) * 3.4, 12] : [(n - (N - 1) / 2) * 3.8, 27]; }
 // 開打前自己排：前・中・後三排，武將和兵團都可以拖到想要的那一排
-const ROWZ = { f: 7, m: 18, b: 29 }, ROW3 = { f: '前', m: '中', b: '後' };
-const posPref = (key, kind) => (C.pos && C.pos[key]) || (key.startsWith('sq') ? (kind === 'arc' ? 'b' : 'm') : (kind === 'arc' ? 'b' : 'f'));
+const ROWZ = { f: 4, m: 12, b: 20, x: 28 }, ROW3 = { f: '', m: '', b: '', x: '' };   // 四排（前→後），不顯示字
+const posPref = (key, kind) => (C.pos && C.pos[key]) || (key.startsWith('sq') ? (kind === 'arc' ? 'b' : 'm') : (kind === 'arc' ? 'x' : 'f'));
 function lineLayout() {   // 每個武將／兵團站哪裡：一排裡武將站最前面一列（上下散開），兵團一隊一隊往後排
-  const out = {}, rows = { f: [], m: [], b: [] };
+  const out = {}, rows = { f: [], m: [], b: [], x: [] };
   for (const k of B.pick || []) rows[posPref(k, GEN_DEF[k].kind)].push({ key: k, gen: 1 });
   for (const q of B.sq || []) if (q.i !== undefined) rows[posPref('sq' + q.i, TY[q.t].base)].push({ key: 'sq' + q.i, q });
-  for (const r in rows) { const G = rows[r].filter(x => x.gen), Q = rows[r].filter(x => x.q), ws = (G.length ? [3.5] : []).concat(Q.map(() => 7)), tot = ws.reduce((a, b) => a + b, 0); let z = ROWZ[r] - tot / 2, k = 0;
-    if (G.length) { const zc = z + ws[k++] / 2; G.forEach((g, n) => out[g.key] = { row: r, x: (n - (G.length - 1) / 2) * 3.8, z: zc }); z += 3.5; }
-    for (const it of Q) { out[it.key] = { row: r, x: 0, z: z + 3.5 }; z += 7; } }
+  for (const r in rows) { const G = rows[r].filter(x => x.gen), Q = rows[r].filter(x => x.q), ws = (G.length ? [6] : []).concat(Q.map(() => 7.5)), tot = ws.reduce((a, b) => a + b, 0); let z = ROWZ[r] - tot / 2, k = 0;
+    if (G.length) { const zc = z + ws[k++] / 2; G.forEach((g, n) => out[g.key] = { row: r, x: (n - (G.length - 1) / 2) * 6, z: zc }); z += 6; }
+    for (const it of Q) { out[it.key] = { row: r, x: 0, z: z + 3.75 }; z += 7.5; } }
   return out;
 }
 function genSlot(k, list) { const R = fitRows(list), mine = list.filter(x => R[x] === R[k]); return rowPos(R[k], mine.indexOf(k), mine.length); }
@@ -1683,11 +1683,11 @@ function renderDeck() {
     const pool = prepPool().sort((a, b) => power(b) - power(a)), LL = lineLayout();
     const MODE = { atk: '出擊', def: '防禦', all: '群攻', one: '單攻' };
     const sq = B.stage ? '' : B.sq.map(q => `${TY[q.ut || q.t].i} ${TY[q.ut || q.t].n} ${q.n}`).join('　');
-    const sqb = B.stage ? [0, 1].map(i => { const q = B.lu.sq[i], on = B.sq.find(x => x.i === i), hasSt = q && stylesOf(q.t).some(unlocked); return `<button class="pg pq" data-pq="${i}" style="width:74px"><i>${on ? TY[on.ut].i : '➕'}</i><b>${on ? TY[on.ut].n : '不帶'}</b><small style="color:#6b4a2a">第${i + 1}隊${on ? `・${on.n}人` : ''}</small>${on && LL['sq' + i] ? `<span class="rw ${LL['sq' + i].row}">${ROW3[LL['sq' + i].row]}</span>` : ''}</button>${hasSt ? `<button class="pg" data-ps="${i}" style="width:40px"><i style="font-size:16px">🎨</i><small style="color:#6b4a2a">外觀</small></button>` : ''}`; }).join('') + '<span style="flex:0 0 6px"></span>' : '';
+    const sqb = B.stage ? [0, 1].map(i => { const q = B.lu.sq[i], on = B.sq.find(x => x.i === i), hasSt = q && stylesOf(q.t).some(unlocked); return `<button class="pg pq" data-pq="${i}" style="width:74px"><i>${on ? TY[on.ut].i : '➕'}</i><b>${on ? TY[on.ut].n : '不帶'}</b><small style="color:#6b4a2a">第${i + 1}隊${on ? `・${on.n}人` : ''}</small></button>${hasSt ? `<button class="pg" data-ps="${i}" style="width:40px"><i style="font-size:16px">🎨</i><small style="color:#6b4a2a">外觀</small></button>` : ''}`; }).join('') + '<span style="flex:0 0 6px"></span>' : '';
     const tab = B.tab || 'g';
-    $('#cards').innerHTML = `<div id="prep"><div class="row1"><button class="tab ${tab === 'g' ? 'on' : ''}" data-tab="g">武將 ${B.pick.length}/${LUMAX}</button><button class="tab ${tab === 's' ? 'on' : ''}" data-tab="s">兵團</button><span>${B.prepTxt || ''}<br><small style="font-weight:500;opacity:.85">在戰場上把武將或兵團拖到「前・中・後」${sq ? `・士兵：${sq}` : ''}${B.hint ? `　<span style="color:#9fe08a">${B.hint}</span>` : ''}</small></span>
+    $('#cards').innerHTML = `<div id="prep"><div class="row1"><button class="tab ${tab === 'g' ? 'on' : ''}" data-tab="g">武將 ${B.pick.length}/${LUMAX}</button><button class="tab ${tab === 's' ? 'on' : ''}" data-tab="s">兵團</button><span>${B.prepTxt || ''}<br><small style="font-weight:500;opacity:.85">在戰場上拖武將或兵團，往前往後換位置${sq ? `・士兵：${sq}` : ''}${B.hint ? `　<span style="color:#9fe08a">${B.hint}</span>` : ''}</small></span>
       ${B.defending ? '' : `<button class="bk" data-pb="1">${B.stage ? '↩ 返回' : '撤退'}</button>`}<button class="go" data-pgo="1">⚔ 開戰</button></div>
-      <div class="pool">${tab === 's' ? (sqb || '<small style="color:#fff;padding:20px">這一仗的兵團照出征時帶的</small>') : pool.map(k => { const d = GEN_DEF[k]; return `<button class="pg ${B.pick.includes(k) ? 'on' : ''}" data-pg="${k}">${B.pick.includes(k) ? `<span class="rw ${LL[k] ? LL[k].row : 'f'}">✓ ${LL[k] ? ROW3[LL[k].row] : ''}</span>` : ''}<i>${gFace(k, 34)}</i><small>${'★'.repeat(starOf(k))}</small><b>${d.s}</b><small style="color:#6b4a2a">${BNAME[d.kind]}・${power(k)}</small></button>`; }).join('') || '<small style="color:#fff">沒有武將</small>'}</div></div>`;
+      <div class="pool">${tab === 's' ? (sqb || '<small style="color:#fff;padding:20px">這一仗的兵團照出征時帶的</small>') : pool.map(k => { const d = GEN_DEF[k]; return `<button class="pg ${B.pick.includes(k) ? 'on' : ''}" data-pg="${k}">${B.pick.includes(k) ? `<span class="rw m">✓</span>` : ''}<i>${gFace(k, 34)}</i><small>${'★'.repeat(starOf(k))}</small><b>${d.s}</b><small style="color:#6b4a2a">${BNAME[d.kind]}・${power(k)}</small></button>`; }).join('') || '<small style="color:#fff">沒有武將</small>'}</div></div>`;
     return;
   }
   if (B.lu) {
@@ -2115,7 +2115,7 @@ function labels() {
   if (!B) return; let h = '';
   for (const u of B.U) { if (!u.gen || u.dead || inCastle(u)) continue; const p = new V3(u.x, u.y + 4.6 * (u.sc || 1), u.z).project(cam); if (p.z > 1) continue; const x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight; h += `<div class="gl" style="left:${x | 0}px;top:${y | 0}px"><div class="hp"><i style="width:${Math.max(0, u.hp / u.max * 100) | 0}%;background:${NAT[u.side === 0 ? B.me : u.side === 1 ? B.foe : B.third].c}"></i></div></div>`; }
   if (B.siege && !B.siege.broken) { const S = B.siege, p = new V3(GX0, hgt(GX0, S.z) + 6.2, S.z).project(cam); if (p.z < 1) h += `<div class="gl" style="left:${(p.x * 0.5 + 0.5) * innerWidth | 0}px;top:${(-p.y * 0.5 + 0.5) * innerHeight | 0}px">🚪 城門 ${Math.max(0, S.hp | 0)}<div class="hp" style="width:70px"><i style="width:${Math.max(0, S.hp / S.max * 100) | 0}%;background:#c98a10"></i></div></div>`; }
-  if (B.prep && B.lu) { const sh = B.zsh ? B.zsh[0] || 0 : 0; for (const r in ROWZ) { const p = new V3(-12, 0, ROWZ[r] + sh).project(cam); if (p.z < 1) h += `<div class="rowlab ${B.drag && B.drag.hot === r ? 'hot' : ''}" style="left:${(p.x * 0.5 + 0.5) * innerWidth | 0}px;top:${(-p.y * 0.5 + 0.5) * innerHeight | 0}px">${ROW3[r]}</div>`; } }
+  if (false) { const sh = B.zsh ? B.zsh[0] || 0 : 0; for (const r in ROWZ) { const p = new V3(-12, 0, ROWZ[r] + sh).project(cam); if (p.z < 1) h += `<div class="rowlab ${B.drag && B.drag.hot === r ? 'hot' : ''}" style="left:${(p.x * 0.5 + 0.5) * innerWidth | 0}px;top:${(-p.y * 0.5 + 0.5) * innerHeight | 0}px">${ROW3[r]}</div>`; } }
   $('#labels').innerHTML = h;
 }
 function hud() {
