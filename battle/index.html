@@ -1157,6 +1157,26 @@ const LEAF = new THREE.InstancedMesh(new THREE.SphereGeometry(2.2, 7, 6), new TH
 const PINE = new THREE.InstancedMesh(new THREE.ConeGeometry(1.8, 5, 7), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), 160);
 const ROCK = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.2, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), 80);
 for (const m of [TRK, LEAF, PINE, ROCK]) { m.castShadow = true; m.count = 0; scene.add(m); }
+// 造景：作者生的圖（大樹、小樹、松樹、灌木、大石頭、小石頭、花叢、草叢、樹樁，3×3 一張）。一張張立著面向鏡頭的圖，一次畫完
+const PROPS = (() => { const MAX = 600, g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+  g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
+  const P = new Float32Array(MAX * 3), S = new Float32Array(MAX * 2), Cc = new Float32Array(MAX);
+  g.setAttribute('iP', new THREE.InstancedBufferAttribute(P, 3)); g.setAttribute('iS', new THREE.InstancedBufferAttribute(S, 2)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(Cc, 1)); g.instanceCount = 0;
+  const tex = new THREE.TextureLoader().load('img/props_grass.png?v=1'); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const m = new THREE.ShaderMaterial({ uniforms: { map: { value: tex } },
+    vertexShader: `attribute vec3 iP; attribute vec2 iS; attribute float iC; varying vec2 vUv;
+      void main() { vec3 r = normalize(vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0])); vec3 w = iP + r * position.x * iS.x * iS.y + vec3(0.0, 1.0, 0.0) * position.y * iS.x;
+        vUv = (vec2(mod(iC, 3.0), 2.0 - floor(iC / 3.0)) + uv) / 3.0; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
+    fragmentShader: `uniform sampler2D map; varying vec2 vUv; void main() { vec4 c = texture2D(map, vUv); if (c.a < 0.5) discard; gl_FragColor = vec4(c.rgb * 0.97, 1.0);
+      #include <colorspace_fragment>
+    }` });
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; scene.add(mesh);
+  return { mesh, set(list) { const n = Math.min(MAX, list.length); for (let i = 0; i < n; i++) { const [x, y, z, size, cell, flip] = list[i]; P.set([x, y, z], i * 3); S.set([size, flip], i * 2); Cc[i] = cell; }
+    g.instanceCount = n; for (const k of ['iP', 'iS', 'iC']) g.attributes[k].needsUpdate = true; } };
+})();
+// 每一種造景：圖上第幾格、在場上多大
+const PK = { tree: [0, 9], tree2: [1, 7.5], pine: [2, 10], bush: [3, 4.6], rock: [4, 4], rocks: [5, 3.4], flower: [6, 3], grass: [7, 3], stump: [8, 2.8] };
+const PMIX = { grass: [['tree', 35], ['tree2', 30], ['bush', 15], ['pine', 5], ['rock', 8], ['stump', 7]], forest: [['pine', 40], ['tree', 25], ['tree2', 20], ['bush', 10], ['stump', 5]] };
 const GB = {   // 地面顏色（兩種混）、天空、樹的種類
   grass: { a: [0.42, 0.6, 0.28], b: [0.5, 0.62, 0.32], sky: 0x9cc3e0, tree: 'leaf', leaf: 0x3f7f3a, n: 110 },
   forest: { a: [0.3, 0.5, 0.24], b: [0.38, 0.52, 0.27], sky: 0x9cc3e0, tree: 'mix', leaf: 0x2f6a2f, n: 160 },
@@ -1176,7 +1196,15 @@ function setGround(reg) {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); p.needsUpdate = true; geo.computeVertexNormals();
   scene.background.set(g.sky); scene.fog.color.set(g.sky);
   const M = new THREE.Matrix4(); let t = 0, l = 0, pn = 0, rk = 0; seed = 11;
-  for (let k = 0; k < g.n; k++) {
+  const mix = PMIX[bio], props = [], pick = L => { let r = rnd() * L.reduce((a, b) => a + b[1], 0); for (const [k, w] of L) if ((r -= w) < 0) return k; return L[0][0]; };
+  const put = (kind, x, z, sc) => { const [c, sz] = PK[kind]; props.push([x, hgt(x, z) - 0.15, z, sz * sc, c, rnd() < 0.5 ? -1 : 1]); };
+  if (mix) {   // 用作者畫的造景：戰場外圍種樹，場上散一些花草小石頭
+    for (let k = 0; k < g.n; k++) { let x, z; do { x = rnd() * 200 - 100; z = rnd() * 200 - 100; } while (Math.abs(x) < 30 && Math.abs(z) < 52); put(pick(mix), x, z, 0.8 + rnd() * 0.5); }
+    for (let k = 0; k < 45; k++) { const x = -17 - rnd() * 12, z = rnd() * 130 - 65; put(pick(mix), x, z, 0.8 + rnd() * 0.5); }   // 戰場遠處那一排樹，畫面上方看得到
+    for (let k = 0; k < 150; k++) { const x = rnd() * 120 - 60, z = rnd() * 130 - 65; put(pick([['grass', 55], ['flower', 33], ['rocks', 12]]), x, z, 0.7 + rnd() * 0.5); }
+  }
+  PROPS.set(props);
+  for (let k = 0; k < (mix ? 0 : g.n); k++) {
     let x, z; do { x = rnd() * 200 - 100; z = rnd() * 200 - 100; } while (Math.abs(x) < 30 && Math.abs(z) < 52);
     const sc = 0.8 + rnd() * 0.7, y = hgt(x, z), kind = g.tree === 'mix' ? (rnd() < 0.5 ? 'pine' : 'leaf') : g.tree;
     if (kind === 'leaf') { M.makeScale(sc, sc, sc).setPosition(x, y + 1.5 * sc, z); TRK.setMatrixAt(t++, M); M.makeScale(sc, sc * (bio === 'jungle' ? 1.4 : 1.1), sc).setPosition(x, y + 4.2 * sc, z); LEAF.setMatrixAt(l, M); LEAF.setColorAt(l++, new THREE.Color(g.leaf).offsetHSL(0, 0, (rnd() - 0.5) * 0.08)); }
