@@ -1207,15 +1207,16 @@ var GX0 = 5, LANE = [-6.5, 7];   // 攻城時能打仗的那一條（場地上�
 // 攻城的城堡：作者生的「斜斜一整條城牆」圖。像無雙兵團一樣貼在畫面最右邊、從上到下佔滿。
 // 做法：開打時鏡頭固定，把城堡放在很遠的地方剛好填滿右邊；城門底下那一點換算回地面，兵就走去那裡撞門
 const CASTLE2 = (() => { const TL = new THREE.TextureLoader(), t = f => { const x = TL.load('img/' + f + '.png?v=1'); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; return x; };
-  const tx = { ok: t('w_castle'), broken: t('w_castle_broken') }, m = new THREE.SpriteMaterial({ map: tx.ok, alphaTest: 0.4, fog: false, depthTest: false, depthWrite: false }), sp = new THREE.Sprite(m); sp.visible = false; sp.renderOrder = -1; scene.add(sp);   // 地面畫完才畫城堡，人和樹再畫在城堡前面
-  const ASP = 522 / 1400, GU = 0.40, GV = 0.87, D = 120, TOP = 0.86, BOT = -1.02;   // 城堡在畫面上從 BOT 到 TOP（-1 最下面、1 最上面）
+  const tx = { ok: t('w_castle_long'), broken: t('w_castle_long_broken') }, m = new THREE.SpriteMaterial({ map: tx.ok, alphaTest: 0.4, fog: false, depthTest: false, depthWrite: false }), sp = new THREE.Sprite(m); sp.visible = false; sp.renderOrder = -1; scene.add(sp);   // 地面畫完才畫城堡，人和樹再畫在城堡前面
+  const ASP = 660 / 1600, GU = 0.656, GV = 0.862, BF0 = 0.5, D = 120, TOP = 0.95, BOT = -0.62;   // 城堡在畫面上從 BOT 到 TOP（-1 最下面、1 最上面）
   const o = { sp, ndc: null,
     place() { cam.updateMatrixWorld(); const th = Math.tan(cam.fov * Math.PI / 360), hh = D * th, hw = hh * cam.aspect;
       const fwd = new V3(); cam.getWorldDirection(fwd); const at = (x, y, dist) => { const v = new V3(x, y, 0.5).unproject(cam).sub(cam.position).normalize(); return cam.position.clone().addScaledVector(v, dist / v.dot(fwd)); };
-      // 城牆跟場地一樣寬：城牆底部（圖上 0.76～1.0）剛好對齊打仗那一條（LANE）
-      let H, ny; { const r = new V3(0.86, -0.3, 0.5).unproject(cam).sub(cam.position).normalize(), zc = cam.position.z + r.z * (-cam.position.y / r.y);
-        const yf = new V3(LANE[0], 0, zc).project(cam).y, yn = new V3(LANE[1], 0, zc).project(cam).y, Hn = (yf - yn) / (1 - 0.76); H = Hn * hh; ny = yn + Hn / 2; }
-      const W = H * ASP, nx = 1 - (W / hw) * 0.52;   // 城堡有一部分超出右邊，像無雙兵團只看到靠近的那一面
+      // 長城牆：城堡從畫面下面一路到上面；場地上下的範圍（LANE）就照城牆底部貼地的那一段算出來，兩個一樣寬
+      const H = (TOP - BOT) * hh, ny = (TOP + BOT) / 2;
+      const W = H * ASP, nx = 1 - (W / hw) * 0.52;
+      { const gnd = (u, v) => { const q = new V3(nx + (u - 0.5) * W / hw, ny + (0.5 - v) * H / hh, 0.5).unproject(cam).sub(cam.position).normalize(); return cam.position.clone().addScaledVector(q, -cam.position.y / q.y); };
+        const near = gnd(0.93, 0.99), far = gnd(0.36, BF0); LANE = [Math.max(-40, far.x), Math.min(near.x, 12)]; }   // 城堡有一部分超出右邊，像無雙兵團只看到靠近的那一面
       sp.scale.set(W, H, 1); sp.center.set(0.5, 0.5); sp.position.copy(at(nx, ny, D)); o.ndc = { nx, ny, hw, hh, W, H, at };
       // 城門底下那一點在地上的位置
       const gx = nx + (GU - 0.5) * W / hw, gy = ny + (0.5 - GV) * H / hh, v = new V3(gx, gy, 0.5).unproject(cam).sub(cam.position).normalize(), k = -cam.position.y / v.y;
