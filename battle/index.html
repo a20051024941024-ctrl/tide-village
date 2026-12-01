@@ -1230,8 +1230,8 @@ const CASTLE2 = (() => { const TL = new THREE.TextureLoader(), t = f => { const 
   return o;
 })();
 // 整道城牆（作者生的一整張圖：城牆、城門、城樓都在裡面）。城門底下對準場上的城門位置，圖永遠面向鏡頭；兵和樹都畫在它前面
-const WALLART = (() => { const TL = new THREE.TextureLoader(), t = f => { const x = TL.load('img/' + f + '.png?v=1'); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; return x; };
-  const tx = { ok: t('w_wall_full'), broken: t('w_wall_full_broken') }, m = new THREE.SpriteMaterial({ map: tx.ok, alphaTest: 0.4, depthTest: false, depthWrite: false }), sp = new THREE.Sprite(m); m.transparent = false; sp.visible = false; sp.renderOrder = -1; scene.add(sp);   // 不透明那一輪先畫：兵（包括牆後面的守軍）都畫在牆前面
+const WALLART = (() => { const TL = new THREE.TextureLoader(), t = (f, v = 1) => { const x = TL.load('img/' + f + '.png?v=' + v); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; return x; };
+  const tx = { ok: t('w_wall_full', 2), broken: t('w_wall_full_broken', 2) }, m = new THREE.SpriteMaterial({ map: tx.ok, alphaTest: 0.4, depthTest: false, depthWrite: false }), sp = new THREE.Sprite(m); m.transparent = false; sp.visible = false; sp.renderOrder = -1; scene.add(sp);   // 不透明那一輪先畫：兵（包括牆後面的守軍）都畫在牆前面
   const H = 44, ASP = 941 / 1672, GU = 0.422, GV = 0.579;   // 城門底在圖上的位置（左到右 0.42、上到下 0.58）
   sp.scale.set(H * ASP, H, 1); sp.center.set(GU, 1 - GV);
   return { sp, show(z, broken) { m.map = broken ? tx.broken : tx.ok; m.needsUpdate = true; sp.position.set(GX0, hgt(GX0, z), z); sp.visible = true; },
@@ -1521,18 +1521,21 @@ function startBattle(ri, att, def, defending, ai, from, cnt, F) {
   herald(defending ? `守住${reg.n}！` : `進攻${reg.n}！`, '看清楚敵人，點下面的武將上陣，再按「開戰」');
 }
 // 攻城戰：def 是守方（0 你、1 敵人），城牆在守方前面
-const wallZ = x => B.siege.z + (B.siege.k || 0) * (x - GX0);   // 城牆在場上的那條線（x 位置的城牆 z）
+const wallZ = x => B.siege.z + (B.siege.k || 0) * (x - GX0);
+const wallIn = x => { const I = B.siege.in; return I ? I[1] + I[2] * (x - I[0]) : B.siege.z; };   // 城牆在場上的那條線（x 位置的城牆 z）
 // 城門還沒破的時候，守方躲在城牆後面的兵看不到（在城裡面）
-const inCastle = u => B.siege && !B.siege.broken && !u.onWall && u.side === B.siege.def && (u.z - wallZ(u.x)) * Math.sign(B.siege.z) > 0;
+const inCastle = u => { const S = B.siege; if (!S || !S.in || u.onWall) return false; const g = Math.sign(S.z); return (u.z - wallZ(u.x)) * g > 0 && (u.z - wallIn(u.x)) * g < 0 && !(S.broken && Math.abs(u.x - GX0) < 3); };   // 被城牆擋住的人看不到（在牆的厚度裡）
 function setupSiege(def, hp) {   // 原本的擺法：一道立體城牆橫在守方前面，城門在中間，弓兵站在牆上
   const z = def === 1 ? -10 : 10; GX0 = 0;
   B.siege = { def, z, hp, max: hp, broken: false };
   WALL.visible = false; WALL.position.set(0, hgt(0, z) - 0.3, z); const pp = B.prep; B.prep = false; placeCam(); WALLART.show(z, false);
-  { const a = WALLART.ground(10 / 941, 390 / 1672), b = WALLART.ground(700 / 941, 1420 / 1672); B.siege.k = (b.z - a.z) / (b.x - a.x); }   // 圖上城牆是斜的：場上的城牆線跟著斜
+  { const a = WALLART.ground(10 / 941, 390 / 1672), b = WALLART.ground(700 / 941, 1420 / 1672); B.siege.k = (b.z - a.z) / (b.x - a.x);
+    const c = WALLART.ground(0.16, 0.10), e = WALLART.ground(0.93, 0.56); B.siege.in = [c.x, c.z, (e.z - c.z) / (e.x - c.x)]; }   // 城牆後面那一邊（牆頂內側）在地上的線：比這條線更裡面的人才看得到   // 圖上城牆是斜的：場上的城牆線跟著斜
   B.prep = pp; placeCam(); WALL.userData.gate.visible = true; WALL.userData.door.visible = true; WALL.userData.gateM.map = WALL.userData.tex.gT; WALL.userData.gateM.needsUpdate = true; CASTLE2.sp.visible = false;
   const n0 = B.U.length;
   B.siege.spots = [[0.17, 0.13], [0.25, 0.19], [0.42, 0.31], [0.5, 0.36], [0.66, 0.55], [0.74, 0.61], [0.82, 0.67], [0.32, 0.24]].map(([su, sv]) => WALLART.spot(su, sv)); B.siege.shotT = 1; B.siege.mult = def === 1 ? B.diff : 1;   // 城牆自己會射箭（牆上不站人）
   for (const u of B.U.slice(n0)) u.y = hgt(u.x, u.z) + (u.wy ?? WALLH);
+  { const g = Math.sign(z); let need = 0; for (const u of B.U) if (u.side === def && !u.onWall) need = Math.max(need, (wallIn(u.x) + g * 1.5 - u.z) * g); if (need > 0) for (const u of B.U) if (u.side === def && !u.onWall) { u.z += g * need; u.y = hgt(u.x, u.z); } }   // 守軍全部站到城牆後面
   for (const u of B.U) if (!u.onWall) u.ws = Math.sign(u.z - wallZ(u.x)) || 1;
 }
 function gateHit(dmg) {
@@ -1936,11 +1939,15 @@ function step(dt) {
       if (d > 1.2) { sp = TY[u.t].spd; u.x += dx / d * sp * dt; u.z += dz / d * sp * dt; }
       else if (u.cd <= 0) { u.cd = TY[u.t].cd; u.sw = 0.35; gateHit(u.atk * (u.t === 'ram' ? 10 : 1) * (u.gen ? 0.5 : 1)); sfx('thud'); }
       u.yaw = Math.atan2(0, S.z - u.z);
+    } else if (B.siege && !B.siege.broken && u.side === B.siege.def && u.k !== 'arc' && !u.onWall && B.siege.in) {
+      // 守方近戰：堵在城門後面等
+      const S = B.siege, g = Math.sign(S.z), hx = GX0 + ((u.slot ??= Math.random() - 0.5)) * 7, hz = wallIn(hx) + g * (1.6 + Math.abs(u.slot) * 3), dx = hx - u.x, dz = hz - u.z, d = Math.hypot(dx, dz);
+      if (d > 1) { sp = TY[u.t].spd * 0.8; u.x += dx / d * sp * dt; u.z += dz / d * sp * dt; u.yaw = Math.atan2(dx, dz); }
     }
     u.moving = sp > 0; u.ph += dt * (sp + 0.5) * 3;
     if (sp > 4.5 && Math.random() < dt * 6) puff(new V3(u.x, u.y + 0.2, u.z), 0xcdbb94, 0.8, 0.6);
     if (!u.onWall) for (const v of B.U) { if (v === u || v.dead || v.onWall) continue; const ex = u.x - v.x, ez = u.z - v.z, d2 = ex * ex + ez * ez, rr = 0.85 * ((u.sc || 1) + (v.sc || 1)) / 2 * (u.k === 'cav' || v.k === 'cav' ? 1.5 : 1); if (d2 < rr * rr && d2 > 1e-4) { const dd = Math.sqrt(d2), k = (rr - dd) / dd * 0.5; u.x += ex * k; u.z += ez * k; } }
-    u.x = Math.max(-38, Math.min(30, u.x));   // 攻城時場地上下窄一點 u.z = Math.max(-46, Math.min(46, u.z)); u.y = hgt(u.x, u.z);
+    u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-46, Math.min(46, u.z)); u.y = hgt(u.x, u.z);
     if (B.siege && !u.onWall) { const S = B.siege, sd = Math.sign(u.z - wallZ(u.x)) || u.ws || 1; if (u.ws === undefined) u.ws = sd; if (sd !== u.ws) { if (S.broken && Math.abs(u.x) < 3) u.ws = sd; else u.z = wallZ(u.x) + u.ws * 0.9; } }
     if (u.onWall) u.y += (u.wy ?? WALLH);
   }
