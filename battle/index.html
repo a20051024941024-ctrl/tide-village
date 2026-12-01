@@ -175,6 +175,7 @@ h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
 .pt b{font:900 12px "Noto Sans TC";white-space:nowrap}
 .pt .en{position:absolute;left:0;bottom:0;height:5px;background:#ffb703;transition:width .2s}
 .pt .hpb{position:absolute;left:0;top:0;height:4px;background:#3ecf5a}
+.pt.ready.hot{animation:hotp .5s infinite alternate}@keyframes hotp{from{box-shadow:0 0 0 3px #ffd84a,0 0 14px #ffd84a}to{box-shadow:0 0 0 5px #fff3b0,0 0 26px #ffb020}}
 .pt.ready{background:linear-gradient(#fff2a8,#ffb703);box-shadow:0 0 0 3px #fff,0 0 16px 4px #ffcf33;animation:rdy .7s ease-in-out infinite alternate}
 @keyframes rdy{to{transform:translateY(-3px)}}
 .pt .st{font-size:9px;color:#c98a10;letter-spacing:-1px}
@@ -1981,6 +1982,17 @@ function skfxTick(dt) {
     const f = Math.min(1, D.t / 0.6); DOME.children[0].material.uniforms.opacity.value = 0.2 * f; DOME.children[0].material.uniforms.t.value = B.t; if (Math.random() < 0.7) { const a = Math.random() * 6.28; GLOW.add({ p: new V3(cx + Math.cos(a) * rr * Math.random(), 0.3, cz + Math.sin(a) * rr * Math.random()), v: new V3(0, 2 + Math.random() * 2, 0), t: 0.9, c: 0x9ad8ff, s: 0.7, s1: 0.1 }); } DOME.children[1].material.opacity = (0.4 + Math.sin(B.t * 6) * 0.1) * f; if (D.t <= 0) { DOME.visible = false; B.dome = null; } else DOME.visible = false; }
   if (B.buffs) for (const sd in B.buffs) if ((B.buffs[sd].atk || 0) > B.t && Math.random() < 0.5) { const al = B.U.filter(v => v.side == sd && !v.dead); const v = al[(Math.random() * al.length) | 0]; if (v) B.fx.push({ p: new V3(v.x, v.y + 0.5, v.z), v: new V3(0, 3, 0), t: 0.6, c: 0xff3a2a, s: 2, g: 0 }); if (v && Math.random() < 0.5) GLOW.add({ p: new V3(v.x, v.y + 0.4, v.z), v: new V3(0, 4, 0), t: 0.5, c: 0xff4a2a, s: 1.4, s1: 0.2 }); }
 }
+// 這時候放大招划不划算：照技能的打法數一數會打到幾個人（武將算 3 個）
+function foesIn(side, test) { let n = 0; for (const v of B.U) if (!v.dead && B.hostile(side, v.side) && !v.onWall && test(v)) n += v.gen ? 3 : 1; return n; }
+function bestCluster(u, rng, r) { let best = null, bn = 0; for (const c of B.U) { if (c.dead || !B.hostile(u.side, c.side) || Math.hypot(c.x - u.x, c.z - u.z) > rng) continue; const n = foesIn(u.side, v => Math.hypot(v.x - c.x, v.z - c.z) < r); if (n > bn) { bn = n; best = c; } } return [best, bn]; }
+function skillValue(u) {
+  const kind = u.gen.kind || u.k, dir = u.side === 0 ? -1 : 1;
+  if (u.gen.id === 'huoqi' || u.gen.id === 'ehuoqi') return foesIn(u.side, v => { const dz = (v.z - u.z) * dir; return dz > 0 && dz < 9 && Math.abs(v.x - u.x) < 3.2; }) / 5;   // 前面一長條
+  if (kind === 'inf') return foesIn(u.side, v => Math.hypot(v.x - u.x, v.z - u.z) < 4.5) / 4;   // 身邊一圈
+  if (kind === 'arc') return bestCluster(u, 30, 6)[1] / 6;   // 遠處擠成一團
+  const t = nearestFoe(u); if (!t) return 0; const d = Math.hypot(t.x - u.x, t.z - u.z) || 1, ex = (t.x - u.x) / d, ez = (t.z - u.z) / d;   // 衝鋒：路上的人
+  return foesIn(u.side, v => { const px = v.x - u.x, pz = v.z - u.z, along = px * ex + pz * ez; return along > 0 && along < 16 && Math.abs(px * ez - pz * ex) < 2.5; }) / 5;
+}
 function useSkill(k, side) {
   const u = B.U.find(v => v.gen && v.gen.id === k && !v.dead && v.side === side); if (!u) return;
   if (side !== 0 && (B.skillCd[k + side] || 0) > B.t) return;
@@ -1997,9 +2009,9 @@ function useSkill(k, side) {
     (B.later = B.later || []).push({ at: B.t + 0.16, fn: () => { bill({ tex: 'slash', x: u.x, y: u.y + 1.4, z: u.z, s0: 3.5, s1: 8.5, t: 0.6, gt: 0.22, cy: 0.5, rot: 2.6, spin: 2.6, fin: 0.04, fout: 0.32 }); B.shake = Math.max(B.shake, 0.3); } });
     for (let i = 0; i < 3; i++) flat({ tex: 'arc', x: u.x, z: u.z, y: u.y + 0.3 + i * 0.4, s0: 6 + i * 1.5, s1: 9 + i * 2, t: 0.7, c: i ? 0xbfe8ff : 0xffffff, spin: 16 - i * 3, ry: i * 2 });
     flat({ x: u.x, z: u.z, y: u.y, s0: 2, s1: 15, t: 0.8, c: 0xffe066 }); GLOW.burst(new V3(u.x, u.y + 1, u.z), 70, { t: 0.7, c: 0xfff3c0, s: 1.3, s1: 0.2, sp: 16, drag: 3 });
-  } else if (kind === 'arc') { // 箭雨：落在最近的一群敵人身上
+  } else if (kind === 'arc') { // 箭雨：落在敵人擠最多的地方
     sfx('rain');
-    const t = nearestFoe(u) || { x: u.x, z: u.z + fw * 14 };
+    const t = bestCluster(u, 30, 6)[0] || nearestFoe(u) || { x: u.x, z: u.z + fw * 14 };
     flat({ x: t.x, z: t.z, s0: 12, s1: 13, t: 2.2, c: 0xff7a2a, a: 0.8, fade: 1.2 }); flat({ tex: 'disc', x: t.x, z: t.z, s0: 11, s1: 12, t: 2.2, c: 0xff4a1a, a: 0.35, fade: 1.2 });
     for (let i = 0; i < 60; i++) { const x = t.x + (Math.random() - .5) * 12, z = t.z + (Math.random() - .5) * 10; B.arrows.push({ p: new V3(x, 24 + Math.random() * 8, z), v: new V3(0, -20, 0), side: u.side, life: 3, from: u, dmg: 28 * (u.side === 0 ? 1 + (skLv(u.gen.id) - 1) * 0.2 : 1), fire: true }); }
   } else if (u.gen.id === 'huoqi' || u.gen.id === 'ehuoqi') { // 百鳥朝鳳槍：站穩狂刺一陣，前面爆出一大片槍影，最後一槍把敵人挑飛上天
@@ -2066,7 +2078,7 @@ function step(dt) {
   const ready = B.t > 2.5;   // 開場 2.5 秒擺陣
   if (!B.go && ready) { B.go = true; herald('開戰！'); sfx('horn'); }
   // 敵方武將放技能
-  if (ready) for (const u of B.U) if (u.gen && u.side !== 0 && !u.dead && (B.skillCd[u.gen.id + u.side] || 0) < B.t && B.U.some(v => B.hostile(u.side, v.side) && !v.dead && Math.hypot(v.x - u.x, v.z - u.z) < 12) && Math.random() < dt * 0.5) useSkill(u.gen.id, u.side);
+  if (ready) for (const u of B.U) if (u.gen && u.side !== 0 && !u.dead && !(u.cast > 0) && (B.skillCd[u.gen.id + u.side] || 0) < B.t && Math.random() < dt * 4) { const wait = B.t - (B.skillCd[u.gen.id + u.side] || 0), need = wait > 12 ? 0.6 : 1; if (skillValue(u) >= need) useSkill(u.gen.id, u.side); }   // 敵將等到能打到一群人才放
   if (B.srein) for (const R of B.srein) if (!R.done && B.t > R.at && alive(1) > 0) { R.done = true; const n0 = B.U.length; deploy(1, [{ u: foeTeams({ n: B.stage.rn }, 2, R.cnt)[0], gen: null, gm: 1 }], B.diff); for (const u of B.U.slice(n0)) { u.z -= 12; u.x += (Math.random() - .5) * 6; } B.start[1] = Math.max(B.start[1], armyHp(1)); herald('⚠ 敵方援軍殺到！', `${R.cnt} 人`); B.shake = 0.3; sfx('horn'); }
   // 第三國
   if (B.third >= 0 && !B.thirdIn && B.t > 25) {
@@ -2097,6 +2109,8 @@ function step(dt) {
       else u.tgt = nearestFoe(u); }
     u.cd -= dt; u.sw = Math.max(0, u.sw - dt); if (u.cast > 0) { u.cast -= dt; u.moving = false; continue; } if (u.flurry > 0) { u.flurry -= dt; u.moving = false; continue; } u.rec = Math.max(0, (u.rec || 0) - dt); let sp = 0;
     if (u.tgt) {
+      const home = u.side === 0 ? 1 : -1;
+      if (u.gen && u.hp < u.max * 0.25 && !u.onWall && !(u.cast > 0)) { const bz = home * 34, ez = bz - u.z; if (Math.abs(ez) > 2) { sp = T.spd * 0.9; u.z += Math.sign(ez) * sp * dt; u.yaw = Math.atan2(0, ez); } u.moving = sp > 0; u.ph += dt * (sp + 0.5) * 3; u.y = hgt(u.x, u.z); continue; }   // 血少的武將往後撤，留命
       const duel = u.gen && u.tgt.gen && u.k !== 'arc' && u.tgt.k !== 'arc' && !u.dash;   // 武將單挑：站在對方左右兩邊面對面砍，不疊在一起
       if (duel) { if (!u.dc || u.dc.t !== u.tgt) u.dc = u.tgt.dc && u.tgt.dc.t === u ? { t: u.tgt, x: u.tgt.dc.x, z: u.tgt.dc.z } : { t: u.tgt, x: (u.x + u.tgt.x) / 2, z: (u.z + u.tgt.z) / 2 };   // 兩個人約好在中間某一點對打，不會越打越偏
         const sg = u.side === 0 ? 1 : -1, gx = u.dc.x, gz = u.dc.z + sg * 2.7, ex = gx - u.x, ez = gz - u.z, ed = Math.hypot(ex, ez);
@@ -2105,6 +2119,7 @@ function step(dt) {
         u.yaw = Math.atan2(0, -sg); }
       const rng = duel ? -1 : T.rng * (u.sc || 1), dx = u.tgt.x - u.x, dz = u.tgt.z - u.z, d = Math.hypot(dx, dz) || 1;
       const hold = u.side === 0 && (B.lu ? (B.sq.find(x => x.army === u.army) || {}).mode === 'def' : B.order === 'hold') && d > (u.k === 'arc' ? rng : 7) || (B.siege && !B.siege.broken && u.side === B.siege.def && !u.onWall);   // 守軍在城牆後面站好隊形，城門破之前不往前擠
+      if (u.k === 'arc' && !u.onWall && u.tgt.k !== 'arc' && d < 3.5 && (u.z - home * 40) * home < 0) { sp = T.spd * 0.85; u.z += home * sp * dt; u.yaw = Math.atan2(0, home); u.moving = true; u.ph += dt * (sp + 0.5) * 3; u.y = hgt(u.x, u.z); continue; }   // 弓兵被近身就往後拉開再射
       if (!duel && d > rng && !hold && !u.onWall) {
         sp = T.spd; let mx2 = dx / d, mz2 = dz / d;
         if (u.k !== 'arc' && d < 12) { const sg = Math.sign(u.z - u.tgt.z) || (u.side === 0 ? 1 : -1), gx = u.tgt.x + Math.max(-1.2, Math.min(1.2, u.x - u.tgt.x)), gz = u.tgt.z + sg * rng * 0.85, ex = gx - u.x, ez = gz - u.z, ed = Math.hypot(ex, ez) || 1; mx2 = ex / ed; mz2 = ez / ed; }   // 站到目標的左邊或右邊打（兩邊對砍），不從上下擠過去
@@ -2236,7 +2251,7 @@ function hud() {
   $('#hpFo').style.width = Math.max(0, f * 100) + '%'; $('#hpFoT').textContent = alive(1) + ' 人';
   const tl = Math.max(0, 180 - B.t); $('#btime').textContent = `⏳ ${Math.floor(tl / 60)}:${String(Math.floor(tl % 60)).padStart(2, '0')}`;
   if (B.lu) document.querySelectorAll('#cards [data-sq]').forEach(b => { const q = B.sq[+b.dataset.sq]; b.querySelector('b').textContent = `${TY[q.ut || q.t].n} ${B.U.filter(u => u.army === q.army && !u.dead).length}`; });
-  document.querySelectorAll('#cards [data-sk]').forEach(b => { const k = b.dataset.sk, e = B.en[k] || 0, u = B.U.find(v => v.gen && v.gen.id === k && v.side === 0); b.querySelector('.en').style.width = e + '%'; b.querySelector('.hpb').style.width = (u ? Math.max(0, u.hp / u.max * 100) : 0) + '%'; b.classList.toggle('ready', e >= 100 && !b.disabled); });
+  document.querySelectorAll('#cards [data-sk]').forEach(b => { const k = b.dataset.sk, e = B.en[k] || 0, u = B.U.find(v => v.gen && v.gen.id === k && v.side === 0); b.querySelector('.en').style.width = e + '%'; b.querySelector('.hpb').style.width = (u ? Math.max(0, u.hp / u.max * 100) : 0) + '%'; b.classList.toggle('ready', e >= 100 && !b.disabled); b.classList.toggle('hot', e >= 100 && !b.disabled && !!u && skillValue(u) >= 1); });   // 現在放打得到一群人：卡片閃金光提示
 }
 // 放大招：武將特寫橫幅
 function cutIn(u) {
