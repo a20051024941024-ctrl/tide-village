@@ -1909,7 +1909,7 @@ function step(dt) {
     u.moving = sp > 0; u.ph += dt * (sp + 0.5) * 3;
     if (sp > 4.5 && Math.random() < dt * 6) puff(new V3(u.x, u.y + 0.2, u.z), 0xcdbb94, 0.8, 0.6);
     if (!u.onWall) for (const v of B.U) { if (v === u || v.dead || v.onWall) continue; const ex = u.x - v.x, ez = u.z - v.z, d2 = ex * ex + ez * ez, rr = 0.85 * ((u.sc || 1) + (v.sc || 1)) / 2 * (u.k === 'cav' || v.k === 'cav' ? 1.5 : 1); if (d2 < rr * rr && d2 > 1e-4) { const dd = Math.sqrt(d2), k = (rr - dd) / dd * 0.5; u.x += ex * k; u.z += ez * k; } }
-    u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-46, Math.min(46, u.z)); u.y = hgt(u.x, u.z);
+    u.x = B.siege ? Math.max(-7, Math.min(9, u.x)) : Math.max(-38, Math.min(30, u.x));   // 攻城時場地上下窄一點 u.z = Math.max(-46, Math.min(46, u.z)); u.y = hgt(u.x, u.z);
     if (B.siege && !u.onWall) { const S = B.siege, sd = Math.sign(u.z - S.z) || u.ws || 1; if (u.ws === undefined) u.ws = sd; if (sd !== u.ws) { if (S.broken && Math.abs(u.x) < 3) u.ws = sd; else u.z = S.z + u.ws * 0.9; } }
     if (u.onWall) u.y += (u.wy ?? WALLH);
   }
@@ -2136,6 +2136,8 @@ function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false
 function placeCam() { const el = 1.1 - PUNCH, pw = PUNCH <= 0 ? 0 : Math.min(1, el / 0.2, PUNCH / 0.35) ** 0.7, pk = (1 - pw * 0.36) * (B && B.siege && !B.prep ? 0.56 : 0.78), cz = CAMZ + (PUNCHZ - CAMZ) * pw * 0.75; const lx = B && B.prep ? 3 : -1, d = (4 + (CAMB.x - 4) * pk) - lx;
   // 攻城時鏡頭往攻方那邊轉一點（像無雙兵團斜斜看到城牆正面）
   const yaw = 0; YAWC += (yaw - YAWC) * 0.08;
+  if (B && B.siege && !B.prep && innerWidth > innerHeight) {   // 攻城：鏡頭放低、從側面看（像無雙兵團的攻城畫面），場地上下變窄
+    const dist = 34 * (1 - pw * 0.3), pitch = 0.42; cam.position.set(1 + dist * Math.cos(pitch), dist * Math.sin(pitch), cz); cam.lookAt(1, 4, cz); CAM0.copy(cam.position); return; }
   cam.position.set(lx + d * Math.cos(YAWC), CAMB.y * pk, cz + d * Math.sin(YAWC)); cam.lookAt(lx, 0, cz); CAM0.copy(cam.position); }
 var YAWC = 0;
 // 鏡頭：自動跟著打得最兇的地方；手指左右拖可以自己看
