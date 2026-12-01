@@ -1275,7 +1275,9 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
     vec3 rgb(vec3 c){ vec3 p = abs(fract(c.xxx + vec3(1., 2./3., 1./3.)) * 6. - 3.); return c.z * mix(vec3(1.), clamp(p - 1., 0., 1.), c.y); }
     void main(){ vec4 c = texture2D(map, vUv); if (c.a < .5) discard; vec3 h = hsv(c.rgb);
       if (h.y > .28 && h.x > .53 && h.x < .74) { vec3 t = hsv(vC); h.x = t.x; h.y = h.y * clamp(t.y * 1.3, .25, 1.); h.z = h.z * mix(1., t.z * 1.25, .45); c.rgb = rgb(h); }
-      c.rgb = mix(vec3(dot(c.rgb, vec3(.3, .59, .11))), c.rgb, vE.x) * vE.y; gl_FragColor = vec4(c.rgb, 1.); }`;
+      c.rgb = mix(vec3(dot(c.rgb, vec3(.3, .59, .11))), c.rgb, vE.x) * vE.y; gl_FragColor = vec4(pow(c.rgb, vec3(2.2)), 1.);
+#include <colorspace_fragment>
+}`;
   const MAX = 160;
   S.load = () => {
     let left = 0;
@@ -1601,7 +1603,9 @@ const GLOW = (() => {
   const P = A('gP', 3), S = A('gS', 1), C = A('gC', 4);
   const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { map: { value: TX.dot } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute vec3 gP; attribute float gS; attribute vec4 gC; varying vec2 vUv; varying vec4 vC; void main(){ vUv = uv; vC = gC; vec4 mv = viewMatrix * vec4(gP, 1.); mv.xy += position.xy * gS; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec4 vC; void main(){ float a = texture2D(map, vUv).a * vC.a; gl_FragColor = vec4(vC.rgb * a, a); }` }));
+    fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec4 vC; void main(){ float a = texture2D(map, vUv).a * vC.a; gl_FragColor = vec4(pow(vC.rgb, vec3(2.2)) * a * 1.6, a);
+#include <colorspace_fragment>
+}` }));
   m.frustumCulled = false; m.renderOrder = 5; scene.add(m);
   let L = []; const T = new THREE.Color();
   return {
@@ -1629,6 +1633,27 @@ function billTick(dt) { for (const b of BILLS) { b.t -= dt; const q = Math.min(1
     if (b.follow) { b.m.position.set(b.follow.x, b.follow.y + (b.dy || 0), b.follow.z); if (b.follow.dead) b.t = Math.min(b.t, 0.2); }
     if (b.spin) b.m.material.rotation += b.spin * dt; const life = b.t0 - b.t; b.m.material.opacity = b.a * Math.min(1, life / b.fin) * Math.min(1, b.t / b.fout) * (b.pulse ? 0.85 + Math.sin(B.t * b.pulse) * 0.15 : 1); if (b.t <= 0) b.m.visible = false; }
   BILLS = BILLS.filter(b => b.t > 0); }
+
+// ---------- 放大招時的「發光暈開」和「背景變暗」：只有技能進行中才開（省手機效能）----------
+const BLOOM = (() => {
+  const qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); qs.add(quad);
+  const vs = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+  const mB = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, th: { value: 0.92 } }, vertexShader: vs, depthTest: false, depthWrite: false,
+    fragmentShader: 'uniform sampler2D t; uniform float th; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(th, th + .35, l), 1.); }' });
+  const mX = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, d: { value: new THREE.Vector2() } }, vertexShader: vs, depthTest: false, depthWrite: false,
+    fragmentShader: 'uniform sampler2D t; uniform vec2 d; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb * .227; c += (texture2D(t, vUv + d * 1.385).rgb + texture2D(t, vUv - d * 1.385).rgb) * .316; c += (texture2D(t, vUv + d * 3.231).rgb + texture2D(t, vUv - d * 3.231).rgb) * .07; gl_FragColor = vec4(c, 1.); }' });
+  const mC = new THREE.ShaderMaterial({ uniforms: { t: { value: null }, b: { value: null }, k: { value: 1 }, dim: { value: 0 } }, vertexShader: vs, depthTest: false, depthWrite: false,
+    fragmentShader: 'uniform sampler2D t; uniform sampler2D b; uniform float k; uniform float dim; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb; float l = max(c.r, max(c.g, c.b)); vec2 q = vUv - .5; float vig = 1. - dot(q, q) * 1.6 * dim; c *= mix(1. - dim * .55, 1., smoothstep(.85, 1.2, l)) * vig; c += texture2D(b, vUv).rgb * k; gl_FragColor = vec4(c, 1.);\n#include <colorspace_fragment>\n}' });
+  let S = null, A = null, Bb = null, W = 0, H = 0; const sz = new THREE.Vector2();
+  const typ = (() => { try { const gl = R.getContext(); return (R.capabilities.isWebGL2 && gl.getExtension('EXT_color_buffer_float')) || gl.getExtension('EXT_color_buffer_half_float') ? THREE.HalfFloatType : THREE.UnsignedByteType; } catch (e) { return THREE.UnsignedByteType; } })();
+  function ensure() { R.getDrawingBufferSize(sz); if (S && sz.x === W && sz.y === H) return; W = sz.x; H = sz.y; [S, A, Bb].forEach(r => r && r.dispose());
+    S = new THREE.WebGLRenderTarget(W, H, { type: typ, samples: R.capabilities.isWebGL2 ? 2 : 0 }); A = new THREE.WebGLRenderTarget(W >> 2, H >> 2, { type: typ }); Bb = new THREE.WebGLRenderTarget(W >> 2, H >> 2, { type: typ }); }
+  const pass = (m, to) => { quad.material = m; R.setRenderTarget(to); R.render(qs, qc); };
+  return { hot: 0, dim: 0, typ, render(sc, cm) { ensure(); R.setRenderTarget(S); R.render(sc, cm);
+      mB.uniforms.t.value = S.texture; mB.uniforms.th.value = typ === THREE.HalfFloatType ? 1.0 : 0.88; pass(mB, A);
+      for (let i = 0; i < 3; i++) { mX.uniforms.t.value = A.texture; mX.uniforms.d.value.set((1 + i) / (W >> 2), 0); pass(mX, Bb); mX.uniforms.t.value = Bb.texture; mX.uniforms.d.value.set(0, (1 + i) / (H >> 2)); pass(mX, A); }
+      mC.uniforms.t.value = S.texture; mC.uniforms.b.value = A.texture; mC.uniforms.k.value = 1.35 * Math.min(1, this.hot * 2); mC.uniforms.dim.value = this.dim; pass(mC, null); } };
+})();
 // 放大招：畫面閃一下、鏡頭往前推
 function flash(col, a) { const el = document.getElementById('flash'); if (!el) return; el.style.background = col; el.style.transition = 'none'; el.style.opacity = a ?? 0.55; void el.offsetWidth; el.style.transition = 'opacity .45s'; el.style.opacity = 0; }
 var PUNCH = 0, PUNCHZ = 0;
@@ -1638,7 +1663,7 @@ const RINGS = []; for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THR
 const DOME = new THREE.Group(); DOME.visible = false; scene.add(DOME);
 DOME.add(new THREE.Mesh(new THREE.SphereGeometry(1, 40, 18, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { opacity: { value: 0.2 }, t: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
   vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vY; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vY = position.y; gl_Position = projectionMatrix * mv; }',
-  fragmentShader: 'uniform float opacity; uniform float t; varying vec3 vN; varying vec3 vV; varying float vY; void main(){ float rim = pow(1. - abs(dot(vN, vV)), 2.2); float band = smoothstep(.06, 0., abs(fract(vY * 3. - t * .8) - .5) - .44); vec3 c = mix(vec3(.25,.6,1.), vec3(.85,.95,1.), rim); float a = (rim * 1.4 + .12 + band * .5) * opacity * 4.; gl_FragColor = vec4(c * a, a); }' })));
+  fragmentShader: 'uniform float opacity; uniform float t; varying vec3 vN; varying vec3 vV; varying float vY; void main(){ float rim = pow(1. - abs(dot(vN, vV)), 2.2); float band = smoothstep(.06, 0., abs(fract(vY * 3. - t * .8) - .5) - .44); vec3 c = mix(vec3(.25,.6,1.), vec3(.85,.95,1.), rim); float a = (rim * 1.4 + .12 + band * .5) * opacity * 4.; gl_FragColor = vec4(pow(c, vec3(2.2)) * a, a);\n#include <colorspace_fragment>\n}' })));
 DOME.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1.01, 2), new THREE.MeshBasicMaterial({ color: 0x9ad8ff, wireframe: true, transparent: true, opacity: 0.45, depthWrite: false })));
 let DI = 0, RI = 0;
 const FIREC = [0xff4a1a, 0xff8a1f, 0xffc23a, 0xffe680];
@@ -1706,7 +1731,7 @@ const LANCE = (() => { const g = new THREE.LatheGeometry([[0.001, 1.4], [0.13, 0
 const _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), _fz = new V3(0, 0, 1), _sv = new V3();
 SKFX.meteor = function (u, side) {
   const t = nearestFoe(u) || { x: u.x, z: u.z + (side === 0 ? -14 : 14) }, cx = t.x, cz = t.z, R0 = 7;
-  const M = B.meteor = { t: 0, cx, cz, side, u, rx: cx - 3, ry: 7.5, rz: cz + (side === 0 ? 3 : -3), arrows: [], N: 36 };
+  const M = B.meteor = { t: 0, cx, cz, side, u, rx: cx - 1, ry: 6.5, rz: cz + (side === 0 ? 3 : -3), arrows: [], N: 36 };
   RIFT.visible = true; RIFT.position.set(M.rx, M.ry, M.rz);
   flat({ tex: 'jring', x: cx, z: cz, s0: R0 * 2.3, s1: R0 * 2.2, t: 3.6, c: 0xffa030, a: 0.85, fade: 0.8, spin: 0.5 }); flat({ tex: 'disc', x: cx, z: cz, s0: R0 * 2, s1: R0 * 2, t: 3.6, c: 0xff6a1a, a: 0.25, fade: 0.8 });
   let seed = 9187; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -1736,7 +1761,7 @@ function meteorTick(dt) {
   if (M.t > 4.1) { RIFT.visible = false; for (const L of LANCE) L.count = 0; B.meteor = null; }
 }
 function skfxTick(dt) {
-  meteorTick(dt);
+  meteorTick(dt); if (B.meteor || (B.zones && B.zones.length) || B.dome) BLOOM.hot = Math.max(BLOOM.hot, 0.6);
   if (B.later) { const now = B.later.filter(e => e.at <= B.t); B.later = B.later.filter(e => e.at > B.t); now.forEach(e => e.fn()); }
   if (B.zones) { for (const z of B.zones) { z.t -= dt; z.tick -= dt; const k = Math.min(1, z.t / 0.6, (z.t0 - z.t) / 0.25 + 0.2); z.m.material.opacity = (0.55 + Math.sin(B.t * 18) * 0.08) * k; z.m.material.color.setHSL(0.03 + Math.sin(B.t * 9) * 0.015, 1, 0.5);
       for (let i = 0; i < 10; i++) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * z.r; GLOW.add({ p: new V3(z.x + Math.cos(a) * r, 0.4, z.z + Math.sin(a) * r), v: new V3((Math.random() - .5) * 0.8, 3 + Math.random() * 4, (Math.random() - .5) * 0.8), t: 0.7, c: FIREC[(Math.random() * 4) | 0], s: 2.4 + Math.random() * 1.6, s1: 0.4, g: -2 }); }
@@ -1755,7 +1780,7 @@ function useSkill(k, side) {
   const u = B.U.find(v => v.gen && v.gen.id === k && !v.dead && v.side === side); if (!u) return;
   if (side !== 0 && (B.skillCd[k + side] || 0) > B.t) return;
   B.skillCd[k + side] = B.t + 12;
-  cutIn(u); B.slow = 0.55; B.shake = 0.45; sfx('skill'); PUNCH = 0.5; PUNCHZ = u.z; flash(u.side === 0 ? '#fff6c8' : '#ffd0c8', 0.45);
+  cutIn(u); B.slow = 0.55; B.shake = 0.45; sfx('skill'); PUNCH = 1.1; PUNCHZ = u.z; BLOOM.hot = 6; BLOOM.hold = 1.6; flash(u.side === 0 ? '#fff6c8' : '#ffd0c8', 0.45);
   flat({ x: u.x, z: u.z, y: u.y, s0: 1, s1: 9, t: 0.6, c: 0xffd84a }); GLOW.burst(new V3(u.x, u.y + 1.5, u.z), 26, { t: 0.6, c: 0xffe9a0, s: 1.6, s1: 0.2, sp: 9, drag: 2 }); if ((GEN_DEF[u.gen.id] || GEN_DEF[String(u.gen.id).slice(1)] || {}).star >= 5) pillar(u);
   const kind = u.gen.kind || u.k;
   const fw = side === 0 ? -1 : side === 1 ? 1 : 0;
@@ -1785,7 +1810,7 @@ function hit(v, dmg, from) {
 function step(dt) {
   if (!B || B.over || B.prep) return;
   if (B.slow > 0) { B.slow -= dt; dt *= 0.3; }
-  B.t += dt; skfxTick(dt); GLOW.tick(dt); flatTick(dt); billTick(dt);
+  B.t += dt; BLOOM.hot -= dt; BLOOM.hold = (BLOOM.hold || 0) - dt; PUNCH = Math.max(0, PUNCH - dt); skfxTick(dt); GLOW.tick(dt); flatTick(dt); billTick(dt);
   if (B.t > 2.5) for (const u of B.U) if (u.gen && u.side === 0 && !u.dead) B.en[u.gen.id] = Math.min(100, (B.en[u.gen.id] || 0) + dt * 100 / 14);   // 14 秒集滿
   for (const u of B.U) if (u.hitT > 0) u.hitT -= dt;
   for (const u of B.U) if (u.vy || u.air) { u.vy = (u.vy || 0) - 22 * dt; u.air = Math.max(0, (u.air || 0) + u.vy * dt); if (!u.air && u.vy < 0) { u.vy = 0; } }
@@ -2069,7 +2094,7 @@ addEventListener('pointerdown', unlockAudio, { capture: true }); addEventListene
 const CAM0 = new V3();
 const CAMB = new V3(); let CAMZ = 0, CAMDRAG = null;
 function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const port = h > w; CAMB.set(port ? 52 : 33, port ? 60 : 40, 0); CAMZ = 0; placeCam(); if (!$('#map').hidden) drawMap(); }
-function placeCam() { if (PUNCH > 0) { PUNCH = Math.max(0, PUNCH - 0.016); } const pw = Math.sin(Math.min(1, PUNCH / 0.5) * Math.PI), pk = 1 - pw * 0.22, cz = CAMZ + (PUNCHZ - CAMZ) * pw * 0.6; cam.position.set(4 + (CAMB.x - 4) * pk, CAMB.y * pk, cz); cam.lookAt(B && B.prep ? 9 : -1, 0, cam.position.z); CAM0.copy(cam.position); }
+function placeCam() { const el = 1.1 - PUNCH, pw = PUNCH <= 0 ? 0 : Math.min(1, el / 0.2, PUNCH / 0.35) ** 0.7, pk = 1 - pw * 0.36, cz = CAMZ + (PUNCHZ - CAMZ) * pw * 0.75; cam.position.set(4 + (CAMB.x - 4) * pk, CAMB.y * pk, cz); cam.lookAt(B && B.prep ? 9 : -1, 0, cam.position.z); CAM0.copy(cam.position); }
 // 鏡頭：自動跟著打得最兇的地方；手指左右拖可以自己看
 function camTick(dt) {
   if (!B) return;
@@ -2093,13 +2118,13 @@ function perfTick(now, raw) {
 function frame(now) {
   const raw = now - last;
   const dt = Math.min(0.05, raw / 1000); last = now; perfTick(now, raw);
-  if (B) { const t0 = performance.now(); if (!window.__G || !__G.pause) step(dt); camTick(dt); draw(); if (B.shake > 0) { B.shake -= dt; const a = B.shake * 0.9; cam.position.set(CAM0.x + (Math.random() - .5) * a, CAM0.y + (Math.random() - .5) * a, CAM0.z + (Math.random() - .5) * a); } else cam.position.copy(CAM0); R.render(scene, cam); hudT -= dt; if (hudT <= 0) { hudT = 0.2; hud(); labels(); } PERF.bt += performance.now() - t0; }
+  if (B) { const t0 = performance.now(); if (!window.__G || !__G.pause) step(dt); camTick(dt); draw(); if (B.shake > 0) { B.shake -= dt; const a = B.shake * 0.9; cam.position.set(CAM0.x + (Math.random() - .5) * a, CAM0.y + (Math.random() - .5) * a, CAM0.z + (Math.random() - .5) * a); } else cam.position.copy(CAM0); if (BLOOM.hot > 0) { BLOOM.dim += ((BLOOM.hold > 0 ? 1 : 0) - BLOOM.dim) * Math.min(1, dt * 6); BLOOM.render(scene, cam); } else { BLOOM.dim = 0; R.render(scene, cam); } hudT -= dt; if (hudT <= 0) { hudT = 0.2; hud(); labels(); } PERF.bt += performance.now() - t0; }
   if (STARTED) mapTick(dt); else if (STAGEMODE && C) stageTick(dt);   // 世界一直在跑：打仗、開視窗都不會停
   if (MAPON) { const t0 = performance.now(); if (!B) { if (NEEDMAP) { NEEDMAP = false; drawMap(); MAPDIRTY = true; } if (MAPDIRTY || MA.length || AL) { mapFrame(); MAPDIRTY = false; } } PERF.map += performance.now() - t0; }
   requestAnimationFrame(frame);
 }
 lobby(); requestAnimationFrame(frame);
-window.__G = { SKFX, sk: (n, k) => { const u = B.U.find(v => v.gen && v.gen.id === k); if (!u) return; if (n === 'use') { useSkill(k, u.side); return; } cutIn(u); PUNCH = 0.5; PUNCHZ = u.z; flash('#fff6c8', 0.45); B.shake = 0.45; SKFX[n](u, u.side); }, pause: false, SPR, scr: (x, z) => { const v = new V3(x, 0, z).project(cam), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
+window.__G = { SKFX, sk: (n, k) => { const u = B.U.find(v => v.gen && v.gen.id === k); if (!u) return; if (n === 'use') { useSkill(k, u.side); return; } cutIn(u); PUNCH = 1.1; PUNCHZ = u.z; BLOOM.hot = n === 'meteor' ? 6 : 5; BLOOM.hold = n === 'meteor' ? 3.4 : 1.6; flash('#fff6c8', 0.45); B.shake = 0.45; SKFX[n](u, u.side); }, pause: false, SPR, scr: (x, z) => { const v = new V3(x, 0, z).project(cam), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
 }
 </script>
 </body>
