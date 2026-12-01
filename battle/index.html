@@ -1554,7 +1554,7 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
       if (cav || !R) { g.translate(0, -Math.abs(Math.sin(p)) * h * 0.05); g.rotate(Math.sin(p) * 0.045); whole(); return; }
       g.translate(-f0 * sc + ox + w / 2, -Math.abs(sn) * h * 0.03); const hy = -h + R.y0 * sc;
       const leg = (c, x0, ang, lift) => { const px = -w / 2 + (x0 + c.width / 2) * sc; g.save(); g.translate(px, hy); g.rotate(ang); g.translate(0, -lift * h * 0.04); g.drawImage(c, -c.width / 2 * sc, -2 * sc, c.width * sc, (c.height + 2) * sc); g.restore(); };
-      leg(R.L, R.Lx, sn * 0.09, Math.max(0, sn) * 0.6); leg(R.Rr, R.Rx, -sn * 0.09, Math.max(0, -sn) * 0.6);   /* 步子小一點 */ g.rotate(sn * 0.02); g.drawImage(R.body, -w / 2, -h, w, h); });
+      leg(R.L, R.Lx, sn * 0.045, Math.max(0, sn) * 0.3); leg(R.Rr, R.Rx, -sn * 0.045, Math.max(0, -sn) * 0.3);   /* 步子小一點 */ g.rotate(sn * 0.02); g.drawImage(R.body, -w / 2, -h, w, h); });
     if (atk) {   // 有攻擊圖：先往後蓄力 → 換攻擊動作往前 → 收回
       const A = [[-0.06, -0.05, 0], [-0.1, -0.08, 0], [0.1, 0, 1], [0.14, 0, 1], [0.07, 0, 1], [0.02, 0, 0]];
       A.forEach(([dx, rot, on], i) => cell(8 + i, () => { if (on) pose(dx * w); else { g.translate(dx * w, 0); g.rotate(rot); whole(); } }));
