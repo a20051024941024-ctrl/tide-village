@@ -1431,9 +1431,17 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
           const body = document.createElement('canvas'); body.width = W; body.height = H; const bx = body.getContext('2d'); bx.drawImage(im, 0, 0); bx.clearRect(L0, y0, L1 - L0, H - y0); bx.clearRect(R0, y0, R1 - R0, H - y0);
           R = { y0, body, L: mk(L0, L1), Lx: L0, Rr: mk(R0, R1), Rx: R0 };
         } } }
+    let HL = null;   // 騎兵：馬腿那一截（身體下面）分前半、後半，跑的時候前後腳往相反方向擺（斜推，不切斷）
+    if (cav) { const y0 = Math.round(H * 0.72), mid = Math.round(f0 + W * 0.02), body = document.createElement('canvas'); body.width = W; body.height = H; const bx = body.getContext('2d'); bx.drawImage(im, 0, 0); bx.clearRect(0, y0, W, H - y0);
+      const strip = (x0, x1) => { const o = document.createElement('canvas'); o.width = x1 - x0; o.height = H - y0; o.getContext('2d').drawImage(im, x0, y0, x1 - x0, H - y0, 0, 0, x1 - x0, H - y0); return { c: o, x0 }; };
+      HL = { y0, body, parts: [strip(0, mid), strip(mid, W)] }; }
     const cell = (i, fn) => { g.save(); g.translate((i % GX) * CELL + CELL / 2, Math.floor(i / GX) * CELL + CELL * 0.94); g.beginPath(); g.rect(-CELL / 2, -CELL * 0.94, CELL, CELL); g.clip(); fn(); g.restore(); };
     const whole = () => g.drawImage(im, -f0 * sc + ox, -h, w, h);
     for (let i = 0; i < 8; i++) cell(i, () => { const p = i / 8 * PI * 2, sn = Math.sin(p);
+      if (cav && HL) { g.translate(-f0 * sc + ox, -Math.abs(Math.sin(p * 2)) * h * 0.035); g.rotate(Math.sin(p) * 0.03); const hy = -h + HL.y0 * sc;
+        g.drawImage(HL.body, 0, -h, w, h);
+        HL.parts.forEach((P, n) => { const k = Math.sin(p + n * Math.PI) * 0.55; g.save(); g.translate(P.x0 * sc, hy); g.transform(1, 0, k, 1, 0, 0); g.drawImage(P.c, 0, 0, P.c.width * sc, P.c.height * sc); g.restore(); });
+        return; }
       if (cav || !R) { g.translate(0, -Math.abs(Math.sin(p)) * h * 0.05); g.rotate(Math.sin(p) * 0.045); whole(); return; }
       g.translate(-f0 * sc + ox + w / 2, -Math.abs(sn) * h * 0.03); const hy = -h + R.y0 * sc;
       const leg = (c, x0, ang, lift) => { const px = -w / 2 + (x0 + c.width / 2) * sc; g.save(); g.translate(px, hy); g.rotate(ang); g.translate(0, -lift * h * 0.04); g.drawImage(c, -c.width / 2 * sc, -2 * sc, c.width * sc, (c.height + 2) * sc); g.restore(); };
