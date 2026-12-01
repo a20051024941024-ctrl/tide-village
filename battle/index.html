@@ -1503,7 +1503,9 @@ function startBattle(ri, att, def, defending, ai, from, cnt, F) {
   herald(defending ? `守住${reg.n}！` : `進攻${reg.n}！`, '看清楚敵人，點下面的武將上陣，再按「開戰」');
 }
 // 攻城戰：def 是守方（0 你、1 敵人），城牆在守方前面
+const SIEGE_ON = false;   // 作者說先不要城牆：攻城關先照一般打法
 function setupSiege(def, hp) {
+  if (!SIEGE_ON) return;
   let z = def === 1 ? -46 : 46;   // 城堡畫在守方那一頭的最後面，像無雙兵團：場上照常打，城堡是背景，守軍站在城堡前面
   B.siege = { def, z, hp, max: hp, broken: false };
   // 兩軍都往中間靠 14，打仗的地方和城堡都能在同一個畫面裡（像無雙兵團）
