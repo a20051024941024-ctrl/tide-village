@@ -1921,7 +1921,7 @@ function step(dt) {
     u.cd -= dt; u.sw = Math.max(0, u.sw - dt); let sp = 0;
     if (u.tgt) {
       const rng = T.rng * (u.sc || 1), dx = u.tgt.x - u.x, dz = u.tgt.z - u.z, d = Math.hypot(dx, dz) || 1;
-      const hold = u.side === 0 && (B.lu ? (B.sq.find(x => x.army === u.army) || {}).mode === 'def' : B.order === 'hold') && d > (u.k === 'arc' ? rng : 7);
+      const hold = u.side === 0 && (B.lu ? (B.sq.find(x => x.army === u.army) || {}).mode === 'def' : B.order === 'hold') && d > (u.k === 'arc' ? rng : 7) || (B.siege && !B.siege.broken && u.side === B.siege.def && !u.onWall);   // 守軍在城牆後面站好隊形，城門破之前不往前擠
       if (d > rng && !hold && !u.onWall) {
         sp = T.spd; let mx2 = dx / d, mz2 = dz / d;
         // 城門破了：目標在牆的另一邊，就先走到城門口再穿過去
@@ -1939,10 +1939,6 @@ function step(dt) {
       if (d > 1.2) { sp = TY[u.t].spd; u.x += dx / d * sp * dt; u.z += dz / d * sp * dt; }
       else if (u.cd <= 0) { u.cd = TY[u.t].cd; u.sw = 0.35; gateHit(u.atk * (u.t === 'ram' ? 10 : 1) * (u.gen ? 0.5 : 1)); sfx('thud'); }
       u.yaw = Math.atan2(0, S.z - u.z);
-    } else if (B.siege && !B.siege.broken && u.side === B.siege.def && u.k !== 'arc' && !u.onWall && B.siege.in) {
-      // 守方近戰：堵在城門後面等
-      const S = B.siege, g = Math.sign(S.z), hx = GX0 + ((u.slot ??= Math.random() - 0.5)) * 7, hz = wallIn(hx) + g * (1.6 + Math.abs(u.slot) * 3), dx = hx - u.x, dz = hz - u.z, d = Math.hypot(dx, dz);
-      if (d > 1) { sp = TY[u.t].spd * 0.8; u.x += dx / d * sp * dt; u.z += dz / d * sp * dt; u.yaw = Math.atan2(dx, dz); }
     }
     u.moving = sp > 0; u.ph += dt * (sp + 0.5) * 3;
     if (sp > 4.5 && Math.random() < dt * 6) puff(new V3(u.x, u.y + 0.2, u.z), 0xcdbb94, 0.8, 0.6);
