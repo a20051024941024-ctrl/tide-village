@@ -1426,11 +1426,11 @@ function uRigDraw(g,r,k,face,sw,t,mv,nb){const f=1.32*k/r.H,S=r.s,I=r.im,D=UDIE;
       g.translate(-fx + (o.dx || 0), -fy + (o.bob || 0)); if (o.rot) { g.translate(fx, fy); g.rotate(o.rot); g.translate(-fx, -fy); }
       const lift = (a) => [0, -Math.max(0, a) * 18];
       part(P.leg, C0.legTop, [C0.hipB[0], C0.hipB[1] + lift(o.lb || 0)[1] * 0], o.lb || 0);
-      part(P.armb, C0.Apiv, C0.shB, o.ab || 0);
       part(P.leg, C0.legTop, C0.hipF, o.lf || 0);
       g.save(); g.translate(C0.hipF[0], C0.hipF[1]); g.rotate(o.lean || 0); g.translate(-C0.hipF[0], -C0.hipF[1]); g.drawImage(P.body, 0, 0);
+      part(P.armb, C0.Apiv, C0.shB, o.ab || 0);   // 另一隻手畫在身體前面，看得到拳頭
       part(P.armf, C0.Fpiv, C0.shF, o.af || 0); g.restore(); g.restore(); };
-    for (let i = 0; i < 8; i++) { const p = i / 8 * PI * 2, s1 = Math.sin(p); pose(i, { lb: s1 * 0.45, lf: -s1 * 0.45, ab: -s1 * 0.3, af: s1 * 0.12, bob: -Math.abs(Math.cos(p)) * 14, lean: 0.04 }); }
+    for (let i = 0; i < 8; i++) { const p = i / 8 * PI * 2, s1 = Math.sin(p); pose(i, { lb: s1 * 0.75, lf: -s1 * 0.75, ab: -0.35 - s1 * 0.55, af: 0.35 + s1 * 0.2, bob: -Math.abs(Math.cos(p)) * 26 + 6, lean: 0.16, dx: 8 }); }   // 往前跑：身體前傾、大步、手前後甩、槍往前斜
     [[-0.35, -10, -0.06, 0.1], [-0.6, -14, -0.1, 0.15], [1.15, 30, 0.1, -0.2], [1.2, 40, 0.12, -0.25], [0.8, 26, 0.06, -0.1], [0.2, 6, 0, 0]].forEach(([af, dx, lean, lb], i) => pose(8 + i, { af, dx, lean, lb, lf: -lb, ab: -af * 0.25 }));
     pose(14, {}); pose(15, { bob: 3, af: 0.03, ab: 0.04 });
     for (let i = 0; i < 4; i++) { const q = (i + 1) / 4; pose(16 + i, { rot: -q * 1.35, dx: -q * 60, af: -q * 0.6, ab: q * 0.8, lb: q * 0.5, lf: -q * 0.3 }); }
