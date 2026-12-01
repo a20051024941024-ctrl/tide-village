@@ -887,7 +887,7 @@ function genSlot(k, list) { const R = fitRows(list), mine = list.filter(x => R[x
 function stageSquads() {
   const L = B.lu; B.U = B.U.filter(u => !(u.side === 0 && !u.gen && /^s\d$/.test(u.army)));
   B.sq = L.sq.slice(0, 2).map((q, i) => q && sqN(L, i) ? { t: q.t, ut: q.sk && unlocked(q.sk) ? q.sk : q.t, n: sqN(L, i), mode: q.mode, army: 's' + i, i } : null).filter(Boolean);
-  const zs = squadZ(B.sq), sh = B.zsh ? B.zsh[0] || 0 : 0; B.sq.forEach((q, i) => placeBlock(0, q.ut, q.n, zs[i] + sh, q.army));
+  const zs = squadZ(B.sq); B.sq.forEach((q, i) => placeBlock(0, q.ut, q.n, zs[i], q.army));
 }
 function prepSquad(i, style) {   // 點一下換兵種（沒有→步兵→弓兵…），外觀也是點一下換
   const L = B.lu; L.sqSet = true; while (L.sq.length < 2) L.sq.push(null);
@@ -1151,7 +1151,7 @@ let HILL = 1;
 const hgt = (x, z) => (Math.sin(x * 0.07) * 0.6 + Math.cos(z * 0.06 + 1) * 0.5 + Math.sin(x * 0.15 + z * 0.1) * 0.25) * HILL + (HILL > 1.5 ? Math.max(0, Math.abs(z) - 30) * 0.25 : 0);
 // 戰場：地形跟著打仗的地區換（沙漠、雪地、草原、森林、雨林、高山）
 const GROUND = new THREE.Mesh(new THREE.PlaneGeometry(220, 220, 110, 110).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ vertexColors: true }));
-GROUND.receiveShadow = true; GROUND.renderOrder = -2; scene.add(GROUND);
+GROUND.receiveShadow = true; scene.add(GROUND);
 const TRK = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.35, 3, 6), new THREE.MeshLambertMaterial({ color: 0x6b4a2a }), 160);
 const LEAF = new THREE.InstancedMesh(new THREE.SphereGeometry(2.2, 7, 6), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), 160);
 const PINE = new THREE.InstancedMesh(new THREE.ConeGeometry(1.8, 5, 7), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), 160);
@@ -1183,11 +1183,9 @@ function setGround(reg) {
     else if (kind === 'pine') { M.makeScale(sc, sc, sc).setPosition(x, y + 1 * sc, z); TRK.setMatrixAt(t++, M); M.makeScale(sc, sc, sc).setPosition(x, y + 4 * sc, z); PINE.setMatrixAt(pn, M); PINE.setColorAt(pn++, new THREE.Color(g.snowy && rnd() < 0.5 ? 0xe8eef2 : g.leaf)); }
     else if (rk < 80) { M.makeScale(sc * 1.4, sc * 0.8, sc).setPosition(x, y + 0.3, z); ROCK.setMatrixAt(rk, M); ROCK.setColorAt(rk++, new THREE.Color(g.rock || 0x8a8678).offsetHSL(0, 0, (rnd() - 0.5) * 0.1)); }
   }
-  TRK.count = t; LEAF.count = l; PINE.count = pn; ROCK.count = rk; TREEN = [t, l, pn, rk];
+  TRK.count = t; LEAF.count = l; PINE.count = pn; ROCK.count = rk;
   for (const m of [TRK, LEAF, PINE, ROCK]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
 }
-var TREEN = [0, 0, 0, 0];
-function treesOn(on) { [TRK, LEAF, PINE, ROCK].forEach((m, i) => m.count = on ? TREEN[i] : 0); }   // 攻城時把場地裡的樹拿掉，畫面比較乾淨
 setGround(null);
 // 城牆（打首都、頭目關才有）：一道牆把守方擋在後面，中間是城門
 const WALL = new THREE.Group(); scene.add(WALL); WALL.visible = false;
@@ -1205,26 +1203,14 @@ const WALL = new THREE.Group(); scene.add(WALL); WALL.visible = false;
 }
 const WALLH = 2.6;
 // 攻城的城堡：作者生的「斜斜一整條城牆」圖，直接立在畫面右邊（永遠面向鏡頭），城門被打破換另一張
-var GX0 = 5, LANE = [-12, 10];   // 攻城時能打仗的那一條（場地上下的範圍）   // 城門在場上的位置（開打時依城堡圖算出來）
-// 攻城的城堡：作者生的「斜斜一整條城牆」圖。像無雙兵團一樣貼在畫面最右邊、從上到下佔滿。
-// 做法：開打時鏡頭固定，把城堡放在很遠的地方剛好填滿右邊；城門底下那一點換算回地面，兵就走去那裡撞門
+const GX0 = 5;   // 城門在場上的位置（往鏡頭這邊一點，城堡才不會太高）
 const CASTLE2 = (() => { const TL = new THREE.TextureLoader(), t = f => { const x = TL.load('img/' + f + '.png?v=1'); x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; return x; };
-  const tx = { ok: t('w_wall_v'), broken: t('w_wall_v_broken') }, m = new THREE.SpriteMaterial({ map: tx.ok, alphaTest: 0.4, fog: false, depthTest: false, depthWrite: false }), sp = new THREE.Sprite(m); sp.visible = false; sp.renderOrder = -1; scene.add(sp);   // 地面畫完才畫城堡，人和樹再畫在城堡前面
-  const ASP = 501 / 1600, GU = 0.394, GV = 0.93, D = 120;   // 城堡在畫面上從 BOT 到 TOP（-1 最下面、1 最上面）
-  const o = { sp, ndc: null,
-    place() { cam.updateMatrixWorld(); const th = Math.tan(cam.fov * Math.PI / 360), hh = D * th, hw = hh * cam.aspect;
-      const fwd = new V3(); cam.getWorldDirection(fwd); const at = (x, y, dist) => { const v = new V3(x, y, 0.5).unproject(cam).sub(cam.position).normalize(); return cam.position.clone().addScaledVector(v, dist / v.dot(fwd)); };
-      // 直的城牆：貼在畫面最右邊，上下剛好跟場地（LANE）一樣長
-      const r0 = new V3(0.86, 0, 0.5).unproject(cam).sub(cam.position).normalize(), zc = cam.position.z + r0.z * (-cam.position.y / r0.y);
-      const yf = new V3(LANE[0], 0, zc).project(cam).y, yn = new V3(LANE[1], 0, zc).project(cam).y, Hn = (yf - yn) * 1.18, H = Hn * hh, ny = yn - Hn * 0.06 + Hn / 2;
-      const W = H * ASP, nx = 1 - (W / hw) / 2 - 0.005;
-      sp.scale.set(W, H, 1); sp.center.set(0.5, 0.5); sp.position.copy(at(nx, ny, D)); o.ndc = { nx, ny, hw, hh, W, H, at };
-      // 城門底下那一點在地上的位置
-      const gx = nx + (GU - 0.5) * W / hw, gy = ny + (0.5 - GV) * H / hh, v = new V3(gx, gy, 0.5).unproject(cam).sub(cam.position).normalize(), k = -cam.position.y / v.y;
-      return cam.position.clone().addScaledVector(v, k); },
-    show(broken) { m.map = broken ? tx.broken : tx.ok; m.needsUpdate = true; sp.visible = true; },
-    spot(u, v, dist) { const n = o.ndc; return n.at(n.nx + (u - 0.5) * n.W / n.hw, n.ny + (0.5 - v) * n.H / n.hh, dist); } };
-  return o;
+  const tx = { ok: t('w_castle'), broken: t('w_castle_broken') }, m = new THREE.SpriteMaterial({ map: tx.ok, alphaTest: 0.4 }), sp = new THREE.Sprite(m); sp.visible = false; scene.add(sp);
+  const H = 26, ASP = 522 / 1400, GU = 0.40, GV = 0.87;   // 城門底部在圖上的位置（左到右 0.40、上到下 0.87）
+  return { sp, H, ASP, show(z, broken) { m.map = broken ? tx.broken : tx.ok; m.needsUpdate = true; sp.scale.set(H * ASP, H, 1); sp.center.set(GU, 1 - GV); sp.position.set(GX0, hgt(GX0, z) - 0.2, z); sp.visible = true; },
+    // 牆頂走道上的位置（圖上的比例）→ 場上的位置，讓城牆上的弓兵站在牆上
+    spot(u, v) { cam.updateMatrixWorld(); const e = cam.matrixWorld.elements, R = new V3(e[0], e[1], e[2]), U = new V3(e[4], e[5], e[6]), F = new V3(-e[8], -e[9], -e[10]);
+      return sp.position.clone().addScaledVector(R, (u - GU) * H * ASP).addScaledVector(U, (GV - v) * H).addScaledVector(F, -1.5); } };
 })();
 // 城堡背景：用城牆、城門、城樓的圖拼成一整座城堡，立在守方最後面（像無雙兵團畫在場景邊上）
 const CASTLE = (() => {
@@ -1507,15 +1493,11 @@ function startBattle(ri, att, def, defending, ai, from, cnt, F) {
 }
 // 攻城戰：def 是守方（0 你、1 敵人），城牆在守方前面
 function setupSiege(def, hp) {
-  let z = def === 1 ? -46 : 46;   // 城堡畫在守方那一頭的最後面，像無雙兵團：場上照常打，城堡是背景，守軍站在城堡前面
+  const z = def === 1 ? -46 : 46;   // 城堡畫在守方那一頭的最後面，像無雙兵團：場上照常打，城堡是背景，守軍站在城堡前面
   B.siege = { def, z, hp, max: hp, broken: false };
-  // 兩軍都往中間靠 14，打仗的地方和城堡都能在同一個畫面裡（像無雙兵團）
-  { const k = def === 1 ? 1 : -1; B.zsh = { [def]: 6 * k, [1 - def]: -6 * k }; for (const u of B.U) u.z += B.zsh[u.side] || 0; }
-  WALL.visible = false; if (typeof CASTLE !== 'undefined') CASTLE.sp.visible = false; CASTLE2.sp.visible = false;
-  treesOn(false);
-  const pp = B.prep; B.prep = false; CAMZ = def === 1 ? -6 : 6; PUNCH = 0; placeCam(); const G = CASTLE2.place(); B.prep = pp; GX0 = G.x; B.siege.z = G.z + (def === 1 ? -1.2 : 1.2); CASTLE2.show(false); z = B.siege.z; B.siege.gx = G.x; WALL.userData.gate.visible = true; WALL.userData.door.visible = true; WALL.userData.gateM.map = WALL.userData.tex.gT; WALL.userData.gateM.needsUpdate = true;
+  WALL.visible = false; if (typeof CASTLE !== 'undefined') CASTLE.sp.visible = false; if (typeof CASTLE2 !== 'undefined') CASTLE2.sp.visible = false; WALL.position.set(0, hgt(0, z) - 0.3, z); CASTLE2.show(z, false); placeCam(); WALL.userData.gate.visible = true; WALL.userData.door.visible = true; WALL.userData.gateM.map = WALL.userData.tex.gT; WALL.userData.gateM.needsUpdate = true;
   const n0 = B.U.length;
-  for (const [su, sv] of [[0.14, 0.22], [0.24, 0.29], [0.34, 0.345], [0.47, 0.39], [0.57, 0.44], [0.13, 0.33]]) { const P = CASTLE2.spot(su, sv, 116), u = mkUnit(def, 'arc', P.x, P.z, def === 1 ? B.diff : 1); u.onWall = true; u.wy = P.y - hgt(P.x, P.z); u.cd = Math.random() * 2; }
+  for (const [su, sv] of [[0.14, 0.22], [0.24, 0.29], [0.34, 0.345], [0.47, 0.39], [0.57, 0.44], [0.13, 0.33]]) { const P = CASTLE2.spot(su, sv), u = mkUnit(def, 'arc', P.x, P.z, def === 1 ? B.diff : 1); u.onWall = true; u.wy = P.y - hgt(P.x, P.z); u.cd = Math.random() * 2; }
   for (const u of B.U.slice(n0)) u.y = hgt(u.x, u.z) + (u.wy ?? WALLH);
   for (const u of B.U) if (!u.onWall) u.ws = Math.sign(u.z - z) || 1;
 }
@@ -1523,7 +1505,7 @@ function gateHit(dmg) {
   const S = B.siege; if (!S || S.broken) return;
   S.hp -= dmg; for (let i = 0; i < 2; i++) B.fx.push({ p: new V3((Math.random() - .5) * 4, 1.5 + Math.random() * 2, S.z), v: new V3((Math.random() - .5) * 5, 2 + Math.random() * 3, (Math.random() - .5) * 3), t: 0.5 });
   for (let i = 0; i < 3; i++) B.fx.push({ p: new V3((Math.random() - .5) * 5, 1 + Math.random() * 2.5, S.z), v: new V3((Math.random() - .5) * 6, 3 + Math.random() * 4, (Math.random() - .5) * 6), t: 0.8, c: 0x8a5a33, s: 1.6 });
-  if (S.hp <= 0) { S.broken = true; WALL.userData.door.visible = false; WALL.userData.gateM.map = WALL.userData.tex.gB; WALL.userData.gateM.needsUpdate = true; for (const v of B.U) if (v.onWall && !v.dead && v.side === S.def) hit(v, 1e6, null); CASTLE2.show(true); herald('💥 城門破了！', S.def === 0 ? '敵人要衝進來了' : '全軍殺進城！'); B.shake = 0.8; sfx('gate'); for (let i = 0; i < 40; i++) B.fx.push({ p: new V3((Math.random() - .5) * 6, Math.random() * 3, S.z), v: new V3((Math.random() - .5) * 10, 3 + Math.random() * 7, (Math.random() - .5) * 10), t: 1.2, c: i % 3 ? 0x8a5a33 : 0x6b4a2a, s: 2 }); for (let i = 0; i < 14; i++) puff(new V3((Math.random() - .5) * 7, 1 + Math.random() * 2, S.z + (Math.random() - .5) * 2), 0xc8bfae, 2.4, 1.6); }
+  if (S.hp <= 0) { S.broken = true; WALL.userData.door.visible = false; WALL.userData.gateM.map = WALL.userData.tex.gB; WALL.userData.gateM.needsUpdate = true; for (const v of B.U) if (v.onWall && !v.dead && v.side === S.def) hit(v, 1e6, null); CASTLE2.show(S.z, true); herald('💥 城門破了！', S.def === 0 ? '敵人要衝進來了' : '全軍殺進城！'); B.shake = 0.8; sfx('gate'); for (let i = 0; i < 40; i++) B.fx.push({ p: new V3((Math.random() - .5) * 6, Math.random() * 3, S.z), v: new V3((Math.random() - .5) * 10, 3 + Math.random() * 7, (Math.random() - .5) * 10), t: 1.2, c: i % 3 ? 0x8a5a33 : 0x6b4a2a, s: 2 }); for (let i = 0; i < 14; i++) puff(new V3((Math.random() - .5) * 7, 1 + Math.random() * 2, S.z + (Math.random() - .5) * 2), 0xc8bfae, 2.4, 1.6); }
 }
 function deployArmies(ai, back, noGen) {
   ai.forEach((i, ai2) => { const S = C.slots[i], off = back + ai2 * 6;
@@ -1541,7 +1523,7 @@ function prepPool() {
 }
 function prepGens() {
   B.U = B.U.filter(u => !(u.side === 0 && u.gen && u.army === B.garmy));
-  B.pick.forEach(k => { const u = genU(k), gp = genSlot(k, B.pick); u.x = gp[0]; u.z = gp[1] + (B.zsh ? B.zsh[0] || 0 : 0); u.y = hgt(u.x, u.z); if (B.siege) u.ws = Math.sign(u.z - B.siege.z) || 1; });
+  B.pick.forEach(k => { const u = genU(k), gp = genSlot(k, B.pick); u.x = gp[0]; u.z = gp[1]; u.y = hgt(u.x, u.z); if (B.siege) u.ws = Math.sign(u.z - B.siege.z) || 1; });
   renderDeck();
 }
 function prepToggle(k) {
@@ -1916,7 +1898,7 @@ function step(dt) {
     u.moving = sp > 0; u.ph += dt * (sp + 0.5) * 3;
     if (sp > 4.5 && Math.random() < dt * 6) puff(new V3(u.x, u.y + 0.2, u.z), 0xcdbb94, 0.8, 0.6);
     if (!u.onWall) for (const v of B.U) { if (v === u || v.dead || v.onWall) continue; const ex = u.x - v.x, ez = u.z - v.z, d2 = ex * ex + ez * ez, rr = 0.85 * ((u.sc || 1) + (v.sc || 1)) / 2 * (u.k === 'cav' || v.k === 'cav' ? 1.5 : 1); if (d2 < rr * rr && d2 > 1e-4) { const dd = Math.sqrt(d2), k = (rr - dd) / dd * 0.5; u.x += ex * k; u.z += ez * k; } }
-    u.x = B.siege ? (u.onWall ? u.x : Math.max(LANE[0], Math.min(LANE[1], u.x))) : Math.max(-38, Math.min(30, u.x));   // 攻城時場地上下窄一點 u.z = Math.max(-46, Math.min(46, u.z)); u.y = hgt(u.x, u.z);
+    u.x = Math.max(-38, Math.min(30, u.x)); u.z = Math.max(-46, Math.min(46, u.z)); u.y = hgt(u.x, u.z);
     if (B.siege && !u.onWall) { const S = B.siege, sd = Math.sign(u.z - S.z) || u.ws || 1; if (u.ws === undefined) u.ws = sd; if (sd !== u.ws) { if (S.broken && Math.abs(u.x) < 3) u.ws = sd; else u.z = S.z + u.ws * 0.9; } }
     if (u.onWall) u.y += (u.wy ?? WALLH);
   }
@@ -2140,18 +2122,15 @@ addEventListener('pointerdown', unlockAudio, { capture: true }); addEventListene
 const CAM0 = new V3();
 const CAMB = new V3(); let CAMZ = 0, CAMDRAG = null;
 function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const port = h > w; CAMB.set(port ? 52 : 33, port ? 60 : 40, 0); CAMZ = 0; placeCam(); if (!$('#map').hidden) drawMap(); }
-function placeCam() { const el = 1.1 - PUNCH, pw = PUNCH <= 0 ? 0 : Math.min(1, el / 0.2, PUNCH / 0.35) ** 0.7, pk = (1 - pw * 0.36) * (B && B.siege && !B.prep ? 0.74 : 0.78), cz = CAMZ + (PUNCHZ - CAMZ) * pw * 0.75; const lx = B && B.prep ? 3 : -1, d = (4 + (CAMB.x - 4) * pk) - lx;
+function placeCam() { const el = 1.1 - PUNCH, pw = PUNCH <= 0 ? 0 : Math.min(1, el / 0.2, PUNCH / 0.35) ** 0.7, pk = 1 - pw * 0.36, cz = CAMZ + (PUNCHZ - CAMZ) * pw * 0.75; const lx = B && B.prep ? 9 : -1, d = (4 + (CAMB.x - 4) * pk) - lx;
   // 攻城時鏡頭往攻方那邊轉一點（像無雙兵團斜斜看到城牆正面）
   const yaw = 0; YAWC += (yaw - YAWC) * 0.08;
-  if (false) {   // 攻城：鏡頭放低、從側面看（像無雙兵團的攻城畫面），場地上下變窄
-    const dist = 34 * (1 - pw * 0.3), pitch = 0.42; cam.position.set(1 + dist * Math.cos(pitch), dist * Math.sin(pitch), cz); cam.lookAt(1, 4, cz); CAM0.copy(cam.position); return; }
   cam.position.set(lx + d * Math.cos(YAWC), CAMB.y * pk, cz + d * Math.sin(YAWC)); cam.lookAt(lx, 0, cz); CAM0.copy(cam.position); }
 var YAWC = 0;
 // 鏡頭：自動跟著打得最兇的地方；手指左右拖可以自己看
 function camTick(dt) {
   if (!B) return;
-  if (B.siege && !B.prep) { CAMZ += ((B.siege.def === 1 ? -6 : 6) - CAMZ) * Math.min(1, dt * 2.5); placeCam(); return; }   // 開戰後鏡頭拉近、固定看城堡這邊   // 攻城時鏡頭固定，城堡貼在畫面邊上
-  const sb = 0;
+  const sb = B.siege ? Math.sign(B.siege.z) * 22 : 0;   // 攻城時鏡頭往城堡那邊偏，城堡才看得到
   if (B.prep && !CAMDRAG) CAMZ += (4 + sb - CAMZ) * Math.min(1, dt * 3); else if (!CAMDRAG || performance.now() - CAMDRAG > 2500) { let sz = 0, n = 0; for (const u of B.U) if (!u.dead && !u.onWall) { sz += u.z; n++; } const tz = n ? sz / n : 0; CAMZ += (Math.max(-36, Math.min(36, tz + sb)) - CAMZ) * Math.min(1, dt * 1.5); }
   placeCam();
 }
@@ -2178,7 +2157,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 lobby(); requestAnimationFrame(frame);
-window.__G = { CASTLE2, cam, SKFX, startStage: S => startStage(S), STAGES, gateHit, sk: (n, k) => { const u = B.U.find(v => v.gen && v.gen.id === k); if (!u) return; if (n === 'use') { useSkill(k, u.side); return; } cutIn(u); PUNCH = 1.1; PUNCHZ = u.z; BLOOM.hot = n === 'meteor' ? 6 : 5; BLOOM.hold = n === 'meteor' ? 3.4 : 1.6; flash('#fff6c8', 0.45); B.shake = 0.45; SKFX[n](u, u.side); }, pause: false, SPR, scr: (x, z) => { const v = new V3(x, 0, z).project(cam), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
+window.__G = { SKFX, startStage: S => startStage(S), STAGES, gateHit, sk: (n, k) => { const u = B.U.find(v => v.gen && v.gen.id === k); if (!u) return; if (n === 'use') { useSkill(k, u.side); return; } cutIn(u); PUNCH = 1.1; PUNCHZ = u.z; BLOOM.hot = n === 'meteor' ? 6 : 5; BLOOM.hold = n === 'meteor' ? 3.4 : 1.6; flash('#fff6c8', 0.45); B.shake = 0.45; SKFX[n](u, u.side); }, pause: false, SPR, scr: (x, z) => { const v = new V3(x, 0, z).project(cam), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
 }
 </script>
 </body>
