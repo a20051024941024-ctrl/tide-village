@@ -1531,7 +1531,7 @@ function setupSiege(def, hp) {   // 原本的擺法：一道立體城牆橫在�
   { const a = WALLART.ground(10 / 941, 390 / 1672), b = WALLART.ground(700 / 941, 1420 / 1672); B.siege.k = (b.z - a.z) / (b.x - a.x); }   // 圖上城牆是斜的：場上的城牆線跟著斜
   B.prep = pp; placeCam(); WALL.userData.gate.visible = true; WALL.userData.door.visible = true; WALL.userData.gateM.map = WALL.userData.tex.gT; WALL.userData.gateM.needsUpdate = true; CASTLE2.sp.visible = false;
   const n0 = B.U.length;
-  for (const [su, sv] of [[0.17, 0.13], [0.25, 0.19], [0.42, 0.31], [0.5, 0.36], [0.66, 0.55], [0.74, 0.61], [0.82, 0.67], [0.32, 0.24]]) { const P = WALLART.spot(su, sv), u = mkUnit(def, 'arc', P.x, P.z, def === 1 ? B.diff : 1); u.onWall = true; u.wy = P.y - hgt(P.x, P.z); u.cd = Math.random() * 2; }
+  B.siege.spots = [[0.17, 0.13], [0.25, 0.19], [0.42, 0.31], [0.5, 0.36], [0.66, 0.55], [0.74, 0.61], [0.82, 0.67], [0.32, 0.24]].map(([su, sv]) => WALLART.spot(su, sv)); B.siege.shotT = 1; B.siege.mult = def === 1 ? B.diff : 1;   // 城牆自己會射箭（牆上不站人）
   for (const u of B.U.slice(n0)) u.y = hgt(u.x, u.z) + (u.wy ?? WALLH);
   for (const u of B.U) if (!u.onWall) u.ws = Math.sign(u.z - wallZ(u.x)) || 1;
 }
@@ -1869,7 +1869,15 @@ function hit(v, dmg, from) {
   else if (from && from.side === 0) { const g = B.U.find(w => w.gen && w.side === 0 && w.army === from.army); if (g) B.en[g.gen.id] = Math.min(100, (B.en[g.gen.id] || 0) + (from.gen ? 0 : 1.5)); } for (let i = 0; i < 3; i++) B.fx.push({ p: new V3(v.x, v.y + 1.1 * (v.sc || 1), v.z), v: new V3((Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4), t: 0.45 });
   if (v.hp <= 0 && !v.dead) { v.dead = 0.001; for (let i = 0; i < 3; i++) puff(new V3(v.x + (Math.random() - .5) * 0.6, v.y + 0.6, v.z + (Math.random() - .5) * 0.6), 0xeeeeee, 1, 1.1); v.fallYaw = from ? Math.atan2(v.x - from.x, v.z - from.z) : v.yaw; if (v.gen) { herald(`${v.gen.n} 倒下了！`, v.side === 0 ? '武將會在下一場回來' : '敵方士氣大跌'); if (v.side !== 0) for (const w of B.U) if (w.side === v.side && !w.dead) w.atk *= 0.85; renderDeck(); } }
 }
+function wallShoot(dt) {   // 城門還沒破：城牆上一直往攻城的人射箭
+  const S = B.siege; if (!S || S.broken || B.prep || !S.spots) return; S.shotT -= dt; if (S.shotT > 0) return; S.shotT = 0.3 + Math.random() * 0.25;
+  const P = S.spots[Math.random() * S.spots.length | 0], foes = B.U.filter(v => !v.dead && v.side !== S.def && Math.hypot(v.x - P.x, v.z - P.z) < 34); if (!foes.length) return;
+  const t = foes[Math.random() * foes.length | 0], d = Math.hypot(t.x - P.x, t.z - P.z), tf = d / 24 + 0.2;
+  B.arrows.push({ p: P.clone(), v: new V3((t.x - P.x) / tf + (Math.random() - .5), (t.y + 1 - P.y) / tf + 4.9 * tf, (t.z - P.z) / tf + (Math.random() - .5)), side: S.def, life: tf + 1, from: null, dmg: TY.arc.atk * S.mult });
+  if (Math.random() < 0.3) sfx('bow');
+}
 function step(dt) {
+  if (B && B.siege) wallShoot(dt);
   if (!B || B.over || B.prep) return;
   if (B.slow > 0) { B.slow -= dt; dt *= 0.3; }
   B.t += dt; BLOOM.hot -= dt; BLOOM.hold = (BLOOM.hold || 0) - dt; PUNCH = Math.max(0, PUNCH - dt); skfxTick(dt); GLOW.tick(dt); flatTick(dt); billTick(dt);
