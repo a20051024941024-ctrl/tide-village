@@ -294,8 +294,10 @@ function closeSheet() { $('#sheet').classList.remove('on'); }
 $('#sheet').onclick = e => { if (e.target.id === 'sheet') { if ($('#sheetBox').querySelector('#sOk,#fOk,#rOk,#oOk,#send') && !confirm('還沒儲存，確定要關掉嗎？')) return; closeSheet(); } };
 async function busy(btn, fn) { if (btn) btn.disabled = true; try { return await fn(); } catch (e) { toast(e.message || String(e), 3500); } finally { if (btn) btn.disabled = false; } }
 
-async function render() { const top = V.stack[V.stack.length - 1]; const m = $('#main'); cartBar();
-  try { if (top) { const [v, a] = top; await VIEWS[v](m, a); } else await VIEWS[V.tab](m); } catch (e) { m.innerHTML = `<div class="empty"><b>😵</b>${esc(e.message || e)}<br><br><button class="btn" onclick="location.reload()">重新整理</button></div>`; } }
+let rBusy = false, rAgain = false;
+async function render() { if (rBusy) { rAgain = true; return; } rBusy = true; try { do { rAgain = false; await render1(); } while (rAgain); } finally { rBusy = false; } }
+async function render1() { const top = V.stack[V.stack.length - 1]; const m = $('#main'); cartBar();
+  try { if (top) { const [v, a] = top; await VIEWS[v](m, a); } else await VIEWS[V.tab](m); } catch (e) { if (rAgain) return; console.error(e); m.innerHTML = `<div class="empty"><b>😵</b>${esc(e.message || e)}<br><br><button class="btn" onclick="location.reload()">重新整理</button></div>`; } }
 
 /* ---------- 購物車列 ---------- */
 function cartTotals(items) { const t = {}; for (const it of items) t[it.cur] = (t[it.cur] || 0) + it.price * it.qty; return t; }
