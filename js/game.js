@@ -16571,8 +16571,13 @@ function shMarket(S, B, M){ const Y = S.y, g = S.g, ice = M('#eef7fb', 0.35, { e
   let k = 0; for (const tz of [-1.4, 1.6]) for (const tx of [-5.2, 0, 5.2]){ if (tz > 0 && tx === 0) continue;   /* 中間前面留走道 */
     B(3.6, 0.85, 1.5, M('#9aa6b0', 0.5), tx, Y + 0.43, tz); B(3.5, 0.08, 1.4, ice, tx, Y + 0.89, tz); addBoxCol(S.x + tx, S.z + tz, 3.7, 1.6);
     for (let i = 0; i < 4; i++){ const f = FISH_BY_ID[ids[k++ % Math.max(1, ids.length)]]; if (!f) continue; let m = null; try { m = fishModel(f, 0.55); } catch(e){ continue; }
-      const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()), L = Math.max(sz.x, sz.z, 0.01), sc = Math.min(2.0, 0.95 / L); m.scale.multiplyScalar(sc);
-      m.rotation.set(0, Math.PI / 2 + (i % 2 ? 0.25 : -0.25), Math.PI / 2);   /* 側躺在冰上，頭朝左右（魚模型的頭朝 +z） */ m.position.set(S.x + tx - 1.2 + i * 0.8, Y + 0.97, S.z + tz + (i % 2 ? 0.25 : -0.25)); g.add(m);
+      /* v1108 作者截圖「這是什麼鬼」：魚換成真實模型（v1021）後，每種魚的模型朝向不一樣，原本固定的轉法讓牠們直直立在冰上。
+         改成看模型自己的形狀：最長的方向（身長）擺成沿著桌子、最薄的方向（身體左右）朝上 → 一定是側躺。 */
+      m.rotation.set(0, 0, 0); m.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(m), szv = bb.getSize(new THREE.Vector3()), sz = [szv.x, szv.y, szv.z], ord = [0, 1, 2].sort((a, b) => sz[b] - sz[a]);
+      const L = Math.max(sz[ord[0]], 0.01), sc = Math.min(2.0, 0.95 / L); m.scale.multiplyScalar(sc);
+      const ax = [null, null, null]; ax[ord[0]] = new THREE.Vector3(1, 0, 0); ax[ord[2]] = new THREE.Vector3(0, 1, 0); ax[ord[1]] = new THREE.Vector3(0, 0, 1); const mx = new THREE.Matrix4().makeBasis(ax[0], ax[1], ax[2]); if (mx.determinant() < 0){ ax[ord[1]].z = -1; mx.makeBasis(ax[0], ax[1], ax[2]); }
+      m.quaternion.setFromRotationMatrix(mx); m.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), (i % 2 ? Math.PI : 0) + (i % 2 ? 0.25 : -0.25));
+      m.position.set(S.x + tx - 1.2 + i * 0.8, 0, S.z + tz + (i % 2 ? 0.25 : -0.25)); m.updateMatrixWorld(true); { const b2 = new THREE.Box3().setFromObject(m); m.position.y += Y + 0.93 - b2.min.y; } g.add(m);
       const tg = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.18), new THREE.MeshBasicMaterial({ map: signTex(f.name, '#ffffff', '#1f4f6e', 256, 72) })); tg.rotation.x = -Math.PI / 2.6; tg.position.set(S.x + tx - 1.2 + i * 0.8, Y + 0.95, S.z + tz + 0.68); g.add(tg); } }
   for (let i = 0; i < 6; i++) B(0.7, 0.32, 0.5, M('#3f8fdc', 0.6), -7.4 + (i % 2) * 0.05, Y + 0.16 + Math.floor(i / 2) * 0.33, -4.6 + (i % 2) * 0.1);   /* 疊起來的藍色魚箱 */
   addBoxCol(S.x - 7.4, S.z - 4.6, 0.9, 0.7);
@@ -26788,6 +26793,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1110', d:'12/2', items:[['🐟','魚市場桌上的魚原本直直立著，改成側躺在冰上。']] },
   { id:'u1108', d:'12/2', items:[['🐟','魚市場縮小了（原本的七成），不會再大到擋住半個畫面'], ['🔧','魚市場的模型重做，近看不再破破的、有洞']] },
   { id:'u1107', d:'12/2', items:[['🧭','出海儀表每一格都寫清楚了：🌊 浪幾級、🚤 船撐得住幾級、✅ 安全／⚠️ 危險、⛽ 油還能用多久、🧊 冰艙放了幾條。第一次出海阿海會一格一格教你，之後點一下儀表可以再聽一次。']] },
   { id:'u1106', d:'12/2', items:[['🚤','出海變得跟潛水艇一樣：每艘船有「船身」撐得住幾級浪、「油」能在海上待幾分鐘、「冰艙」一趟能帶幾條魚。出海時上面會一直顯示。'],['🌊','每片海有浪的等級，下雨颱風會變大。浪比你的船大，有 40 秒倒數，不回港就翻船：這趟釣的魚全部沉下去，阿海拖你回港收 200。油用完也會被拖回來（收 100，魚留著）。錢、裝備、圖鑑都不會掉。'],['📜','新劇情「阿嬤的航海日誌」四章：阿嬤的老伴四十年前去追「月鱗王」再也沒回來，你要一片海一片海找回他的日誌。每章完成有獎勵，最後一章 🪙10,000。'],['🛥️','第一艘船改成「小舢舨」🪙500；最大的「探險船」🪙30,000 才撐得住深海浮台的浪。']] },
