@@ -28,6 +28,7 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 .fire{position:fixed;width:100px;height:100px;border-radius:50%;border:0;z-index:6;font:900 16px/1.15 inherit;color:#fff;background:radial-gradient(circle at 40% 35%,#ff7a5a,#d2453a);box-shadow:0 5px 0 #9a2a20,0 8px 18px #0004;touch-action:none}
 
 .fire svg{position:absolute;inset:-4px;width:108px;height:108px;pointer-events:none}.fire.cd{filter:saturate(.4) brightness(.9)}.fire.aim{animation:pul .8s infinite;outline:4px solid #ffd84a;outline-offset:3px}
+#zone{position:fixed;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 64px);transform:translateX(-50%);z-index:5;padding:4px 12px;font-weight:800;font-size:12.5px;white-space:nowrap}#zone.bad{background:#d2352a;color:#fff;animation:pul 1s infinite}
 #fishing{position:fixed;left:50%;bottom:24px;white-space:nowrap;transform:translateX(-50%);z-index:5;padding:6px 14px;font-weight:800;font-size:13px;display:none}
 #tip{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:9;pointer-events:none;font:900 26px/1.2 inherit;color:#fff;text-shadow:0 3px 0 #0006,0 0 18px #0008;opacity:0;transition:opacity .25s;text-align:center;white-space:nowrap}
 #toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:9;padding:7px 14px;font-size:13.5px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;max-width:86vw;text-align:center}
@@ -47,11 +48,11 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 </head>
 <body>
 <canvas id="cv"></canvas>
-<div id="top"><div class="pn pill">🪙 <span id="coins">0</span></div><div class="pn pill">❤️ <div id="hpw"><div id="hp"></div></div></div><div class="pn pill">🐟 <span id="hold">0/10</span></div></div>
+<div id="top"><div class="pn pill">🪙 <span id="coins">0</span>　🪵 <span id="wood">0</span></div><div class="pn pill">❤️ <div id="hpw"><div id="hp"></div></div></div><div class="pn pill">🐟 <span id="hold">0/10</span></div></div>
 <div id="goal" class="pn" hidden><span class="gi"></span><span style="flex:1"><b></b><small></small></span><span class="gp"></span></div>
 <canvas id="mini" width="440" height="220"></canvas><div id="zoom"><button id="zin">＋</button><button id="zout">－</button></div>
 <button id="port">⚓<br>進港</button><div id="joy"><i></i></div><button id="fire" class="fire">💣<br>開炮<i class="sdL">左</i><i class="sdR">右</i><svg viewBox="0 0 108 108"><path class="cL" d="M54 3 A51 51 0 0 0 54 105" fill="none" stroke="#ff5a4a" stroke-width="6" stroke-linecap="round"/><path class="cR" d="M54 3 A51 51 0 0 1 54 105" fill="none" stroke="#3fdc72" stroke-width="6" stroke-linecap="round"/></svg></button>
-<div id="fishing" class="pn">🎣 停在自己的港口旁邊，自動釣魚中…</div>
+<div id="zone" class="pn"></div><div id="fishing" class="pn">🎣 停在自己的港口旁邊，自動釣魚中…</div>
 <div id="tip"></div><div id="toast" class="pn"></div>
 <div id="sheet"><div class="box pn"></div></div>
 <div id="talk" class="pn"></div>
@@ -64,7 +65,7 @@ window.THREE = THREE_; window.GLTFLoader = GLTFLoader; window.SkeletonUtils = Sk
 </script>
 <script>
 /* 版本檢查：瀏覽器會把舊網頁留 10 分鐘，打開時問一下網站有沒有新版，有就自己換 */
-const SEA_VER = 'sea-11';
+const SEA_VER = 'sea-12';
 (function () { try { fetch('./?nocache=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/SEA_VER = '([^']+)'/); if (m && m[1] !== SEA_VER && !sessionStorage.getItem('seaReload' + m[1])) { sessionStorage.setItem('seaReload' + m[1], 1); location.replace('./?v=' + m[1]); } }).catch(() => {}); } catch (e) {} })();
 </script>
 <script type="module">
@@ -75,9 +76,9 @@ const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d 
 
 /* ================= 存檔 ================= */
 const SAVE = 'nuhai_med_v1';
-const DEF = { coins: 120, hp: 100, up: { hull: 0, gun: 0, range: 0, sail: 0, hold: 0 }, own: ['mars'], hull: 'cog', hulls: ['cog'], sailC: 'white', sails: ['white'], paint: 'wood', paints: ['wood'], fish: [], x: null, z: null, a: Math.PI, told: {}, kills: 0 };
+const DEF = { coins: 120, hp: 100, up: { hull: 0, gun: 0, range: 0, sail: 0, hold: 0 }, own: ['mars'], wood: 0, hull: 'cog', hulls: ['cog'], sailC: 'white', sails: ['white'], paint: 'wood', paints: ['wood'], fish: [], x: null, z: null, a: Math.PI, told: {}, kills: 0 };
 let S = (() => { try { return Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(localStorage.getItem(SAVE) || '{}')); } catch (e) { return JSON.parse(JSON.stringify(DEF)); } })();
-S.up = Object.assign({}, DEF.up, S.up); S.told = S.told || {}; for (const k of ['hull', 'hulls', 'sailC', 'sails', 'paint', 'paints']) if (S[k] == null) S[k] = JSON.parse(JSON.stringify(DEF[k]));
+S.up = Object.assign({}, DEF.up, S.up); S.told = S.told || {}; if (S.wood == null) S.wood = 0; for (const k of ['hull', 'hulls', 'sailC', 'sails', 'paint', 'paints']) if (S[k] == null) S[k] = JSON.parse(JSON.stringify(DEF[k]));
 function save() { try { S.x = ship.x; S.z = ship.z; S.a = ship.a; localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} }
 
 /* ================= 升級 ================= */
@@ -87,14 +88,14 @@ const UPS = {
   range: { ic: '🎯', n: '射程', d: lv => `射程 ${gunRange(lv)} 公尺`, cost: lv => 90 + lv * lv * 55 },
   sail:  { ic: '⛵', n: '船帆', d: lv => `速度 ${sailSpd(lv).toFixed(0)}`, cost: lv => 70 + lv * lv * 50 },
   hold:  { ic: '🧺', n: '魚艙', d: lv => `一趟放 ${holdCap(lv)} 條魚`, cost: lv => 60 + lv * lv * 45 } };
-const UPMAX = 8;
+const UPMAX = 8; const upWood = lv => Math.ceil((lv + 1) * 1.5);   /* 企劃：升級要金幣＋木材 */
 /* 船型：地中海真實用過的船（換船＝升級船型；船上的炮、帆、鐵板會照改裝等級長出來） */
 const HULLS = {
-  cog:      { n: '柯克船', era: '單桅方帆，便宜耐用的老貨船', price: 0, hp: 1, spd: 1, turn: 1, guns: 0, hold: 0, L: 1, W: 1, masts: 1, lateen: false, castle: 0, oars: false },
-  caravel:  { n: '卡拉維爾帆船', era: '兩根桅、三角帆，轉彎靈活、跑得快', price: 1500, hp: 1.05, spd: 1.3, turn: 1.3, guns: 0, hold: 2, L: 1.1, W: 0.95, masts: 2, lateen: true, castle: 0, oars: false },
-  galleass: { n: '加萊賽戰船', era: '槳帆並用的威尼斯戰船，兩側大炮多', price: 4000, hp: 1.3, spd: 1.05, turn: 0.95, guns: 2, hold: 0, L: 1.35, W: 1.05, masts: 2, lateen: true, castle: 1, oars: true },
-  carrack:  { n: '卡拉克帆船', era: '三根桅、船頭船尾有高高的樓，很耐打、魚艙大', price: 7000, hp: 1.75, spd: 0.95, turn: 0.8, guns: 1, hold: 10, L: 1.35, W: 1.25, masts: 3, lateen: false, castle: 2, oars: false },
-  galleon:  { n: '蓋倫船', era: '最強的大帆船：又硬又快、大炮最多', price: 15000, hp: 2.1, spd: 1.12, turn: 0.85, guns: 3, hold: 8, L: 1.55, W: 1.25, masts: 3, lateen: false, castle: 1, oars: false } };
+  cog:      { n: '柯克船', era: '單桅方帆，便宜耐用的老貨船', tier: 1, wood: 0, price: 0, hp: 1, spd: 1, turn: 1, guns: 0, hold: 0, L: 1, W: 1, masts: 1, lateen: false, castle: 0, oars: false },
+  caravel:  { n: '卡拉維爾帆船', era: '兩根桅、三角帆，轉彎靈活、跑得快', tier: 2, wood: 6, price: 1500, hp: 1.05, spd: 1.3, turn: 1.3, guns: 0, hold: 2, L: 1.1, W: 0.95, masts: 2, lateen: true, castle: 0, oars: false },
+  galleass: { n: '加萊賽戰船', era: '槳帆並用的威尼斯戰船，兩側大炮多', tier: 2, wood: 15, price: 4000, hp: 1.3, spd: 1.05, turn: 0.95, guns: 2, hold: 0, L: 1.35, W: 1.05, masts: 2, lateen: true, castle: 1, oars: true },
+  carrack:  { n: '卡拉克帆船', era: '三根桅、船頭船尾有高高的樓，很耐打、魚艙大', tier: 3, wood: 25, price: 7000, hp: 1.75, spd: 0.95, turn: 0.8, guns: 1, hold: 10, L: 1.35, W: 1.25, masts: 3, lateen: false, castle: 2, oars: false },
+  galleon:  { n: '蓋倫船', era: '最強的大帆船：又硬又快、大炮最多', tier: 3, wood: 40, price: 15000, hp: 2.1, spd: 1.12, turn: 0.85, guns: 3, hold: 8, L: 1.55, W: 1.25, masts: 3, lateen: false, castle: 1, oars: false } };
 const HULL_ORDER = ['cog', 'caravel', 'galleass', 'carrack', 'galleon'];
 const gunsPer0 = lv => 2 + Math.floor(lv / 3), gunsPer = lv => gunsPer0(lv) + HT().guns;
 const HT = () => HULLS[S.hull] || HULLS.cog;
@@ -289,12 +290,12 @@ let hurtT = 0; function hurtFlash() { hurtT = 0.25; }
 
 /* 打沉 */
 function sink(f) { f.dead = 0.001; f.bar.visible = false; S.kills++; puff(f.x, 3, f.z, 0xff8a2a, 14, 9, 0.6, 1.8); puff(f.x, 3, f.z, 0x3b3330, 10, 5, 1.4, 2.4); shake = Math.max(shake, 0.3); SFX.boom();
-  const I = f.isl, gold = f.boss ? 1500 : 20 + I.lv * 22; for (let i = 0; i < (f.boss ? 10 : 3); i++) dropLoot(f.x + rnd(-5, 5), f.z + rnd(-5, 5), Math.round(gold / (f.boss ? 10 : 3)));
+  const I = f.isl, gold = f.boss ? 1500 : 20 + I.lv * 22; for (let i = 0; i < (f.boss ? 10 : 3); i++) dropLoot(f.x + rnd(-5, 5), f.z + rnd(-5, 5), Math.round(gold / (f.boss ? 10 : 3))); dropLoot(f.x + rnd(-5, 5), f.z + rnd(-5, 5), 0, 2 + Math.ceil(I.lv * 1.2) + (f.boss ? 15 : 0));   /* 打沉的船會留下木材 */
   if (I.guards.every(g => g.dead)) setTimeout(() => capture(I), 900); }
 const crateGeo = new THREE.BoxGeometry(2, 1.6, 2);
-function dropLoot(x, z, v) { const m = new THREE.Mesh(crateGeo, mat(0xc98d3e)); m.position.set(x, 0.6, z); scene.add(m); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.25, 10), mat(0xf2c037)); c.position.y = 1.3; c.rotation.x = Math.PI / 2; m.add(c); loot.push({ m, x, z, v, t: 40 }); }
+function dropLoot(x, z, v, wood) { const m = new THREE.Mesh(crateGeo, mat(wood ? 0x8a5a33 : 0xc98d3e)); m.position.set(x, 0.6, z); scene.add(m); if (!wood) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.25, 10), mat(0xf2c037)); c.position.y = 1.3; c.rotation.x = Math.PI / 2; m.add(c); } else { for (let i = 0; i < 3; i++) { const lg = mesh(new THREE.CylinderGeometry(0.35, 0.35, 2.6, 6), 0x9c6a3c, -0.6 + i * 0.6, 1.1, 0); lg.rotation.x = Math.PI / 2; m.add(lg); } } loot.push({ m, x, z, v, wood, t: 40 }); }
 function lootTick(dt) { for (const l of loot) { l.t -= dt; l.m.position.y = 0.6 + Math.sin(T * 2 + l.x) * 0.3; l.m.rotation.y += dt; const d = Math.hypot(l.x - ship.x, l.z - ship.z);
-    if (d < 16 && !ship.dead) { l.x += (ship.x - l.x) * dt * 5; l.z += (ship.z - l.z) * dt * 5; l.m.position.x = l.x; l.m.position.z = l.z; } if (d < 4 && !ship.dead) { l.t = -1; S.coins += l.v; SFX.coin(); coinPop(l.v); } }
+    if (d < 16 && !ship.dead) { l.x += (ship.x - l.x) * dt * 5; l.z += (ship.z - l.z) * dt * 5; l.m.position.x = l.x; l.m.position.z = l.z; } if (d < 4 && !ship.dead) { l.t = -1; if (l.wood) { S.wood += l.wood; tone(330, 0.12, 0.08); toast(`撿到木材 🪵${l.wood}`); } else { S.coins += l.v; SFX.coin(); coinPop(l.v); } } }
   for (let i = loot.length - 1; i >= 0; i--) if (loot[i].t < 0) { scene.remove(loot[i].m); loot.splice(i, 1); } }
 let coinAcc = 0, coinAccT = 0; function coinPop(v) { coinAcc += v; coinAccT = 1.2; }
 
@@ -335,6 +336,22 @@ function lifeTick(dt) { lifeT -= dt; const atSea = openSea(ship.x, ship.z, 30); 
 const GULLS = []; { const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, -1.6, 0.3, -0.4, -0.2, 0, -0.6, 0, 0, 0, 1.6, 0.3, -0.4, 0.2, 0, -0.6]), 3)); wing.computeVertexNormals();
   for (let i = 0; i < 6; i++) { const g = new THREE.Group(); const L = new THREE.Mesh(wing, new THREE.MeshLambertMaterial({ color: 0xf8f8f8, side: THREE.DoubleSide })); g.add(L); g.add(mesh(new THREE.BoxGeometry(0.35, 0.3, 1.1), 0xf0f0f0, 0, 0, -0.2)); g.userData.w = L; g.visible = false; scene.add(g); GULLS.push({ g, ph: i * 1.05, r: rnd(18, 34), h: rnd(16, 24), s: rnd(0.35, 0.55) }); } }
 function gullTick(dt) { const coast = landNear(ship.x, ship.z, 70); for (const G of GULLS) { G.g.visible = coast; if (!coast) continue; G.ph += dt * G.s; const x = ship.x + Math.cos(G.ph) * G.r, z = ship.z + Math.sin(G.ph) * G.r; G.g.position.set(x, G.h + Math.sin(T * 2 + G.r) * 0.6, z); G.g.rotation.set(0, -G.ph, 0); G.g.userData.w.scale.y = 1 + Math.sin(T * 9 + G.r) * 0.8; } }
+/* ================= 海域：近海／外海／遠海（企劃：船不夠好去不了遠的海） ================= */
+const ZONE_NAMES = ['', '近海', '近海＋外海', '整片地中海'];
+const ZONES = [{ n: '近海', tier: 1, desc: '西地中海' }, { n: '外海', tier: 2, desc: '義大利到希臘之間' }, { n: '遠海', tier: 3, desc: '愛琴海到黎凡特、北非東邊' }];
+const DJ = PORTS.find(p => p.id === 'djerba');
+function zoneAt(x, z) { const lon = x / KX + LON0; if (DJ && Math.hypot(x - DJ.dx, z - DJ.dz) < 140) return ZONES[2]; return lon > 22 ? ZONES[2] : lon > 12 ? ZONES[1] : ZONES[0]; }
+function shipTier() { return HT().tier || 1; }
+let zoneWarnT = 0, zoneLast = null;
+function zoneTick(dt) { if (ship.dead) return; const Z = zoneAt(ship.x, ship.z), bad = Z.tier > shipTier(); const el = $('#zone');
+  if (zoneLast !== Z.n) { zoneLast = Z.n; tip(`🌊 ${Z.n}`); }
+  el.textContent = bad ? `⚠️ ${Z.n}：浪太大，你的${HT().n}撐不住，船身一直受損！` : `🌊 ${Z.n}`; el.classList.toggle('bad', bad);
+  if (bad) { ship.hp -= dt * 2.5; if (Math.random() < dt * 0.6) { shake = Math.max(shake, 0.2); puff(ship.x + rnd(-3, 3), 1, ship.z + rnd(-3, 3), 0xffffff, 4, 3, 0.6, 0.9); } } }
+/* 海上漂流木：開過去撿 */
+const DRIFT = []; let driftT = 4;
+function driftTick(dt) { driftT -= dt; if (driftT <= 0) { driftT = rnd(5, 9); if (DRIFT.length < 5) for (let t = 0; t < 6; t++) { const a = ship.a + rnd(-1, 1), d = rnd(50, 110), x = ship.x + Math.sin(a) * d, z = ship.z + Math.cos(a) * d; if (!landNear(x, z, 8)) { const m = new THREE.Group(); for (let i = 0; i < 2; i++) { const lg = mesh(new THREE.CylinderGeometry(0.45, 0.5, 4 - i, 6), 0x8a6038, 0, 0.5, i * 0.9 - 0.4); lg.rotation.z = Math.PI / 2; lg.rotation.y = i * 0.5; m.add(lg); } m.position.set(x, 0, z); scene.add(m); DRIFT.push({ m, x, z, t: 50 }); break; } } }
+  for (const w of DRIFT) { w.t -= dt; w.m.position.y = 0.4 + Math.sin(T * 1.5 + w.x) * 0.2; w.m.rotation.y += dt * 0.2; const d = Math.hypot(w.x - ship.x, w.z - ship.z); if (d < 12 && !ship.dead) { w.x += (ship.x - w.x) * dt * 4; w.z += (ship.z - w.z) * dt * 4; w.m.position.x = w.x; w.m.position.z = w.z; } if (d < 4 && !ship.dead) { w.t = -1; S.wood += 1; tone(330, 0.1, 0.07); toast('撿到漂流木 🪵1'); } if (d > 260) w.t = -1; }
+  for (let i = DRIFT.length - 1; i >= 0; i--) if (DRIFT[i].t < 0) { scene.remove(DRIFT[i].m); DRIFT.splice(i, 1); } }
 /* ================= 找路：繞過陸地 ================= */
 const CG = 8, GW2 = Math.ceil((XMAX - XMIN) / CG), GH2 = Math.ceil((ZMAX - ZMIN) / CG);
 const WGRID = (() => { const g = new Uint8Array(GW2 * GH2); for (let j = 0; j < GH2; j++) for (let i = 0; i < GW2; i++) g[j * GW2 + i] = landNear(XMIN + (i + 0.5) * CG, ZMIN + (j + 0.5) * CG, 5) ? 0 : 1; return g; })();
@@ -432,7 +449,7 @@ function step(dt) { T += dt; seaU.t.value = T;
   // 被打過的島：沒打完就走掉，守衛慢慢回血
   for (const I of ISL) if (I.guards && !owned(I)) { const far = Math.hypot(ship.x - I.dx, ship.z - I.dz) > 240; if (far) for (const f of I.guards) { if (f.dead && f.dead > 3 && !I.guards.every(g => g.dead)) { Object.assign(f, { dead: 0, hp: f.max, x: I.dx + Math.cos(f.ph) * 26, z: I.dz + Math.sin(f.ph) * 26 }); f.g.visible = true; f.g.rotation.z = 0; f.bar.visible = true; } else if (!f.dead) f.hp = Math.min(f.max, f.hp + dt * f.max * 0.05); } }
   for (const I of ISL) { if (I.flag) I.flag.rotation.y = Math.sin(T * 3 + I.x) * 0.3; }
-  ballTick(dt); fxTick(dt); lootTick(dt); dnTick(dt); lifeTick(dt);
+  ballTick(dt); fxTick(dt); lootTick(dt); dnTick(dt); lifeTick(dt); zoneTick(dt); driftTick(dt);
   marker.scale.setScalar(1 + Math.sin(T * 6) * 0.12); { const P = ship.path && ship.tx != null ? [[ship.x, ship.z], ...ship.path] : null; pathLine.visible = !!P && P.length > 1; if (P && P.length > 1) { pathLine.geometry.setFromPoints(P.map(p => new V3(p[0], 1, p[1]))); pathLine.computeLineDistances(); } }
   // 鏡頭
   shake = Math.max(0, shake - dt); const sx = (Math.random() - 0.5) * shake * 3, sz = (Math.random() - 0.5) * shake * 3;
@@ -446,7 +463,7 @@ function respawn() { const I = ISL.filter(owned).sort((a, b) => Math.hypot(a.dx 
 let lastHud = {};
 function hud(dt) { const hm = maxHp(S.up.hull); if (ship.hp > hm) ship.hp = hm;
   const set = (id, v) => { if (lastHud[id] !== v) { lastHud[id] = v; $(id).textContent = v; } };
-  set('#coins', S.coins.toLocaleString()); set('#hold', `${S.fish.length}/${holdCap(S.up.hold)}`); $('#hp').style.width = Math.max(0, ship.hp / hm * 100) + '%';
+  set('#coins', S.coins.toLocaleString()); set('#wood', String(S.wood)); set('#hold', `${S.fish.length}/${holdCap(S.up.hold)}`); $('#hp').style.width = Math.max(0, ship.hp / hm * 100) + '%';
   if (hurtT > 0) { hurtT -= dt; cv.style.filter = `saturate(1.3) brightness(${1 + hurtT})`; } else if (cv.style.filter) cv.style.filter = '';
   if (coinAccT > 0) { coinAccT -= dt; if (coinAccT <= 0 && coinAcc) { toast(`撿到 🪙${coinAcc}`); coinAcc = 0; } }
   const port = ISL.find(I => owned(I) && Math.hypot(ship.x - I.dx, ship.z - I.dz) < 45); $('#port').classList.toggle('on', !!port && !ship.dead && !sheetOn()); $('#port').dataset.isl = port ? port.id : '';
@@ -462,7 +479,8 @@ function goalNow() {
   const I = nextIsland(); if (!I) return { ic: '👑', t: '整片地中海都是藍鷹的了！', s: '繼續升級、釣魚', p: '' };
   const left = I.guards ? I.guards.filter(g => !g.dead).length : guardsOf(I), need = 20 + I.lv * 16, pw = power();
   if (S.fish.length >= holdCap(S.up.hold)) return { ic: '🧺', t: '魚艙滿了：回自己的港口賣魚', s: '開到藍旗的港口，按右下「進港」', p: `${S.fish.length}/${holdCap(S.up.hold)}`, go: 'port' };
-  const nh = HULL_ORDER.find(k => !S.hulls.includes(k)); if (pw < need && I.lv > 1 && nh && S.coins >= HULLS[nh].price) return { ic: '🚢', t: `錢夠了：進港換一艘 ${HULLS[nh].n}`, s: `${HULLS[nh].era}・🪙${HULLS[nh].price.toLocaleString()}（港口的「船塢」）`, p: '', go: 'port' };
+  const Zt = zoneAt(I.dx, I.dz); if (Zt.tier > shipTier()) { const k = HULL_ORDER.find(k => HULLS[k].tier >= Zt.tier), H = HULLS[k], have = S.hulls.includes(k); return { ic: '🚢', t: have ? `進港換成 ${H.n}，才去得了${Zt.n}` : `存錢買 ${H.n}，才去得了${Zt.n}（${I.n}）`, s: have ? '港口的「船塢」' : `🪙${H.price.toLocaleString()} 🪵${H.wood}・木材：打沉敵船、撿海上的漂流木`, p: have ? '' : `🪙${Math.min(S.coins, H.price)}/${H.price}`, go: 'port' }; }
+  const nh = HULL_ORDER.find(k => !S.hulls.includes(k)); if (pw < need && I.lv > 1 && nh && S.coins >= HULLS[nh].price && S.wood >= HULLS[nh].wood) return { ic: '🚢', t: `錢夠了：進港換一艘 ${HULLS[nh].n}`, s: `${HULLS[nh].era}・🪙${HULLS[nh].price.toLocaleString()}（港口的「船塢」）`, p: '', go: 'port' };
   if (pw < need && I.lv > 1) { const k = cheapestUp(); return { ic: UPS[k].ic, t: `先變強：${I.n} 的海盜很兇`, s: `戰力 ${pw} / 建議 ${need}・進港升級「${UPS[k].n}」（🪙${UPS[k].cost(S.up[k])}）・錢不夠就停在自己的港口釣魚`, p: `${pw}/${need}`, go: 'port' }; }
   return { ic: I.boss ? '💀' : '⚓', t: I.boss ? `擊垮 ${I.n} 的海盜王艦隊` : `打沉 ${I.n}（${FAC[I.f].n}）的守船，佔領港口`, s: `大炮在船的兩側：把船側面對著敵船，敵船進到扇形就按「開炮」（哪邊有船就打哪邊）・還有 ${left} 艘`, p: `${guardsOf(I) - left}/${guardsOf(I)}`, go: I.id }; }
 function cheapestUp() { return Object.keys(UPS).filter(k => k !== 'hold' && S.up[k] < UPMAX).sort((a, b) => UPS[a].cost(S.up[a]) - UPS[b].cost(S.up[b]))[0] || 'gun'; }
@@ -475,6 +493,7 @@ const mg = $('#mini').getContext('2d'), MMW = 440, MMH = 220, msc = Math.min(MMW
 const MMBG = (() => { const c = document.createElement('canvas'); c.width = MMW; c.height = MMH; const g = c.getContext('2d'); g.fillStyle = '#2a78b6'; g.fillRect(0, 0, MMW, MMH); g.drawImage(MASK.c, 0, 0, MW * MS * msc, MH * MS * msc);
   const d = g.getImageData(0, 0, MMW, MMH); for (let i = 0; i < d.data.length; i += 4) if (d.data[i] > 200 && d.data[i + 2] > 200) { d.data[i] = 168; d.data[i + 1] = 196; d.data[i + 2] = 120; } g.putImageData(d, 0, 0); return c; })();
 function miniTick() { mg.drawImage(MMBG, 0, 0); const P = (x, z) => [(x - XMIN) * msc, (z - ZMIN) * msc];
+  mg.save(); mg.setLineDash([6, 5]); mg.strokeStyle = '#ffffffaa'; mg.lineWidth = 2; for (const lon of [12, 22]) { const [x] = P(wx(lon), 0); mg.beginPath(); mg.moveTo(x, 0); mg.lineTo(x, MMH); mg.stroke(); } if (DJ) { const [x, y] = P(DJ.dx, DJ.dz); mg.beginPath(); mg.arc(x, y, 140 * msc, 0, 7); mg.stroke(); } mg.restore(); mg.fillStyle = '#fff'; mg.font = 'bold 15px sans-serif'; mg.textAlign = 'center'; for (const [n, lon] of [['近海', 4], ['外海', 17], ['遠海', 30]]) mg.fillText(n, P(wx(lon), 0)[0], 18);
   for (const I of ISL) { const [x, y] = P(I.x, I.z), F = facOf(I); mg.fillStyle = '#' + F.c.toString(16).padStart(6, '0'); mg.strokeStyle = '#fff'; mg.lineWidth = 2; mg.beginPath(); mg.arc(x, y, I.boss ? 7 : 5.5, 0, 7); mg.fill(); mg.stroke(); }
   const G = goalNowC; if (G && G.go && G.go !== 'port') { const I = islById(G.go); const [x, y] = P(I.x, I.z); mg.strokeStyle = '#ffd84a'; mg.lineWidth = 3; mg.beginPath(); mg.arc(x, y, 11 + Math.sin(T * 5) * 2, 0, 7); mg.stroke(); }
   const [sx, sy] = P(ship.x, ship.z); mg.save(); mg.translate(sx, sy); mg.rotate(-ship.a + Math.PI); mg.fillStyle = '#fff'; mg.strokeStyle = '#16324a'; mg.lineWidth = 2; mg.beginPath(); mg.moveTo(0, -9); mg.lineTo(6, 7); mg.lineTo(-6, 7); mg.closePath(); mg.fill(); mg.stroke(); mg.restore(); }
@@ -489,18 +508,19 @@ function openPort(I) { if (!I) return; ship.tx = null; ship.path = null; ship.v 
   const h = document.createElement('h2'); h.textContent = `⚓ ${I.n}`; box.appendChild(h); const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = `🪙 ${S.coins.toLocaleString()}・戰力 ${power()}`; box.appendChild(sub);
   const row = (ic, t, s, label, ok, fn) => { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = `<span class="ic">${ic}</span><span class="tx"><b></b><small></small></span>`; r.querySelector('b').textContent = t; r.querySelector('small').textContent = s; const b = document.createElement('button'); b.className = 'btn'; b.textContent = label; b.disabled = !ok; b.addEventListener('click', () => { SFX.coin(); fn(); openPort(I); }); r.appendChild(b); box.appendChild(r); };
   const fv = S.fish.reduce((a, b) => a + b, 0); row('🐟', `賣魚（${S.fish.length} 條）`, fv ? `能賣 🪙${fv}・越遠的港口釣到的魚越值錢` : '魚艙是空的：停在自己的港口旁邊會自動釣魚', fv ? `賣 🪙${fv}` : '沒有魚', fv > 0, () => { S.coins += fv; S.fish = []; });
+  row('🪵', `木材行（你有 ${S.wood}）`, '缺木材可以用錢買，比打沉敵船、撿漂流木貴', '買 5 根 🪙150', S.coins >= 150, () => { S.coins -= 150; S.wood += 5; });
   const hm = maxHp(S.up.hull), miss = Math.ceil(hm - ship.hp), rc = Math.ceil(miss * 0.6); row('🔧', '修船', miss > 0 ? `耐久 ${Math.floor(ship.hp)} / ${hm}・停在港口旁邊也會慢慢自己修好` : '船是好的', miss > 0 ? `修 🪙${rc}` : '不用修', miss > 0 && S.coins >= rc, () => { S.coins -= rc; ship.hp = hm; });
   { const h3 = document.createElement('h3'); h3.textContent = '🔧 升級（船上的炮、帆、鐵板會跟著變）'; h3.style.cssText = 'margin:14px 0 2px;font-size:16px'; box.appendChild(h3); }
-  for (const k in UPS) { const U = UPS[k], lv = S.up[k], mx = lv >= UPMAX, c = U.cost(lv); row(U.ic, `${U.n}  Lv.${lv}${mx ? '（滿級）' : ''}`, mx ? U.d(lv) : `${U.d(lv)} → ${U.d(lv + 1)}`, mx ? '滿級' : `🪙${c.toLocaleString()}`, !mx && S.coins >= c, () => { S.coins -= c; S.up[k]++; if (k === 'hull') ship.hp += maxHp(lv + 1) - maxHp(lv); if (k !== 'range' && k !== 'hold') rebuildShip(); }); }
+  for (const k in UPS) { const U = UPS[k], lv = S.up[k], mx = lv >= UPMAX, c = U.cost(lv); row(U.ic, `${U.n}  Lv.${lv}${mx ? '（滿級）' : ''}`, mx ? U.d(lv) : `${U.d(lv)} → ${U.d(lv + 1)}`, mx ? '滿級' : `🪙${c.toLocaleString()} 🪵${upWood(lv)}`, !mx && S.coins >= c && S.wood >= upWood(lv), () => { S.coins -= c; S.wood -= upWood(lv); S.up[k]++; if (k === 'hull') ship.hp += maxHp(lv + 1) - maxHp(lv); if (k !== 'range' && k !== 'hold') rebuildShip(); }); }
   const head = t => { const h3 = document.createElement('h3'); h3.textContent = t; h3.style.cssText = 'margin:14px 0 2px;font-size:16px'; box.appendChild(h3); };
   head('🚢 船塢：換船型');
-  for (const k of HULL_ORDER) { const H = HULLS[k], have = S.hulls.includes(k), cur = S.hull === k; const st = `耐久×${H.hp}・速度×${H.spd}・轉彎×${H.turn}${H.guns ? `・一側多 ${H.guns} 門炮` : ''}${H.hold ? `・魚艙 +${H.hold}` : ''}`;
-    row(['⛵', '⛵', '🚣', '🚢', '🛳️'][HULL_ORDER.indexOf(k)], `${H.n}${cur ? '（現在開的）' : ''}`, `${H.era}。${st}`, cur ? '使用中' : have ? '換這艘' : `🪙${H.price.toLocaleString()}`, !cur && (have || S.coins >= H.price), () => { if (!have) { S.coins -= H.price; S.hulls.push(k); } const f = ship.hp / maxHp(S.up.hull); S.hull = k; ship.hp = maxHp(S.up.hull) * f; rebuildShip(); tip(`🚢 換成 ${H.n}！`); }); }
+  for (const k of HULL_ORDER) { const H = HULLS[k], have = S.hulls.includes(k), cur = S.hull === k; const st = `能去：${ZONE_NAMES[H.tier]}・耐久×${H.hp}・速度×${H.spd}・轉彎×${H.turn}${H.guns ? `・一側多 ${H.guns} 門炮` : ''}${H.hold ? `・魚艙 +${H.hold}` : ''}`;
+    row(['⛵', '⛵', '🚣', '🚢', '🛳️'][HULL_ORDER.indexOf(k)], `${H.n}${cur ? '（現在開的）' : ''}`, `${H.era}。${st}`, cur ? '使用中' : have ? '換這艘' : `🪙${H.price.toLocaleString()} 🪵${H.wood}`, !cur && (have || S.coins >= H.price && S.wood >= H.wood), () => { if (!have) { S.coins -= H.price; S.wood -= H.wood; S.hulls.push(k); } const f = ship.hp / maxHp(S.up.hull); S.hull = k; ship.hp = maxHp(S.up.hull) * f; rebuildShip(); tip(`🚢 換成 ${H.n}！`); }); }
   head('🎨 改裝外觀');
   for (const k in SAILC) { const C = SAILC[k], have = S.sails.includes(k), cur = S.sailC === k; row('🏳️', `帆：${C.n}${cur ? '（現在）' : ''}`, have ? '已經有了，免費換' : '買了以後隨時免費換', cur ? '使用中' : have ? '換上' : `🪙${C.p}`, !cur && (have || S.coins >= C.p), () => { if (!have) { S.coins -= C.p; S.sails.push(k); } S.sailC = k; rebuildShip(); }); }
   for (const k in PAINT) { const C = PAINT[k], have = S.paints.includes(k), cur = S.paint === k; row('🖌️', `船身：${C.n}${cur ? '（現在）' : ''}`, have ? '已經有了，免費換' : '買了以後隨時免費換', cur ? '使用中' : have ? '換上' : `🪙${C.p}`, !cur && (have || S.coins >= C.p), () => { if (!have) { S.coins -= C.p; S.paints.push(k); } S.paint = k; rebuildShip(); }); }
   const cl = document.createElement('button'); cl.className = 'btn alt'; cl.textContent = '出港'; cl.style.cssText = 'margin-top:12px;width:100%'; cl.addEventListener('click', () => { SFX.click(); closeSheet(); }); box.appendChild(cl);
-  if (!S.told.port) { S.told.port = true; setTimeout(() => talk([['🧓', '老舵手', '這裡是港口。賣魚換錢，錢拿來修船、升級。'], ['🧓', '老舵手', '「升級」：大炮多一門、打得痛，船身包鐵板，船帆變大跑得快——船上看得到。'], ['🧓', '老舵手', '「船塢」可以換船型：卡拉維爾、加萊賽、卡拉克、蓋倫船，都是地中海真的用過的船。「改裝外觀」可以換帆和船身的顏色。']]), 200); } }
+  if (!S.told.port) { S.told.port = true; setTimeout(() => talk([['🧓', '老舵手', '這裡是港口。賣魚換錢，錢拿來修船、升級。'], ['🧓', '老舵手', '「升級」：大炮多一門、打得痛，船身包鐵板，船帆變大跑得快——船上看得到。'], ['🧓', '老舵手', '升級和換船要金幣加木材。木材：打沉敵船會掉、海上漂流木開過去就撿得到，缺的話港口也買得到。'], ['🧓', '老舵手', '地中海分近海、外海、遠海，越東邊浪越大。船不夠好硬闖，船身會一直受損：柯克船只能在近海，卡拉維爾和加萊賽到得了外海，卡拉克和蓋倫船整片海都能去。'], ['🧓', '老舵手', '「船塢」可以換船型：卡拉維爾、加萊賽、卡拉克、蓋倫船，都是地中海真的用過的船。「改裝外觀」可以換帆和船身的顏色。']]), 200); } }
 
 /* 對話 */
 function talk(lines, done) { let i = 0; const d = $('#talk'); d.classList.add('on'); const show = () => { const [ic, who, tx] = lines[i]; d.innerHTML = `<div class="who"><span></span><b></b></div><p></p>`; d.querySelector('span').textContent = ic; d.querySelector('b').textContent = who; d.querySelector('p').textContent = tx; const b = document.createElement('button'); b.className = 'btn'; b.textContent = i < lines.length - 1 ? '下一句' : '好'; b.addEventListener('click', e => { e.stopPropagation(); SFX.click(); i++; if (i < lines.length) show(); else { d.classList.remove('on'); if (done) done(); } }); d.appendChild(b); }; show(); }
