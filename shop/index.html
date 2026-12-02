@@ -257,7 +257,7 @@ $('#back').onclick = goBack;
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => { V.tab = b.dataset.tab; V.stack = []; document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b)); render(); scrollTo(0, 0); });
 function sheet(html) { $('#sheetBox').innerHTML = html; $('#sheet').classList.add('on'); }
 function closeSheet() { $('#sheet').classList.remove('on'); }
-$('#sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
+$('#sheet').onclick = e => { if (e.target.id === 'sheet') { if ($('#sheetBox').querySelector('#sOk,#fOk,#rOk,#oOk,#send') && !confirm('還沒儲存，確定要關掉嗎？')) return; closeSheet(); } };
 async function busy(btn, fn) { if (btn) btn.disabled = true; try { return await fn(); } catch (e) { toast(e.message || String(e), 3500); } finally { if (btn) btn.disabled = false; } }
 
 async function render() { const top = V.stack[V.stack.length - 1]; const m = $('#main'); cartBar();
@@ -462,8 +462,8 @@ function reqForm(r) { const p = V.prof || {}, x = r ? Object.assign({}, r) : { t
     <br><div class="row" style="gap:8px"><button class="btn ghost grow" id="rX">取消</button><button class="btn grow" id="rOk">${r ? '儲存' : '發出去'}</button></div>`);
     $('#rX').onclick = closeSheet;
     document.querySelectorAll('[data-rmph]').forEach(b => b.onclick = () => { keep(); x.photos.splice(+b.dataset.rmph, 1); draw(); });
-    const ap = $('#rAddPh'); if (ap) ap.onclick = () => busy(ap, async () => { const f = await pickPhoto(); if (!f) return; keep(); toast('上傳中…'); x.photos.push(await DB.upload(f)); draw(); toast('好了'); });
-    $('#rOk').onclick = e => busy(e.target, async () => { keep(); if (!x.title) return toast('請寫想找人做什麼'); if (!x.owner_name) return toast('請填遊戲 ID'); if (x.link && !/^https?:\/\//i.test(x.link)) return toast('連結要是 http 或 https 開頭的網址'); if (!x.cur) return toast('「其他」要打用什麼付');
+    const ap = $('#rAddPh'); if (ap) ap.onclick = () => busy(ap, async () => { const f = await pickPhoto(); if (!f) return; keep(); x.upl = true; toast('照片上傳中…', 9000); try { x.photos.push(await DB.upload(f)); } finally { x.upl = false; } draw(); toast(r ? '照片加好了，記得按「儲存」' : '照片好了，記得按「發出去」'); });
+    $('#rOk').onclick = e => busy(e.target, async () => { if (x.upl) return toast('照片還在上傳，等一下'); keep(); if (!x.title) return toast('請寫想找人做什麼'); if (!x.owner_name) return toast('請填遊戲 ID'); if (x.link && !/^https?:\/\//i.test(x.link)) return toast('連結要是 http 或 https 開頭的網址'); if (!x.cur) return toast('「其他」要打用什麼付');
       const d = { title: x.title, descr: x.descr, cat: x.cat, budget: Math.max(0, parseInt(x.budget) || 0), cur: x.cur, link: x.link, photos: x.photos, address: x.address, mats: x.mats, deadline: x.deadline, owner_name: x.owner_name, contact: x.contact }; if (r) d.id = r.id;
       const saved = await DB.saveReq(d); closeSheet(); toast(r ? '存好了' : '委託發出去了！有人出價會通知你'); if (!r) { V.tab = 'board'; V.stack = []; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === 'board')); go('req', saved.id); } else render(); }); };
   const keep = () => { const g = id => $('#' + id); if (!g('rTitle')) return; x.title = g('rTitle').value.trim(); x.cat = g('rCat').value; x.descr = g('rDescr').value.trim(); x.link = g('rLink').value.trim(); x.budget = g('rBudget').value; x.cur = curRead('rCur'); x.mats = g('rMats').value; x.address = coordRead('rA'); x.deadline = g('rDead').value.trim(); x.owner_name = g('rName').value.trim(); x.contact = g('rContact').value.trim(); };
@@ -495,13 +495,14 @@ function storeForm(s) { const x = s || { name: '', intro: '', kind: 'res', photo
     <div class="row" style="margin-top:6px;gap:6px;align-items:flex-start"><input id="sFee" inputmode="numeric" style="width:90px" value="${x.delivery_fee || 0}"><div class="grow">${curPick('sFeeCur', x.fee_cur)}</div></div>
     <br><div class="row" style="gap:8px"><button class="btn ghost grow" id="sX">取消</button><button class="btn grow" id="sOk">${s ? '儲存' : '開店'}</button></div>`);
   $('#sX').onclick = closeSheet;
-  $('#sPick').onclick = () => busy($('#sPick'), async () => { const f = await pickPhoto(); if (!f) return; toast('上傳中…'); photo = await DB.upload(f); $('#sPh').innerHTML = thumb(photo, x.kind); toast('好了'); });
-  $('#sOk').onclick = e => busy(e.target, async () => { const d = { name: $('#sName').value.trim(), kind: $('#sKind').value, intro: $('#sIntro').value.trim(), photo, address: coordRead('sA'), hours: $('#sHours').value.trim(), phone: $('#sPhone').value.trim(), pickup: $('#sM1').checked, chest: $('#sM2').checked, delivery: $('#sM3').checked, delivery_fee: Math.max(0, parseInt($('#sFee').value) || 0), fee_cur: curRead('sFeeCur') || 'diamond' };
+  let upl = false; $('#sPick').onclick = () => busy($('#sPick'), async () => { const f = await pickPhoto(); if (!f) return; upl = true; toast('照片上傳中…', 9000); try { photo = await DB.upload(f); } finally { upl = false; } $('#sPh').innerHTML = thumb(photo, x.kind);
+    if (s) { await DB.updateStore(s.id, { photo }); toast('照片換好了 ✅'); } else toast('照片好了，記得按下面的「開店」'); });
+  $('#sOk').onclick = e => busy(e.target, async () => { if (upl) return toast('照片還在上傳，等一下'); const d = { name: $('#sName').value.trim(), kind: $('#sKind').value, intro: $('#sIntro').value.trim(), photo, address: coordRead('sA'), hours: $('#sHours').value.trim(), phone: $('#sPhone').value.trim(), pickup: $('#sM1').checked, chest: $('#sM2').checked, delivery: $('#sM3').checked, delivery_fee: Math.max(0, parseInt($('#sFee').value) || 0), fee_cur: curRead('sFeeCur') || 'diamond' };
     if (!d.name) return toast('請填店名'); if (!d.pickup && !d.chest && !d.delivery) return toast('至少選一種交貨方式');
     if (s) await DB.updateStore(s.id, d); else await DB.createStore(d); closeSheet(); toast(s ? '存好了' : '開店了！現在去「商品」上架東西'); render(); }); }
 
 /* ---------- 上架／改商品 ---------- */
-function productForm(s, p) { const x = p || { name: '', descr: '', price: 1, cur: 'diamond', unit: '', category: s.kind || 'res', stock: null, kind: (s.kind === 'build' || s.kind === 'redstone') ? 'service' : 'goods', eta: '', mats: '', photo: '', active: true }; let photo = x.photo, kind = x.kind;
+function productForm(s, p) { const x = p || { name: '', descr: '', price: 1, cur: 'diamond', unit: '', category: s.kind || 'res', stock: null, kind: (s.kind === 'build' || s.kind === 'redstone') ? 'service' : 'goods', eta: '', mats: '', photo: '', active: true }; let photo = x.photo, kind = x.kind, upl = false;
   const draw = () => { sheet(`<h2>${p ? '✏️ 修改' : '＋ 上架'}</h2>
     <div class="seg"><button data-k="goods" class="${kind === 'goods' ? 'on' : ''}">📦 賣東西</button><button data-k="service" class="${kind === 'service' ? 'on' : ''}">🔨 接委託</button></div>
     <div class="photoPick"><div id="pPh">${thumb(photo, x.category)}</div><button class="btn sm ghost" id="pPick">📷 選一張遊戲截圖</button></div>
@@ -515,9 +516,10 @@ function productForm(s, p) { const x = p || { name: '', descr: '', price: 1, cur
     <br><div class="row" style="gap:8px">${p ? '<button class="btn red" id="fDel">刪除</button>' : ''}<button class="btn ghost grow" id="fX">取消</button><button class="btn grow" id="fOk">${p ? '儲存' : '上架'}</button></div>`);
     $('#sheetBox').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { keep(); kind = b.dataset.k; draw(); });
     $('#fX').onclick = closeSheet;
-    $('#pPick').onclick = () => busy($('#pPick'), async () => { const f = await pickPhoto(); if (!f) return; toast('上傳中…'); photo = await DB.upload(f); keep(); draw(); toast('好了'); });
+    $('#pPick').onclick = () => busy($('#pPick'), async () => { const f = await pickPhoto(); if (!f) return; upl = true; toast('照片上傳中…', 9000); try { photo = await DB.upload(f); } finally { upl = false; } keep(); draw();
+      if (p) { await DB.saveProduct({ id: p.id, store_id: s.id, photo }); toast('照片換好了 ✅'); } else toast('照片好了，記得按下面的「上架」'); });
     const dl = $('#fDel'); if (dl) dl.onclick = () => busy(dl, async () => { if (!confirm('確定刪除「' + x.name + '」？')) return; await DB.deleteProduct(p.id); closeSheet(); toast('刪掉了'); render(); });
-    $('#fOk').onclick = e => busy(e.target, async () => { keep(); if (!x.name) return toast('請填名稱'); if (!x.cur) return toast('「其他」要打用什麼付'); const price = parseInt(x.price); if (!(price >= 0)) return toast('價格要是數字');
+    $('#fOk').onclick = e => busy(e.target, async () => { if (upl) return toast('照片還在上傳，等一下'); keep(); if (!x.name) return toast('請填名稱'); if (!x.cur) return toast('「其他」要打用什麼付'); const price = parseInt(x.price); if (!(price >= 0)) return toast('價格要是數字');
       const d = { store_id: s.id, name: x.name, descr: x.descr, price, cur: x.cur, unit: x.unit, category: x.category, kind, eta: kind === 'service' ? x.eta : '', mats: kind === 'service' ? x.mats : '', stock: kind === 'service' || x.stock === '' || x.stock == null ? null : Math.max(0, parseInt(x.stock) || 0), photo, active: p ? x.active : true };
       if (p) d.id = p.id; await DB.saveProduct(d); closeSheet(); toast(p ? '存好了' : '上架了！'); render(); }); };
   const keep = () => { const g = id => $('#' + id); if (!g('fName')) return; x.name = g('fName').value.trim(); x.category = g('fCat').value; x.price = g('fPrice').value; x.cur = curRead('fCur'); x.unit = g('fUnit').value.trim(); x.descr = g('fDescr').value.trim(); if (g('fEta')) { x.eta = g('fEta').value.trim(); x.mats = g('fMats').value; } if (g('fStock')) x.stock = g('fStock').value.trim(); if (g('fAct')) x.active = g('fAct').checked; };
