@@ -84,7 +84,7 @@ canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 <div id="err"></div>
 </div>
 <script>
-const SOLO_VER = 'solo-7';
+const SOLO_VER = 'solo-8';
 (function () { try { fetch('./?nocache=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/SOLO_VER = '([^']+)'/); if (m && m[1] !== SOLO_VER && !sessionStorage.getItem('soloReload' + m[1])) { sessionStorage.setItem('soloReload' + m[1], 1); location.replace('./?v=' + m[1]); } }).catch(() => {}); } catch (e) {} })();
 window.addEventListener('error', e => { const d = document.getElementById('err'); d.style.display = 'block'; d.textContent = '出錯了：' + e.message; });
 </script>
@@ -192,7 +192,7 @@ function villageRod(par) { const blank = vmat('#3b2a1e', 0.35, { metalness: 0.25
   scene.add(root); VK.root = root; KID.visible = false; VK.ok = true;
 } catch (e) { console.warn('主角模型沒載入，先用簡單版', e); } })();
 const VK_YAW = -0.85;
-const bzOf = d => -1.4 - d * 0.62;   /* 浮標離岸多遠（畫面上） */
+const bzOf = d => -2.0 - d * 0.6;   /* 浮標離岸多遠（畫面上） */
 function rodTip() { return (VK.ok ? VK.hd.tip : tip).getWorldPosition(new V3()); }
 function vkTick(dt) { const W = {}, st = F.st;
   if (st === 'charge') { VK.windup += (1 - VK.windup) * Math.min(1, dt * 6); W.windup = 1; } else VK.windup = 0;
@@ -210,11 +210,11 @@ function vkTick(dt) { const W = {}, st = F.st;
 const lineGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 16 }, () => new V3())); const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })); scene.add(line);
 const bob = new THREE.Group(); bob.add(mesh(new THREE.SphereGeometry(0.18, 10, 8), 0xffffff, 0, 0.05, 0)); { const t = mesh(new THREE.SphereGeometry(0.185, 10, 8, 0, 6.3, 0, 1.4), 0xe0443a, 0, 0.05, 0); bob.add(t); } bob.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.35, 5), 0xe0443a, 0, 0.3, 0)); bob.visible = false; scene.add(bob);
 /* 魚影：魚的形狀（身體＋尾巴），會轉向。等魚的時候從旁邊游過來繞浮標、咬的時候衝上去、拉魚的時候在浮標下面往外掙扎 */
-const shadow = new THREE.Group(); { const m = new THREE.MeshBasicMaterial({ color: 0x06121e, transparent: true, opacity: 0.55, depthWrite: false, depthTest: false }), inner = new THREE.Group(); inner.rotation.x = -Math.PI / 2; shadow.add(inner);
+const shadow = new THREE.Group(); { const m = new THREE.MeshBasicMaterial({ color: 0x06121e, transparent: true, opacity: 0.55, depthWrite: false }), inner = new THREE.Group(); inner.rotation.x = -Math.PI / 2; shadow.add(inner);
   const b = new THREE.Mesh(new THREE.CircleGeometry(1, 20), m); b.scale.set(0.34, 1, 1); inner.add(b); const tl = new THREE.Mesh(new THREE.CircleGeometry(0.42, 3), m); tl.rotation.z = Math.PI / 2; tl.position.y = -1.12; inner.add(tl); shadow.userData.tail = tl; }
 shadow.visible = false; shadow.renderOrder = 3; shadow.traverse(o => o.renderOrder = 3); scene.add(shadow);
 const SH = { x: 0, z: 0, h: 0, k: 0.45 };
-function shadowAt(x, z, head, k, wig) { SH.x = x; SH.z = z; shadow.position.set(x, 0.1, z); shadow.rotation.y = head; shadow.scale.set(k * 2.2, k * 2.2, k * 2.6); shadow.userData.tail.rotation.y = 0; shadow.userData.tail.position.x = Math.sin(T * (wig || 6)) * 0.12; shadow.visible = true; }
+function shadowAt(x, z, head, k, wig) { SH.x = x; SH.z = z; shadow.position.set(x, 0.14, Math.min(z, -1.9)); shadow.rotation.y = head; shadow.scale.set(k * 2.2, k * 2.2, k * 2.6); shadow.userData.tail.rotation.y = 0; shadow.userData.tail.position.x = Math.sin(T * (wig || 6)) * 0.12; shadow.visible = true; }
 const awayHead = (x, z) => Math.atan2(-(x - 0.15), -(z - 0.2)) + Math.PI;   /* 魚頭朝離岸的方向 */
 const ripple = []; function rippleAt(x, z, s = 1) { const m = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.12, z); scene.add(m); ripple.push({ m, t: 0, s }); }
 const spray = []; function splash(x, z, n = 10, c = 0xffffff) { for (let i = 0; i < n; i++) { const m = mesh(new THREE.IcosahedronGeometry(0.09, 0), c, x, 0.2, z); scene.add(m); spray.push({ m, v: new V3(rnd(-1.5, 1.5), rnd(2, 4.5), rnd(-1.5, 1.5)), t: 0 }); } }
@@ -254,19 +254,19 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.style.opacity = 
 function down() { ac(); F.held = true; act.classList.add('down');
   if (F.st === 'idle') { if (S.cooler.length >= coolCap(S.up.cool)) { toast('🧊 冰箱滿了！到「魚市・升級」把魚賣掉'); return; } F.st = 'charge'; F.pow = 0; F.t = 0; $('#power').style.display = 'block'; hint('放開就甩出去（藍色到黃色，越遠魚越大）'); }
   else if (F.st === 'bite') hook();
-  else if (F.st === 'wait') { reelIn(true); } }
+  else if (F.st === 'wait') { if (F.waitT < 0.45) F.buf = T; else if (F.waitT < 2.4) { msg('太早了！魚被嚇跑了', 1300); F.waitT = rnd(3, 5); F.shA = Math.random() * 6.28; shadow.visible = false; } else reelIn(true); } }
 function up() { F.held = false; act.classList.remove('down'); if (F.st === 'charge') cast(); }
 act.addEventListener('pointerdown', e => { e.preventDefault(); try { act.setPointerCapture(e.pointerId); } catch (er) {} down(); }); act.addEventListener('pointerup', up); act.addEventListener('pointercancel', up);
 addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat) down(); }); addEventListener('keyup', e => { if (e.code === 'Space') up(); });
 function cast() { $('#power').style.display = 'none'; F.dist = 4 + F.pow * 16; F.st = 'fly'; F.t = 0; SFX.cast(); setAct('…', ''); hint('');
   const a = rnd(-0.25, 0.25); F.bx = Math.sin(a) * F.dist * 0.3 - F.dist * 0.22; F.bx0 = F.bx; F.bz = bzOf(F.dist); }
-function landed() { F.st = 'wait'; F.shA = Math.random() * 6.28; bob.visible = true; rippleAt(F.bx, F.bz); SFX.plop(); F.waitT = rnd(2, 7) * (1 - S.up.bait * 0.07); setAct('收線', ''); hint('等浮標沉下去…（按一下可以收回來重甩）'); }
+function landed() { F.st = 'wait'; F.buf = 0; F.shA = Math.random() * 6.28; bob.visible = true; rippleAt(F.bx, F.bz); SFX.plop(); F.waitT = rnd(2, 7) * (1 - S.up.bait * 0.07); setAct('收線', ''); hint('等浮標沉下去…（按一下可以收回來重甩）'); }
 function reelIn(early) { F.st = 'idle'; bob.visible = false; shadow.visible = false; setAct('按住<br>甩竿', ''); hint(early ? '' : '按住下面的按鈕蓄力，放開甩竿'); }
 function pickFish() { const sp = S.spot, per = period(), far = F.pow;
   const pool = FISH.filter(f => f.s === sp && (!f.t || f.t === per)); const rb = S.up.bait * 0.03, w = [0.72 - rb - far * 0.06, 0.25 + rb + far * 0.04, 0.03 + S.up.bait * 0.004 + far * 0.02];
   let r = Math.random() * (w[0] + w[1] + w[2]), rr = r < w[0] ? 0 : r < w[0] + w[1] ? 1 : 2; let L = pool.filter(f => f.r === rr); if (!L.length) L = pool;
   let tot = 0; for (const f of L) tot += f.w ?? 1; let x = Math.random() * tot; for (const f of L) { x -= f.w ?? 1; if (x <= 0) return f; } return L[0]; }
-function bite() { F.st = 'bite'; F.t = 0; F.fish = pickFish(); SFX.bite(); buzz(80); splash(F.bx, F.bz, 6); rippleAt(F.bx, F.bz, 1.5); setAct('拉！', 'bite'); hint('快按！'); }
+function bite() { F.st = 'bite'; F.t = 0; F.fish = pickFish(); shake(0.25); if (F.buf && T - F.buf < 0.4) { F.buf = 0; setTimeout(hook, 60); } SFX.bite(); buzz(80); splash(F.bx, F.bz, 6); rippleAt(F.bx, F.bz, 1.5); setAct('拉！', 'bite'); hint('快按！'); }
 /* 拉魚：照釣魚村的做法——按住拉線（張力圈往上、魚慢慢被拉近），放開卸力；圈到紅色線會斷，太鬆魚會脫鉤；
    魚往外衝、跳出水面的時候要放開；魚的體力用完就好拉了。普通魚大約 6 秒、稀有 10 秒、傳說 18 秒 */
 function hook() { const f = F.fish; F.st = 'fight'; F.size = +(f.a + (f.b - f.a) * Math.pow(Math.random(), 1.6 - F.pow * 0.5)).toFixed(f.b < 1 ? 3 : 2);
@@ -274,11 +274,11 @@ function hook() { const f = F.fish; F.st = 'fight'; F.size = +(f.a + (f.b - f.a)
   F.run = 0; F.runAt = T + rnd(1.8, 3.5); F.jump = 0; F.surge = 0; F.slack = 0; F.slackOK = 0; F.Tmax = 0;
   if (F.leap) scene.remove(F.leap); F.leap = fishMesh(f); F.leap.scale.multiplyScalar(0.55 + P * 0.5); F.leap.visible = false; scene.add(F.leap);
   $('#fight').style.display = 'block'; $('#fName').textContent = r === 2 ? '超大的拉力！' : r === 1 ? '好重的手感！' : S.dex[f.i] ? '有魚上鉤了！' : '沒見過的魚上鉤了！'; const c = $('#fRar'); c.className = 'chip r' + r; c.textContent = RAR[r].n;
-  $('#tRing').classList.add('on'); setAct('拉線<br><small>按住／放開</small>', 'reel'); hint(''); msg('上鉤了！', 700); buzz(40); if (!S.told.fight2) { S.told.fight2 = 1; toast('按住拉線，放開卸力；圈到紅色就放開，魚跳起來或往外衝也要放開'); } }
+  $('#tRing').classList.add('on'); setAct('拉線<br><small>按住／放開</small>', 'reel'); hint(''); msg('上鉤了！', 700); buzz(40); shake(0.35); if (!S.told.fight2) { S.told.fight2 = 1; toast('按住拉線，放開卸力；圈到紅色就放開，魚跳起來或往外衝也要放開'); } }
 function fightTick(dt) { const f = F.fish, p = f.p ?? 0.5, t = T, rodT = 1 / rodK(), reelK = 1 + S.up.reel * 0.12, _P0 = F.P, _S0 = F.S;
   F.Tmax = Math.max(F.Tmax, F.T);
   if (F.jump > 0) { F.jump -= dt; const u = 1 - Math.max(0, F.jump), h = (1.2 + p * 1.6) * Math.sin(u * Math.PI); if (F.leap) { F.leap.visible = F.jump > 0; F.leap.position.set(F.bx, 0.1 + h, F.bz); F.leap.rotation.set(0, Math.PI / 2, (0.5 - u) * 2.2); } if (F.jump <= 0) { splash(F.bx, F.bz, 14); rippleAt(F.bx, F.bz, 1.6); SFX.plop(); } }
-  else if (f.r > 0 && F.S > 0.15 && Math.random() < dt * 0.12 * p) { F.jump = 1; buzz(60); splash(F.bx, F.bz, 10); SFX.plop(); }
+  else if (f.r > 0 && F.S > 0.15 && Math.random() < dt * 0.12 * p) { F.jump = 1; buzz(60); shake(0.2); splash(F.bx, F.bz, 10); SFX.plop(); }
   let pull = p * (0.55 + 0.45 * Math.sin(t * 2.3 + F.seed) * Math.sin(t * 0.7 + F.seed * 2)) * (0.35 + 0.65 * F.S);
   if (F.run > 0) { F.run -= dt; F.P -= (0.12 + 0.16 * p) * dt * (F.held ? 0.45 : 1); pull += 0.55 * p; F.S = Math.max(0, F.S - dt * 0.035); if (Math.random() < dt * 10) rippleAt(F.bx, F.bz, 0.7); if (Math.random() < dt * 14) SFX.reel(); if (F.run <= 0) F.runAt = t + rnd(3.5, 7.5) * (1.3 - p * 0.5); }
   else if (t > F.runAt && F.S > 0.18 && F.jump <= 0) { F.run = rnd(1.1, 2.3) * (0.6 + p); buzz(35); }
@@ -303,11 +303,19 @@ function fightTick(dt) { const f = F.fish, p = f.p ?? 0.5, t = T, rodT = 1 / rod
   if (F.P <= -0.55) return lose('線被拉光了，魚跑掉了');
   if (F.P >= 1) return land(); }
 function fightEnd() { $('#fight').style.display = 'none'; $('#tRing').classList.remove('on'); if (F.leap) { scene.remove(F.leap); F.leap = null; } }
-function lose(t) { msg(t); SFX.snap(); buzz(120); fightEnd(); reelIn(); qProg('try'); }
+function lose(t) { msg(t); SFX.snap(); buzz(120); shake(0.45); fightEnd(); reelIn(); qProg('try'); }
 function price(f, size) { return Math.max(1, Math.round(RAR[f.r].base * (0.6 + size / f.b * 0.8) * SPOTS[f.s].mult)); }
-function land() { const f = F.fish, size = F.size; fightEnd(); splash(0.2, 4.2, 18); SFX.splash(); reelIn();
+function land() { const f = F.fish, size = F.size, bx = F.bx, bz = F.bz; fightEnd(); splash(bx, bz, 22); SFX.splash(); reelIn(); F.st = 'show'; setAct('…', ''); hint(''); catchShow(f, bx, bz);
   const isNew = !S.dex[f.i], rec = !isNew && size > S.dex[f.i].max; S.dex[f.i] = { n: (S.dex[f.i]?.n || 0) + 1, max: Math.max(S.dex[f.i]?.max || 0, size) }; S.total++; S.cooler.push({ i: f.i, z: size, v: price(f, size) });
-  qProg('catch', f, size, isNew); checkSpotDone(); save(); hud(); reveal(f, size, isNew, rec); }
+  qProg('catch', f, size, isNew); checkSpotDone(); save(); hud(); setTimeout(() => { F.st = 'idle'; setAct('按住<br>甩竿', ''); reveal(f, size, isNew, rec); }, 1250); }
+/* 釣到的那一刻（照釣魚村）：魚跳出水面、畫面慢下來、水面亮一圈光（顏色看稀有度），然後才出卡片 */
+const SHOW = []; function catchShow(f, x, z) { const m = fishMesh(f); m.scale.multiplyScalar(0.7 + (f.p ?? 0.5) * 0.5); scene.add(m); const col = [0xffffff, 0x5fb8ff, 0xffc83a][f.r];
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.75, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.14, z); scene.add(ring);
+  const beam = f.r ? new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 9, 20, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })) : null; if (beam) { beam.position.set(x, 4.5, z); scene.add(beam); }
+  SHOW.push({ m, ring, beam, x, z, t: 0, r: f.r }); TSw = f.r === 2 ? 0.75 : f.r === 1 ? 0.55 : 0.4; shake(f.r === 2 ? 0.7 : 0.4); }
+function showTick(dt) { for (let i = SHOW.length - 1; i >= 0; i--) { const s = SHOW[i]; s.t += dt; const u = Math.min(1, s.t / 0.8), hh = (1.6 + s.r * 0.6) * Math.sin(u * Math.PI); s.m.position.set(s.x, 0.1 + hh, s.z); s.m.rotation.set(0, Math.PI / 2 + 0.5, (0.5 - u) * 2.4);
+  s.ring.scale.setScalar(1 + s.t * 5); s.ring.material.opacity = Math.max(0, 0.9 - s.t * 0.9); if (s.beam) s.beam.material.opacity = Math.max(0, Math.sin(Math.min(1, s.t / 1.1) * Math.PI) * 0.35);
+  if (s.t > 1.15) { scene.remove(s.m); scene.remove(s.ring); if (s.beam) scene.remove(s.beam); SHOW.splice(i, 1); } } }
 
 /* ================= 釣到的那一刻 ================= */
 let RV = null;
@@ -333,11 +341,13 @@ function showFish3D(canvas, f) { if (!RR) { RR = new THREE.WebGLRenderer({ canva
 
 /* ================= 每一格 ================= */
 let T = 0, last = performance.now();
-function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt; waterU.t.value = T;
+let TS = 1, TSw = 0, TRAUMA = 0; const shake = v => TRAUMA = Math.min(1, TRAUMA + v);
+function loop(now) { const rdt = Math.min(0.05, (now - last) / 1000); last = now; if (TSw > 0) { TSw -= rdt; TS = 0.3; } else TS += (1 - TS) * Math.min(1, rdt * 5); const dt = rdt * TS; TRAUMA = Math.max(0, TRAUMA - rdt * 1.6); T += dt; waterU.t.value = T;
   if (F.st === 'charge') { F.t += dt; F.pow = (Math.sin(F.t * 2.6 - Math.PI / 2) + 1) / 2; $('#power i').style.width = (F.pow * 100) + '%'; }
   if (F.st === 'fly') { F.t += dt * 1.6; const k = Math.min(1, F.t); bob.visible = true; const tp = rodTip(); bob.position.set(tp.x + (F.bx - tp.x) * k, tp.y + (0.1 - tp.y) * k + Math.sin(k * Math.PI) * (2 + F.dist * 0.25), tp.z + (F.bz - tp.z) * k); if (k >= 1) landed(); }
   if (F.st === 'wait') { F.waitT -= dt; bob.position.set(F.bx, 0.12 + Math.sin(T * 2.5) * 0.06, F.bz); if (F.waitT < 2.4) { const u = Math.min(1, (2.4 - F.waitT) / 2.4), ang = F.shA + u * 2.2, r = 2.6 * (1 - u) + 0.55, x = F.bx + Math.cos(ang) * r, z = F.bz + Math.sin(ang) * r; shadowAt(x, z, Math.atan2(-(Math.cos(ang + 0.05) - Math.cos(ang)), -(Math.sin(ang + 0.05) - Math.sin(ang))) + Math.PI, 0.4 + u * 0.1, 5); shadow.children[0].children[0].material.opacity = 0.2 + u * 0.38; } if (F.waitT < 1.2 && Math.random() < dt * 3) { rippleAt(F.bx, F.bz, 0.6); bob.position.y -= 0.08; } if (F.waitT <= 0) bite(); }
   if (F.st === 'bite') { F.t += dt; bob.position.set(F.bx, -0.25 + Math.sin(T * 30) * 0.05, F.bz); { const k = 0.45 + (F.fish ? (F.fish.p ?? 0.5) * 0.4 : 0); shadowAt(SH.x + (F.bx - SH.x) * Math.min(1, dt * 12), SH.z + (F.bz - SH.z) * Math.min(1, dt * 12), awayHead(F.bx, F.bz), k, 14); } if (F.t > 1.8) { msg('太慢了，魚跑掉了'); reelIn(); } }
+  showTick(dt);
   if (F.st === 'fight') { fightTick(dt); if (F.st === 'fight') { bob.position.set(F.bx, -0.1 + Math.sin(T * 20) * 0.05 * (F.run > 0 ? 3 : 1), F.bz); if (Math.random() < dt * (F.run > 0 ? 8 : 2)) rippleAt(F.bx, F.bz, 0.8); } }
   /* 線：從竿尖垂到浮標 */
   { const a = rodTip(), P = lineGeo.attributes.position, b = bob.visible ? bob.position : a, sag = F.st === 'fight' ? 0.4 * (1 - Math.min(1, F.ten)) : 0.7; for (let i = 0; i < 16; i++) { const k = i / 15; P.setXYZ(i, a.x + (b.x - a.x) * k, Math.max(b.y, a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * sag * k), a.z + (b.z - a.z) * k); } P.needsUpdate = true; line.visible = bob.visible; }
@@ -349,7 +359,7 @@ function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (F.st === 'charge') { ax = 0.75 + F.pow * 1.5; rt = -0.8 + F.pow * 1.35; lean = 0.1 * F.pow; } else if (F.st === 'fly') { const k = Math.max(0, 1 - F.t * 3); ax = 0.6 + k * 1.2; rt = -1.05 + k * 1.2; lean = -0.08; } else if (F.st === 'fight') { ax = 1.15 + Math.min(1, F.ten) * 0.35; rt = -0.35 + Math.min(1, F.ten) * 0.15; lean = 0.06 + Math.min(1, F.ten) * 0.14; lx = 0.95 + (F.held ? Math.sin(T * 14) * 0.35 : 0); } else if (F.st === 'bite') { ax = 1.2; rt = -0.4; } else if (F.st === 'wait') { rt = -0.95; }
     ar.rotation.x += (ax - ar.rotation.x) * Math.min(1, dt * 12); KID.userData.rt = (KID.userData.rt ?? rt) + (rt - (KID.userData.rt ?? rt)) * Math.min(1, dt * 12); rod.rotation.x = KID.userData.rt - ar.rotation.x; al.rotation.x += (lx - al.rotation.x) * Math.min(1, dt * 10); al.rotation.z = -0.5; ar.rotation.z = 0.15;
     KID.rotation.x += (lean - KID.rotation.x) * Math.min(1, dt * 6); KID.position.y = 1.02 + Math.sin(T * 2.2) * 0.008; U.head.rotation.y = F.st === 'idle' ? Math.sin(T * 0.4) * 0.25 : 0; U.head.rotation.x = F.st === 'wait' ? 0.12 : 0; }
-  { const C = window.__CAM || CAM; cam.position.set(C.p[0] + Math.sin(T * 0.3) * 0.04, C.p[1] + Math.sin(T * 0.5) * 0.03, C.p[2]); cam.lookAt(C.l[0], C.l[1], C.l[2]); if (cam.fov !== C.f) { cam.fov = C.f; cam.updateProjectionMatrix(); } }
+  { const C = window.__CAM || CAM; const sk = TRAUMA * TRAUMA * 0.12, tt = performance.now() / 1000; cam.position.set(C.p[0] + Math.sin(T * 0.3) * 0.04 + sk * (Math.sin(tt * 41) + Math.sin(tt * 67)) * 0.5, C.p[1] + Math.sin(T * 0.5) * 0.03 + sk * (Math.sin(tt * 53) + Math.sin(tt * 29)) * 0.5, C.p[2]); cam.lookAt(C.l[0], C.l[1], C.l[2]); if (cam.fov !== C.f) { cam.fov = C.f; cam.updateProjectionMatrix(); } }
   R.render(scene, cam); requestAnimationFrame(loop); }
 
 /* ================= 畫面上的字 ================= */
