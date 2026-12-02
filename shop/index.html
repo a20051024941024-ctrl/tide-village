@@ -147,6 +147,7 @@ const AUTO_ICON = [['模板', '📜'], ['碎片', '🏺'], ['陶片', '🏺'], [
   ['房子', '🏠'], ['屋', '🏠'], ['城堡', '🏰'], ['建築', '🏗️'], ['農場', '🌾'], ['刷怪', '👾'], ['刷鐵', '🤖'], ['機', '⚙️'], ['紅石', '🔴'],
   ['鑽石', '💎'], ['綠寶石', '💚'], ['獄髓', '⬛'], ['金', '🪙'], ['鐵', '🔩'], ['銅', '🟠'], ['煤', '⚫'], ['青金石', '🔵'], ['石英', '⬜'], ['黑曜石', '🟪'], ['紫水晶', '🔮'],
   ['樹苗', '🌱'], ['花', '🌸'], ['葉', '🍃'], ['竹', '🎍'], ['仙人掌', '🌵'], ['木', '🪵'], ['原木', '🪵'], ['玻璃', '🪟'], ['冰', '🧊'], ['雪', '❄️'], ['沙', '🏖️'], ['泥', '🟫'], ['土', '🟫'], ['磚', '🧱'], ['石', '🪨'], ['羽毛', '🪶'], ['粉', '✨']];
+const pixIcon = (cat, px) => `<span style="font-size:${px - 4}px;line-height:1">${(CAT[cat] || CAT.other)[1]}</span>`;
 const autoIcon = name => { const n = String(name || ''); for (const [k, e] of AUTO_ICON) if (n.includes(k)) return e; return ''; };
 function thumb(photo, cat, cls = '', name = '') { return photo ? `<img class="thumb ${cls}" src="${esc(photo)}" alt="" loading="lazy">` : `<div class="thumb ${cls}">${autoIcon(name) || (CAT[cat] || CAT.other)[1]}</div>`; }
 
@@ -500,6 +501,28 @@ function offerForm(r, o) { const p = V.prof || {}, x = o || { price: r.budget ||
   $('#oOk').onclick = e => busy(e.target, async () => { const name = $('#oN').value.trim(), cur = curRead('oC'); if (!name) return toast('請填遊戲 ID'); if (!cur) return toast('「其他」要打用什麼付');
     await DB.saveOffer({ req_id: r.id, price: Math.max(0, parseInt($('#oP').value) || 0), cur, msg: $('#oM').value.trim(), name, contact: $('#oT').value.trim() }); closeSheet(); toast('送出了！對方選你會通知你'); render(); }); }
 
+/* 每個分類常見的東西（點商品圖或「從清單選」就跳出來，點一下填進名稱；名稱之後還是可以自己改） */
+const ITEM_LIST = {
+  book: { unit: '1 本', items: ['經驗修補', '耐久 III', '效率 V', '鋒利 V', '保護 IV', '幸運 III', '絲綢之觸', '掠奪 III', '燃燒 II', '擊退 II', '橫掃之刃 III', '不死剋星 V', '節肢剋星 V', '輕盈 IV', '火焰保護 IV', '爆炸保護 IV', '投射物保護 IV', '尖刺 III', '水中呼吸 III', '親水性', '深海漫遊 III', '冰霜行者 II', '靈魂疾走 III', '迅捷潛行 III', '強力 V', '衝擊 II', '火焰', '無限', '多重射擊', '快速上弦 III', '貫穿 IV', '忠誠 III', '激流 III', '引雷', '魚叉 V', '海洋的祝福 III', '魚餌 III', '密度 V', '破甲 IV', '風爆 III'], fmt: n => n + ' 附魔書' },
+  trim: { unit: '1 個', items: ['獄髓升級', '哨兵', '沙丘', '海岸', '荒野', '監守', '眼眸', '惱鬼', '潮汐', '豬鼻', '肋骨', '尖塔', '嚮導', '塑形者', '寂靜', '牧者', '主人', '渦流', '閃電'], fmt: n => n + ' 鍛造模板' },
+  sherd: { unit: '1 個', items: ['漁夫', '弓箭手', '舉手', '刀刃', '釀造師', '燃燒', '危險', '探險家', '朋友', '愛心', '心碎', '嚎叫', '礦工', '哀悼者', '豐收', '寶藏', '麥束', '庇護', '頭骨', '鼻息', '渦流', '旋風', '刮痕'], fmt: n => n + ' 陶器碎片' },
+  res: { unit: '1 組(64)', items: ['鑽石', '綠寶石', '鐵錠', '金錠', '銅錠', '煤炭', '紅石粉', '青金石', '石英', '獄髓碎片', '獄髓錠', '遠古遺骸', '紫水晶碎片', '黑曜石', '螢石粉', '史萊姆球', '終界珍珠', '烈焰桿', '火藥', '骨頭', '線', '皮革', '羽毛'] },
+  block: { unit: '1 組(64)', items: ['橡木原木', '雲杉原木', '白樺原木', '叢林原木', '相思木原木', '深色橡木原木', '櫻花原木', '石頭', '圓石', '深板岩', '石磚', '玻璃', '沙子', '泥土', '黏土', '磚塊', '混凝土', '陶瓦', '羊毛', '海燈籠', '螢石', '石英塊', '安山岩', '閃長岩', '花崗岩'] },
+  tool: { unit: '1 把', items: ['鑽石鎬', '獄髓鎬', '鑽石斧', '獄髓斧', '鑽石鏟', '鑽石鋤', '剪刀', '打火石', '釣竿', '鞍', '指南針', '時鐘', '望遠鏡', '刷子'] },
+  gear: { unit: '1 件', items: ['鑽石劍', '獄髓劍', '弓', '弩', '三叉戟', '重錘', '盾牌', '鑽石盔甲（全套）', '獄髓盔甲（全套）', '鞘翅', '不死圖騰', '烏龜殼', '箭', '光靈箭'] },
+  potion: { unit: '1 瓶', items: ['治療藥水', '再生藥水', '力量藥水', '迅捷藥水', '隱形藥水', '夜視藥水', '抗火藥水', '水中呼吸藥水', '緩降藥水', '跳躍藥水', '噴濺型治療藥水', '滯留型藥水'] },
+  food: { unit: '1 組(64)', items: ['熟牛排', '烤豬排', '麵包', '金蘋果', '附魔金蘋果', '金胡蘿蔔', '烤雞', '烤鮭魚', '烤鱈魚', '蛋糕', '南瓜派', '餅乾', '蜂蜜瓶'] },
+  farm: { unit: '1 組(64)', items: ['小麥', '胡蘿蔔', '馬鈴薯', '甜菜根', '甘蔗', '西瓜', '南瓜', '竹子', '可可豆', '地獄疙瘩', '樹苗', '骨粉', '仙人掌', '海帶'] },
+  mob: { unit: '1 隻', items: ['村民', '圖書管理員村民', '馬', '驢', '狗', '貓', '鸚鵡', '羊', '牛', '雞', '豬', '蜜蜂', '烏龜蛋', '狐狸', '美西螈', '駱駝'] },
+  redstone: { unit: '1 座', items: ['自動甘蔗機', '刷鐵機', '刷怪塔', '刷經驗塔', '自動農場', '自動熔爐', '物品分類機', '自動釣魚機', '活塞門', '飛行器', '交易所大廳'] },
+  build: { unit: '1 間', items: ['房子', '城堡', '倉庫', '農場造景', '地獄門裝飾', '橋', '整地', '鋪路', '村莊改造', '海底基地'] },
+};
+function pickName(cat, onPick, back) { const L = ITEM_LIST[cat]; if (!L) { toast('這個分類沒有清單，直接打名字就好'); return; } let q = '';
+  const draw = () => { const items = L.items.filter(n => !q || n.includes(q));
+    sheet(`<h2>📋 選一個（${esc((CAT[cat] || CAT.other)[2])}）</h2><input id="plQ" placeholder="🔍 找…" value="${esc(q)}"><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${items.map(n => `<button class="chip" data-pl="${esc(n)}" style="display:flex;align-items:center;gap:6px">${pixIcon(cat, 22)}${esc(n)}</button>`).join('') || '<div class="muted">沒有找到，回去直接打名字</div>'}</div><br><button class="btn full ghost" id="plX">返回</button>`);
+    const qi = $('#plQ'); qi.oninput = () => { q = qi.value.trim(); const pos = qi.selectionStart; draw(); const n = $('#plQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} };
+    $('#plX').onclick = back; document.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => onPick(L.fmt ? L.fmt(b.dataset.pl) : b.dataset.pl, L.unit)); };
+  draw(); }
 /* ---------- 開店／改店 ---------- */
 function storeForm(s) { const x = s || { name: '', intro: '', kind: 'res', photo: '', hours: '', address: '', phone: (V.prof && V.prof.name) || '', pickup: true, chest: false, delivery: false, delivery_fee: 0, fee_cur: 'diamond' }; let photo = x.photo;
   sheet(`<h2>${s ? '✏️ 修改店的資料' : '🏗️ 開店'}</h2>
@@ -528,7 +551,7 @@ function productForm(s, p) { const x = p || { name: '', descr: '', price: 1, cur
   const draw = () => { sheet(`<h2>${p ? '✏️ 修改' : '＋ 上架'}</h2>
     <div class="seg"><button data-k="goods" class="${kind === 'goods' ? 'on' : ''}">📦 賣東西</button><button data-k="service" class="${kind === 'service' ? 'on' : ''}">🔨 接委託</button></div>
     <div class="photoPick"><div id="pPh">${thumb(photo, x.category, '', x.name)}</div><button class="btn sm ghost" id="pPick">📷 選一張遊戲截圖</button></div>
-    <label class="f">${kind === 'service' ? '委託名稱' : '名稱'}</label><input id="fName" maxlength="60" value="${esc(x.name)}" placeholder="${kind === 'service' ? '例如：自動甘蔗機、刷鐵機、海景小屋' : '例如：鐵錠、經驗修補附魔書、橡木原木'}">
+    <label class="f">${kind === 'service' ? '委託名稱' : '名稱'} ${ITEM_LIST[x.category] ? '<button class="btn sm ghost" id="fList" style="padding:3px 10px;margin-left:6px">📋 從清單選</button>' : ''}</label><input id="fName" maxlength="60" value="${esc(x.name)}" placeholder="${kind === 'service' ? '例如：自動甘蔗機、刷鐵機、海景小屋' : '例如：鐵錠、經驗修補附魔書、橡木原木'}">
     <label class="f">分類</label><select id="fCat">${CATS.map(c => `<option value="${c[0]}" ${c[0] === x.category ? 'selected' : ''}>${c[1]} ${c[2]}</option>`).join('')}</select>
     <label class="f">價格（用什麼付都可以）</label><div class="row" style="gap:6px;align-items:flex-start"><input id="fPrice" inputmode="numeric" style="width:100px" value="${x.price}"><div class="grow">${curPick('fCur', x.cur)}</div></div>
     <label class="f">一份是多少</label><input id="fUnit" maxlength="12" value="${esc(x.unit)}" placeholder="${kind === 'service' ? '例如：1 座、1 間' : '例如：1 組(64)、1 盒、1 本'}">
@@ -538,6 +561,10 @@ function productForm(s, p) { const x = p || { name: '', descr: '', price: 1, cur
     <br><div class="row" style="gap:8px">${p ? '<button class="btn red" id="fDel">刪除</button>' : ''}<button class="btn ghost grow" id="fX">取消</button><button class="btn grow" id="fOk">${p ? '儲存' : '上架'}</button></div>`);
     $('#sheetBox').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { keep(); kind = b.dataset.k; draw(); });
     $('#fName').oninput = () => { if (!photo) $('#pPh').innerHTML = thumb('', $('#fCat').value, '', $('#fName').value); };
+    const openList = () => { keep(); pickName(x.category, (n, unit) => { x.name = n; if (!x.unit) x.unit = unit; draw(); toast('選好了：' + n); }, () => draw()); };
+    const fl = $('#fList'); if (fl) fl.onclick = e => { e.preventDefault(); openList(); };
+    $('#pPh').onclick = () => { if (!photo && ITEM_LIST[$('#fCat').value]) openList(); };
+    $('#fCat').onchange = () => { keep(); draw(); };
     $('#fX').onclick = closeSheet;
     $('#pPick').onclick = () => busy($('#pPick'), async () => { const f = await pickPhoto(); if (!f) return; upl = true; toast('照片上傳中…', 9000); try { photo = await DB.upload(f); } finally { upl = false; } keep(); draw();
       if (p) { await DB.saveProduct({ id: p.id, store_id: s.id, photo }); toast('照片換好了 ✅'); } else toast('照片好了，記得按下面的「上架」'); });
