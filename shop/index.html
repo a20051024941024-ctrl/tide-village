@@ -63,7 +63,7 @@ nav .dot{position:absolute;top:4px;left:56%;min-width:18px;height:18px;border-ra
 .empty b{font-size:44px;display:block;margin-bottom:6px}
 .seg{display:flex;background:#e9e2cf;border-radius:10px;padding:3px;gap:3px;margin-bottom:10px}
 .seg button{flex:1;border:0;background:none;border-radius:8px;padding:8px 0;font-weight:800;color:var(--soft)}.seg button.on{background:#fff;color:var(--ink)}
-.coord{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:6px}
+.coord{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:6px}.coord:has(input[style*="none"]) select{grid-column:1/-1}
 .banner{background:#fff4cf;border:2px solid #f0d77a;border-radius:10px;padding:9px 11px;font-size:13px;margin-bottom:10px}
 hr{border:0;border-top:2px dashed var(--line);margin:10px 0}
 .photoPick{display:flex;align-items:center;gap:10px}
@@ -119,7 +119,7 @@ const moneyAll = tot => { const ks = CUR_ORDER.filter(k => tot[k]).concat(Object
 
 const CATS = [['res', '⛏️', '資源礦物'], ['block', '🧱', '方塊建材'], ['tool', '🪓', '工具'], ['gear', '🛡️', '武器盔甲'], ['book', '📕', '附魔書'], ['potion', '🧪', '藥水'], ['food', '🍞', '食物'], ['farm', '🌾', '農作物'], ['mob', '🐑', '生物'], ['redstone', '⚙️', '紅石機器'], ['build', '🏠', '建築委託'], ['trim', '📜', '鍛造模板'], ['sherd', '🏺', '陶器碎片'], ['other', '📦', '其他']];
 const CAT = Object.fromEntries(CATS.map(c => [c[0], c]));
-const DIMS = ['主世界', '地獄', '終界'];
+const DIMS = ['世界出生點', '主世界', '地獄', '終界'], SPAWN = '世界出生點';
 const ST = { new: ['等店家接單', 'new'], accepted: ['店家處理中', 'wait'], ready: ['可以交貨了', 'ok'], done: ['交易完成', 'ok'], cancelled: ['已取消', 'bad'] };
 const STS = { accepted: '施工中', ready: '完工，等你驗收' };   /* 委託單的說法 */
 const METH = { pickup: ['🤝', '約時間當面交'], chest: ['📦', '到店裡的取貨箱拿'], delivery: ['🚚', '送到我的座標'] };
@@ -136,9 +136,9 @@ async function shrink(file, max = 1080, q = 0.82) { const url = URL.createObject
 const blobUrl = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
 function pickPhoto() { return new Promise(res => { const f = $('#filePick'); f.value = ''; f.onchange = () => res(f.files && f.files[0] || null); f.click(); }); }
 const coordStr = (d, x, y, z) => [d, x, y, z].every(v => String(v).trim() !== '') ? `${d} ${x} ${y} ${z}` : '';
-const coordParse = s => { const m = String(s || '').match(/^(主世界|地獄|終界)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)/); return m ? { d: m[1], x: m[2], y: m[3], z: m[4] } : { d: '主世界', x: '', y: '', z: '' }; };
-const coordInputs = (pre, s) => { const c = coordParse(s); return `<div class="coord"><select id="${pre}D">${DIMS.map(d => `<option ${d === c.d ? 'selected' : ''}>${d}</option>`).join('')}</select><input id="${pre}X" inputmode="numeric" placeholder="X" value="${esc(c.x)}"><input id="${pre}Y" inputmode="numeric" placeholder="Y" value="${esc(c.y)}"><input id="${pre}Z" inputmode="numeric" placeholder="Z" value="${esc(c.z)}"></div>`; };
-const coordRead = pre => coordStr($('#' + pre + 'D').value, $('#' + pre + 'X').value.trim(), $('#' + pre + 'Y').value.trim(), $('#' + pre + 'Z').value.trim());
+const coordParse = s => { if (String(s || '').startsWith(SPAWN)) return { d: SPAWN, x: '', y: '', z: '' }; const m = String(s || '').match(/^(主世界|地獄|終界)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)/); return m ? { d: m[1], x: m[2], y: m[3], z: m[4] } : { d: '主世界', x: '', y: '', z: '' }; };
+const coordInputs = (pre, s) => { const c = coordParse(s); return `<div class="coord"><select id="${pre}D" onchange="['X','Y','Z'].forEach(k=>document.getElementById('${pre}'+k).style.display=this.value==='${SPAWN}'?'none':'')">${DIMS.map(d => `<option ${d === c.d ? 'selected' : ''}>${d}</option>`).join('')}</select>${['X', 'Y', 'Z'].map(k => `<input id="${pre}${k}" inputmode="numeric" placeholder="${k}" value="${esc(c[k.toLowerCase()])}" style="${c.d === SPAWN ? 'display:none' : ''}">`).join('')}</div>`; };
+const coordRead = pre => $('#' + pre + 'D').value === SPAWN ? SPAWN : coordStr($('#' + pre + 'D').value, $('#' + pre + 'X').value.trim(), $('#' + pre + 'Y').value.trim(), $('#' + pre + 'Z').value.trim());
 /* 用什麼付：常見的幾種＋「其他」自己打（例如鞘翅、橡木原木） */
 const curPick = (id, v) => { const custom = v && !CUR[v]; return `<select id="${id}" onchange="document.getElementById('${id}T').style.display=this.value==='_'?'':'none'">${CUR_ORDER.map(k => `<option value="${k}" ${k === v ? 'selected' : ''}>${k === 'twd' ? '💵 新台幣（真錢）' : CUR[k][0]}</option>`).join('')}<option value="_" ${custom ? 'selected' : ''}>其他（自己打）</option></select><input id="${id}T" maxlength="20" placeholder="例如：鞘翅、橡木原木" value="${custom ? esc(v) : ''}" style="margin-top:6px;${custom ? '' : 'display:none'}">`; };
 const curRead = id => { const v = document.getElementById(id).value; return v === '_' ? (document.getElementById(id + 'T').value.trim() || '') : v; };
