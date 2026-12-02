@@ -113,7 +113,7 @@ const curName = k => CUR[k] ? CUR[k][0] : String(k || '');
 const money = (n, k) => `<span class="price">${curIcon(k)}${n}<span class="small muted">${esc(curName(k))}</span></span>`;
 const moneyAll = tot => { const ks = CUR_ORDER.filter(k => tot[k]).concat(Object.keys(tot).filter(k => !CUR[k] && tot[k])); return ks.length ? ks.map(k => money(tot[k], k)).join(' ') : '<span class="price">免費</span>'; };
 
-const CATS = [['res', '⛏️', '資源礦物'], ['block', '🧱', '方塊建材'], ['tool', '🪓', '工具'], ['gear', '🛡️', '武器盔甲'], ['book', '📕', '附魔書'], ['potion', '🧪', '藥水'], ['food', '🍞', '食物'], ['farm', '🌾', '農作物'], ['mob', '🐑', '生物'], ['redstone', '⚙️', '紅石機器'], ['build', '🏠', '建築委託'], ['other', '📦', '其他']];
+const CATS = [['res', '⛏️', '資源礦物'], ['block', '🧱', '方塊建材'], ['tool', '🪓', '工具'], ['gear', '🛡️', '武器盔甲'], ['book', '📕', '附魔書'], ['potion', '🧪', '藥水'], ['food', '🍞', '食物'], ['farm', '🌾', '農作物'], ['mob', '🐑', '生物'], ['redstone', '⚙️', '紅石機器'], ['build', '🏠', '建築委託'], ['trim', '📜', '鍛造模板'], ['sherd', '🏺', '陶器碎片'], ['other', '📦', '其他']];
 const CAT = Object.fromEntries(CATS.map(c => [c[0], c]));
 const DIMS = ['主世界', '地獄', '終界'];
 const ST = { new: ['等店家接單', 'new'], accepted: ['店家處理中', 'wait'], ready: ['可以交貨了', 'ok'], done: ['交易完成', 'ok'], cancelled: ['已取消', 'bad'] };
@@ -139,7 +139,7 @@ const coordRead = pre => coordStr($('#' + pre + 'D').value, $('#' + pre + 'X').v
 const curPick = (id, v) => { const custom = v && !CUR[v]; return `<select id="${id}" onchange="document.getElementById('${id}T').style.display=this.value==='_'?'':'none'">${CUR_ORDER.map(k => `<option value="${k}" ${k === v ? 'selected' : ''}>${k === 'twd' ? '💵 新台幣（真錢）' : CUR[k][0]}</option>`).join('')}<option value="_" ${custom ? 'selected' : ''}>其他（自己打）</option></select><input id="${id}T" maxlength="20" placeholder="例如：鞘翅、橡木原木" value="${custom ? esc(v) : ''}" style="margin-top:6px;${custom ? '' : 'display:none'}">`; };
 const curRead = id => { const v = document.getElementById(id).value; return v === '_' ? (document.getElementById(id + 'T').value.trim() || '') : v; };
 /* 沒有照片時，照名字自動配一個圖示（手機內建的表情圖示；越前面越優先，所以「鑽石劍」會是劍） */
-const AUTO_ICON = [['鞘翅', '🪽'], ['圖騰', '🗿'], ['附魔書', '📕'], ['書架', '📚'], ['書', '📖'], ['劍', '🗡️'], ['斧', '🪓'], ['鎬', '⛏️'], ['鋤', '🌾'], ['鏟', '🪏'], ['弓', '🏹'], ['弩', '🏹'], ['箭', '➶'], ['三叉戟', '🔱'], ['盾', '🛡️'],
+const AUTO_ICON = [['模板', '📜'], ['碎片', '🏺'], ['陶片', '🏺'], ['鞘翅', '🪽'], ['圖騰', '🗿'], ['附魔書', '📕'], ['書架', '📚'], ['書', '📖'], ['劍', '🗡️'], ['斧', '🪓'], ['鎬', '⛏️'], ['鋤', '🌾'], ['鏟', '🪏'], ['弓', '🏹'], ['弩', '🏹'], ['箭', '➶'], ['三叉戟', '🔱'], ['盾', '🛡️'],
   ['頭盔', '🪖'], ['靴', '🥾'], ['胸甲', '🦺'], ['護腿', '👖'], ['盔甲', '🦺'], ['藥水', '🧪'], ['釣竿', '🎣'], ['船', '🛶'], ['礦車', '🛒'], ['鐵軌', '🛤️'], ['鞍', '🐎'], ['地圖', '🗺️'], ['指南針', '🧭'], ['時鐘', '🕰️'], ['桶', '🪣'], ['床', '🛏️'],
   ['火把', '🔥'], ['燈籠', '🏮'], ['炸藥', '🧨'], ['TNT', '🧨'], ['煙火', '🎆'], ['火箭', '🎆'], ['終界珍珠', '🔮'], ['珍珠', '🔮'], ['經驗', '✨'],
   ['金蘋果', '🍏'], ['蘋果', '🍎'], ['麵包', '🍞'], ['蛋糕', '🎂'], ['餅乾', '🍪'], ['牛排', '🥩'], ['肉', '🍖'], ['雞', '🍗'], ['魚', '🐟'], ['胡蘿蔔', '🥕'], ['紅蘿蔔', '🥕'], ['馬鈴薯', '🥔'], ['小麥', '🌾'], ['甘蔗', '🎋'], ['西瓜', '🍉'], ['南瓜', '🎃'], ['蜂蜜', '🍯'], ['糖', '🍬'], ['蘑菇', '🍄'], ['可可', '🍫'],
