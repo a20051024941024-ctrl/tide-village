@@ -20,13 +20,13 @@ canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 #cooler{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 44px);right:10px;z-index:5;font-size:12px;font-weight:700;padding:3px 9px}
 #msg{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);z-index:6;font:900 30px/1.2 inherit;color:#fff;text-shadow:0 3px 0 #0006,0 0 18px #0008;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap}
 #hint{position:absolute;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 196px);transform:translateX(-50%);z-index:6;font-weight:800;font-size:14px;padding:6px 14px;white-space:nowrap;text-align:center}
-#fight{position:absolute;left:18px;right:18px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 168px);z-index:6;display:none}
+#fight{position:absolute;left:18px;right:18px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 212px);z-index:6;display:none}
 #fight .bar{height:22px;border-radius:11px;background:#0003;position:relative;overflow:hidden;border:3px solid #fff}
-#fight .safe{position:absolute;top:0;bottom:0;left:20%;width:55%;background:#3fc06b55}
-#fight .ten{position:absolute;top:0;bottom:0;left:0;background:linear-gradient(90deg,#3fc06b,#f2b632 70%,#e0443a);border-radius:8px;width:0}
+#fight .safe{display:none}
+#fight .ten{position:absolute;top:0;bottom:0;left:0;background:linear-gradient(90deg,#3fc06b,#7fe08f);border-radius:8px;width:0}
 #fight .row{display:flex;justify-content:space-between;color:#fff;font-weight:800;font-size:13px;text-shadow:0 2px 0 #0007;margin-bottom:4px}
 #fight .fh{color:#fff;font-size:12px;font-weight:700;text-align:center;margin-top:5px;text-shadow:0 1px 0 #0008}
-#fight .stam{height:8px;border-radius:4px;background:#0003;margin-top:5px;overflow:hidden}#fight .stam i{display:block;height:100%;background:#ff8a6a;width:100%}
+#fight .stam{height:8px;border-radius:4px;background:#0003;margin-top:5px;overflow:hidden}#fight .stam i{display:block;height:100%;background:#ff4a3a;width:0}
 #act{position:absolute;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 64px);transform:translateX(-50%);z-index:7;width:132px;height:132px;border-radius:50%;border:0;font:900 20px/1.2 inherit;color:#fff;background:radial-gradient(circle at 40% 35%,#ffb066,#e8741c);box-shadow:0 6px 0 #a8500e,0 10px 22px #0005;touch-action:none}
 #act.bite{background:radial-gradient(circle at 40% 35%,#ff6b5a,#d2352a);box-shadow:0 6px 0 #8f1f18,0 0 0 8px #ffd84a;animation:pul .35s infinite}
 #act.reel{background:radial-gradient(circle at 40% 35%,#6fb0ff,#2f6fd8);box-shadow:0 6px 0 #1f4f9a,0 10px 22px #0005}
@@ -67,7 +67,7 @@ canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 <div id="msg"></div>
 <div id="hint" class="pn">按住下面的按鈕蓄力，放開甩竿</div>
 <div id="power"><i></i></div>
-<div id="fight"><div class="row"><span id="fName">？？？</span><span id="fDist">12.0 m</span></div><div class="bar"><div class="safe"></div><div class="ten"></div></div><div class="stam"><i></i></div><div class="fh">按住收線・框變紅（魚猛衝）就放開・下面紅條是魚的體力</div></div>
+<div id="fight"><div class="row"><span id="fName">？？？</span><span id="fDist">12.0 m</span></div><div class="bar"><div class="safe"></div><div class="ten"></div></div><div class="stam"><i></i></div><div class="fh">按住收線・按鈕變紅就放開・下面紅條滿了線會斷</div></div>
 <button id="act">按住<br>甩竿</button>
 <div id="tabs"><button data-t="dex"><b>📖</b>圖鑑</button><button data-t="shop"><b>🛒</b>魚市・升級</button><button data-t="quest"><b>📋</b>任務<i class="dot"></i></button><button data-t="spot"><b>🗺️</b>釣場</button></div>
 <div id="sheet"><div class="box pn"></div></div>
@@ -78,7 +78,7 @@ canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 <div id="err"></div>
 </div>
 <script>
-const SOLO_VER = 'solo-4';
+const SOLO_VER = 'solo-5';
 (function () { try { fetch('./?nocache=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/SOLO_VER = '([^']+)'/); if (m && m[1] !== SOLO_VER && !sessionStorage.getItem('soloReload' + m[1])) { sessionStorage.setItem('soloReload' + m[1], 1); location.replace('./?v=' + m[1]); } }).catch(() => {}); } catch (e) {} })();
 window.addEventListener('error', e => { const d = document.getElementById('err'); d.style.display = 'block'; d.textContent = '出錯了：' + e.message; });
 </script>
@@ -201,21 +201,25 @@ function pickFish() { const sp = S.spot, per = period(), far = F.pow;
   let r = Math.random() * (w[0] + w[1] + w[2]), rr = r < w[0] ? 0 : r < w[0] + w[1] ? 1 : 2; let L = pool.filter(f => f.r === rr); if (!L.length) L = pool;
   let tot = 0; for (const f of L) tot += f.w ?? 1; let x = Math.random() * tot; for (const f of L) { x -= f.w ?? 1; if (x <= 0) return f; } return L[0]; }
 function bite() { F.st = 'bite'; F.t = 0; F.fish = pickFish(); SFX.bite(); buzz(80); splash(F.bx, F.bz, 6); rippleAt(F.bx, F.bz, 1.5); setAct('拉！', 'bite'); hint('快按！'); }
-function hook() { const f = F.fish; F.st = 'fight'; F.size = +(f.a + (f.b - f.a) * Math.pow(Math.random(), 1.6 - F.pow * 0.5)).toFixed(f.b < 1 ? 3 : 2); F.D = F.dist; F.ten = 0.3; F.stam = 1; F.dash = 0; F.dashT = rnd(0.8, 2); F.over = 0; F.slack = 0;
-  $('#fight').style.display = 'block'; $('#fName').textContent = S.dex[f.i] ? f.n : '？？？'; setAct('按住<br>收線', 'reel'); hint(''); msg('上鉤了！', 700); buzz(40); if (!S.told.fight) { S.told.fight = 1; toast('按住＝收線，放開＝放線。條太滿線會斷，太空魚會跑掉'); } }
-function fightTick(dt) { const f = F.fish, P = f.p ?? 0.5, big = 0.55 + P * 0.9;
-  F.dashT -= dt; if (F.dash > 0) { F.dash -= dt; } else if (F.dashT <= 0) { F.dash = rnd(0.6, 1.2 + P); F.dashT = rnd(1.5, 3.8) * (1.2 - P * 0.4); splash(F.bx, F.bz, 4); buzz(30); }
-  const pull = big * (0.35 + F.stam * 0.65) * (F.dash > 0 ? 2.2 : 0.55);
-  if (F.held) { F.ten += dt * (0.28 + pull * 0.55) / rodK(); F.D -= dt * reelSpd() * (F.dash > 0 ? 0.25 : 1) * (1.1 - P * 0.35); if (Math.random() < dt * 14) SFX.reel(); }
-  else { F.ten -= dt * 0.65; F.D += dt * pull * 1.6; }
-  if (F.ten > 0.32) F.stam = Math.max(0.08, F.stam - dt * (0.06 + 0.1 / big) * rodK());
-  F.ten = clamp(F.ten, 0, 1.2);
-  if (F.ten >= 1) { F.over += dt; if (F.over > 0.35) return lose('線斷了！'); } else F.over = 0;
-  if (F.ten < 0.04) { F.slack += dt; if (F.slack > 2.2) return lose('魚跑掉了…'); } else F.slack = 0;
-  if (F.D > F.dist + 8 || F.D > 26) return lose('魚跑掉了…');
+function hook() { const f = F.fish; F.st = 'fight'; F.size = +(f.a + (f.b - f.a) * Math.pow(Math.random(), 1.6 - F.pow * 0.5)).toFixed(f.b < 1 ? 3 : 2); F.D = F.dist; F.ten = 0.3; F.stam = 1; F.dash = 0; F.dashAge = 0; F.dashT = rnd(1.2, 2); F.over = 0; F.slack = 0;
+  $('#fight').style.display = 'block'; $('#fName').textContent = S.dex[f.i] ? f.n : '？？？'; setAct('按住<br>收線', 'reel'); hint(''); msg('上鉤了！', 700); buzz(40); if (!S.told.fight) { S.told.fight = 1; toast('按住＝收線。按鈕變紅＝魚在衝，馬上放開，不然線會斷'); } }
+function fightTick(dt) { const f = F.fish, P = f.p ?? 0.5, big = 0.55 + P * 0.9, r = f.r;
+  /* v solo-5：簡單版——按住就收線，按鈕變紅（魚在衝）就放開。普通魚大約 3 秒、稀有 6 秒、傳說 11 秒 */
+  F.dashT -= dt; const wasDash = F.dash > 0;
+  if (F.dash > 0) F.dash -= dt; else if (F.dashT <= 0 && F.D > 1.5) { F.dash = [rnd(0.6, 0.9), rnd(0.8, 1.2), rnd(1, 1.5)][r]; F.dashT = F.dash + [rnd(2.4, 3.6), rnd(1.8, 2.8), rnd(1.4, 2.4)][r]; F.dashAge = 0; splash(F.bx, F.bz, 6); buzz([30, 30, 30]); }
+  const dash = F.dash > 0; if (dash) F.dashAge += dt;
+  if (dash !== wasDash) setAct(dash ? '放開！' : '按住<br>收線', dash ? 'bite' : 'reel');
+  const spd = F.dist / ([2.6, 3.6, 5.2][r] * (0.85 + P * 0.3)) * (1 + S.up.reel * 0.12);
+  if (F.held && !dash) { F.D -= dt * spd; if (Math.random() < dt * 14) SFX.reel(); }
+  if (!F.held) F.D += dt * spd * (dash ? 0.25 : 0.1);
+  const limit = [0.75, 0.6, 0.5][r] * rodK();
+  if (F.held && dash && F.dashAge > 0.25) F.over += dt; else F.over = Math.max(0, F.over - dt * 0.8);
+  if (F.over > limit) return lose('線斷了！魚在衝的時候要放開');
+  F.ten = dash ? (F.held ? 1 : 0.5) : (F.held ? 0.6 : 0.15);
+  if (F.D > F.dist + 6) return lose('魚跑掉了…');
   if (F.D <= 0.6) return land();
-  const k = clamp(F.D / F.dist, 0, 1.4); F.bx = F.bx * 0.98 + Math.sin(performance.now() / 300 + P * 5) * 0.06 * (F.dash > 0 ? 3 : 1); F.bz = 4.8 - (0.6 + F.D * 1.4) * 1; shadow.position.set(F.bx, 0.1, F.bz - 0.6); shadow.scale.set(0.6 + big, 0.3 + big * 0.3, 1); shadow.visible = true;
-  $('#fight .ten').style.width = (Math.min(1, F.ten) * 100) + '%'; $('#fight .bar').style.borderColor = F.dash > 0 ? '#ff5a4a' : F.ten > 0.85 ? '#ffd84a' : '#fff'; $('#fight .stam i').style.width = (F.stam * 100) + '%'; $('#fDist').textContent = F.D.toFixed(1) + ' m'; }
+  F.bx = F.bx * 0.98 + Math.sin(performance.now() / 300 + P * 5) * 0.06 * (dash ? 3 : 1); F.bz = 4.8 - (0.6 + F.D * 1.4); shadow.position.set(F.bx, 0.1, F.bz - 0.6); shadow.scale.set(0.6 + big, 0.3 + big * 0.3, 1); shadow.visible = true;
+  $('#fight .ten').style.width = (clamp(1 - (F.D - 0.6) / (F.dist - 0.6), 0, 1) * 100) + '%'; $('#fight .bar').style.borderColor = dash ? '#ff5a4a' : '#fff'; $('#fight .stam i').style.width = (Math.min(1, F.over / limit) * 100) + '%'; $('#fDist').textContent = F.D.toFixed(1) + ' m'; }
 function lose(t) { msg(t); SFX.snap(); buzz(120); $('#fight').style.display = 'none'; reelIn(); qProg('try'); }
 function price(f, size) { return Math.max(1, Math.round(RAR[f.r].base * (0.6 + size / f.b * 0.8) * SPOTS[f.s].mult)); }
 function land() { const f = F.fish, size = F.size; $('#fight').style.display = 'none'; splash(0.2, 4.2, 18); SFX.splash(); reelIn();
@@ -250,7 +254,7 @@ function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (F.st === 'charge') { F.t += dt; F.pow = (Math.sin(F.t * 2.6 - Math.PI / 2) + 1) / 2; $('#power i').style.width = (F.pow * 100) + '%'; }
   if (F.st === 'fly') { F.t += dt * 1.6; const k = Math.min(1, F.t); bob.visible = true; const tp = tip.getWorldPosition(new V3()); bob.position.set(tp.x + (F.bx - tp.x) * k, tp.y + (0.1 - tp.y) * k + Math.sin(k * Math.PI) * (2 + F.dist * 0.25), tp.z + (F.bz - tp.z) * k); if (k >= 1) landed(); }
   if (F.st === 'wait') { F.waitT -= dt; bob.position.set(F.bx, 0.12 + Math.sin(T * 2.5) * 0.06, F.bz); if (F.waitT < 1.2 && Math.random() < dt * 3) { rippleAt(F.bx, F.bz, 0.6); bob.position.y -= 0.08; } if (F.waitT <= 0) bite(); }
-  if (F.st === 'bite') { F.t += dt; bob.position.set(F.bx, -0.25 + Math.sin(T * 30) * 0.05, F.bz); if (F.t > 1.15) { msg('太慢了，魚跑掉了'); reelIn(); } }
+  if (F.st === 'bite') { F.t += dt; bob.position.set(F.bx, -0.25 + Math.sin(T * 30) * 0.05, F.bz); if (F.t > 1.8) { msg('太慢了，魚跑掉了'); reelIn(); } }
   if (F.st === 'fight') { fightTick(dt); bob.position.set(F.bx, -0.1 + Math.sin(T * 20) * 0.05 * (F.dash > 0 ? 3 : 1), F.bz); if (Math.random() < dt * (F.dash > 0 ? 8 : 2)) rippleAt(F.bx, F.bz, 0.8); }
   /* 線：從竿尖垂到浮標 */
   { const a = tip.getWorldPosition(new V3()), P = lineGeo.attributes.position, b = bob.visible ? bob.position : a, sag = F.st === 'fight' ? 0.4 * (1 - Math.min(1, F.ten)) : 1.2; for (let i = 0; i < 16; i++) { const k = i / 15; P.setXYZ(i, a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * sag, a.z + (b.z - a.z) * k); } P.needsUpdate = true; line.visible = bob.visible; }
