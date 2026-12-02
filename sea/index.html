@@ -65,7 +65,7 @@ window.THREE = THREE_; window.GLTFLoader = GLTFLoader; window.SkeletonUtils = Sk
 </script>
 <script>
 /* 版本檢查：瀏覽器會把舊網頁留 10 分鐘，打開時問一下網站有沒有新版，有就自己換 */
-const SEA_VER = 'sea-13';
+const SEA_VER = 'sea-14';
 (function () { try { fetch('./?nocache=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/SEA_VER = '([^']+)'/); if (m && m[1] !== SEA_VER && !sessionStorage.getItem('seaReload' + m[1])) { sessionStorage.setItem('seaReload' + m[1], 1); location.replace('./?v=' + m[1]); } }).catch(() => {}); } catch (e) {} })();
 </script>
 <script type="module">
@@ -155,7 +155,8 @@ const owned = I => S.own.includes(I.id);
 const guardsOf = I => I.boss ? 3 : Math.min(5, 1 + Math.floor(I.lv * 0.6));
 const facOf = I => owned(I) ? FAC.me : FAC[I.f];
 /* ================= 畫面 ================= */
-const cv = $('#cv'), R = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.outputColorSpace = THREE.SRGBColorSpace;
+const cv = $('#cv'), R = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); /* 解析度：手機 2 倍密度要畫 4 倍像素，先用 1.5，跑不動自動降到 1（遊戲開發技能包 threejs-scene-setup 的建議） */
+const DPR = { max: Math.min(1.5, devicePixelRatio || 1), cur: Math.min(1.5, devicePixelRatio || 1), acc: 0, n: 0, good: 0 }; R.setPixelRatio(DPR.cur); R.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fd0f5); scene.fog = new THREE.Fog(0x8fd0f5, 260, 520);
 const cam = new THREE.PerspectiveCamera(42, 1, 1, 1200);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x3a7fb0, 0.95)); const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(-60, 120, 40); scene.add(sun);
@@ -258,9 +259,11 @@ const SFX = { boom: () => noise(0.5, 420, 0.5), hit: () => noise(0.35, 900, 0.4)
 
 /* ================= 特效 ================= */
 const puffGeo = new THREE.IcosahedronGeometry(1, 0);
-function puff(x, y, z, c, n, sp, life, sz) { for (let i = 0; i < n; i++) { const m = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true })); m.position.set(x, y, z); scene.add(m); fx.push({ m, v: new V3(rnd(-sp, sp), rnd(sp * 0.3, sp * 1.2), rnd(-sp, sp)), t: life * rnd(0.6, 1), t0: life, s: sz * rnd(0.6, 1.2), g: c === 0xffffff || c === 0x9fdcff ? 18 : 4 }); } }
+/* 煙和水花重複用同一批，不一直新建（避免手機定期卡一下） */
+const PUFFS = []; function puffMesh() { const m = PUFFS.pop() || new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false })); m.visible = true; return m; }
+function puff(x, y, z, c, n, sp, life, sz) { if (fx.length > 260) return; for (let i = 0; i < n; i++) { const m = puffMesh(); m.material.color.setHex(c); m.position.set(x, y, z); if (!m.parent) scene.add(m); fx.push({ m, v: new V3(rnd(-sp, sp), rnd(sp * 0.3, sp * 1.2), rnd(-sp, sp)), t: life * rnd(0.6, 1), t0: life, s: sz * rnd(0.6, 1.2), g: c === 0xffffff || c === 0x9fdcff ? 18 : 4 }); } }
 function ringFx(x, z, c, r1) { const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.2, 20), new THREE.MeshBasicMaterial({ color: c, transparent: true })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.8, z); scene.add(m); fx.push({ m, ring: r1, t: 0.6, t0: 0.6 }); }
-function fxTick(dt) { for (const f of fx) { f.t -= dt; const q = f.t / f.t0; if (f.ring) { f.m.scale.setScalar(1 + (1 - q) * f.ring); } else { f.v.y -= f.g * dt; f.m.position.addScaledVector(f.v, dt); f.m.scale.setScalar(f.s * (0.4 + q * 0.6)); } f.m.material.opacity = Math.max(0, q); if (f.t <= 0) { scene.remove(f.m); f.m.material.dispose(); if (f.ring) f.m.geometry.dispose(); } } for (let i = fx.length - 1; i >= 0; i--) if (fx[i].t <= 0) fx.splice(i, 1); }
+function fxTick(dt) { for (const f of fx) { f.t -= dt; const q = f.t / f.t0; if (f.ring) { f.m.scale.setScalar(1 + (1 - q) * f.ring); } else { f.v.y -= f.g * dt; f.m.position.addScaledVector(f.v, dt); f.m.scale.setScalar(f.s * (0.4 + q * 0.6)); } f.m.material.opacity = Math.max(0, q); if (f.t <= 0) { if (f.ring) { scene.remove(f.m); f.m.material.dispose(); f.m.geometry.dispose(); } else { f.m.visible = false; PUFFS.push(f.m); } } } for (let i = fx.length - 1; i >= 0; i--) if (fx[i].t <= 0) fx.splice(i, 1); }
 let shake = 0;
 const ballGeo = new THREE.SphereGeometry(0.7, 8, 6);
 function fire(from, tx, tz, tvx, tvz, dmg, mine, big) { const d = Math.hypot(tx - from.x, tz - from.z), T = clamp(d / 70, 0.35, 1.6); const px = tx + tvx * T * 0.85, pz = tz + tvz * T * 0.85, G = 40;
@@ -473,7 +476,8 @@ function hud(dt) { const hm = maxHp(S.up.hull); if (ship.hp > hm) ship.hp = hm;
   if (coinAccT > 0) { coinAccT -= dt; if (coinAccT <= 0 && coinAcc) { toast(`撿到 🪙${coinAcc}`); coinAcc = 0; } }
   const port = ISL.find(I => owned(I) && Math.hypot(ship.x - I.dx, ship.z - I.dz) < 45); $('#port').classList.toggle('on', !!port && !ship.dead && !sheetOn()); $('#port').dataset.isl = port ? port.id : '';
   { const B = $('#fire'), qL = clamp(ship.cdS[-1] / GUN_CD, 0, 1), qR = clamp(ship.cdS[1] / GUN_CD, 0, 1), P = 160.2; B.querySelector('.cL').setAttribute('stroke-dasharray', `${(P * (1 - qL)).toFixed(1)} 400`); B.querySelector('.cR').setAttribute('stroke-dasharray', `${(P * (1 - qR)).toFixed(1)} 400`); const hL = !!(ship.hot && ship.hot[-1]), hR = !!(ship.hot && ship.hot[1]); B.querySelector('.sdL').classList.toggle('hot', hL); B.querySelector('.sdR').classList.toggle('hot', hR); B.classList.toggle('aim', (hL && qL <= 0) || (hR && qR <= 0)); }
-  goalTick(); miniTick(); }
+  goalTick(); miniT -= dt; if (miniT <= 0) { miniT = 0.12; miniTick(); } }
+let miniT = 0;
 let toastT = 0; function toast(s) { const t = $('#toast'); t.textContent = s; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, 3200); }
 let tipT = 0; function tip(s) { const t = $('#tip'); t.textContent = s; t.style.opacity = 1; clearTimeout(tipT); tipT = setTimeout(() => t.style.opacity = 0, 1800); }
 
@@ -532,11 +536,15 @@ function talk(lines, done) { let i = 0; const d = $('#talk'); d.classList.add('o
 
 /* ================= 開始 ================= */
 let last = performance.now(), running = false;
-function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.__pause) step(dt); R.render(scene, cam); requestAnimationFrame(loop); }
+const FPSBOX = /fps/.test(location.search) ? Object.assign(document.body.appendChild(document.createElement('div')), { style: 'position:fixed;left:8px;top:150px;z-index:50;background:#000a;color:#fff;font:12px monospace;padding:3px 6px;border-radius:6px' }) : null;
+function adaptRes(rawDt) { DPR.acc += rawDt; DPR.n++; if (DPR.n < 90) return; const avg = DPR.acc / DPR.n * 1000; DPR.acc = DPR.n = 0; if (FPSBOX) FPSBOX.textContent = `${(1000 / avg).toFixed(0)} fps・${avg.toFixed(1)} ms・解析度 ${DPR.cur}×・${R.info.render.calls} 次繪製`;
+  if (avg > 22 && DPR.cur > 1) { DPR.cur = Math.max(1, DPR.cur - 0.25); R.setPixelRatio(DPR.cur); resize(); DPR.good = 0; }
+  else if (avg < 13 && DPR.cur < DPR.max) { if (++DPR.good >= 4) { DPR.cur = Math.min(DPR.max, DPR.cur + 0.25); R.setPixelRatio(DPR.cur); resize(); DPR.good = 0; } } else DPR.good = 0; }
+function loop(now) { const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; if (!document.hidden && raw < 0.5) adaptRes(raw); if (!window.__pause) step(dt); R.render(scene, cam); requestAnimationFrame(loop); }
 $('#go').addEventListener('click', () => { ac(); $('#start').style.display = 'none'; if (!S.told.intro) { S.told.intro = true; talk([['🧓', '老舵手', '船長，這裡是中世紀的地中海。我們藍鷹只有馬賽一個港口，其他港口被海盜、金沙蘇丹國、赤獅和各地豪族佔著。'], ['🧓', '老舵手', '左下的搖桿開船。這時代的大炮排在船的兩側，只能往側面打：把船側面對著敵船，海面上會出現兩個扇形：紅色是左舷、綠色是右舷（跟真的船一樣：左紅右綠）。敵船進到扇形（會變亮），按右下的「開炮」，哪一邊有船就自動打哪一邊。一次齊射要等裝填才能再打。'], ['🧓', '老舵手', '敵船也一樣只能側面開炮，別讓牠的側面對著你！點右上的地圖或上面的目標，船會自己開過去。'], ['🧓', '老舵手', '把一個港口的守船全部打沉，那個港口就插上藍鷹的旗：可以停在旁邊釣魚、進港修船升級。上面那條會一直告訴你下一步。']], save); } });
 setInterval(save, 5000); addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 step(0.016); requestAnimationFrame(loop);
-window.__S = { landNear: (x, z, r) => landNear(x, z, r), spawnLife: () => spawnLife(), makeCreature: k => makeCreature(k), LIFE, HULLS, rebuildShip: () => rebuildShip(), cam, shoot: s => shoot(s), goTo: (x, z) => goTo(x, z), step, S, ship, foes, ISL, openPort, capture, sink, goalNow, power, talk };
+window.__S = { R, scene, landNear: (x, z, r) => landNear(x, z, r), spawnLife: () => spawnLife(), makeCreature: k => makeCreature(k), LIFE, HULLS, rebuildShip: () => rebuildShip(), cam, shoot: s => shoot(s), goTo: (x, z) => goTo(x, z), step, S, ship, foes, ISL, openPort, capture, sink, goalNow, power, talk };
 </script>
 </body>
 </html>
