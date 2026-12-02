@@ -204,6 +204,7 @@ const Cloud = (() => { let sb = null, user = null, subs = [], ch = null; const e
     async init() { const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm'); sb = mod.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit', storageKey: 'mcshop.auth' } });
       let { data } = await sb.auth.getSession(); if (!data.session) { const r = await sb.auth.signInAnonymously(); if (r.error) throw r.error; data = { session: r.data.session }; }
       user = data.session.user; API.uid = user.id;
+      try { const g = await sb.auth.getUser(); if (g.data && g.data.user) user = g.data.user; } catch (e) {}   /* 在別的瀏覽器點了確認信，這裡也要看到已經綁好 */
       const t = await T('shop_stores').select('id').limit(1); if (t.error) { const missing = /42P01|PGRST20|does not exist|schema cache/i.test((t.error.code || '') + ' ' + (t.error.message || '')); const e = new Error(missing ? 'nosql' : 'net'); if (missing) Cloud.noSql = true; throw e; }
       sb.auth.onAuthStateChange((ev, s) => { if (s && s.user && s.user.id !== API.uid) location.reload(); else if (s && s.user) user = s.user; });
       ch = sb.channel('shop-orders').on('postgres_changes', { event: '*', schema: 'public', table: 'shop_orders' }, p => subs.forEach(f => f(p))).on('postgres_changes', { event: '*', schema: 'public', table: 'shop_requests' }, p => subs.forEach(f => f(p))).on('postgres_changes', { event: '*', schema: 'public', table: 'shop_offers' }, p => subs.forEach(f => f(p))).subscribe();
@@ -239,7 +240,8 @@ const Cloud = (() => { let sb = null, user = null, subs = [], ch = null; const e
     async reqAccept(reqId, offerId) { chk(await sb.rpc('shop_req_accept', { p_req: reqId, p_offer: offerId })); },
     async reqStatus(reqId, st) { chk(await sb.rpc('shop_req_status', { p_req: reqId, p_status: st })); },
     subscribe(f) { subs.push(f); },
-    account: () => ({ anon: !user || !user.email, email: user && user.email }),
+    account: () => ({ anon: !user || !user.email, email: user && user.email, pending: user && user.new_email }),
+    async refreshUser() { const g = await sb.auth.getUser(); if (g.data && g.data.user) user = g.data.user; return user; },
     async bindEmail(email) { const { error } = await sb.auth.updateUser({ email }, { emailRedirectTo: location.origin + location.pathname }); if (error) err(error); },
     async loginEmail(email) { const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } }); if (error) err(error); },
   }; })();
@@ -388,15 +390,16 @@ const VIEWS = {
         <label class="f">其他聯絡方式（可不填）</label><input id="pPhone" maxlength="40" placeholder="例如 Discord：steve#1234" value="${esc(p.phone)}">
         <label class="f">我家的座標（送貨用，可不填）</label>${coordInputs('pH', p.home)}
         <br><button class="btn full" id="pSave">儲存</button></div>
-      <div class="card"><h3 style="margin:0 0 4px">🔐 帳號</h3>${API.mode === 'local' ? '<div class="muted">試玩模式：資料只在這支手機。</div>' : ac.anon ? `<div class="muted">現在是「這支手機的帳號」。綁 Email 之後換手機也能登入，店和訂單都還在。</div><label class="f">Email</label><input id="em" type="email" placeholder="you@example.com"><div class="row" style="margin-top:8px;gap:8px"><button class="btn grow" id="bind">綁定這個帳號</button><button class="btn ghost grow" id="login">我綁過了，登入</button></div><div class="muted small" style="margin-top:6px">會寄一封信，點信裡的連結就好</div>` : `<div class="muted">已經綁定：${esc(ac.email)}</div>`}</div>
+      <div class="card"><h3 style="margin:0 0 4px">🔐 帳號</h3>${API.mode === 'local' ? '<div class="muted">試玩模式：資料只在這支手機。</div>' : ac.anon && ac.pending ? `<div class="banner" style="margin:6px 0">📨 確認信寄到 <b>${esc(ac.pending)}</b> 了，去信箱點連結（找不到看「垃圾郵件」）。點完回來這裡就會變成已綁定。</div><button class="btn sm ghost" id="rechk">我點好了，重新檢查</button><hr>` : ''}${API.mode === 'local' ? '' : ac.anon ? `<div class="muted">現在是「這支手機的帳號」。綁 Email 之後換手機也能登入，店和訂單都還在。</div><label class="f">Email</label><input id="em" type="email" placeholder="you@example.com"><div class="row" style="margin-top:8px;gap:8px"><button class="btn grow" id="bind">綁定這個帳號</button><button class="btn ghost grow" id="login">我綁過了，登入</button></div><div class="muted small" style="margin-top:6px">會寄一封信，點信裡的連結就好</div>` : `<div class="muted">已經綁定：${esc(ac.email)}</div>`}</div>
       <div class="card"><h3 style="margin:0 0 4px">🔑 帳號代碼</h3><div class="muted small">換手機或換瀏覽器時，管理員可以用這個把店搬過來</div><div class="row" style="margin-top:6px;gap:8px"><code id="uidC" class="grow" style="font-size:13px;word-break:break-all;background:#eee8d8;padding:8px;border-radius:8px">${esc(API.uid || '')}</code><button class="btn sm ghost" id="uidCopy">複製</button></div></div>
       <div class="card"><h3 style="margin:0 0 4px">🛡️ 伺服器管理員</h3>${ad.me ? '<div class="muted">你是管理員，可以下架有問題的店。</div><br><button class="btn full" id="adm">管理店家</button>' : ad.has_admin ? '<div class="muted">店家有問題可以找伺服器管理員下架。</div>' : '<div class="muted">還沒有管理員。伺服器的服主先按這個（只有第一個按的人算）。</div><br><button class="btn full gold" id="claim">我是服主，設成管理員</button>'}</div>
       <div class="muted small" style="text-align:center;margin:16px 0">付款、交貨都在遊戲裡進行；這裡記錄訂單和進度。<br>遊戲名稱與內容屬於原權利人，本 App 與官方無關。</div>`;
     $('#uidCopy').onclick = () => { try { navigator.clipboard.writeText(API.uid); toast('複製好了'); } catch (e) { toast('長按代碼自己複製'); } };
     $('#pSave').onclick = e => busy(e.target, async () => { const n = $('#pName').value.trim(); if (!n) return toast('請填遊戲 ID'); await DB.saveProfile({ name: n, phone: $('#pPhone').value.trim(), home: coordRead('pH') }); toast('存好了'); });
+    const rc = $('#rechk'); if (rc) rc.onclick = () => busy(rc, async () => { await DB.refreshUser(); const a = DB.account(); toast(a.anon ? '還沒綁好：要點信裡的連結' : '綁好了 ✅'); render(); });
     const cl = $('#claim'); if (cl) cl.onclick = () => busy(cl, async () => { if (!confirm('確定你是這個伺服器的服主嗎？只有第一個按的人會變成管理員。')) return; await DB.claimAdmin(); toast('你是管理員了'); render(); });
     const ab = $('#adm'); if (ab) ab.onclick = () => go('admin');
-    const bi = $('#bind'), lo = $('#login'); if (bi) { bi.onclick = () => busy(bi, async () => { const e = $('#em').value.trim(); if (!/.+@.+\..+/.test(e)) return toast('Email 格式不對'); await DB.bindEmail(e); toast('信寄出去了，點信裡的連結就綁好了', 4000); }); lo.onclick = () => busy(lo, async () => { const e = $('#em').value.trim(); if (!/.+@.+\..+/.test(e)) return toast('Email 格式不對'); await DB.loginEmail(e); toast('信寄出去了，在這支手機點信裡的連結就會登入', 4000); }); } },
+    const bi = $('#bind'), lo = $('#login'); if (bi) { bi.onclick = () => busy(bi, async () => { const e = $('#em').value.trim(); if (!/.+@.+\..+/.test(e)) return toast('Email 格式不對'); await DB.bindEmail(e); toast('信寄出去了，點信裡的連結就綁好了', 4000); watchBind(); render(); }); lo.onclick = () => busy(lo, async () => { const e = $('#em').value.trim(); if (!/.+@.+\..+/.test(e)) return toast('Email 格式不對'); await DB.loginEmail(e); toast('信寄出去了，在這支手機點信裡的連結就會登入', 4000); }); } },
 
   /* ---------- 管理員：審核店家 ---------- */
   async admin(m) { setTitle('管理店家', true); const ss = await DB.adminStores(); const lab = { pending: ['等審核', 'new'], open: ['營業中', 'ok'], rejected: ['沒通過', 'bad'], hidden: ['下架', 'bad'] };
@@ -539,6 +542,10 @@ async function onChange() { try { const os = await DB.myOrders(); for (const o o
       const mineOpen = rs.filter(r => r.owner === API.uid && r.status === 'open'); for (const r of mineOpen) { const n = (await DB.offers(r.id)).length; if (last.offN[r.id] != null && n > last.offN[r.id]) notify('🙋 有人想接你的委託', r.title); last.offN[r.id] = n; } last.reqInit = true; } catch (e) {}
     dots(); clearTimeout(rT); rT = setTimeout(() => { if (!$('#sheet').classList.contains('on') && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') render(); }, 250); } catch (e) {} }
 
+function watchBind() { clearInterval(watchBind.t); let n = 0; watchBind.t = setInterval(async () => { if (++n > 150 || !DB.refreshUser) return clearInterval(watchBind.t); try { await DB.refreshUser(); if (!DB.account().anon) { clearInterval(watchBind.t); notify('Email 綁好了 ✅', '換手機或換瀏覽器都可以登入了'); render(); } } catch (e) {} }, 4000); }
+function linkError() { try { const q = new URLSearchParams(location.hash.slice(1) || location.search.slice(1)), code = q.get('error_code') || q.get('error'); if (!code) return; history.replaceState(null, '', location.pathname);
+  setTimeout(() => toast(/expired|otp/i.test(code) ? '這封信的連結過期或已經用過了，請到「我」再按一次' : '連結沒有成功：' + (q.get('error_description') || code), 6000), 900); } catch (e) {} }
+linkError();
 /* ---------- 開始 ---------- */
 /* 手機開成「電腦版網頁」時畫面會變很寬、字變很小：用手指操作的裝置就把整個畫面放大到填滿寬度 */
 function fitPhone() { try { const coarse = matchMedia('(pointer:coarse)').matches, w = document.documentElement.clientWidth, sw = Math.min(screen.width || w, screen.height || w); const z = coarse && w > sw * 1.4 && w > 600 ? w / Math.max(360, Math.min(sw, 480)) : 1; document.body.style.zoom = z === 1 ? '' : z.toFixed(3); $('#app').style.minHeight = (innerHeight / z) + 'px'; } catch (e) {} }   /* 放大後高度也要跟著縮，不然下面會多一大片空白可以滑 */
@@ -552,7 +559,7 @@ try { screen.orientation && screen.orientation.lock && screen.orientation.lock('
   if (ok) { DB = Cloud; API.mode = 'cloud'; }
   else if (Cloud.noSql) { await Local.init(); DB = Local; API.mode = 'local'; $('#mode').hidden = false; }
   else { $('#main').innerHTML = `<div class="empty"><b>📡</b>連不上伺服器<br><span class="small">網路不穩或剛好斷線，你的店和訂單都還在</span><br><br><button class="btn" onclick="location.reload()">重試</button></div>`; return; }
-  DB.subscribe(() => onChange()); await onChange(); V.prof = await DB.profile().catch(() => null);
+  DB.subscribe(() => onChange()); await onChange(); if (API.mode === 'cloud' && DB.account().pending) watchBind(); V.prof = await DB.profile().catch(() => null);
   render(); if (V.prof && !V.prof.name) setTimeout(() => toast('先到「我」填你的遊戲 ID', 3500), 800);
   window.__S = { DB, V, API, render, go };
 })();
