@@ -193,7 +193,7 @@ const Local = (() => { const K = 'mcshop.demo', bc = 'BroadcastChannel' in windo
       const ok = (own && st === 'cancelled' && ['open', 'taken'].includes(r.status)) || (own && st === 'done' && ['taken', 'delivered'].includes(r.status)) || (tk && st === 'delivered' && r.status === 'taken') || (tk && st === 'open' && r.status === 'taken'); if (!ok) err('這個委託現在不能改成這個狀態');
       if (st === 'open') { d.offers = d.offers.filter(o => !(o.req_id === reqId && o.user_id === r.taker)); Object.assign(r, { taker: null, taker_name: '', taker_contact: '', price: null, price_cur: '' }); r.log.push({ s: 'giveup', t: now() }); } else r.log.push({ s: st, t: now() }); r.status = st; r.updated_at = now(); put(d); },
     subscribe(f) { subs.push(f); },
-    account: () => ({ anon: true }), async bindEmail() { err('試玩模式不能綁 Email，等管理員貼上 SQL 之後再綁'); }, async loginEmail() { err('試玩模式不能用 Email 登入'); },
+    account: () => ({ anon: true }), async setLogin() { err('試玩模式不能設定登入'); }, async login() { err('試玩模式不能登入'); }, async bindEmail() { err('試玩模式不能綁 Email，等管理員貼上 SQL 之後再綁'); }, async loginEmail() { err('試玩模式不能用 Email 登入'); },
   }; })();
 
 /* ---- 雲端模式 ---- */
@@ -240,8 +240,10 @@ const Cloud = (() => { let sb = null, user = null, subs = [], ch = null; const e
     async reqAccept(reqId, offerId) { chk(await sb.rpc('shop_req_accept', { p_req: reqId, p_offer: offerId })); },
     async reqStatus(reqId, st) { chk(await sb.rpc('shop_req_status', { p_req: reqId, p_status: st })); },
     subscribe(f) { subs.push(f); },
-    account: () => ({ anon: !user || !user.email, email: user && user.email, pending: user && user.new_email }),
+    account: () => ({ anon: !user || !user.email, email: user && user.email, pending: user && user.new_email, login: user && user.user_metadata && user.user_metadata.login }),
     async refreshUser() { const g = await sb.auth.getUser(); if (g.data && g.data.user) user = g.data.user; return user; },
+    async setLogin(name, pw) { const { error } = await sb.auth.updateUser({ email: await loginMail(name), password: pw, data: { login: name } }); if (error) { if (/already|registered|exists/i.test(error.message)) err('這個登入名稱已經有人用了，換一個'); err(error); } await this.refreshUser(); if (!user.email) err('還沒有生效：請管理員到 Supabase 把「Confirm email」關掉'); },
+    async login(name, pw) { const { error } = await sb.auth.signInWithPassword({ email: await loginMail(name), password: pw }); if (error) { if (/invalid|credentials/i.test(error.message)) err('名稱或密碼不對'); err(error); } },
     async bindEmail(email) { const { error } = await sb.auth.updateUser({ email }, { emailRedirectTo: location.origin + location.pathname }); if (error) err(error); },
     async loginEmail(email) { const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname } }); if (error) err(error); },
   }; })();
@@ -390,7 +392,10 @@ const VIEWS = {
         <label class="f">其他聯絡方式（可不填）</label><input id="pPhone" maxlength="40" placeholder="例如 Discord：steve#1234" value="${esc(p.phone)}">
         <label class="f">我家的座標（送貨用，可不填）</label>${coordInputs('pH', p.home)}
         <br><button class="btn full" id="pSave">儲存</button></div>
-      <div class="card"><h3 style="margin:0 0 4px">🔐 帳號</h3>${API.mode === 'local' ? '<div class="muted">試玩模式：資料只在這支手機。</div>' : ac.anon && ac.pending ? `<div class="banner" style="margin:6px 0">📨 確認信寄到 <b>${esc(ac.pending)}</b> 了，去信箱點連結（找不到看「垃圾郵件」）。點完回來這裡就會變成已綁定。</div><button class="btn sm ghost" id="rechk">我點好了，重新檢查</button><hr>` : ''}${API.mode === 'local' ? '' : ac.anon ? `<div class="muted">現在是「這支手機的帳號」。綁 Email 之後換手機也能登入，店和訂單都還在。</div><label class="f">Email</label><input id="em" type="email" placeholder="you@example.com"><div class="row" style="margin-top:8px;gap:8px"><button class="btn grow" id="bind">綁定這個帳號</button><button class="btn ghost grow" id="login">我綁過了，登入</button></div><div class="muted small" style="margin-top:6px">會寄一封信，點信裡的連結就好</div>` : `<div class="muted">已經綁定：${esc(ac.email)}</div>`}</div>
+      <div class="card"><h3 style="margin:0 0 4px">🔐 帳號</h3>${API.mode === 'local' ? '<div class="muted">試玩模式：資料只在這支手機。</div>' : ac.anon ? `<div class="muted">現在是「這支手機的帳號」。設一組登入名稱和密碼，換手機、換瀏覽器都能登入，店和訂單都還在。</div>
+        <label class="f">登入名稱</label><input id="lgN" maxlength="30" value="${esc(p.name || '')}" placeholder="建議用遊戲 ID"><label class="f">密碼（至少 6 個字）</label><input id="lgP" type="password" maxlength="64" autocomplete="new-password">
+        <div class="row" style="margin-top:8px;gap:8px"><button class="btn grow" id="setPw">設定這個帳號</button><button class="btn ghost grow" id="login">我設過了，登入</button></div>
+        <div class="muted small" style="margin-top:6px">「設定」是把現在這個帳號加上名稱和密碼；「登入」是換到你之前設過的帳號</div>` : `<div class="muted">已經設定好登入名稱：<b>${esc(ac.login || ac.email)}</b><br>換手機時在「我」按「我設過了，登入」</div>`}</div>
       <div class="card"><h3 style="margin:0 0 4px">🔑 帳號代碼</h3><div class="muted small">換手機或換瀏覽器時，管理員可以用這個把店搬過來</div><div class="row" style="margin-top:6px;gap:8px"><code id="uidC" class="grow" style="font-size:13px;word-break:break-all;background:#eee8d8;padding:8px;border-radius:8px">${esc(API.uid || '')}</code><button class="btn sm ghost" id="uidCopy">複製</button></div></div>
       <div class="card"><h3 style="margin:0 0 4px">🛡️ 伺服器管理員</h3>${ad.me ? '<div class="muted">你是管理員，可以下架有問題的店。</div><br><button class="btn full" id="adm">管理店家</button>' : ad.has_admin ? '<div class="muted">店家有問題可以找伺服器管理員下架。</div>' : '<div class="muted">還沒有管理員。伺服器的服主先按這個（只有第一個按的人算）。</div><br><button class="btn full gold" id="claim">我是服主，設成管理員</button>'}</div>
       <div class="muted small" style="text-align:center;margin:16px 0">付款、交貨都在遊戲裡進行；這裡記錄訂單和進度。<br>遊戲名稱與內容屬於原權利人，本 App 與官方無關。</div>`;
@@ -399,7 +404,9 @@ const VIEWS = {
     const rc = $('#rechk'); if (rc) rc.onclick = () => busy(rc, async () => { await DB.refreshUser(); const a = DB.account(); toast(a.anon ? '還沒綁好：要點信裡的連結' : '綁好了 ✅'); render(); });
     const cl = $('#claim'); if (cl) cl.onclick = () => busy(cl, async () => { if (!confirm('確定你是這個伺服器的服主嗎？只有第一個按的人會變成管理員。')) return; await DB.claimAdmin(); toast('你是管理員了'); render(); });
     const ab = $('#adm'); if (ab) ab.onclick = () => go('admin');
-    const bi = $('#bind'), lo = $('#login'); if (bi) { bi.onclick = () => busy(bi, async () => { const e = $('#em').value.trim(); if (!/.+@.+\..+/.test(e)) return toast('Email 格式不對'); await DB.bindEmail(e); toast('信寄出去了，點信裡的連結就綁好了', 4000); watchBind(); render(); }); lo.onclick = () => busy(lo, async () => { const e = $('#em').value.trim(); if (!/.+@.+\..+/.test(e)) return toast('Email 格式不對'); await DB.loginEmail(e); toast('信寄出去了，在這支手機點信裡的連結就會登入', 4000); }); } },
+    const sp = $('#setPw'), lo = $('#login'); if (sp) { const rd = () => [$('#lgN').value.trim(), $('#lgP').value];
+      sp.onclick = () => busy(sp, async () => { const [n, pw] = rd(); if (!n) return toast('請填登入名稱'); if (pw.length < 6) return toast('密碼至少 6 個字'); await DB.setLogin(n, pw); toast('設定好了 ✅ 記住名稱和密碼', 4000); render(); });
+      lo.onclick = () => busy(lo, async () => { const [n, pw] = rd(); if (!n || !pw) return toast('請填登入名稱和密碼'); if (!confirm('登入之後會換成「' + n + '」那個帳號，這支手機現在的帳號會登出。確定？')) return; await DB.login(n, pw); toast('登入了', 2000); setTimeout(() => location.reload(), 600); }); } },
 
   /* ---------- 管理員：審核店家 ---------- */
   async admin(m) { setTitle('管理店家', true); const ss = await DB.adminStores(); const lab = { pending: ['等審核', 'new'], open: ['營業中', 'ok'], rejected: ['沒通過', 'bad'], hidden: ['下架', 'bad'] };
@@ -546,6 +553,9 @@ function watchBind() { clearInterval(watchBind.t); let n = 0; watchBind.t = setI
 function linkError() { try { const q = new URLSearchParams(location.hash.slice(1) || location.search.slice(1)), code = q.get('error_code') || q.get('error'); if (!code) return; history.replaceState(null, '', location.pathname);
   setTimeout(() => toast(/expired|otp/i.test(code) ? '這封信的連結過期或已經用過了，請到「我」再按一次' : '連結沒有成功：' + (q.get('error_description') || code), 6000), 900); } catch (e) {} }
 linkError();
+/* 登入名稱 → 一個收不到信的內部地址（只拿來當帳號，不會寄信）。名稱不分大小寫。 */
+const LOGIN_DOMAIN = 'player.tide-village.app';
+async function loginMail(name) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mcshop:' + String(name).trim().toLowerCase())); return 'p' + [...new Uint8Array(b)].slice(0, 20).map(x => x.toString(16).padStart(2, '0')).join('') + '@' + LOGIN_DOMAIN; }
 /* ---------- 開始 ---------- */
 /* 手機開成「電腦版網頁」時畫面會變很寬、字變很小：用手指操作的裝置就把整個畫面放大到填滿寬度 */
 function fitPhone() { try { const coarse = matchMedia('(pointer:coarse)').matches, w = document.documentElement.clientWidth, sw = Math.min(screen.width || w, screen.height || w); const z = coarse && w > sw * 1.4 && w > 600 ? w / Math.max(360, Math.min(sw, 480)) : 1; document.body.style.zoom = z === 1 ? '' : z.toFixed(3); $('#app').style.minHeight = (innerHeight / z) + 'px'; } catch (e) {} }   /* 放大後高度也要跟著縮，不然下面會多一大片空白可以滑 */
