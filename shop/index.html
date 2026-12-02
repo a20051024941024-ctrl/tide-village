@@ -432,7 +432,7 @@ async function onChange() { try { const os = await DB.myOrders(); for (const o o
 
 /* ---------- 開始 ---------- */
 /* 手機開成「電腦版網頁」時畫面會變很寬、字變很小：用手指操作的裝置就把整個畫面放大到填滿寬度 */
-function fitPhone() { try { const coarse = matchMedia('(pointer:coarse)').matches, w = innerWidth; document.body.style.zoom = coarse && w > 600 && innerHeight > innerWidth * 0.9 ? (w / 430).toFixed(3) : ''; } catch (e) {} }
+function fitPhone() { try { const coarse = matchMedia('(pointer:coarse)').matches, w = innerWidth; const z = coarse && w > 600 && innerHeight > innerWidth * 0.9 ? w / 430 : 1; document.body.style.zoom = z === 1 ? '' : z.toFixed(3); $('#app').style.minHeight = (innerHeight / z) + 'px'; } catch (e) {} }   /* 放大後高度也要跟著縮，不然下面會多一大片空白可以滑 */
 fitPhone(); addEventListener('resize', fitPhone);
 try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (e) {}
 (async () => {
