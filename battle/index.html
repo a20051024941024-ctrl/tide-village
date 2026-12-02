@@ -1676,7 +1676,7 @@ function burst(p, c, n, sp) { for (let i = 0; i < n; i++) B.fx.push({ p: p.clone
 const SLASH = [], WHG = new THREE.TorusGeometry(1, 0.06, 4, 18, Math.PI * 0.9);
 for (let i = 0; i < 16; i++) { const m = new THREE.Mesh(WHG, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; scene.add(m); SLASH.push(m); }
 let WH = [], SLI = 0;
-function slash(u, v) { if (Math.random() < 0.6) return; const m = SLASH[SLI++ % SLASH.length]; m.position.set((u.x + v.x) / 2, v.y + 1.1, (u.z + v.z) / 2); m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); m.scale.setScalar(0.6 + Math.random() * 0.3); WH.push({ m, t: 0.18, t0: 0.18 }); }
+function slash(u, v) { if (Math.random() < 0.35) pfx(u.k === 'cav' ? 'spear-sweep' : 'sword-slash', u.x, u.y + (u.k === 'cav' ? 0.8 : 0.1), u.z, { s: u.k === 'cav' ? 1.3 : 1.25, flip: pfxFlip(u, v) }); if (Math.random() < 0.75) return; const m = SLASH[SLI++ % SLASH.length]; m.position.set((u.x + v.x) / 2, v.y + 1.1, (u.z + v.z) / 2); m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); m.scale.setScalar(0.6 + Math.random() * 0.3); WH.push({ m, t: 0.18, t0: 0.18 }); }
 // 旋風斬：幾道白色刀光繞著武將轉
 function whirl(u) { for (let i = 0; i < 5; i++) { const m = SLASH[SLI++ % SLASH.length]; m.position.set(u.x, u.y + 0.8 + i * 0.25, u.z); m.rotation.set(Math.PI / 2, 0, i * 1.3); m.scale.setScalar(2.2 + i * 0.5); WH.push({ m, t: 0.7, t0: 0.7, spin: 14 - i }); } for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; puff(new V3(u.x + Math.cos(a) * 2.5, u.y + 0.3, u.z + Math.sin(a) * 2.5), 0xe8e2d0, 1.3, 0.7); } }
 // 五星武將大招：金色光柱
@@ -1933,6 +1933,21 @@ const BILL = []; for (let i = 0; i < 40; i++) { const m = new THREE.Sprite(new T
 let BLI = 0, BILLS = [];
 function bill(o) { const m = BILL[BLI++ % BILL.length]; BILLS = BILLS.filter(b => b.m !== m); m.material.map = FXT[o.tex]; m.material.color.setHex(o.c ?? 0xffffff); m.material.rotation = o.rot || 0; m.center.set(0.5, o.cy ?? 0.1); m.position.set(o.x, o.y, o.z); m.visible = true; m.material.opacity = 0;
   const b = Object.assign({ m, t0: o.t, a: o.a ?? 1, s1: o.s1 ?? o.s0, fin: o.fin ?? 0.12, fout: o.fout ?? 0.35 }, o); BILLS.push(b); return b; }
+
+/* 像素特效（pixelfx，MIT 授權，github.com/patch-gg/pixelfx）：刀光、重劈、槍掃、火花、爆擊、爆炸、塵土。
+   一張圖一格一格播；朝向跟著打人的方向翻。 */
+const PFXM = {"sword-slash":{"n":12,"c":4,"r":3,"fps":15,"w":136,"h":104,"px":44,"py":92},"heavy-cleave":{"n":14,"c":4,"r":4,"fps":10,"w":208,"h":116,"px":68,"py":96},"spear-sweep":{"n":12,"c":4,"r":3,"fps":10,"w":216,"h":84,"px":104,"py":70},"hit-spark":{"n":16,"c":4,"r":4,"fps":30,"w":136,"h":80,"px":44,"py":64},"crit-hit":{"n":14,"c":4,"r":4,"fps":15,"w":216,"h":136,"px":84,"py":106},"small-explosion":{"n":14,"c":4,"r":4,"fps":10,"w":300,"h":240,"px":150,"py":196},"dirt-explosion":{"n":14,"c":4,"r":4,"fps":10,"w":260,"h":240,"px":130,"py":206}};
+const PFXT = {}; { const L = new THREE.TextureLoader(); for (const k in PFXM) { const t = L.load('img/pfx_' + k + '.png?v=1'); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; PFXT[k] = t; } }
+const PFX = []; for (let i = 0; i < 28; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false })); m.visible = false; m.renderOrder = 9; scene.add(m); PFX.push({ m, on: false }); }
+let PFI = 0; const PXW = 0.085;   /* 一個像素在場上多大 */
+function pfx(k, x, y, z, o) { o = o || {}; const M = PFXM[k]; if (!M) return; let P = PFX.find(q => !q.on); if (!P) { if (o.must) P = PFX[PFI++ % PFX.length]; else return; }
+  const m = P.m; if (!P.tex || P.k !== k) { if (P.tex) P.tex.dispose(); P.tex = PFXT[k].clone(); P.tex.repeat.set(1 / M.c, 1 / M.r); P.k = k; m.material.map = P.tex; m.material.needsUpdate = true; }
+  const sc = (o.s || 1) * PXW, fl = o.flip ? -1 : 1; m.scale.set(M.w * sc * fl, M.h * sc, 1); m.center.set(o.flip ? 1 - M.px / M.w : M.px / M.w, 1 - M.py / M.h);
+  m.position.set(x, y, z); m.material.color.setHex(o.c ?? 0xffffff); m.material.opacity = o.a ?? 1; m.material.rotation = o.rot || 0; m.visible = true; Object.assign(P, { on: true, f: -1, t: 0, M }); pfxFrame(P, 0); return P; }
+function pfxFrame(P, f) { if (f === P.f) return; P.f = f; const M = P.M; P.tex.offset.set((f % M.c) / M.c, 1 - (Math.floor(f / M.c) + 1) / M.r); }
+function pfxTick(dt) { for (const P of PFX) { if (!P.on) continue; P.t += dt; const f = Math.floor(P.t * P.M.fps); if (f >= P.M.n) { P.on = false; P.m.visible = false; continue; } pfxFrame(P, f); } }
+/* 打的方向在畫面上是往左還是往右：特效原本朝右，往左就翻過來 */
+function pfxFlip(a, v) { const p = new V3(a.x, 0, a.z).project(cam), q = new V3(v.x, 0, v.z).project(cam); return q.x < p.x; }
 function billTick(dt) { for (const b of BILLS) { b.t -= dt; const q = Math.min(1, (b.t0 - b.t) / (b.gt || b.t0)), ar = (b.m.material.map.userData.ar || 1.6), sc = b.s0 + (b.s1 - b.s0) * (1 - Math.pow(1 - q, 3)); b.m.scale.set(sc * ar, sc, 1);
     if (b.follow) { b.m.position.set(b.follow.x, b.follow.y + (b.dy || 0), b.follow.z); if (b.follow.dead) b.t = Math.min(b.t, 0.2); }
     if (b.spin) b.m.material.rotation += b.spin * dt; const life = b.t0 - b.t; b.m.material.opacity = b.a * Math.min(1, life / b.fin) * Math.min(1, b.t / b.fout) * (b.pulse ? 0.85 + Math.sin(B.t * b.pulse) * 0.15 : 1); if (b.t <= 0) b.m.visible = false; }
@@ -2157,10 +2172,11 @@ function hit(v, dmg, from) {
   if (from && from.x !== undefined && (from.gen || v.gen) && Math.hypot(v.x - from.x, v.z - from.z) < 5) {   /* 武將近身重擊：頓一下、刀光、火花、小震 */
     if (B.t - (B.lastStop || -9) > 0.25) { B.stop = 0.05; B.lastStop = B.t; } B.shake = Math.max(B.shake || 0, from.gen && v.gen ? 0.16 : 0.1);
     const hp = new V3(v.x, v.y + 1.3 * (v.sc || 1), v.z); GLOW.burst(hp, 8, { t: 0.28, c: 0xffe9a0, s: 0.9, s1: 0.05, sp: 7, g: 4 });
-    if (from.gen) bill({ tex: 'slash', x: v.x, y: v.y + 1.3, z: v.z, s0: 2, s1: 4.5, t: 0.28, gt: 0.1, cy: 0.5, rot: Math.random() * 6.28, spin: 0, fin: 0.02, fout: 0.18 }); }
+    if (from.gen){ if (B.t - (from.pfxT || -9) > 0.6){ from.pfxT = B.t; pfx('heavy-cleave', from.x, from.y + 0.3, from.z, { s: 1.35 * (from.sc || 1), flip: pfxFlip(from, v), must: true }); } } else pfx('hit-spark', from.x, from.y + 0.9 * (from.sc || 1), from.z, { s: 1.4, flip: pfxFlip(from, v) }); }
+  else if (adv > 1 && from && from.x !== undefined && dmg > 14 && B.t - (B.critT || -9) > 0.35){ B.critT = B.t; pfx('crit-hit', from.x, from.y + 0.4, from.z, { s: 1.3, flip: pfxFlip(from, v) }); }   /* 克制打出大傷害：爆擊火花 */
   if (B.lu && from && from.side === 0 && !from.gen) { for (const k of B.lu.gens) B.en[k] = Math.min(100, (B.en[k] || 0) + 0.5); }
   else if (from && from.side === 0) { const g = B.U.find(w => w.gen && w.side === 0 && w.army === from.army); if (g) B.en[g.gen.id] = Math.min(100, (B.en[g.gen.id] || 0) + (from.gen ? 0 : 1.5)); } for (let i = 0; i < 3; i++) B.fx.push({ p: new V3(v.x, v.y + 1.1 * (v.sc || 1), v.z), v: new V3((Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4), t: 0.45 });
-  if (v.hp <= 0 && !v.dead) { v.dead = 0.001; for (let i = 0; i < 3; i++) puff(new V3(v.x + (Math.random() - .5) * 0.6, v.y + 0.6, v.z + (Math.random() - .5) * 0.6), 0xeeeeee, 1, 1.1); v.fallYaw = from ? Math.atan2(v.x - from.x, v.z - from.z) : v.yaw; deathFx(v); if (v.gen) { B.slow = Math.max(B.slow || 0, 0.5); herald(`${v.gen.n} 倒下了！`, v.side === 0 ? '武將會在下一場回來' : '敵方士氣大跌'); if (v.side !== 0) for (const w of B.U) if (w.side === v.side && !w.dead) w.atk *= 0.85; renderDeck(); } }
+  if (v.hp <= 0 && !v.dead) { v.dead = 0.001; for (let i = 0; i < 3; i++) puff(new V3(v.x + (Math.random() - .5) * 0.6, v.y + 0.6, v.z + (Math.random() - .5) * 0.6), 0xeeeeee, 1, 1.1); v.fallYaw = from ? Math.atan2(v.x - from.x, v.z - from.z) : v.yaw; deathFx(v); if (v.gen) { pfx('small-explosion', v.x, v.y, v.z, { s: 0.75, must: true }); B.slow = Math.max(B.slow || 0, 0.5); herald(`${v.gen.n} 倒下了！`, v.side === 0 ? '武將會在下一場回來' : '敵方士氣大跌'); if (v.side !== 0) for (const w of B.U) if (w.side === v.side && !w.dead) w.atk *= 0.85; renderDeck(); } }
 }
 function wallShoot(dt) {   // 城門還沒破：城牆上一直往攻城的人射箭
   const S = B.siege; if (!S || S.broken || B.prep || !S.spots) return; S.shotT -= dt; if (S.shotT > 0) return; S.shotT = 0.3 + Math.random() * 0.25;
@@ -2174,7 +2190,7 @@ function step(dt) {
   if (!B || B.over || B.prep) return;
   if (B.stop > 0) { B.stop -= dt; return; }   /* 頓幀 */
   if (B.slow > 0) { B.slow -= dt; dt *= 0.3; }
-  B.t += dt; BLOOM.hot -= dt; BLOOM.hold = (BLOOM.hold || 0) - dt; PUNCH = Math.max(0, PUNCH - dt); skfxTick(dt); GLOW.tick(dt); flatTick(dt); billTick(dt);
+  B.t += dt; BLOOM.hot -= dt; BLOOM.hold = (BLOOM.hold || 0) - dt; PUNCH = Math.max(0, PUNCH - dt); skfxTick(dt); GLOW.tick(dt); flatTick(dt); billTick(dt); pfxTick(dt);
   if (B.t > 2.5) for (const u of B.U) if (u.gen && u.side === 0 && !u.dead) B.en[u.gen.id] = Math.min(100, (B.en[u.gen.id] || 0) + dt * 100 / 14);   // 14 秒集滿
   for (const u of B.U) if (u.hitT > 0) u.hitT -= dt;
   for (const u of B.U) if (u.vy || u.air) { u.vy = (u.vy || 0) - 22 * dt; u.air = Math.max(0, (u.air || 0) + u.vy * dt); if (!u.air && u.vy < 0) { u.vy = 0; } }
@@ -2232,7 +2248,7 @@ function step(dt) {
       else if (d <= rng && u.cd <= 0) {
         u.cd = T.cd * (0.8 + Math.random() * 0.4); u.sw = 0.35; { const dd = Math.hypot(dx, dz) || 1; u.lx = dx / dd; u.lz = dz / dd; }
         if (u.k === 'arc') { B.arrows.push(arrowTo(u, u.tgt.x, u.tgt.z)); sfx('bow'); }
-        else { hit(u.tgt, u.atk * u.charge * (0.8 + Math.random() * 0.4), u); if (u.charge > 1) sfx('hoof'); u.charge = 1; sfx('swing'); sfx(Math.random() < 0.7 ? 'clang' : 'hit'); slash(u, u.tgt); }
+        else { hit(u.tgt, u.atk * u.charge * (0.8 + Math.random() * 0.4), u); if (u.charge > 1){ sfx('hoof'); if (Math.random() < 0.5) pfx('dirt-explosion', u.tgt.x, u.tgt.y, u.tgt.z, { s: 0.65, c: 0xd8c8a8 }); } u.charge = 1; sfx('swing'); sfx(Math.random() < 0.7 ? 'clang' : 'hit'); slash(u, u.tgt); }
       }
       if (!duel) u.yaw = Math.atan2(dx, dz);
     } else if (B.siege && !B.siege.broken && u.side !== B.siege.def && u.k !== 'arc' && !u.onWall) {
@@ -2538,7 +2554,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 lobby(); requestAnimationFrame(frame);
-window.__G = { CASTLE2, WALLART, hit: (v, d, f) => hit(v, d, f), cam, SKFX, startStage: S => startStage(S), STAGES, gateHit, sk: (n, k) => { const u = B.U.find(v => v.gen && v.gen.id === k); if (!u) return; if (n === 'use') { useSkill(k, u.side); return; } cutIn(u); PUNCH = 1.1; PUNCHZ = u.z; BLOOM.hot = n === 'meteor' ? 6 : 5; BLOOM.hold = n === 'meteor' ? 3.4 : 1.6; flash('#fff6c8', 0.45); B.shake = 0.45; SKFX[n](u, u.side); }, pause: false, SPR, scr: (x, z) => { const v = new V3(x, 0, z).project(cam), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
+window.__G = { PFX, pfx: (...a) => pfx(...a), CASTLE2, WALLART, hit: (v, d, f) => hit(v, d, f), cam, SKFX, startStage: S => startStage(S), STAGES, gateHit, sk: (n, k) => { const u = B.U.find(v => v.gen && v.gen.id === k); if (!u) return; if (n === 'use') { useSkill(k, u.side); return; } cutIn(u); PUNCH = 1.1; PUNCHZ = u.z; BLOOM.hot = n === 'meteor' ? 6 : 5; BLOOM.hold = n === 'meteor' ? 3.4 : 1.6; flash('#fff6c8', 0.45); B.shake = 0.45; SKFX[n](u, u.side); }, pause: false, SPR, scr: (x, z) => { const v = new V3(x, 0, z).project(cam), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, MP, mpOn, mpState, setMe, newCampaignMP, startGame, aiNats, barracks, forceAlert: (r, n) => ALQ.push({ r, n, left: 15 }), rpx, get ADJ() { return ADJ; }, get B() { return B; }, startBattle, step, get C() { return C; }, endBattle, useSkill, mapTick, get MA() { return MA; }, get AL() { return AL; } };
 }
 </script>
 </body>
