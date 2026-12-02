@@ -90,7 +90,7 @@ hr{border:0;border-top:2px dashed var(--line);margin:10px 0}
 <script type="module">
 /* =========================================================
    伺服器市集：給麥塊原味生存伺服器用的交易 App
-   - 賣家開店（管理員審核）、上架商品或委託（蓋建築、紅石機器…），自己拍遊戲截圖、自己定價
+   - 賣家開店（馬上開門，管理員可以下架）、上架商品或委託（蓋建築、紅石機器…），自己拍遊戲截圖、自己定價
    - 價格用遊戲裡的東西（鑽石、綠寶石、鐵錠…），付錢、交貨在遊戲裡做
    - 買家下單，訂單存在雲端，店家每改一步買家馬上看到
    - 還沒貼 SQL 的時候是「試玩模式」：資料只存在這支手機
@@ -154,7 +154,7 @@ const Local = (() => { const K = 'mcshop.demo', bc = 'BroadcastChannel' in windo
     async stores() { return db().stores.filter(s => s.status === 'open'); },
     async store(id) { return db().stores.find(s => s.id === id) || null; },
     async myStore() { return db().stores.find(s => s.owner === me()) || null; },
-    async createStore(s) { const d = db(); if (d.stores.find(x => x.owner === me())) err('你已經有一間店了'); const n = Object.assign({ id: uid4(), owner: me(), status: 'pending', paused: false, created_at: now() }, s); d.stores.push(n); put(d); return n; },
+    async createStore(s) { const d = db(); if (d.stores.find(x => x.owner === me())) err('你已經有一間店了'); const n = Object.assign({ id: uid4(), owner: me(), status: 'open', paused: false, created_at: now() }, s); d.stores.push(n); put(d); return n; },
     async updateStore(id, s) { const d = db(), x = d.stores.find(v => v.id === id && v.owner === me()); if (!x) err('找不到店'); delete s.status; delete s.owner; Object.assign(x, s); put(d); return x; },
     async products(storeId, all) { const d = db(); return d.products.filter(p => p.store_id === storeId && (all || p.active)).sort((a, b) => a.sort - b.sort || (a.created_at < b.created_at ? -1 : 1)); },
     async allProducts() { const d = db(), open = new Set(d.stores.filter(s => s.status === 'open').map(s => s.id)); return d.products.filter(p => p.active && open.has(p.store_id)); },
@@ -197,7 +197,7 @@ const Cloud = (() => { let sb = null, user = null, subs = [], ch = null; const e
     async stores() { return chk(await T('shop_stores').select('*').eq('status', 'open').order('created_at')); },
     async store(id) { return chk(await T('shop_stores').select('*').eq('id', id).maybeSingle()); },
     async myStore() { return chk(await T('shop_stores').select('*').eq('owner', API.uid).order('created_at').limit(1).maybeSingle()); },
-    async createStore(s) { return chk(await T('shop_stores').insert(Object.assign({ owner: API.uid, status: 'pending' }, s)).select().single()); },
+    async createStore(s) { return chk(await T('shop_stores').insert(Object.assign({ owner: API.uid, status: 'open' }, s)).select().single()); },
     async updateStore(id, s) { delete s.status; delete s.owner; return chk(await T('shop_stores').update(s).eq('id', id).select().single()); },
     async products(storeId, all) { let q = T('shop_products').select('*').eq('store_id', storeId); if (!all) q = q.eq('active', true); return chk(await q.order('sort').order('created_at')); },
     async allProducts() { return chk(await T('shop_products').select('*').eq('active', true).order('created_at', { ascending: false }).limit(400)); },
@@ -302,7 +302,7 @@ const VIEWS = {
 
   /* ---------- 我的店 ---------- */
   async shop(m) { setTitle('我的店'); const s = await DB.myStore(); V.store = s;
-    if (!s) { m.innerHTML = `<div class="card"><h2 style="margin:0 0 6px">🏗️ 開一間店</h2><div class="muted">賣資源、方塊、附魔書，或接委託（幫人蓋房子、做紅石機器、刷怪塔）。照片用你自己在遊戲裡拍的截圖，價格自己定。<br>送出後等伺服器管理員審核，通過就會出現在市集。</div><br><button class="btn full" id="open">申請開店</button></div>`; $('#open').onclick = () => storeForm(null); return; }
+    if (!s) { m.innerHTML = `<div class="card"><h2 style="margin:0 0 6px">🏗️ 開一間店</h2><div class="muted">賣資源、方塊、附魔書，或接委託（幫人蓋房子、做紅石機器、刷怪塔）。照片用你自己在遊戲裡拍的截圖，價格自己定。<br>開好馬上就會出現在市集。</div><br><button class="btn full" id="open">開店</button></div>`; $('#open').onclick = () => storeForm(null); return; }
     if (s.status === 'pending') { m.innerHTML = `<div class="card"><h2 style="margin:0 0 6px">⏳ 等管理員審核</h2><div class="muted">「${esc(s.name)}」已經送出申請，通過之後就會出現在市集。這段時間可以先上架商品。</div></div>`; }
     else if (s.status === 'rejected' || s.status === 'hidden') { m.innerHTML = `<div class="card"><h2 style="margin:0 0 6px">🚫 ${s.status === 'rejected' ? '申請沒有通過' : '店被管理員下架了'}</h2><div class="muted">有問題請在伺服器裡找管理員。</div></div>`; }
     else m.innerHTML = '';
@@ -327,7 +327,7 @@ const VIEWS = {
         <label class="f">我家的座標（送貨用，可不填）</label>${coordInputs('pH', p.home)}
         <br><button class="btn full" id="pSave">儲存</button></div>
       <div class="card"><h3 style="margin:0 0 4px">🔐 帳號</h3>${API.mode === 'local' ? '<div class="muted">試玩模式：資料只在這支手機。</div>' : ac.anon ? `<div class="muted">現在是「這支手機的帳號」。綁 Email 之後換手機也能登入，店和訂單都還在。</div><label class="f">Email</label><input id="em" type="email" placeholder="you@example.com"><div class="row" style="margin-top:8px;gap:8px"><button class="btn grow" id="bind">綁定這個帳號</button><button class="btn ghost grow" id="login">我綁過了，登入</button></div><div class="muted small" style="margin-top:6px">會寄一封信，點信裡的連結就好</div>` : `<div class="muted">已經綁定：${esc(ac.email)}</div>`}</div>
-      <div class="card"><h3 style="margin:0 0 4px">🛡️ 伺服器管理員</h3>${ad.me ? '<div class="muted">你是管理員，可以審核開店申請。</div><br><button class="btn full" id="adm">審核店家</button>' : ad.has_admin ? '<div class="muted">開店申請由伺服器管理員審核。</div>' : '<div class="muted">還沒有管理員。伺服器的服主先按這個（只有第一個按的人算）。</div><br><button class="btn full gold" id="claim">我是服主，設成管理員</button>'}</div>
+      <div class="card"><h3 style="margin:0 0 4px">🛡️ 伺服器管理員</h3>${ad.me ? '<div class="muted">你是管理員，可以下架有問題的店。</div><br><button class="btn full" id="adm">管理店家</button>' : ad.has_admin ? '<div class="muted">店家有問題可以找伺服器管理員下架。</div>' : '<div class="muted">還沒有管理員。伺服器的服主先按這個（只有第一個按的人算）。</div><br><button class="btn full gold" id="claim">我是服主，設成管理員</button>'}</div>
       <div class="muted small" style="text-align:center;margin:16px 0">付款、交貨都在遊戲裡進行；這裡記錄訂單和進度。<br>遊戲名稱與內容屬於原權利人，本 App 與官方無關。</div>`;
     $('#pSave').onclick = e => busy(e.target, async () => { const n = $('#pName').value.trim(); if (!n) return toast('請填遊戲 ID'); await DB.saveProfile({ name: n, phone: $('#pPhone').value.trim(), home: coordRead('pH') }); toast('存好了'); });
     const cl = $('#claim'); if (cl) cl.onclick = () => busy(cl, async () => { if (!confirm('確定你是這個伺服器的服主嗎？只有第一個按的人會變成管理員。')) return; await DB.claimAdmin(); toast('你是管理員了'); render(); });
@@ -335,8 +335,8 @@ const VIEWS = {
     const bi = $('#bind'), lo = $('#login'); if (bi) { bi.onclick = () => busy(bi, async () => { const e = $('#em').value.trim(); if (!/.+@.+\..+/.test(e)) return toast('Email 格式不對'); await DB.bindEmail(e); toast('信寄出去了，點信裡的連結就綁好了', 4000); }); lo.onclick = () => busy(lo, async () => { const e = $('#em').value.trim(); if (!/.+@.+\..+/.test(e)) return toast('Email 格式不對'); await DB.loginEmail(e); toast('信寄出去了，在這支手機點信裡的連結就會登入', 4000); }); } },
 
   /* ---------- 管理員：審核店家 ---------- */
-  async admin(m) { setTitle('審核店家', true); const ss = await DB.adminStores(); const lab = { pending: ['等審核', 'new'], open: ['營業中', 'ok'], rejected: ['沒通過', 'bad'], hidden: ['下架', 'bad'] };
-    m.innerHTML = ss.length ? ss.map(s => `<div class="card"><div class="row">${thumb(s.photo, s.kind)}<div class="grow"><b>${esc(s.name)}</b> <span class="tag ${lab[s.status][1]}">${lab[s.status][0]}</span><div class="muted small">${esc((CAT[s.kind] || CAT.other)[2])}${s.phone ? ' · ' + esc(s.phone) : ''}${s.address ? ' · ' + esc(s.address) : ''}</div><div class="small" style="margin-top:2px">${esc(s.intro).slice(0, 100)}</div></div></div><div class="row" style="margin-top:8px;gap:8px">${s.status !== 'open' ? `<button class="btn sm grow" data-as="${s.id}" data-st="open">通過／上架</button>` : ''}${s.status === 'pending' ? `<button class="btn sm red grow" data-as="${s.id}" data-st="rejected">不通過</button>` : ''}${s.status === 'open' ? `<button class="btn sm ghost grow" data-as="${s.id}" data-st="hidden">下架這家店</button>` : ''}</div></div>`).join('') : '<div class="empty"><b>🗂️</b>還沒有人申請開店</div>';
+  async admin(m) { setTitle('管理店家', true); const ss = await DB.adminStores(); const lab = { pending: ['等審核', 'new'], open: ['營業中', 'ok'], rejected: ['沒通過', 'bad'], hidden: ['下架', 'bad'] };
+    m.innerHTML = ss.length ? ss.map(s => `<div class="card"><div class="row">${thumb(s.photo, s.kind)}<div class="grow"><b>${esc(s.name)}</b> <span class="tag ${lab[s.status][1]}">${lab[s.status][0]}</span><div class="muted small">${esc((CAT[s.kind] || CAT.other)[2])}${s.phone ? ' · ' + esc(s.phone) : ''}${s.address ? ' · ' + esc(s.address) : ''}</div><div class="small" style="margin-top:2px">${esc(s.intro).slice(0, 100)}</div></div></div><div class="row" style="margin-top:8px;gap:8px">${s.status !== 'open' ? `<button class="btn sm grow" data-as="${s.id}" data-st="open">通過／上架</button>` : ''}${s.status === 'pending' ? `<button class="btn sm red grow" data-as="${s.id}" data-st="rejected">不通過</button>` : ''}${s.status === 'open' ? `<button class="btn sm ghost grow" data-as="${s.id}" data-st="hidden">下架這家店</button>` : ''}</div></div>`).join('') : '<div class="empty"><b>🗂️</b>還沒有人開店</div>';
     m.querySelectorAll('[data-as]').forEach(b => b.onclick = () => busy(b, async () => { await DB.adminSet(b.dataset.as, b.dataset.st); toast('好了'); render(); })); },
 };
 
@@ -378,7 +378,7 @@ async function checkout() { const s = await DB.store(V.cart.store); if (!s) retu
 
 /* ---------- 開店／改店 ---------- */
 function storeForm(s) { const x = s || { name: '', intro: '', kind: 'res', photo: '', hours: '', address: '', phone: (V.prof && V.prof.name) || '', pickup: true, chest: false, delivery: false, delivery_fee: 0, fee_cur: 'diamond' }; let photo = x.photo;
-  sheet(`<h2>${s ? '✏️ 修改店的資料' : '🏗️ 申請開店'}</h2>
+  sheet(`<h2>${s ? '✏️ 修改店的資料' : '🏗️ 開店'}</h2>
     <div class="photoPick"><div id="sPh">${thumb(photo, x.kind)}</div><button class="btn sm ghost" id="sPick">📷 選一張遊戲截圖</button></div>
     <label class="f">店名</label><input id="sName" maxlength="40" value="${esc(x.name)}" placeholder="例如：阿明的礦坑商店">
     <label class="f">主要賣什麼</label><select id="sKind">${CATS.map(c => `<option value="${c[0]}" ${c[0] === x.kind ? 'selected' : ''}>${c[1]} ${c[2]}</option>`).join('')}</select>
@@ -391,12 +391,12 @@ function storeForm(s) { const x = s || { name: '', intro: '', kind: 'res', photo
     <label class="row" style="margin-top:6px"><input type="checkbox" id="sM2" style="width:auto" ${x.chest ? 'checked' : ''}> 📦 放在店裡的取貨箱</label>
     <label class="row" style="margin-top:6px"><input type="checkbox" id="sM3" style="width:auto" ${x.delivery ? 'checked' : ''}> 🚚 送到買家的座標，送貨費</label>
     <div class="row" style="margin-top:6px;gap:6px;align-items:flex-start"><input id="sFee" inputmode="numeric" style="width:90px" value="${x.delivery_fee || 0}"><div class="grow">${curPick('sFeeCur', x.fee_cur)}</div></div>
-    <br><div class="row" style="gap:8px"><button class="btn ghost grow" id="sX">取消</button><button class="btn grow" id="sOk">${s ? '儲存' : '送出申請'}</button></div>`);
+    <br><div class="row" style="gap:8px"><button class="btn ghost grow" id="sX">取消</button><button class="btn grow" id="sOk">${s ? '儲存' : '開店'}</button></div>`);
   $('#sX').onclick = closeSheet;
   $('#sPick').onclick = () => busy($('#sPick'), async () => { const f = await pickPhoto(); if (!f) return; toast('上傳中…'); photo = await DB.upload(f); $('#sPh').innerHTML = thumb(photo, x.kind); toast('好了'); });
   $('#sOk').onclick = e => busy(e.target, async () => { const d = { name: $('#sName').value.trim(), kind: $('#sKind').value, intro: $('#sIntro').value.trim(), photo, address: coordRead('sA'), hours: $('#sHours').value.trim(), phone: $('#sPhone').value.trim(), pickup: $('#sM1').checked, chest: $('#sM2').checked, delivery: $('#sM3').checked, delivery_fee: Math.max(0, parseInt($('#sFee').value) || 0), fee_cur: curRead('sFeeCur') || 'diamond' };
     if (!d.name) return toast('請填店名'); if (!d.pickup && !d.chest && !d.delivery) return toast('至少選一種交貨方式');
-    if (s) await DB.updateStore(s.id, d); else await DB.createStore(d); closeSheet(); toast(s ? '存好了' : '申請送出了，等管理員審核'); render(); }); }
+    if (s) await DB.updateStore(s.id, d); else await DB.createStore(d); closeSheet(); toast(s ? '存好了' : '開店了！現在去「商品」上架東西'); render(); }); }
 
 /* ---------- 上架／改商品 ---------- */
 function productForm(s, p) { const x = p || { name: '', descr: '', price: 1, cur: 'diamond', unit: '', category: s.kind || 'res', stock: null, kind: (s.kind === 'build' || s.kind === 'redstone') ? 'service' : 'goods', eta: '', mats: '', photo: '', active: true }; let photo = x.photo, kind = x.kind;
