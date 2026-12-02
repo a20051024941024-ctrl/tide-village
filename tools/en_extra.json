@@ -10538,5 +10538,7 @@
  "出海變得跟潛水艇一樣：每艘船有「船身」撐得住幾級浪、「油」能在海上待幾分鐘、「冰艙」一趟能帶幾條魚。出海時上面會一直顯示。": "Going to sea now works like the submarine: each boat has a Hull (how big the waves it can take), Fuel (how many minutes at sea) and an Ice Hold (how many fish per trip). It's shown at the top while you're out.",
  "每片海有浪的等級，下雨颱風會變大。浪比你的船大，有 40 秒倒數，不回港就翻船：這趟釣的魚全部沉下去，阿海拖你回港收 200。油用完也會被拖回來（收 100，魚留著）。錢、裝備、圖鑑都不會掉。": "Every sea has a wave level that rises in rain and typhoons. If the waves are bigger than your boat, a 40-second countdown starts — stay and you capsize: this trip's fish sink and A-Hai tows you home for 200. Running out of fuel also gets you towed (100, fish kept). Coins, gear and your Fishdex are never lost.",
  "新劇情「阿嬤的航海日誌」四章：阿嬤的老伴四十年前去追「月鱗王」再也沒回來，你要一片海一片海找回他的日誌。每章完成有獎勵，最後一章 🪙10,000。": "New story, Grandma's Logbook (4 chapters): 40 years ago Grandma's husband sailed after the Moonscale King and never came back. Find his logbook pages sea by sea. Each chapter has a reward — the last one is 🪙10,000.",
- "第一艘船改成「小舢舨」🪙500；最大的「探險船」🪙30,000 才撐得住深海浮台的浪。": "The first boat is now the Sampan 🪙500; only the Expedition Boat 🪙30,000 can handle the Abyss Platform's waves."
+ "第一艘船改成「小舢舨」🪙500；最大的「探險船」🪙30,000 才撐得住深海浮台的浪。": "The first boat is now the Sampan 🪙500; only the Expedition Boat 🪙30,000 can handle the Abyss Platform's waves.",
+ "魚市場縮小了（原本的七成），不會再大到擋住半個畫面": "The fish market is smaller now (70% of before), so it no longer fills half the screen",
+ "魚市場的模型重做，近看不再破破的、有洞": "The fish market model was rebuilt: no more torn edges or holes up close"
 }

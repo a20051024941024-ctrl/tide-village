@@ -10263,5 +10263,7 @@
  "出海變得跟潛水艇一樣：每艘船有「船身」撐得住幾級浪、「油」能在海上待幾分鐘、「冰艙」一趟能帶幾條魚。出海時上面會一直顯示。": "Melaut sekarang seperti kapal selam: tiap perahu punya Lambung (setinggi apa ombak yang kuat ditahan), Bensin (berapa menit di laut) dan Palka Es (berapa ikan per perjalanan). Ditampilkan di atas selama di laut.",
  "每片海有浪的等級，下雨颱風會變大。浪比你的船大，有 40 秒倒數，不回港就翻船：這趟釣的魚全部沉下去，阿海拖你回港收 200。油用完也會被拖回來（收 100，魚留著）。錢、裝備、圖鑑都不會掉。": "Tiap laut punya tingkat ombak yang naik saat hujan dan topan. Jika ombak lebih besar dari perahumu, ada hitung mundur 40 detik — kalau tetap di sana perahu terbalik: ikan perjalanan ini tenggelam dan A-Hai menarikmu pulang dengan biaya 200. Kehabisan bensin juga ditarik pulang (100, ikan tetap). Koin, alat dan buku ikan tidak pernah hilang.",
  "新劇情「阿嬤的航海日誌」四章：阿嬤的老伴四十年前去追「月鱗王」再也沒回來，你要一片海一片海找回他的日誌。每章完成有獎勵，最後一章 🪙10,000。": "Cerita baru, Buku Log Nenek (4 bab): 40 tahun lalu suami Nenek mengejar Raja Sisik Bulan dan tak pernah kembali. Temukan halaman buku lognya dari laut ke laut. Tiap bab ada hadiah — bab terakhir 🪙10.000.",
- "第一艘船改成「小舢舨」🪙500；最大的「探險船」🪙30,000 才撐得住深海浮台的浪。": "Perahu pertama sekarang Sampan 🪙500; hanya Kapal Ekspedisi 🪙30.000 yang tahan ombak Platform Laut Dalam."
+ "第一艘船改成「小舢舨」🪙500；最大的「探險船」🪙30,000 才撐得住深海浮台的浪。": "Perahu pertama sekarang Sampan 🪙500; hanya Kapal Ekspedisi 🪙30.000 yang tahan ombak Platform Laut Dalam.",
+ "魚市場縮小了（原本的七成），不會再大到擋住半個畫面": "Pasar ikan sekarang lebih kecil (70% dari sebelumnya), tidak lagi menutupi setengah layar",
+ "魚市場的模型重做，近看不再破破的、有洞": "Model pasar ikan dibuat ulang: tidak ada lagi tepi sobek atau lubang saat dilihat dari dekat"
 }
