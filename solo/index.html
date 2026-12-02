@@ -78,7 +78,7 @@ canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 <div id="err"></div>
 </div>
 <script>
-const SOLO_VER = 'solo-3';
+const SOLO_VER = 'solo-4';
 (function () { try { fetch('./?nocache=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/SOLO_VER = '([^']+)'/); if (m && m[1] !== SOLO_VER && !sessionStorage.getItem('soloReload' + m[1])) { sessionStorage.setItem('soloReload' + m[1], 1); location.replace('./?v=' + m[1]); } }).catch(() => {}); } catch (e) {} })();
 window.addEventListener('error', e => { const d = document.getElementById('err'); d.style.display = 'block'; d.textContent = '出錯了：' + e.message; });
 </script>
@@ -117,7 +117,7 @@ const coolCap = lv => 15 + lv * 10, rodK = () => 1 + S.up.rod * 0.14, reelSpd = 
 
 /* ================= 畫面 ================= */
 const cv = $('#cv'), R = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); R.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); R.outputColorSpace = THREE.SRGBColorSpace;
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.1, 600); cam.position.set(0, 4.2, 9); cam.lookAt(0, 1, -12);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.1, 600); cam.position.set(1.1, 3.6, 5.6); cam.lookAt(0, 0.8, -10);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x447799, 1); scene.add(hemi); const sun = new THREE.DirectionalLight(0xfff2dd, 1.2); sun.position.set(-20, 30, 10); scene.add(sun);
 function resize() { const r = $('#app').getBoundingClientRect(); R.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.fov = cam.aspect < 0.7 ? 62 : 50; cam.updateProjectionMatrix(); } addEventListener('resize', resize);
 const waterU = { t: { value: 0 }, a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, sky: { value: new THREE.Color() } };
@@ -131,8 +131,22 @@ const mesh = (g, c, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(g, mat(c)
 const dock = new THREE.Group(); scene.add(dock); for (let i = 0; i < 7; i++) { dock.add(mesh(new THREE.BoxGeometry(7, 0.25, 1.05), i % 2 ? 0xa0703f : 0x936636, 0, 0.9, 6 - i * 1.1)); } for (const x of [-3.3, 3.3]) for (const z of [5.6, 2.2, -1.2]) dock.add(mesh(new THREE.CylinderGeometry(0.22, 0.25, 2.6, 7), 0x6b4a2a, x, 0.1, z));
 dock.add(mesh(new THREE.BoxGeometry(0.9, 0.7, 0.7), 0x3f8fdc, -2.4, 1.35, 4.6)); dock.add(mesh(new THREE.BoxGeometry(0.85, 0.65, 0.65), 0xeef6fb, -2.4, 1.4, 4.6)); /* 冰箱 */
 /* 釣竿和線 */
-const rod = new THREE.Group(); rod.position.set(1.35, 1.7, 6.6); scene.add(rod); const rodLen = 3.4; { const r = mesh(new THREE.CylinderGeometry(0.035, 0.07, rodLen, 6), 0x2a2a2a, 0, rodLen / 2, 0); rod.add(r); rod.add(mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.6, 8), 0xc9a26a, 0, 0.4, 0)); rod.add(mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 10), 0x888888, 0.12, 0.9, 0)); }
-rod.rotation.x = -0.95; rod.rotation.z = 0.32; const tip = new THREE.Object3D(); tip.position.set(0, rodLen, 0); rod.add(tip);
+/* 第三人稱：主角（跟開場同一個小孩：灰白亂髮、深綠連帽衣、黑褲、白鞋、爺爺的草帽）站在碼頭盡頭，背對鏡頭 */
+const KID = new THREE.Group(); KID.position.set(0.15, 1.02, 0.2); scene.add(KID);
+{ const SK = 0xf3d2b3, GR = 0x3f6b46, PA = 0x26272b, SH = 0xf2f2f0, HA = 0xd9d9dc, ST = 0xd9b36a;
+  for (const x of [-0.12, 0.12]) { KID.add(mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.42, 8), PA, x, 0.27, 0)); KID.add(mesh(new THREE.BoxGeometry(0.17, 0.11, 0.27), SH, x, 0.05, -0.03)); }
+  const body = mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.5, 10), GR, 0, 0.7, 0); KID.add(body); KID.add(mesh(new THREE.SphereGeometry(0.2, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), GR, 0, 0.88, 0.16));   /* 帽兜 */
+  KID.add(mesh(new THREE.CylinderGeometry(0.31, 0.3, 0.06, 10), 0xeeeeea, 0, 0.47, 0));   /* 衣服下擺的白 T 恤 */
+  const head = new THREE.Group(); head.position.set(0, 1.2, 0); KID.add(head); KID.userData.head = head; head.add(mesh(new THREE.SphereGeometry(0.31, 14, 10), SK));
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, h = mesh(new THREE.ConeGeometry(0.12, 0.3, 4), HA, Math.cos(a) * 0.24, 0.08 + (i % 3) * 0.04, Math.sin(a) * 0.24 + 0.04); h.lookAt(Math.cos(a) * 2, -0.6, Math.sin(a) * 2 + 0.4); h.rotateX(Math.PI / 2); head.add(h); }
+  head.add(mesh(new THREE.SphereGeometry(0.32, 12, 8, 0, Math.PI * 2, 0, 1.9), HA, 0, 0.03, 0.03));
+  const hat = new THREE.Group(); hat.position.set(0, 0.22, 0); hat.rotation.x = 0.12; head.add(hat); hat.add(mesh(new THREE.CylinderGeometry(0.58, 0.6, 0.04, 16), ST, 0, 0, 0)); hat.add(mesh(new THREE.CylinderGeometry(0.27, 0.31, 0.24, 14), ST, 0, 0.13, 0)); hat.add(mesh(new THREE.CylinderGeometry(0.315, 0.315, 0.06, 14), 0x7a5532, 0, 0.05, 0));
+  const arm = (x) => { const g = new THREE.Group(); g.position.set(x, 0.9, 0); KID.add(g); g.add(mesh(new THREE.CylinderGeometry(0.08, 0.075, 0.4, 7), GR, 0, -0.18, 0)); g.add(mesh(new THREE.SphereGeometry(0.075, 8, 6), SK, 0, -0.4, 0)); return g; };
+  KID.userData.armR = arm(0.31); KID.userData.armL = arm(-0.31);
+  const blob = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false })); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.015; KID.add(blob); }
+const hand = new THREE.Object3D(); hand.position.set(0, -0.4, 0); KID.userData.armR.add(hand);
+const rod = new THREE.Group(); hand.add(rod); const rodLen = 3.4; { const r = mesh(new THREE.CylinderGeometry(0.035, 0.07, rodLen, 6), 0x2a2a2a, 0, rodLen / 2, 0); rod.add(r); rod.add(mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.6, 8), 0xc9a26a, 0, 0.4, 0)); rod.add(mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 10), 0x888888, 0.12, 0.9, 0)); }
+rod.rotation.x = -0.95; rod.rotation.z = -0.15; const tip = new THREE.Object3D(); tip.position.set(0, rodLen, 0); rod.add(tip);
 const lineGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 16 }, () => new V3())); const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })); scene.add(line);
 const bob = new THREE.Group(); bob.add(mesh(new THREE.SphereGeometry(0.18, 10, 8), 0xffffff, 0, 0.05, 0)); { const t = mesh(new THREE.SphereGeometry(0.185, 10, 8, 0, 6.3, 0, 1.4), 0xe0443a, 0, 0.05, 0); bob.add(t); } bob.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.35, 5), 0xe0443a, 0, 0.3, 0)); bob.visible = false; scene.add(bob);
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ color: 0x0a1a2a, transparent: true, opacity: 0.35, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.scale.set(1.6, 0.6, 1); shadow.visible = false; scene.add(shadow);
@@ -233,8 +247,7 @@ function showFish3D(canvas, f) { if (!RR) { RR = new THREE.WebGLRenderer({ canva
 /* ================= 每一格 ================= */
 let T = 0, last = performance.now();
 function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt; waterU.t.value = T;
-  if (F.st === 'charge') { F.t += dt; F.pow = (Math.sin(F.t * 2.6 - Math.PI / 2) + 1) / 2; $('#power i').style.width = (F.pow * 100) + '%'; rod.rotation.x = -0.95 + F.pow * 1.0; }
-  else rod.rotation.x += ((F.st === 'fight' ? -0.55 - Math.min(1, F.ten) * 0.35 : -0.95) - rod.rotation.x) * Math.min(1, dt * 8);
+  if (F.st === 'charge') { F.t += dt; F.pow = (Math.sin(F.t * 2.6 - Math.PI / 2) + 1) / 2; $('#power i').style.width = (F.pow * 100) + '%'; }
   if (F.st === 'fly') { F.t += dt * 1.6; const k = Math.min(1, F.t); bob.visible = true; const tp = tip.getWorldPosition(new V3()); bob.position.set(tp.x + (F.bx - tp.x) * k, tp.y + (0.1 - tp.y) * k + Math.sin(k * Math.PI) * (2 + F.dist * 0.25), tp.z + (F.bz - tp.z) * k); if (k >= 1) landed(); }
   if (F.st === 'wait') { F.waitT -= dt; bob.position.set(F.bx, 0.12 + Math.sin(T * 2.5) * 0.06, F.bz); if (F.waitT < 1.2 && Math.random() < dt * 3) { rippleAt(F.bx, F.bz, 0.6); bob.position.y -= 0.08; } if (F.waitT <= 0) bite(); }
   if (F.st === 'bite') { F.t += dt; bob.position.set(F.bx, -0.25 + Math.sin(T * 30) * 0.05, F.bz); if (F.t > 1.15) { msg('太慢了，魚跑掉了'); reelIn(); } }
@@ -244,7 +257,12 @@ function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now;
   for (const r of ripple) { r.t += dt; r.m.scale.setScalar(1 + r.t * 4 * r.s); r.m.material.opacity = Math.max(0, 0.8 - r.t * 0.8); } for (let i = ripple.length - 1; i >= 0; i--) if (ripple[i].t > 1) { scene.remove(ripple[i].m); ripple[i].m.geometry.dispose(); ripple[i].m.material.dispose(); ripple.splice(i, 1); }
   for (const s of spray) { s.t += dt; s.v.y -= 12 * dt; s.m.position.addScaledVector(s.v, dt); } for (let i = spray.length - 1; i >= 0; i--) if (spray[i].t > 0.9) { scene.remove(spray[i].m); spray.splice(i, 1); }
   for (const g of deco.children) if (g.userData.tw != null) g.visible = Math.sin(T * 2 + g.userData.tw) > -0.3;
-  cam.position.x = Math.sin(T * 0.3) * 0.15; cam.position.y = 4.2 + Math.sin(T * 0.5) * 0.05;
+  /* 主角的動作：等待時輕輕呼吸；蓄力時手往後拉；甩出去時手往前揮；拉魚時身體往後仰、左手轉捲線器 */
+  { const U = KID.userData, ar = U.armR, al = U.armL; let ax = 0.75, lx = 0.7, lean = 0, rt = -0.8;   /* rt：釣竿在世界裡的角度（0＝直立、負＝往前倒向海） */
+    if (F.st === 'charge') { ax = 0.75 + F.pow * 1.5; rt = -0.8 + F.pow * 1.35; lean = 0.1 * F.pow; } else if (F.st === 'fly') { const k = Math.max(0, 1 - F.t * 3); ax = 0.6 + k * 1.2; rt = -1.05 + k * 1.2; lean = -0.08; } else if (F.st === 'fight') { ax = 1.15 + Math.min(1, F.ten) * 0.35; rt = -0.35 + Math.min(1, F.ten) * 0.15; lean = 0.06 + Math.min(1, F.ten) * 0.14; lx = 0.95 + (F.held ? Math.sin(T * 14) * 0.35 : 0); } else if (F.st === 'bite') { ax = 1.2; rt = -0.4; } else if (F.st === 'wait') { rt = -0.95; }
+    ar.rotation.x += (ax - ar.rotation.x) * Math.min(1, dt * 12); KID.userData.rt = (KID.userData.rt ?? rt) + (rt - (KID.userData.rt ?? rt)) * Math.min(1, dt * 12); rod.rotation.x = KID.userData.rt - ar.rotation.x; al.rotation.x += (lx - al.rotation.x) * Math.min(1, dt * 10); al.rotation.z = -0.5; ar.rotation.z = 0.15;
+    KID.rotation.x += (lean - KID.rotation.x) * Math.min(1, dt * 6); KID.position.y = 1.02 + Math.sin(T * 2.2) * 0.008; U.head.rotation.y = F.st === 'idle' ? Math.sin(T * 0.4) * 0.25 : 0; U.head.rotation.x = F.st === 'wait' ? 0.12 : 0; }
+  cam.position.x = 1.1 + Math.sin(T * 0.3) * 0.08; cam.position.y = 3.6 + Math.sin(T * 0.5) * 0.04; cam.lookAt(0, 0.8, -10);
   R.render(scene, cam); requestAnimationFrame(loop); }
 
 /* ================= 畫面上的字 ================= */
