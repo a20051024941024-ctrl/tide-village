@@ -10523,5 +10523,11 @@
  "🧭 能去：": "🧭 Can reach: ",
  "，還有前面的海": ", plus the earlier seas",
  "船跟海連在一起了：雙人划艇能去苔森之島，四人小艇能去冰封群島、神秘島、深海浮台。船不夠大，浪會把你推回來，阿海也不載你去（以前在那裡釣過魚的人照樣能去）。": "Boats and seas are now linked: the two-person rowboat reaches Moss Isle; the four-person boat reaches the Frozen Isles, Mystic Isle and the Abyss Platform. Without a big enough boat the waves push you back and Ahai will not take you (if you have fished there before, you still can go).",
- "上面那條變成「現在的目標」：買船 → 去那片海釣到幾種魚 → 存下一艘船，一步一步告訴你接下來要做什麼，點它會帶你去。": "The bar at the top is now your \"current goal\": buy a boat → catch a few kinds in that sea → save for the next boat. It tells you what to do next step by step; tap it to be guided."
+ "上面那條變成「現在的目標」：買船 → 去那片海釣到幾種魚 → 存下一艘船，一步一步告訴你接下來要做什麼，點它會帶你去。": "The bar at the top is now your \"current goal\": buy a boat → catch a few kinds in that sea → save for the next boat. It tells you what to do next step by step; tap it to be guided.",
+ "能去": "Reaches ",
+ "・招牌「": "・Star fish \"",
+ "種海魚等你釣": " kinds of sea fish waiting",
+ "探索完成！": " explored!",
+ "下一個目標：": "Next goal: ",
+ "每片海釣到目標的種數，會跳「探索完成」，馬上告訴你下一個目標；存船的目標會寫出那片海的招牌魚。": "Catch the target number of kinds in each sea to get \"Explored!\" and see your next goal right away; boat goals now show that sea's star fish."
 }

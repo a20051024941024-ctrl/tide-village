@@ -26655,6 +26655,9 @@ function zoneGot(Z){ return zoneFish(Z).filter(f => (rec.count || {})[f.id] > 0)
 function boatTier(){ let t = -1; for (const k of ((rec && rec.boats) || [])) t = Math.max(t, BOAT_ORDER.indexOf(k)); return t; }
 function zoneOK(Z, kind){ const t = kind != null ? BOAT_ORDER.indexOf(kind) : boatTier(); return t >= Z.boat || zoneGot(Z) > 0; }
 function zoneAt(x, z){ for (const Z of ZONES) if (Z.c && Math.hypot(x - Z.c[0], z - Z.c[1]) < Z.r) return Z; return null; }
+function zoneTop(Z){ return Math.max(0, ...zoneFish(Z).map(f => fishPrice(f, f.max))); }   /* v1104 那片海最值錢的一條能賣多少 */
+function zoneStar(Z){ const R = { '傳說':3, '稀有':2, '常見':1 }; return zoneFish(Z).slice().sort((a, b) => (R[b.rarity] || 0) - (R[a.rarity] || 0) || b.max - a.max)[0]; }   /* 招牌魚：最稀有、最大的那條 */
+function zoneDone(){ for (const Z of ZONES){ if (!zoneOK(Z) || LS.get('tide.zd_' + Z.k, false)) continue; const need = Math.min(Z.need, zoneFish(Z).length); if (zoneGot(Z) >= need){ LS.set('tide.zd_' + Z.k, true); try { SFX.catch(); buzz([60, 40, 120]); FX.emit(me.pos.x, me.pos.y + 1.6, me.pos.z, 36, '#ffd84a', 1.3, 3, 1); } catch(e){} flash(`🏅 ${Z.n}探索完成！`, 2.4); const nx = goalNow(); if (nx) setTimeout(() => { try { toast('下一個目標：' + nx.t); } catch(e){} }, 2600); } } }   /* v1104 每片海完成有慶祝，馬上告訴你下一步 */
 function boatKindName(i){ const k = BOAT_ORDER[i]; return k && BOAT_KINDS[k] ? BOAT_KINDS[k].name : '更大的船'; }
 /* 開船時：船的等級不夠的海進不去（浪推回來）；第一次開進一片海跳一張卡 */
 function zoneMove(nx, nz){ const Z = zoneAt(nx, nz); if (!Z || zoneAt(me.pos.x, me.pos.z) === Z) return true;
@@ -26666,10 +26669,11 @@ function voyZoneGate(id){ const Z = ZONES.find(z => z.k === ZONE_DOCK[id]); if (
 function goFerry(Z){ const q = W2S.on && W2 && W2.posts && W2.posts.voy && W2.posts.voy.arrive; if (q && W2.near(me.pos.x, me.pos.z)) navTo(`阿海（坐船去${Z.n}）`, q.x, q.z); else if (Z.c) navTo(Z.n + '的海', Z.c[0], Z.c[1], Z.r); }
 /* 現在該做什麼（目標條用） */
 function goalNow(){ const t = boatTier(), boatGo = () => { const q = W2S.on && W2 && W2.posts && W2.posts.boatshop; if (q) navTo('潮汐船行', q.x, q.z); else toast('到港口的潮汐船行買船'); };
-  if (t < 0){ const B = BOAT_KINDS[BOAT_ORDER[0]]; return { ic:B.ic, t: rec.coins >= B.price ? `錢夠了！去潮汐船行買${B.name}` : `存錢買第一艘船：${B.name}`, s:'有了船就能划出港口，去外海釣魚', c:rec.coins, m:B.price, go:boatGo }; }
+  if (t < 0){ const B = BOAT_KINDS[BOAT_ORDER[0]]; return { ic:B.ic, t: rec.coins >= B.price ? `錢夠了！去潮汐船行買${B.name}` : `存錢買第一艘船：${B.name}`, s:`有了船就能划出港口：${zoneFish(ZONES[0]).length} 種海魚等你釣`, c:rec.coins, m:B.price, go:boatGo }; }
   for (const Z of ZONES){ if (Z.boat > t) continue; const all = zoneFish(Z).length, need = Math.min(Z.need, all), got = zoneGot(Z); if (got < need) return { ic:Z.ic, t:`${Z.c ? '去' : '開船去'}${Z.n}，釣到 ${need} 種那裡的魚`, s: Z.c ? `找港口的阿海坐船過去・${Z.why || ''}${Z.why ? '・' : ''}一共 ${all} 種` : '上自己的船划出港口，在海上拋竿', c:got, m:need, go: () => { if (Z.c) goFerry(Z); else toast('上你自己的船，划出港口在海上拋竿'); } }; }
   const nk = BOAT_ORDER[t + 1], B = nk && BOAT_KINDS[nk];
-  if (B){ const Zs = ZONES.filter(z => z.boat === t + 1), nf = Zs.reduce((a, z) => a + zoneFish(z).length - zoneGot(z), 0); return { ic:B.ic, t: rec.coins >= B.price ? `錢夠了！去潮汐船行買${B.name}` : `存錢買下一艘船：${B.name}`, s:`買了可以去${Zs.map(z => z.n).join('、')}：${nf} 種新魚`, c:rec.coins, m:B.price, go:boatGo }; }
+  if (B){ const Zs = ZONES.filter(z => z.boat === t + 1), nf = Zs.reduce((a, z) => a + zoneFish(z).length - zoneGot(z), 0); const st = Zs.map(zoneStar).filter(Boolean).sort((a, b) => b.max - a.max)[0];
+    return { ic:B.ic, t: rec.coins >= B.price ? `錢夠了！去潮汐船行買${B.name}` : `存錢買下一艘船：${B.name}`, s:`能去${Zs.map(z => z.n).join('、')}：${nf} 種新魚${st ? `・招牌「${st.name}」${st.rarity}` : ''}`, c:rec.coins, m:B.price, go:boatGo }; }
   let best = null; for (const Z of ZONES){ const left = zoneFish(Z).length - zoneGot(Z); if (left > 0 && (!best || left > best.left)) best = { Z, left }; }
   if (best) return { ic:'📖', t:`圖鑑：${best.Z.n}還有 ${best.left} 種沒釣過`, s:'沒釣過的魚在圖鑑裡是黑影，看提示換時間、天氣、魚餌', c:zoneGot(best.Z), m:zoneFish(best.Z).length, go: () => ui3OpenGroup('dex') };
   return null; }
@@ -26681,7 +26685,7 @@ function goalBar(){ let g = $('#goal3'); document.body.classList.toggle('nb', nb
   set('.gi', G.ic); set('.gt', G.t); set('.gs', G.s || ''); const c = Math.min(G.c, G.m); set('.gb em', G.m >= 100 ? `🪙 ${c.toLocaleString()} / ${G.m.toLocaleString()}` : `${c} / ${G.m}`);
   g.querySelector('.gb i').style.width = (G.m ? c / G.m * 100 : 0).toFixed(1) + '%'; g.classList.toggle('ready', G.c >= G.m);
   if (!LS.get('tide.goalTold', false) && !nbGate()){ LS.set('tide.goalTold', true); setTimeout(() => { try { toast('上面那條是「現在的目標」：照著做就會一直有新的海、新的魚。點它會帶你去。'); } catch(e){} }, 4000); } }
-setInterval(() => { try { goalBar(); } catch(e){} try { const g = Guide.i !== 'done' && Guide.i != null && GUIDE[Guide.i]; if (g && g.t === '存錢買第一艘船' && rec.total >= 5 && !LS.get('tide.guideRw', false) && now() > (goalBar.rt || 0)){ goalBar.rt = now() + 30; guideReward(); } } catch(e){} }, 700);   /* v1099 買船基金提早到「存錢買船」這一步就給（伺服器只要釣過 5 條） */
+setInterval(() => { try { goalBar(); } catch(e){} try { if (!nbGate()) zoneDone(); } catch(e){} try { const g = Guide.i !== 'done' && Guide.i != null && GUIDE[Guide.i]; if (g && g.t === '存錢買第一艘船' && rec.total >= 5 && !LS.get('tide.guideRw', false) && now() > (goalBar.rt || 0)){ goalBar.rt = now() + 30; guideReward(); } } catch(e){} }, 700);   /* v1099 買船基金提早到「存錢買船」這一步就給（伺服器只要釣過 5 條） */
 /* v1095 作者：「多一個建造按鈕在那個今天的旁邊」→ 在自己（或一起住）的小島上，「今天」旁邊多一顆 🔨 建造，再按一次就完成 */
 function ui3Build(){ if (!onIsle || !canEditIsle()) return; if (Build.on){ stopBuild(); } else { if (House.on){ toast('在屋子裡擺家具，用左上的「擺家具」'); return; } if (onIsle.owner !== myIdOrMe()) loadIsleP(); Build.on = true; isleUnbatch(isleGroup); renderBuildBar(); isleRefresh(); } ui3Cur(); }
 function ui3Cur(){ { const bb = $('#menu .mbtn[data-group="build"]'); if (bb){ const on = !!onIsle && canEditIsle() && !House.on; if (bb.hidden === on) bb.hidden = !on; const lab = Build.on ? '完成' : '建造', l = bb.querySelector('.g3l'); if (l && l.textContent !== i18nT(lab)) l.textContent = i18nT(lab); } } const C = $('#cur3'); if (!C) return; for (const id of ['coins', 'love3']){ const e = document.getElementById(id); if (e && e.parentNode !== C) C.appendChild(e); }
@@ -26700,6 +26704,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1104', d:'12/2', items:[['🏅','每片海釣到目標的種數，會跳「探索完成」，馬上告訴你下一個目標；存船的目標會寫出那片海的招牌魚。']] },
   { id:'u1103', d:'12/2', items:[['🧭','船跟海連在一起了：雙人划艇能去苔森之島，四人小艇能去冰封群島、神秘島、深海浮台。船不夠大，浪會把你推回來，阿海也不載你去（以前在那裡釣過魚的人照樣能去）。'],['🎯','上面那條變成「現在的目標」：買船 → 去那片海釣到幾種魚 → 存下一艘船，一步一步告訴你接下來要做什麼，點它會帶你去。']] },
   { id:'u1102', d:'12/2', items:[['🐟','划船時看到的魚群影子，現在會待在海裡自己游，不會再跟著船跑。'],['🛶','上面的船進度條寫清楚是「下一艘船」，錢夠了會直接說可以去買。']] },
   { id:'u1101', d:'12/2', items:[['🛶','老玩家也有新任務了：存錢買一艘自己的船，划出港口看看。已經有船的人直接從划船出港開始。']] },
