@@ -39,7 +39,7 @@ label.f{display:block;margin:10px 0 4px;font-weight:800;font-size:13px}
 .cur{width:16px;height:16px;flex:none}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fffdf7;border-top:2px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
 nav .in{display:flex;width:100%;max-width:560px}
-nav button{flex:1;border:0;background:none;padding:8px 0 9px;font-size:12px;font-weight:800;color:var(--soft);display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+nav button{flex:1;border:0;background:none;padding:8px 0 9px;font-size:11.5px;font-weight:800;color:var(--soft);display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
 nav button b{font-size:21px;line-height:1}
 nav button.on{color:var(--g)}
 nav .dot{position:absolute;top:4px;left:56%;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:18px;padding:0 5px}
@@ -67,6 +67,8 @@ hr{border:0;border-top:2px dashed var(--line);margin:10px 0}
 .photoPick{display:flex;align-items:center;gap:10px}
 #turn{display:none;position:fixed;inset:0;z-index:99;background:var(--g);color:#fff;font-weight:900;font-size:20px;text-align:center;align-items:center;justify-content:center;flex-direction:column;gap:10px}#turn b{font-size:56px;animation:tn 1.6s infinite}@keyframes tn{0%,40%{transform:rotate(90deg)}70%,100%{transform:rotate(0)}}
 @media (orientation:landscape) and (max-height:520px){#turn{display:flex}}
+.gal{display:flex;gap:6px;overflow-x:auto}.gal img{width:120px;height:90px;object-fit:cover;border-radius:10px;flex:none}.gal .x{position:relative}.gal .x button{position:absolute;top:2px;right:2px;border:0;border-radius:50%;width:22px;height:22px;background:#000a;color:#fff}
+.link{display:block;background:#e3eefc;color:#1f4f8e;border-radius:10px;padding:10px 12px;font-weight:800;text-decoration:none;word-break:break-all}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14px}.kv b{color:var(--soft);font-weight:700}
 </style>
 </head>
@@ -78,7 +80,8 @@ hr{border:0;border-top:2px dashed var(--line);margin:10px 0}
 <div id="cartBar"></div>
 <nav><div class="in">
   <button data-tab="home" class="on"><b>🏪</b>逛市集</button>
-  <button data-tab="orders"><b>📦</b>我的訂單<span class="dot" id="dotO" hidden></span></button>
+  <button data-tab="board"><b>📋</b>委託板<span class="dot" id="dotB" hidden></span></button>
+  <button data-tab="orders"><b>📦</b>訂單<span class="dot" id="dotO" hidden></span></button>
   <button data-tab="shop"><b>🧰</b>我的店<span class="dot" id="dotS" hidden></span></button>
   <button data-tab="me"><b>🙂</b>我</button>
 </div></nav>
@@ -176,6 +179,19 @@ const Local = (() => { const K = 'mcshop.demo', bc = 'BroadcastChannel' in windo
     async claimAdmin() { const d = db(); if (d.admins.length) err('已經有管理員了'); d.admins.push(me()); put(d); },
     async adminStores() { return db().stores.slice().reverse(); },
     async adminSet(id, st) { const d = db(); if (!d.admins.includes(me())) err('只有管理員可以審核'); d.stores.find(s => s.id === id).status = st; put(d); },
+    async reqs() { return (db().reqs || []).slice().sort((a, b) => a.created_at < b.created_at ? 1 : -1); },
+    async req(id) { return (db().reqs || []).find(r => r.id === id) || null; },
+    async saveReq(r) { const d = db(); d.reqs = d.reqs || []; if (r.id) { const x = d.reqs.find(v => v.id === r.id && v.owner === me()); if (!x) err('只有發委託的人可以改'); ['status', 'owner', 'taker', 'log'].forEach(k => delete r[k]); Object.assign(x, r, { updated_at: now() }); put(d); return x; }
+      const n = Object.assign({ id: uid4(), owner: me(), status: 'open', taker: null, taker_name: '', price: null, price_cur: '', log: [{ s: 'open', t: now() }], created_at: now(), updated_at: now() }, r); d.reqs.push(n); put(d); return n; },
+    async offers(reqId) { return (db().offers || []).filter(o => o.req_id === reqId).sort((a, b) => a.created_at < b.created_at ? -1 : 1); },
+    async saveOffer(o) { const d = db(); d.offers = d.offers || []; const r = (d.reqs || []).find(v => v.id === o.req_id); if (!r || r.status !== 'open') err('這個委託已經有人接了'); if (r.owner === me()) err('不能接自己的委託');
+      const x = d.offers.find(v => v.req_id === o.req_id && v.user_id === me()); if (x) Object.assign(x, o); else d.offers.push(Object.assign({ id: uid4(), user_id: me(), created_at: now() }, o)); put(d); },
+    async delOffer(id) { const d = db(); d.offers = (d.offers || []).filter(o => !(o.id === id && o.user_id === me())); put(d); },
+    async reqAccept(reqId, offerId) { const d = db(), r = d.reqs.find(v => v.id === reqId), o = d.offers.find(v => v.id === offerId); if (!r || r.owner !== me()) err('只有發委託的人可以選'); if (r.status !== 'open') err('這個委託已經有人接了');
+      Object.assign(r, { status: 'taken', taker: o.user_id, taker_name: o.name, taker_contact: o.contact, price: o.price, price_cur: o.cur, updated_at: now() }); r.log.push({ s: 'taken', t: now(), who: o.name }); put(d); },
+    async reqStatus(reqId, st) { const d = db(), r = d.reqs.find(v => v.id === reqId), own = r.owner === me(), tk = r.taker === me();
+      const ok = (own && st === 'cancelled' && ['open', 'taken'].includes(r.status)) || (own && st === 'done' && ['taken', 'delivered'].includes(r.status)) || (tk && st === 'delivered' && r.status === 'taken') || (tk && st === 'open' && r.status === 'taken'); if (!ok) err('這個委託現在不能改成這個狀態');
+      if (st === 'open') { d.offers = d.offers.filter(o => !(o.req_id === reqId && o.user_id === r.taker)); Object.assign(r, { taker: null, taker_name: '', taker_contact: '', price: null, price_cur: '' }); r.log.push({ s: 'giveup', t: now() }); } else r.log.push({ s: st, t: now() }); r.status = st; r.updated_at = now(); put(d); },
     subscribe(f) { subs.push(f); },
     account: () => ({ anon: true }), async bindEmail() { err('試玩模式不能綁 Email，等管理員貼上 SQL 之後再綁'); }, async loginEmail() { err('試玩模式不能用 Email 登入'); },
   }; })();
@@ -190,7 +206,7 @@ const Cloud = (() => { let sb = null, user = null, subs = [], ch = null; const e
       user = data.session.user; API.uid = user.id;
       const t = await T('shop_stores').select('id').limit(1); if (t.error) { const missing = /42P01|PGRST20|does not exist|schema cache/i.test((t.error.code || '') + ' ' + (t.error.message || '')); const e = new Error(missing ? 'nosql' : 'net'); if (missing) Cloud.noSql = true; throw e; }
       sb.auth.onAuthStateChange((ev, s) => { if (s && s.user && s.user.id !== API.uid) location.reload(); else if (s && s.user) user = s.user; });
-      ch = sb.channel('shop-orders').on('postgres_changes', { event: '*', schema: 'public', table: 'shop_orders' }, p => subs.forEach(f => f(p))).subscribe();
+      ch = sb.channel('shop-orders').on('postgres_changes', { event: '*', schema: 'public', table: 'shop_orders' }, p => subs.forEach(f => f(p))).on('postgres_changes', { event: '*', schema: 'public', table: 'shop_requests' }, p => subs.forEach(f => f(p))).on('postgres_changes', { event: '*', schema: 'public', table: 'shop_offers' }, p => subs.forEach(f => f(p))).subscribe();
       setInterval(() => { if (!document.hidden) subs.forEach(f => f(null)); }, 20000); },
     async profile() { const d = chk(await T('shop_profiles').select('*').eq('user_id', API.uid).maybeSingle()); return d || { name: '', phone: '', home: '' }; },
     async saveProfile(p) { chk(await T('shop_profiles').upsert(Object.assign({ user_id: API.uid, updated_at: new Date().toISOString() }, p))); },
@@ -213,6 +229,15 @@ const Cloud = (() => { let sb = null, user = null, subs = [], ch = null; const e
     async claimAdmin() { chk(await sb.rpc('shop_claim_admin')); },
     async adminStores() { return chk(await T('shop_stores').select('*').order('created_at', { ascending: false }).limit(300)); },
     async adminSet(id, st) { chk(await sb.rpc('shop_admin_set', { p_store: id, p_status: st })); },
+    async reqs() { return chk(await T('shop_requests').select('*').order('created_at', { ascending: false }).limit(200)); },
+    async req(id) { return chk(await T('shop_requests').select('*').eq('id', id).maybeSingle()); },
+    async saveReq(r) { if (r.id) { const id = r.id, c = Object.assign({}, r); ['id', 'status', 'owner', 'taker', 'log', 'created_at'].forEach(k => delete c[k]); return chk(await T('shop_requests').update(c).eq('id', id).select().single()); }
+      return chk(await T('shop_requests').insert(Object.assign({ owner: API.uid, log: [{ s: 'open', t: new Date().toISOString() }] }, r)).select().single()); },
+    async offers(reqId) { return chk(await T('shop_offers').select('*').eq('req_id', reqId).order('created_at')); },
+    async saveOffer(o) { chk(await T('shop_offers').upsert(Object.assign({ user_id: API.uid }, o), { onConflict: 'req_id,user_id' })); },
+    async delOffer(id) { chk(await T('shop_offers').delete().eq('id', id)); },
+    async reqAccept(reqId, offerId) { chk(await sb.rpc('shop_req_accept', { p_req: reqId, p_offer: offerId })); },
+    async reqStatus(reqId, st) { chk(await sb.rpc('shop_req_status', { p_req: reqId, p_status: st })); },
     subscribe(f) { subs.push(f); },
     account: () => ({ anon: !user || !user.email, email: user && user.email }),
     async bindEmail(email) { const { error } = await sb.auth.updateUser({ email }, { emailRedirectTo: location.origin + location.pathname }); if (error) err(error); },
@@ -275,6 +300,42 @@ const VIEWS = {
     m.querySelectorAll('[data-add]').forEach(e => e.onclick = ev => { ev.stopPropagation(); const p = ps.find(x => x.id === e.dataset.add); if (s.paused) return toast('這家店暫停接單中'); if (s.owner === API.uid && API.mode === 'cloud') return toast('這是你自己的店'); addCart(s, p, +e.dataset.d); render(); });
     m.querySelectorAll('[data-set]').forEach(e => { e.onclick = ev => ev.stopPropagation(); e.onchange = () => { const p = ps.find(x => x.id === e.dataset.set), it = V.cart.items.find(i => i.id === p.id), want = Math.max(0, Math.min(999, parseInt(e.value) || 0)); addCart(s, p, want - (it ? it.qty : 0)); render(); }; });
     m.querySelectorAll('[data-pinfo]').forEach(e => e.onclick = () => { const p = ps.find(x => x.id === e.dataset.pinfo); productInfo(s, p); }); },
+
+  /* ---------- 委託板：大家發「我想要有人幫我做…」，會做的人出價來接 ---------- */
+  async board(m) { setTitle('委託板'); let rs; try { rs = await DB.reqs(); } catch (e) { m.innerHTML = `<div class="empty"><b>🧩</b>委託板還沒開通<br><span class="small">管理員要先貼 295 那個 SQL</span></div>`; return; }
+    const seg = V.bseg || 'open', mine = r => r.owner === API.uid || r.taker === API.uid;
+    const L = seg === 'open' ? rs.filter(r => r.status === 'open') : seg === 'going' ? rs.filter(r => ['taken', 'delivered'].includes(r.status)) : rs.filter(mine);
+    V.seenB = Object.fromEntries(rs.map(r => [r.id, r.status + ':' + r.updated_at])); LS.set('mcshop.seenB', V.seenB); dots();
+    m.innerHTML = `<button class="btn full gold" id="newReq">📋 我要發委託</button><div style="height:10px"></div>
+      <div class="seg"><button data-bs="open" class="${seg === 'open' ? 'on' : ''}">徵求中（${rs.filter(r => r.status === 'open').length}）</button><button data-bs="going" class="${seg === 'going' ? 'on' : ''}">進行中</button><button data-bs="mine" class="${seg === 'mine' ? 'on' : ''}">跟我有關</button></div>
+      ${L.length ? L.map(rcard).join('') : `<div class="empty"><b>📋</b>${seg === 'open' ? '現在沒有人在徵求<br>想找人幫忙蓋東西、做機器、挖資源，就發一個委託吧' : '沒有'}</div>`}`;
+    $('#newReq').onclick = () => reqForm(null);
+    m.querySelectorAll('[data-bs]').forEach(b => b.onclick = () => { V.bseg = b.dataset.bs; render(); });
+    m.querySelectorAll('[data-req]').forEach(e => e.onclick = () => go('req', e.dataset.req)); },
+
+  async req(m, id) { const r = await DB.req(id); if (!r) { m.innerHTML = '<div class="empty"><b>❓</b>找不到這個委託</div>'; return; } setTitle('委託', true);
+    const os = await DB.offers(id), own = r.owner === API.uid, tk = r.taker === API.uid, myOffer = os.find(o => o.user_id === API.uid), RS = REQST[r.status];
+    const idx = { open: 0, taken: 1, delivered: 2, done: 3 }[r.status] ?? -1;
+    m.innerHTML = `<div class="card"><div class="row"><div class="grow"><span class="tag">${(CAT[r.cat] || CAT.other)[1]} ${(CAT[r.cat] || CAT.other)[2]}</span> <span class="tag ${RS[1]}">${RS[0]}</span></div><span class="muted small">${ago(r.created_at)}</span></div>
+        <h2 style="margin:8px 0 4px">${esc(r.title)}</h2><div class="muted small">發委託：${esc(r.owner_name)}${r.contact ? '（' + esc(r.contact) + '）' : ''}</div>
+        ${r.status !== 'cancelled' ? `<div class="steps">${[0, 1, 2, 3].map(i => `<i class="${i <= idx ? 'on' : ''}"></i>`).join('')}</div><div class="row small muted" style="justify-content:space-between"><span>徵求中</span><span>有人接了</span><span>完工</span><span>驗收完成</span></div>` : ''}
+        ${r.descr ? `<div style="white-space:pre-wrap;margin-top:10px">${esc(r.descr)}</div>` : ''}
+        ${r.link ? `<div style="margin-top:10px"><a class="link" href="${esc(r.link)}" target="_blank" rel="noopener noreferrer nofollow">🔗 教學／參考連結<br><span class="small" style="font-weight:600">${esc(r.link)}</span></a></div>` : ''}
+        ${(r.photos || []).length ? `<div class="gal" style="margin-top:10px">${r.photos.map(u => `<img src="${esc(u)}" data-big="${esc(u)}" alt="">`).join('')}</div>` : ''}
+        <div class="kv" style="margin-top:10px"><b>預算</b><span>${r.budget ? money(r.budget, r.cur) : '可以談'}</span>${r.address ? `<b>地點</b><span>${esc(r.address)}</span>` : ''}${r.deadline ? `<b>希望</b><span>${esc(r.deadline)}</span>` : ''}${r.mats ? `<b>材料</b><span>${r.mats === 'buyer' ? '我出材料' : '接的人出材料'}</span>` : ''}${r.taker ? `<b>接的人</b><span>${esc(r.taker_name)}${r.taker_contact ? '（' + esc(r.taker_contact) + '）' : ''}・${money(r.price, r.price_cur)}</span>` : ''}</div></div>
+      <div id="ract" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"></div>
+      <h3 style="margin:6px 2px 8px">🙋 想接的人（${os.length}）</h3>
+      ${os.length ? os.map(o => `<div class="card"><div class="row"><div class="grow"><b>${esc(o.name)}</b> ${o.user_id === r.taker ? '<span class="tag ok">接下了</span>' : ''}<div class="muted small">${esc(o.contact || '')} · ${ago(o.created_at)}</div></div>${money(o.price, o.cur)}</div>${o.msg ? `<div style="white-space:pre-wrap;margin-top:6px">${esc(o.msg)}</div>` : ''}
+        ${own && r.status === 'open' ? `<button class="btn sm" style="margin-top:8px" data-pick="${o.id}">選這個人</button>` : ''}${o.user_id === API.uid && r.status === 'open' ? `<button class="btn sm ghost" style="margin-top:8px" data-unoffer="${o.id}">收回出價</button>` : ''}</div>`).join('') : `<div class="empty" style="padding:16px"><b>🙋</b>還沒有人出價</div>`}`;
+    const A = $('#ract'), btn = (txt, cls, fn) => { const e = document.createElement('button'); e.className = 'btn ' + cls; e.style.flex = '1'; e.textContent = txt; e.onclick = () => busy(e, fn); A.appendChild(e); };
+    const st = (s, ask) => async () => { if (ask && !confirm(ask)) return; await DB.reqStatus(r.id, s); toast('已更新'); render(); };
+    if (own) { if (r.status === 'open') { btn('✏️ 修改', 'ghost', async () => reqForm(r)); btn('取消委託', 'red', st('cancelled', '確定要取消這個委託？')); }
+      if (r.status === 'taken' || r.status === 'delivered') { btn('驗收完成', '', st('done', r.status === 'taken' ? '對方還沒按完工，確定已經做好了嗎？' : '')); if (r.status === 'taken') btn('取消委託', 'ghost', st('cancelled', '確定要取消？記得先跟接的人講好')); } }
+    else if (tk) { if (r.status === 'taken') { btn('🔨 我做好了（完工）', 'gold', st('delivered')); btn('放棄', 'ghost', st('open', '確定要放棄？委託會回到徵求中')); } }
+    else if (r.status === 'open') btn(myOffer ? '✏️ 改我的出價' : '🙋 我來接', '', async () => offerForm(r, myOffer));
+    m.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => busy(b, async () => { if (!confirm('就選這個人？其他人就不能再出價了')) return; await DB.reqAccept(r.id, b.dataset.pick); toast('選好了！記得在遊戲裡跟對方約'); render(); }));
+    m.querySelectorAll('[data-unoffer]').forEach(b => b.onclick = () => busy(b, async () => { await DB.delOffer(b.dataset.unoffer); toast('收回了'); render(); }));
+    m.querySelectorAll('[data-big]').forEach(i => i.onclick = () => sheet(`<img src="${esc(i.dataset.big)}" style="width:100%;border-radius:12px" alt=""><br><br><button class="btn full ghost" onclick="document.getElementById('sheet').classList.remove('on')">關閉</button>`)); },
 
   /* ---------- 我的訂單（買家） ---------- */
   async orders(m) { setTitle('我的訂單'); const [os, stores] = await Promise.all([DB.myOrders(), DB.stores()]); const sn = Object.fromEntries(stores.map(s => [s.id, s.name]));
@@ -341,6 +402,10 @@ const VIEWS = {
     m.querySelectorAll('[data-as]').forEach(b => b.onclick = () => busy(b, async () => { await DB.adminSet(b.dataset.as, b.dataset.st); toast('好了'); render(); })); },
 };
 
+const REQST = { open: ['徵求中', 'new'], taken: ['有人接了', 'wait'], delivered: ['完工，等驗收', 'ok'], done: ['完成', 'ok'], cancelled: ['已取消', 'bad'] };
+function rcard(r) { const RS = REQST[r.status], ph = (r.photos || [])[0];
+  return `<div class="card row" data-req="${r.id}" style="cursor:pointer;align-items:flex-start">${ph ? `<img class="thumb" src="${esc(ph)}" alt="">` : `<div class="thumb">${(CAT[r.cat] || CAT.other)[1]}</div>`}<div class="grow"><b>${esc(r.title)}</b> <span class="tag ${RS[1]}">${RS[0]}</span>
+    <div class="muted small" style="margin-top:2px">${esc(r.owner_name)} · ${ago(r.created_at)}${r.link ? ' · 🔗有教學' : ''}${(r.photos || []).length ? ' · 🖼️' + r.photos.length : ''}</div><div class="small" style="margin-top:4px">預算 ${r.budget ? money(r.budget, r.cur) : '可以談'}</div></div></div>`; }
 /* ---------- 卡片 ---------- */
 function pcard(p, s, showStore) { const it = V.cart.items.find(i => i.id === p.id), q = it ? it.qty : 0, out = p.stock != null && p.stock <= 0;
   return `<div class="pcard"><div data-pinfo="${p.id}" ${showStore ? `data-pstore="${s.id}"` : ''} style="cursor:pointer">${thumb(p.photo, p.category)}</div><div class="b"><div class="nm" ${showStore ? `data-pstore="${s.id}"` : `data-pinfo="${p.id}"`} style="cursor:pointer">${esc(p.name)} ${p.kind === 'service' ? '<span class="tag svc">委託</span>' : ''}</div>
@@ -379,6 +444,39 @@ async function checkout() { const s = await DB.store(V.cart.store); if (!s) retu
       V.tab = 'orders'; V.stack = []; document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x.dataset.tab === 'orders')); go('order', o.id); }); };
   const keep = () => { const box = $('#sheetBox'); box.querySelectorAll('[data-note]').forEach(e => V.cart.items[+e.dataset.note].note = e.value); box.querySelectorAll('[data-mats]').forEach(e => V.cart.items[+e.dataset.mats].mats = e.value); if ($('#oName')) { p.name = $('#oName').value; p.phone = $('#oPhone').value; } if ($('#oAD')) p.home = coordRead('oA') || p.home; saveCart(); };
   draw(); }
+
+/* ---------- 發委託／改委託 ---------- */
+function reqForm(r) { const p = V.prof || {}, x = r ? Object.assign({}, r) : { title: '', descr: '', cat: 'build', budget: 0, cur: 'diamond', link: '', photos: [], address: p.home || '', mats: '', deadline: '', owner_name: p.name || '', contact: p.phone || '' }; x.photos = (x.photos || []).slice();
+  const draw = () => { sheet(`<h2>${r ? '✏️ 修改委託' : '📋 發委託'}</h2>
+    <label class="f">想找人做什麼</label><input id="rTitle" maxlength="60" value="${esc(x.title)}" placeholder="例如：幫我蓋一台刷鐵機、挖 10 組鑽石礦">
+    <label class="f">分類</label><select id="rCat">${CATS.map(c => `<option value="${c[0]}" ${c[0] === x.cat ? 'selected' : ''}>${c[1]} ${c[2]}</option>`).join('')}</select>
+    <label class="f">詳細說明</label><textarea id="rDescr" maxlength="1000" placeholder="要多大、什麼風格、有什麼要求…">${esc(x.descr)}</textarea>
+    <label class="f">🔗 教學或參考連結（可不填）</label><input id="rLink" maxlength="400" inputmode="url" value="${esc(x.link)}" placeholder="例如影片或教學網頁的網址 https://…">
+    <label class="f">🖼️ 參考圖片（最多 4 張）</label><div class="gal">${x.photos.map((u, i) => `<div class="x"><img src="${esc(u)}" alt=""><button data-rmph="${i}">✕</button></div>`).join('')}${x.photos.length < 4 ? '<button class="btn ghost" id="rAddPh" style="flex:none;width:120px;height:90px">＋ 加圖片</button>' : ''}</div>
+    <label class="f">預算（0＝可以談）</label><div class="row" style="gap:6px;align-items:flex-start"><input id="rBudget" inputmode="numeric" style="width:100px" value="${x.budget || 0}"><div class="grow">${curPick('rCur', x.cur)}</div></div>
+    <label class="f">材料</label><select id="rMats"><option value="">可以談</option><option value="buyer" ${x.mats === 'buyer' ? 'selected' : ''}>我出材料</option><option value="seller" ${x.mats === 'seller' ? 'selected' : ''}>接的人出材料</option></select>
+    <label class="f">地點（座標，可不填）</label>${coordInputs('rA', x.address)}
+    <label class="f">希望什麼時候好（可不填）</label><input id="rDead" maxlength="40" value="${esc(x.deadline)}" placeholder="例如：這週末前">
+    <label class="f">你的遊戲 ID</label><input id="rName" maxlength="30" value="${esc(x.owner_name)}">
+    <label class="f">其他聯絡方式（可不填）</label><input id="rContact" maxlength="40" value="${esc(x.contact)}" placeholder="Discord 等">
+    <br><div class="row" style="gap:8px"><button class="btn ghost grow" id="rX">取消</button><button class="btn grow" id="rOk">${r ? '儲存' : '發出去'}</button></div>`);
+    $('#rX').onclick = closeSheet;
+    document.querySelectorAll('[data-rmph]').forEach(b => b.onclick = () => { keep(); x.photos.splice(+b.dataset.rmph, 1); draw(); });
+    const ap = $('#rAddPh'); if (ap) ap.onclick = () => busy(ap, async () => { const f = await pickPhoto(); if (!f) return; keep(); toast('上傳中…'); x.photos.push(await DB.upload(f)); draw(); toast('好了'); });
+    $('#rOk').onclick = e => busy(e.target, async () => { keep(); if (!x.title) return toast('請寫想找人做什麼'); if (!x.owner_name) return toast('請填遊戲 ID'); if (x.link && !/^https?:\/\//i.test(x.link)) return toast('連結要是 http 或 https 開頭的網址'); if (!x.cur) return toast('「其他」要打用什麼付');
+      const d = { title: x.title, descr: x.descr, cat: x.cat, budget: Math.max(0, parseInt(x.budget) || 0), cur: x.cur, link: x.link, photos: x.photos, address: x.address, mats: x.mats, deadline: x.deadline, owner_name: x.owner_name, contact: x.contact }; if (r) d.id = r.id;
+      const saved = await DB.saveReq(d); closeSheet(); toast(r ? '存好了' : '委託發出去了！有人出價會通知你'); if (!r) { V.tab = 'board'; V.stack = []; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === 'board')); go('req', saved.id); } else render(); }); };
+  const keep = () => { const g = id => $('#' + id); if (!g('rTitle')) return; x.title = g('rTitle').value.trim(); x.cat = g('rCat').value; x.descr = g('rDescr').value.trim(); x.link = g('rLink').value.trim(); x.budget = g('rBudget').value; x.cur = curRead('rCur'); x.mats = g('rMats').value; x.address = coordRead('rA'); x.deadline = g('rDead').value.trim(); x.owner_name = g('rName').value.trim(); x.contact = g('rContact').value.trim(); };
+  draw(); }
+function offerForm(r, o) { const p = V.prof || {}, x = o || { price: r.budget || 0, cur: r.cur, msg: '', name: p.name || '', contact: p.phone || '' };
+  sheet(`<h2>🙋 我來接</h2><div class="muted">${esc(r.title)}</div>
+    <label class="f">我要收多少</label><div class="row" style="gap:6px;align-items:flex-start"><input id="oP" inputmode="numeric" style="width:100px" value="${x.price}"><div class="grow">${curPick('oC', x.cur)}</div></div>
+    <label class="f">想說的話</label><textarea id="oM" maxlength="300" placeholder="例如：我蓋過三台，兩天內好，材料我出">${esc(x.msg)}</textarea>
+    <label class="f">遊戲 ID</label><input id="oN" maxlength="30" value="${esc(x.name)}"><label class="f">其他聯絡方式（可不填）</label><input id="oT" maxlength="40" value="${esc(x.contact)}">
+    <br><div class="row" style="gap:8px"><button class="btn ghost grow" id="oX">取消</button><button class="btn grow" id="oOk">送出</button></div>`);
+  $('#oX').onclick = closeSheet;
+  $('#oOk').onclick = e => busy(e.target, async () => { const name = $('#oN').value.trim(), cur = curRead('oC'); if (!name) return toast('請填遊戲 ID'); if (!cur) return toast('「其他」要打用什麼付');
+    await DB.saveOffer({ req_id: r.id, price: Math.max(0, parseInt($('#oP').value) || 0), cur, msg: $('#oM').value.trim(), name, contact: $('#oT').value.trim() }); closeSheet(); toast('送出了！對方選你會通知你'); render(); }); }
 
 /* ---------- 開店／改店 ---------- */
 function storeForm(s) { const x = s || { name: '', intro: '', kind: 'res', photo: '', hours: '', address: '', phone: (V.prof && V.prof.name) || '', pickup: true, chest: false, delivery: false, delivery_fee: 0, fee_cur: 'diamond' }; let photo = x.photo;
@@ -429,9 +527,12 @@ function productForm(s, p) { const x = p || { name: '', descr: '', price: 1, cur
 async function dots() { try { const [os, s] = await Promise.all([DB.myOrders(), V.store !== undefined ? V.store : DB.myStore()]);
   const n = os.filter(o => V.seenO[o.id] && V.seenO[o.id] !== o.status).length; $('#dotO').hidden = !n; $('#dotO').textContent = n;
   if (s) { const so = await DB.storeOrders(s.id), nn = so.filter(o => o.status === 'new').length; $('#dotS').hidden = !nn; $('#dotS').textContent = nn; } } catch (e) {} }
-let last = { my: {}, store: {} }, rT = 0;
+let last = { my: {}, store: {}, req: {}, offN: {} }, rT = 0;
 async function onChange() { try { const os = await DB.myOrders(); for (const o of os) { const was = last.my[o.id]; if (was && was !== o.status) notify('訂單 #' + o.no + ' 更新了', ((o.items.some(i => i.kind === 'service') && STS[o.status]) || ST[o.status][0])); last.my[o.id] = o.status; }
     const s = await DB.myStore(); V.store = s; if (s) { const so = await DB.storeOrders(s.id); for (const o of so) { if (!last.store[o.id] && last.storeInit && o.status === 'new') notify('🔔 新訂單！', o.buyer_name + '：' + o.items.map(i => i.name + '×' + i.qty).join('、')); if (last.store[o.id] && last.store[o.id] !== o.status && o.status === 'cancelled') notify('訂單 #' + o.no + ' 被取消了', o.reason || ''); last.store[o.id] = o.status; } last.storeInit = true; }
+    try { const rs = await DB.reqs(); for (const r of rs) { const was = last.req[r.id]; if (was && last.reqInit) { if (r.owner === API.uid && was.offers !== undefined) {} if (r.taker === API.uid && was.status === 'open' && r.status === 'taken') notify('🎉 你被選中了！', r.title); if (r.owner === API.uid && was.status === 'taken' && r.status === 'delivered') notify('委託完工了，去驗收', r.title); if (r.taker === API.uid && r.status === 'done' && was.status !== 'done') notify('委託驗收完成', r.title); }
+      last.req[r.id] = { status: r.status }; }
+      const mineOpen = rs.filter(r => r.owner === API.uid && r.status === 'open'); for (const r of mineOpen) { const n = (await DB.offers(r.id)).length; if (last.offN[r.id] != null && n > last.offN[r.id]) notify('🙋 有人想接你的委託', r.title); last.offN[r.id] = n; } last.reqInit = true; } catch (e) {}
     dots(); clearTimeout(rT); rT = setTimeout(() => { if (!$('#sheet').classList.contains('on') && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') render(); }, 250); } catch (e) {} }
 
 /* ---------- 開始 ---------- */
@@ -442,7 +543,8 @@ try { screen.orientation && screen.orientation.lock && screen.orientation.lock('
 (async () => {
   /* 只有「資料庫還沒設定」才用試玩模式；網路斷掉就叫你重試（不然會以為店和訂單都不見了） */
   let ok = false;
-  for (let k = 0; k < 3 && !ok; k++) { try { await Cloud.init(); ok = true; } catch (e) { if (e && e.message === 'nosql') break; console.warn('連線失敗，再試一次', e); await new Promise(r => setTimeout(r, 1500 * (k + 1))); } }
+  if (/demo/.test(location.hash)) Cloud.noSql = true;   /* #demo：強制試玩模式（測試用） */
+  for (let k = 0; k < 3 && !ok && !/demo/.test(location.hash); k++) { try { await Cloud.init(); ok = true; } catch (e) { if (e && e.message === 'nosql') break; console.warn('連線失敗，再試一次', e); await new Promise(r => setTimeout(r, 1500 * (k + 1))); } }
   if (ok) { DB = Cloud; API.mode = 'cloud'; }
   else if (Cloud.noSql) { await Local.init(); DB = Local; API.mode = 'local'; $('#mode').hidden = false; }
   else { $('#main').innerHTML = `<div class="empty"><b>📡</b>連不上伺服器<br><span class="small">網路不穩或剛好斷線，你的店和訂單都還在</span><br><br><button class="btn" onclick="location.reload()">重試</button></div>`; return; }
