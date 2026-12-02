@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>怒海地中海</title>
+<link rel="icon" href="../favicon.png">
+<style>
+:root{--ink:#16324a;--paper:#fffaf0;--me:#2f7fd8;--foe:#d2453a;--gold:#f2b632}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a7bb8;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none}
+canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.pn{background:var(--paper);border-radius:14px;box-shadow:0 3px 0 #0002,0 6px 18px #0003}
+#top{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:5px;align-items:flex-start;z-index:5}
+#top .pill{padding:4px 10px;font-weight:800;font-size:13.5px;display:flex;gap:6px;align-items:center}
+#hpw{width:120px;height:12px;border-radius:6px;background:#0002;overflow:hidden}#hp{height:100%;background:linear-gradient(90deg,#3fc06b,#2fa25a);transition:width .2s}
+#goal{position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:5;padding:7px 14px;max-width:min(520px,60vw);display:flex;gap:10px;align-items:center;cursor:pointer}
+#goal .gi{font-size:22px}#goal b{display:block;font-size:14px;line-height:1.3}#goal small{display:block;font-size:11.5px;opacity:.75;line-height:1.3}
+#goal .gp{min-width:52px;text-align:center;font-weight:800;font-size:13px;background:#0001;border-radius:8px;padding:2px 6px}
+#mini{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));width:220px;height:110px;border-radius:14px;z-index:5;border:3px solid var(--paper);box-shadow:0 4px 14px #0004;background:#1f6aa3}
+#port{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:6;border:0;border-radius:50%;width:92px;height:92px;font:900 15px/1.2 inherit;color:#fff;background:radial-gradient(circle at 40% 35%,#ffc463,#e98a1c);box-shadow:0 5px 0 #b4600e,0 8px 18px #0004;display:none}
+#port.on{display:block;animation:pul 1.2s infinite}@keyframes pul{50%{transform:scale(1.06)}}
+#fishing{position:fixed;left:50%;bottom:24px;white-space:nowrap;transform:translateX(-50%);z-index:5;padding:6px 14px;font-weight:800;font-size:13px;display:none}
+#tip{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:9;pointer-events:none;font:900 26px/1.2 inherit;color:#fff;text-shadow:0 3px 0 #0006,0 0 18px #0008;opacity:0;transition:opacity .25s;text-align:center;white-space:nowrap}
+#toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:9;padding:7px 14px;font-size:13.5px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;max-width:86vw;text-align:center}
+#sheet{position:fixed;inset:0;z-index:20;background:#0006;display:none;align-items:center;justify-content:center}
+#sheet.on{display:flex}#sheet .box{width:min(560px,94vw);max-height:88vh;overflow:auto;padding:16px}
+#sheet h2{margin:0 0 4px;font-size:20px}#sheet .sub{font-size:13px;opacity:.75;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:10px;padding:9px 6px;border-top:1px solid #0001}.row .ic{font-size:26px;width:34px;text-align:center}.row .tx{flex:1}.row .tx b{display:block;font-size:15px}.row .tx small{font-size:12px;opacity:.75}
+.btn{border:0;border-radius:11px;padding:9px 14px;font:800 14px inherit;background:var(--me);color:#fff;box-shadow:0 3px 0 #1d5aa0;min-width:96px;min-height:42px}.btn:disabled{background:#9aa7b3;box-shadow:0 3px 0 #77838e}.btn.alt{background:#eadfc8;color:var(--ink);box-shadow:0 3px 0 #c7b894}
+#talk{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;width:min(560px,92vw);padding:14px 16px;display:none}
+#talk.on{display:block}#talk .who{display:flex;gap:8px;align-items:center;font-weight:900;font-size:15px;margin-bottom:6px}#talk .who span{font-size:28px}#talk p{margin:0 0 10px;font-size:15px;line-height:1.55}#talk .btn{float:right}
+#start{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(#5fb6ef,#2a7bb8)}
+#start h1{margin:0;font-size:44px;color:#fff;text-shadow:0 4px 0 #0005;letter-spacing:4px}#start p{margin:0;color:#fff;opacity:.9;font-weight:700}
+#start .btn{font-size:18px;padding:12px 30px}
+#credit{position:fixed;right:6px;bottom:2px;font-size:10px;color:#fff;opacity:.6;z-index:4}
+#err{position:fixed;left:0;right:0;top:0;background:#c21;color:#fff;font-size:12px;padding:4px;z-index:99;display:none}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="top"><div class="pn pill">🪙 <span id="coins">0</span></div><div class="pn pill">❤️ <div id="hpw"><div id="hp"></div></div></div><div class="pn pill">🐟 <span id="hold">0/10</span></div></div>
+<div id="goal" class="pn" hidden><span class="gi"></span><span style="flex:1"><b></b><small></small></span><span class="gp"></span></div>
+<canvas id="mini" width="440" height="220"></canvas>
+<button id="port">⚓<br>進港</button>
+<div id="fishing" class="pn">🎣 停在自己的港口旁邊，自動釣魚中…</div>
+<div id="tip"></div><div id="toast" class="pn"></div>
+<div id="sheet"><div class="box pn"></div></div>
+<div id="talk" class="pn"></div>
+<div id="start"><h1>怒海地中海</h1><p>中世紀的地中海：開船、打海盜、佔領港口、釣魚賺錢、把船變強</p><button class="btn" id="go">出航</button></div>
+<div id="err"></div><div id="credit">地圖資料：Natural Earth（公有領域）</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script>
+'use strict';
+window.addEventListener('error', e => { const d = document.getElementById('err'); d.style.display = 'block'; d.textContent = '出錯了：' + e.message; });
+const $ = s => document.querySelector(s), V3 = THREE.Vector3, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+
+/* ================= 存檔 ================= */
+const SAVE = 'nuhai_med_v1';
+const DEF = { coins: 120, hp: 100, up: { hull: 0, gun: 0, range: 0, sail: 0, hold: 0 }, own: ['mars'], fish: [], x: null, z: null, a: Math.PI, told: {}, kills: 0 };
+let S = (() => { try { return Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(localStorage.getItem(SAVE) || '{}')); } catch (e) { return JSON.parse(JSON.stringify(DEF)); } })();
+S.up = Object.assign({}, DEF.up, S.up); S.told = S.told || {};
+function save() { try { S.x = ship.x; S.z = ship.z; S.a = ship.a; localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} }
+
+/* ================= 升級 ================= */
+const UPS = {
+  hull:  { ic: '🛡️', n: '船身', d: lv => `最大耐久 ${maxHp(lv)}`, cost: lv => 80 + lv * lv * 60 },
+  gun:   { ic: '💣', n: '大炮', d: lv => `每發傷害 ${gunDmg(lv)}`, cost: lv => 100 + lv * lv * 70 },
+  range: { ic: '🎯', n: '射程', d: lv => `射程 ${gunRange(lv)} 公尺`, cost: lv => 90 + lv * lv * 55 },
+  sail:  { ic: '⛵', n: '船帆', d: lv => `速度 ${sailSpd(lv).toFixed(0)}`, cost: lv => 70 + lv * lv * 50 },
+  hold:  { ic: '🧺', n: '魚艙', d: lv => `一趟放 ${holdCap(lv)} 條魚`, cost: lv => 60 + lv * lv * 45 } };
+const UPMAX = 8;
+const maxHp = lv => 100 + lv * 45, gunDmg = lv => 12 + lv * 6, gunRange = lv => 70 + lv * 9, sailSpd = lv => 26 + lv * 3.5, holdCap = lv => 10 + lv * 5;
+const power = () => Math.round((gunDmg(S.up.gun) * 1.0 + maxHp(S.up.hull) * 0.12 + S.up.range * 2) );
+
+/* ================= 地中海 ================= */
+/* 海岸線：Natural Earth（公有領域），裁成經度 -7～38、緯度 29.5～47.5，簡化過 */
+const MED = [[[23.85,35.53],[24.17,35.6],[24.11,35.49],[24.31,35.36],[24.72,35.43],[25.48,35.31],[25.73,35.35],[25.79,35.12],[26.29,35.31],[26.25,35.05],[26.17,35.02],[24.8,34.93],[24.71,35.09],[24.46,35.16],[23.59,35.26],[23.57,35.53],[23.67,35.51],[23.74,35.65]],[[23.42,38.96],[23.52,38.81],[24.13,38.65],[24.28,38.22],[24.59,38.12],[24.5,37.97],[24.21,38.12],[24.04,38.39],[23.65,38.44],[23.62,38.55],[23.14,38.85],[22.88,38.85],[23.26,39.03]],[[34.46,35.59],[33.94,35.29],[33.91,35.2],[34.05,34.99],[33.7,34.97],[33.41,34.75],[33.06,34.68],[33.01,34.57],[32.69,34.65],[32.45,34.73],[32.3,35.08],[32.88,35.18],[32.94,35.39],[33.61,35.35]],[[3.14,39.79],[3.46,39.7],[3.16,39.33],[2.8,39.39],[2.63,39.56],[2.5,39.48],[2.37,39.61],[2.78,39.85],[3.16,39.97]],[[9.63,40.88],[9.8,40.5],[9.64,40.27],[9.71,40.02],[9.56,39.17],[9.06,39.24],[8.97,38.96],[8.65,38.93],[8.42,39.21],[8.4,39.48],[8.55,39.84],[8.41,39.92],[8.47,40.29],[8.19,40.65],[8.22,40.91],[8.57,40.85],[9.23,41.26],[9.61,41.02],[9.55,40.93]],[[9.48,42.81],[9.56,42.16],[9.19,41.39],[8.81,41.59],[8.89,41.7],[8.72,41.76],[8.74,41.93],[8.62,41.93],[8.7,42.04],[8.57,42.22],[8.67,42.28],[8.57,42.36],[8.71,42.55],[9.14,42.73],[9.32,42.71],[9.36,43.02],[9.46,42.98]],[[15.58,38.22],[15.1,37.46],[15.29,37.06],[15.11,36.84],[15.11,36.69],[14.56,36.78],[14.14,37.1],[13.8,37.14],[13.17,37.48],[12.76,37.57],[12.53,37.67],[12.44,37.82],[12.55,38.05],[12.74,38.18],[12.9,38.03],[13.16,38.19],[13.35,38.18],[13.79,37.98],[15.12,38.15],[15.5,38.29],[15.63,38.27]],[[38,47.5],[38,29.5],[32.74,29.5],[32.56,29.97],[32.36,29.63],[32.44,29.5],[-7,29.5],[-7,33.91],[-6.76,34.13],[-6.35,34.78],[-5.92,35.79],[-5.28,35.9],[-5.34,35.74],[-5.25,35.61],[-4.63,35.21],[-4.33,35.16],[-3.69,35.28],[-3.39,35.21],[-2.97,35.41],[-2.84,35.13],[-1.91,35.09],[-0.92,35.67],[-0.43,35.86],[-0.05,35.83],[0.31,36.16],[1.26,36.52],[2.59,36.6],[2.97,36.78],[3.52,36.8],[3.78,36.9],[4.76,36.9],[5.29,36.65],[6.06,36.86],[6.49,37.09],[6.93,36.92],[7.24,36.97],[7.21,37.09],[7.43,37.06],[7.91,36.86],[8.82,37],[9.14,37.19],[9.69,37.34],[9.84,37.31],[9.83,37.14],[9.88,37.25],[10.2,37.21],[10.29,36.78],[10.41,36.73],[10.95,37.06],[11.05,37.07],[11.13,36.87],[10.49,36.26],[10.59,35.89],[11,35.63],[11.12,35.24],[10.69,34.68],[10.06,34.21],[10.05,34.06],[10.31,33.73],[10.71,33.69],[10.72,33.51],[10.96,33.63],[11.26,33.31],[11.2,33.25],[11.81,33.09],[12.28,32.86],[12.75,32.8],[13.28,32.92],[14.16,32.71],[14.51,32.51],[15.18,32.39],[15.36,32.16],[15.5,31.66],[15.71,31.43],[16.12,31.26],[16.78,31.21],[17.83,30.93],[18.94,30.29],[19.29,30.29],[19.59,30.41],[20.01,30.8],[20.15,31.08],[19.93,31.82],[20.12,32.22],[20.62,32.58],[21.72,32.94],[22.19,32.92],[23.09,32.62],[23.11,32.33],[23.29,32.21],[23.8,32.16],[24.13,32.01],[24.88,31.98],[25.23,31.53],[25.89,31.62],[26.77,31.47],[27.97,31.1],[28.51,31.05],[29.07,30.83],[29.43,30.93],[29.93,31.23],[30.22,31.26],[30.4,31.46],[30.92,31.57],[30.56,31.42],[31,31.46],[31.08,31.6],[31.52,31.46],[31.89,31.54],[32.14,31.34],[31.89,31.48],[31.77,31.29],[32.01,31.22],[32.1,31.09],[32.28,31.2],[32.21,31.29],[32.6,31.07],[33.9,31.18],[34.39,31.48],[34.68,31.9],[35.65,34.25],[35.98,34.55],[35.89,34.95],[35.94,35.22],[35.76,35.57],[35.96,36],[35.81,36.31],[36.19,36.66],[36.18,36.81],[36.05,36.91],[35.39,36.57],[34.7,36.82],[33.69,36.18],[32.79,36.04],[32.38,36.18],[32.02,36.53],[31.24,36.82],[30.65,36.87],[30.45,36.27],[30.23,36.31],[29.69,36.16],[29.22,36.32],[28.97,36.72],[28.82,36.68],[28.31,36.81],[28.11,36.65],[28.02,36.63],[28.09,36.75],[27.54,36.68],[27.47,36.75],[28.01,36.83],[28.24,37.03],[27.26,36.98],[27.3,37.13],[27.53,37.16],[27.52,37.25],[27.22,37.39],[27.07,37.66],[27.23,37.73],[27.23,37.98],[26.29,38.28],[26.42,38.37],[26.37,38.56],[26.44,38.64],[26.59,38.56],[26.67,38.34],[26.73,38.42],[27.14,38.45],[26.91,38.48],[26.76,38.71],[27.01,38.89],[26.81,38.96],[26.85,39.12],[26.68,39.29],[26.9,39.55],[26.11,39.47],[26.15,39.87],[26.18,39.99],[26.74,40.4],[27.28,40.46],[27.48,40.32],[27.73,40.33],[27.85,40.38],[27.73,40.48],[27.87,40.51],[27.99,40.49],[27.96,40.37],[29.01,40.39],[28.79,40.53],[28.96,40.63],[29.85,40.74],[29.12,40.94],[29.05,41.01],[29.15,41.22],[31.25,41.11],[31.46,41.32],[32.3,41.73],[33.38,42.02],[34.75,41.96],[35,42.06],[35.16,42.03],[35.12,41.89],[35.3,41.73],[35.56,41.63],[36.05,41.68],[36.18,41.43],[36.41,41.27],[36.78,41.36],[37.07,41.18],[38,40.99],[38,44.57],[37.85,44.7],[37.5,44.7],[37.2,44.97],[36.62,45.19],[36.94,45.29],[36.72,45.37],[36.87,45.43],[37.22,45.27],[37.65,45.38],[37.61,45.57],[38,46.04],[38,46.39],[37.77,46.64],[38,46.63],[38,47.09],[37.54,47.07],[36.79,46.71],[36.56,46.76],[35.83,46.62],[35.13,46.13],[35.02,46.11],[35.28,46.28],[35.23,46.44],[34.85,46.19],[34.91,45.88],[35.37,45.35],[35.56,45.31],[36.17,45.45],[36.57,45.39],[36.39,45.07],[35.87,45],[35.47,45.1],[35.09,44.8],[34.47,44.72],[34.28,44.54],[33.91,44.39],[33.45,44.55],[33.61,44.91],[33.55,45.1],[32.92,45.35],[32.61,45.33],[32.51,45.4],[33.67,45.95],[33.59,46.1],[33.43,46.06],[33.2,46.18],[32.48,46.08],[31.83,46.28],[31.78,46.32],[32.01,46.43],[31.56,46.56],[32.36,46.48],[32.58,46.62],[32.36,46.57],[32.05,46.64],[31.76,47.21],[31.91,46.93],[31.87,46.65],[31.53,46.66],[31.56,46.78],[31.4,46.63],[30.8,46.55],[30.66,46.27],[30.22,45.87],[29.63,45.72],[29.73,45.34],[29.56,44.84],[29.05,44.76],[29.09,44.98],[28.93,44.97],[28.81,44.57],[28.89,44.57],[28.64,44.3],[28.56,43.5],[28.46,43.39],[28.13,43.4],[27.93,43.19],[27.89,42.75],[27.48,42.47],[27.98,42.05],[27.99,41.86],[28.2,41.56],[29.06,41.23],[28.96,41.01],[28.17,41.08],[27.5,40.97],[27.26,40.69],[26.77,40.5],[26.2,40.07],[26.25,40.31],[26.79,40.63],[26.11,40.61],[25.86,40.84],[25.1,40.99],[24.79,40.86],[24.48,40.95],[24.08,40.72],[23.76,40.75],[23.87,40.42],[24.21,40.33],[24.34,40.15],[23.91,40.36],[23.73,40.33],[23.97,40.11],[23.95,39.97],[23.66,40.22],[23.43,40.26],[23.47,40.07],[23.68,39.96],[23.39,39.99],[23.31,40.22],[22.9,40.4],[22.92,40.59],[22.63,40.5],[22.59,40.04],[23.33,39.18],[23.15,39.1],[23.16,39.26],[22.92,39.31],[22.84,39.26],[22.89,39.17],[22.97,39.03],[23.07,39.04],[22.57,38.87],[23.25,38.66],[23.68,38.35],[23.97,38.27],[24.06,37.77],[23.97,37.68],[23.54,38.03],[23.05,37.9],[23.2,37.62],[23.49,37.46],[23.16,37.33],[22.94,37.52],[22.73,37.54],[23.16,36.45],[22.72,36.79],[22.61,36.78],[22.49,36.45],[22.08,37.03],[21.95,36.99],[21.89,36.74],[21.74,36.86],[21.58,37.08],[21.68,37.39],[21.12,37.89],[21.4,38.2],[21.66,38.18],[21.83,38.33],[22.85,37.97],[23.18,38.13],[22.42,38.44],[22.32,38.36],[21.97,38.41],[21.47,38.32],[21.33,38.49],[21.3,38.37],[21.11,38.39],[20.77,38.87],[21.11,38.9],[21.12,39.03],[20.78,39.01],[20.3,39.33],[19.85,40.04],[19.49,40.21],[19.32,40.41],[19.46,40.41],[19.34,40.66],[19.46,40.93],[19.44,41.43],[19.58,41.79],[19.19,41.95],[18.65,42.44],[17.04,43.02],[17.72,42.85],[16.9,43.39],[16.39,43.54],[15.99,43.52],[15.94,43.66],[15.19,44.17],[15.12,44.26],[15.47,44.27],[14.98,44.6],[14.86,45.08],[14.55,45.3],[14.31,45.34],[13.97,44.84],[13.86,44.84],[13.63,45.11],[13.52,45.48],[13.78,45.63],[13.63,45.77],[13.47,45.71],[13.21,45.77],[13.03,45.64],[12.27,45.45],[12.22,45.24],[12.52,44.97],[12.39,44.8],[12.28,44.83],[12.25,44.72],[12.4,44.22],[13.56,43.57],[14.01,42.69],[14.54,42.24],[15.17,41.93],[16.17,41.9],[16.15,41.76],[15.91,41.62],[15.9,41.51],[17.96,40.65],[18.46,40.22],[18.34,39.82],[18.08,39.94],[17.87,40.28],[17.48,40.31],[17.18,40.5],[16.93,40.46],[16.67,40.14],[16.52,39.75],[17.11,39.38],[17.17,39],[16.62,38.8],[16.54,38.41],[16.28,38.25],[16.06,37.94],[15.72,37.94],[15.65,38.03],[15.64,38.18],[15.9,38.48],[15.88,38.61],[16.2,38.76],[16.21,38.94],[15.69,39.99],[14.95,40.24],[14.95,40.47],[14.77,40.67],[14.34,40.6],[14.46,40.73],[14.05,40.81],[13.73,41.24],[13.04,41.27],[12.63,41.47],[11.64,42.29],[11.3,42.42],[11.14,42.39],[11.17,42.53],[10.71,42.94],[10.51,42.97],[10.52,43.2],[10.19,43.95],[9.29,44.32],[8.76,44.42],[8.55,44.35],[8,43.88],[7.26,43.7],[6.57,43.2],[6.11,43.07],[5.41,43.23],[5.06,43.44],[4.71,43.37],[4.05,43.59],[3.26,43.19],[3.04,42.84],[3.09,42.59],[3.31,42.29],[3.17,42.26],[3.25,41.94],[2.08,41.29],[1.03,41.06],[0.71,40.82],[0.86,40.69],[0.6,40.61],[-0.07,39.88],[-0.33,39.42],[-0.14,38.97],[0.2,38.76],[-0.52,38.32],[-0.82,37.77],[-0.72,37.63],[-1.33,37.56],[-1.64,37.39],[-2.19,36.74],[-2.45,36.83],[-2.79,36.72],[-4.37,36.72],[-4.67,36.51],[-5.17,36.42],[-5.36,36.14],[-5.63,36.03],[-6.04,36.19],[-6.27,36.6],[-6.38,36.64],[-6.41,36.73],[-6.22,36.91],[-6.4,36.83],[-6.89,37.19],[-6.86,37.28],[-7,37.2],[-7,43.57],[-5.85,43.65],[-4.52,43.42],[-3.61,43.52],[-3.04,43.37],[-2.87,43.45],[-2.2,43.32],[-1.63,43.44],[-1.49,43.56],[-1.24,44.56],[-1.08,44.69],[-1.15,44.76],[-1.24,44.67],[-1.08,45.53],[-0.83,45.38],[-0.55,45],[-0.79,45.47],[-1.2,45.71],[-1.03,45.74],[-1.15,46.31],[-1.79,46.52],[-2.09,46.87],[-2.02,47.04],[-2.2,47.16],[-2.11,47.26],[-1.74,47.22],[-1.97,47.31],[-2.5,47.31],[-2.47,47.5]],[[16.79,43.27],[16.49,43.29],[16.45,43.39],[16.84,43.35],[16.89,43.31]],[[27.84,35.93],[27.71,35.96],[27.71,36.17],[27.91,36.35],[28.23,36.43],[28.23,36.37],[28.09,36.07]],[[27.17,35.47],[27.1,35.46],[27.07,35.6],[27.16,35.79],[27.22,35.82]],[[25.55,36.97],[25.46,36.93],[25.36,37.07],[25.53,37.2]],[[26.83,37.81],[27.06,37.71],[26.79,37.66],[26.58,37.72]],[[24.99,37.76],[24.96,37.69],[24.72,37.9],[24.76,37.99],[24.96,37.9]],[[26.09,38.22],[26,38.16],[25.88,38.27],[25.99,38.35],[25.85,38.57],[26.01,38.6],[26.16,38.54]],[[26.41,39.33],[26.58,39.11],[26.58,39.03],[26.49,39.07],[26.55,38.99],[26.16,39.03],[26.11,39.08],[26.25,39.16],[25.91,39.14],[25.84,39.2],[25.91,39.29],[26.17,39.37]],[[25.44,39.98],[25.36,39.81],[25.25,39.89],[25.13,39.83],[25.06,40]],[[24.77,40.61],[24.51,40.65],[24.62,40.79],[24.77,40.73]],[[10.96,33.72],[10.72,33.74],[10.73,33.86],[10.92,33.89],[11.03,33.81]],[[10.4,42.86],[10.42,42.71],[10.13,42.74],[10.13,42.81]],[[4.29,39.84],[3.87,39.96],[3.85,40.06],[4.22,40.03]],[[1.45,38.92],[1.22,38.9],[1.3,39.03],[1.61,39.09]],[[14.81,44.98],[14.44,45.1],[14.57,45.23]],[[14.49,44.66],[14.31,44.9],[14.33,45.16],[14.47,44.97]],[[20.61,38.38],[20.78,38.09],[20.52,38.11],[20.45,38.23],[20.35,38.18],[20.41,38.34],[20.52,38.33],[20.56,38.48]],[[20.89,37.81],[20.99,37.71],[20.82,37.66],[20.63,37.82],[20.69,37.93]],[[20.69,38.61],[20.55,38.58],[20.59,38.76],[20.69,38.84]],[[20.08,39.43],[19.88,39.46],[19.65,39.73],[19.71,39.8],[19.92,39.77],[19.85,39.67],[19.96,39.47]]];
+const KX = 47.3, KZ = 60, LON0 = 18, LAT0 = 38;   /* 一度經度 47.3 公尺（緯度 38 度的縮短）、一度緯度 60 公尺 */
+const wx = lon => (lon - LON0) * KX, wz = lat => -(lat - LAT0) * KZ;
+const XMIN = wx(-7), XMAX = wx(38), ZMIN = wz(47.5), ZMAX = wz(29.5);
+/* 陸地遮罩：一格 2 公尺 */
+const STRAITS = [{ w: 30, p: [[25.9, 39.95], [26.25, 40.1], [26.55, 40.3], [26.75, 40.45], [27.3, 40.62], [28.0, 40.75], [28.7, 40.9], [29.05, 41.05], [29.1, 41.25]] }, { w: 24, p: [[15.55, 38.15], [15.65, 38.3], [15.7, 38.45]] }];
+const MS = 2, MW = Math.ceil((XMAX - XMIN) / MS), MH = Math.ceil((ZMAX - ZMIN) / MS);
+const MASK = (() => { const c = document.createElement('canvas'); c.width = MW; c.height = MH; const g = c.getContext('2d'); g.fillStyle = '#fff';
+  for (const P of MED) { g.beginPath(); P.forEach((p, i) => { const x = (wx(p[0]) - XMIN) / MS, y = (wz(p[1]) - ZMIN) / MS; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); g.fill(); }
+  /* 海峽：達達尼爾 → 馬爾馬拉海 → 博斯普魯斯，地圖太粗會被擋住，挖一條水道 */
+  g.globalCompositeOperation = 'destination-out'; g.lineCap = g.lineJoin = 'round'; for (const L of STRAITS) { g.lineWidth = L.w / MS; g.beginPath(); L.p.forEach((p, i) => { const x = (wx(p[0]) - XMIN) / MS, y = (wz(p[1]) - ZMIN) / MS; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); } g.globalCompositeOperation = 'source-over';
+  const d = g.getImageData(0, 0, MW, MH).data, m = new Uint8Array(MW * MH); for (let i = 0; i < m.length; i++) m[i] = d[i * 4] > 127 ? 1 : 0; return { m, c }; })();
+function isLand(x, z) { const i = Math.floor((x - XMIN) / MS), j = Math.floor((z - ZMIN) / MS); if (i < 0 || j < 0 || i >= MW || j >= MH) return true; return MASK.m[j * MW + i] === 1; }
+function landNear(x, z, r) { for (let a = 0; a < 6.28; a += 0.785) if (isLand(x + Math.cos(a) * r, z + Math.sin(a) * r)) return true; return isLand(x, z); }
+/* 勢力：跟《中世紀世界霸權》同一套 */
+const FAC = { me: { n: '藍鷹', c: 0x2f7fd8 }, red: { n: '赤獅', c: 0xc9372c }, gold: { n: '金沙蘇丹國', c: 0xe0a82a }, city: { n: '地方豪族', c: 0x6a8f5a }, pir: { n: '海盜', c: 0x222222 } };
+const PORTS = [
+  { id: 'mars', n: '馬賽', lon: 5.37, lat: 43.30, lv: 0, f: 'me', fish: 6, home: true },
+  { id: 'barc', n: '巴塞隆納', lon: 2.17, lat: 41.38, lv: 1, f: 'city', fish: 8 },
+  { id: 'genoa', n: '熱那亞', lon: 8.93, lat: 44.41, lv: 1, f: 'city', fish: 8 },
+  { id: 'palma', n: '帕爾馬', lon: 2.65, lat: 39.57, lv: 1, f: 'pir', fish: 9 },
+  { id: 'ajac', n: '阿雅克肖', lon: 8.74, lat: 41.92, lv: 2, f: 'pir', fish: 10 },
+  { id: 'cagl', n: '卡利亞里', lon: 9.11, lat: 39.21, lv: 2, f: 'pir', fish: 10 },
+  { id: 'alg', n: '阿爾及爾', lon: 3.06, lat: 36.77, lv: 2, f: 'gold', fish: 11 },
+  { id: 'tunis', n: '突尼斯', lon: 10.19, lat: 36.82, lv: 3, f: 'gold', fish: 13 },
+  { id: 'paler', n: '巴勒摩', lon: 13.36, lat: 38.13, lv: 3, f: 'city', fish: 13 },
+  { id: 'napl', n: '拿坡里', lon: 14.26, lat: 40.84, lv: 3, f: 'city', fish: 13 },
+  { id: 'trip', n: '的黎波里', lon: 13.18, lat: 32.89, lv: 4, f: 'gold', fish: 16 },
+  { id: 'venice', n: '威尼斯', lon: 12.33, lat: 45.43, lv: 4, f: 'city', fish: 16 },
+  { id: 'ragusa', n: '拉古薩', lon: 18.09, lat: 42.65, lv: 4, f: 'city', fish: 16 },
+  { id: 'athens', n: '雅典', lon: 23.64, lat: 37.94, lv: 5, f: 'city', fish: 20 },
+  { id: 'candia', n: '坎地亞', lon: 25.14, lat: 35.34, lv: 5, f: 'pir', fish: 20 },
+  { id: 'rhodes', n: '羅德島', lon: 28.23, lat: 36.45, lv: 6, f: 'pir', fish: 24 },
+  { id: 'const', n: '君士坦丁堡', lon: 28.97, lat: 41.0, lv: 6, f: 'city', fish: 24 },
+  { id: 'alex', n: '亞歷山卓', lon: 29.9, lat: 31.2, lv: 6, f: 'gold', fish: 24 },
+  { id: 'famag', n: '法馬古斯塔', lon: 33.94, lat: 35.12, lv: 7, f: 'red', fish: 28 },
+  { id: 'acre', n: '阿卡', lon: 35.07, lat: 32.93, lv: 7, f: 'red', fish: 28 },
+  { id: 'djerba', n: '傑爾巴', lon: 10.86, lat: 33.88, lv: 8, f: 'pir', fish: 40, boss: true } ];
+/* 每個港口：城鎮在岸上、碼頭在水裡 */
+for (const P of PORTS) { let x = wx(P.lon), z = wz(P.lat);
+  if (!isLand(x, z)) { let best = null; for (let r = 2; r < 80 && !best; r += 2) for (let a = 0; a < 6.28; a += 0.2) { const X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (isLand(X, Z)) { best = [X, Z]; break; } } if (best) [x, z] = best; }
+  let dock = null; for (let r = 4; r < 120 && !dock; r += 2) for (let a = 0; a < 6.28; a += 0.12) { const X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (!landNear(X, Z, 6)) { dock = [X, Z, a]; break; } }
+  P.x = x; P.z = z; P.dx = dock[0] + Math.cos(dock[2]) * 10; P.dz = dock[1] + Math.sin(dock[2]) * 10; P.da = dock[2]; P.r = 14; }
+const ISL = PORTS;   /* 下面的程式把港口當「島」用 */
+const islById = id => PORTS.find(i => i.id === id);
+const owned = I => S.own.includes(I.id);
+const guardsOf = I => I.boss ? 3 : Math.min(5, 1 + Math.floor(I.lv * 0.6));
+const facOf = I => owned(I) ? FAC.me : FAC[I.f];
+/* ================= 畫面 ================= */
+const cv = $('#cv'), R = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fd0f5); scene.fog = new THREE.Fog(0x8fd0f5, 260, 520);
+const cam = new THREE.PerspectiveCamera(42, 1, 1, 1200);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3a7fb0, 0.95)); const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(-60, 120, 40); scene.add(sun);
+function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } addEventListener('resize', resize); resize();
+
+/* 海：一大片會動的水 */
+const seaU = { t: { value: 0 }, c: { value: new V3() } };
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400, 140, 140), new THREE.ShaderMaterial({ uniforms: seaU,
+  vertexShader: `uniform float t; uniform vec3 c; varying float vH; varying vec2 vW; void main(){ vec3 p = position; vec4 w = modelMatrix * vec4(p,1.); float h = sin(w.x*.06+t*1.3)*.35 + cos(w.z*.05+t*1.1)*.35 + sin((w.x+w.z)*.11+t*2.)*.15; w.y += h; vH = h; vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `uniform float t; varying float vH; varying vec2 vW; void main(){ vec3 deep = vec3(.12,.45,.72), lite = vec3(.27,.68,.9); vec3 col = mix(deep, lite, clamp(vH*.9+.5,0.,1.)); float s = sin(vW.x*.35+t*2.)*sin(vW.y*.3-t*1.6); col += smoothstep(.93,1.,s)*.18; gl_FragColor = vec4(col,1.); }` }));
+sea.rotation.x = -Math.PI / 2; scene.add(sea);
+
+/* 小工具：低多邊形的東西 */
+const MAT = {}; const mat = c => MAT[c] || (MAT[c] = new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
+function mesh(geo, c, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); return m; }
+
+/* 陸地：每塊一個平的立體，北邊綠、南邊沙色 */
+(function buildLand() { const green = new THREE.Color(0x86bf5e), sand = new THREE.Color(0xe4cf96), rock = new THREE.Color(0xb9a77e);
+  for (const P of MED) { const sh = new THREE.Shape(); P.forEach((p, i) => { const x = wx(p[0]), y = -wz(p[1]); i ? sh.lineTo(x, y) : sh.moveTo(x, y); });
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 3, bevelEnabled: true, bevelThickness: 1.2, bevelSize: 3, bevelSegments: 1, curveSegments: 1 }); geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position, col = new Float32Array(pos.count * 3); for (let i = 0; i < pos.count; i++) { const lat = LAT0 - pos.getZ(i) / KZ, y = pos.getY(i), c = new THREE.Color(); const k = clamp((lat - 34.5) / 3, 0, 1); c.copy(sand).lerp(green, k); if (y < 2) c.lerp(new THREE.Color(0xf1e2b0), 0.7); col.set([c.r, c.g, c.b], i * 3); }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); m.position.y = -1.2; scene.add(m); }
+  /* 樹和小山：只放在海岸附近 */
+  const tree = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 6, 5), new THREE.MeshLambertMaterial({ color: 0x3f8f3c, flatShading: true }), 2600), hill = new THREE.InstancedMesh(new THREE.ConeGeometry(14, 10, 6), new THREE.MeshLambertMaterial({ color: 0x9c8f6a, flatShading: true }), 500), o = new THREE.Object3D(); let nt = 0, nh = 0;
+  let seed = 7; const r01 = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 60000 && (nt < 2600 || nh < 500); k++) { const x = XMIN + r01() * (XMAX - XMIN), z = ZMIN + r01() * (ZMAX - ZMIN); if (!isLand(x, z) || !landNear(x, z, 3) && !isLand(x + 9, z) ) continue; if (!landNear(x, z, 60) || [0, 1.57, 3.14, 4.71].every(a => isLand(x + Math.cos(a) * 60, z + Math.sin(a) * 60))) continue;
+    const lat = LAT0 - z / KZ; if (r01() < 0.25 && nh < 500) { o.position.set(x, 1.5, z); o.rotation.y = r01() * 6; o.scale.set(0.6 + r01(), 0.5 + r01() * 1.2, 0.6 + r01()); o.updateMatrix(); hill.setMatrixAt(nh++, o.matrix); }
+    else if (nt < 2600 && (lat > 35.5 || r01() < 0.25)) { o.position.set(x, 4.5, z); o.rotation.y = 0; const sc = 0.7 + r01() * 0.7; o.scale.set(sc, sc, sc); o.updateMatrix(); tree.setMatrixAt(nt++, o.matrix); } }
+  tree.count = nt; hill.count = nh; scene.add(tree, hill); })();
+(function strait3d() { for (const L of STRAITS) { const pts = L.p.map(p => new V3(wx(p[0]), 0, wz(p[1]))); for (let i = 0; i < pts.length - 1; i++) { const A = pts[i], B = pts[i + 1], len = A.distanceTo(B); const m = new THREE.Mesh(new THREE.PlaneGeometry(L.w - 6, len + L.w - 6), new THREE.MeshLambertMaterial({ color: 0x2f86c4 })); m.rotation.x = -Math.PI / 2; m.rotation.z = -Math.atan2(B.x - A.x, B.z - A.z); m.position.set((A.x + B.x) / 2, 2.6, (A.z + B.z) / 2); scene.add(m); } } })();
+function makeIsland(I) {   /* 港口的城鎮 */
+  const g = new THREE.Group(); g.position.set(I.x, 1.8, I.z); let seed = I.lon * 1000 | 0; const r01 = () => (seed = (seed * 16807 + 11) % 2147483647) / 2147483647;
+  const n = 6 + I.lv + (I.boss ? 4 : 0); for (let i = 0; i < n; i++) { let hx, hz, tries = 0; do { hx = (r01() - 0.5) * 34; hz = (r01() - 0.5) * 34; tries++; } while (!isLand(I.x + hx, I.z + hz) && tries < 20); if (!isLand(I.x + hx, I.z + hz)) continue;
+    const w = 4 + r01() * 3, h = 3 + r01() * 3; const hs = new THREE.Group(); hs.position.set(hx, 0, hz); hs.rotation.y = r01() * 3; hs.add(mesh(new THREE.BoxGeometry(w, h, w * 0.8), I.f === 'gold' || I.f === 'red' ? 0xf3e6c8 : 0xf7f3ea, 0, h / 2, 0));
+    if (I.f === 'gold' || I.f === 'red') { if (r01() < 0.3) hs.add(mesh(new THREE.SphereGeometry(w * 0.35, 8, 5, 0, 6.3, 0, 1.6), 0xe9e0cc, 0, h, 0)); } else { const rf = mesh(new THREE.ConeGeometry(w * 0.78, 2.4, 4), 0xc9533f, 0, h + 1.2, 0); rf.rotation.y = Math.PI / 4; hs.add(rf); } g.add(hs); }
+  const tw = mesh(new THREE.CylinderGeometry(3, 3.6, 12, 8), 0xd6ccb6, 0, 6, 0); g.add(tw); g.add(mesh(new THREE.CylinderGeometry(3.6, 3.6, 1.4, 8), 0xbfb39a, 0, 12.5, 0));
+  const pole = mesh(new THREE.CylinderGeometry(0.2, 0.2, 7, 5), 0xdddddd, 0, 16, 0); g.add(pole);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.8), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })); flag.position.set(2.3, 18, 0); g.add(flag); I.flag = flag;
+  scene.add(g); I.g = g;
+  const dk = new THREE.Group(); dk.position.set(I.dx, 0, I.dz); dk.rotation.y = -I.da + Math.PI / 2; dk.add(mesh(new THREE.BoxGeometry(3.2, 0.6, 16), 0x9a6a3c, 0, 1.2, -6)); for (const s2 of [-1, 1]) for (let k = 0; k < 3; k++) dk.add(mesh(new THREE.CylinderGeometry(0.3, 0.3, 3, 5), 0x6b4a2a, s2 * 1.6, 0.6, -12 + k * 5)); scene.add(dk);
+  /* 名牌 */
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const t = new THREE.CanvasTexture(c); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); sp.scale.set(26, 6.5, 1); sp.position.set(I.x, 26, I.z); sp.renderOrder = 4; scene.add(sp); I.tag = { c, t, sp };
+  setFlag(I); }
+function setFlag(I) { if (!I.flag) return; const F = facOf(I); I.flag.material.color.setHex(F.c);
+  const { c, t } = I.tag, g = c.getContext('2d'); g.clearRect(0, 0, 256, 64); g.fillStyle = 'rgba(255,250,240,.92)'; g.beginPath(); g.roundRect ? g.roundRect(4, 6, 248, 52, 18) : g.rect(4, 6, 248, 52); g.fill(); g.fillStyle = '#' + F.c.toString(16).padStart(6, '0'); g.beginPath(); g.arc(30, 32, 11, 0, 7); g.fill();
+  g.fillStyle = '#16324a'; g.font = 'bold 26px sans-serif'; g.textBaseline = 'middle'; g.fillText(I.n + (owned(I) ? '' : I.boss ? ' 💀' : '  Lv' + I.lv), 50, 33); t.needsUpdate = true; }
+
+/* 船 */
+function makeShip(kind) {
+  const g = new THREE.Group(), me = kind === 'me', k = false; if (kind === 'boss') { const b = makeShip('foe'); b.scale.setScalar(1.6); b.userData.flag.material.color.setHex(0x8a1c1c); return b; }
+  if (k) { g.add(mesh(new THREE.SphereGeometry(6, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0x8a4fb8, 0, 0, 0)); g.userData.tent = [];
+    for (let i = 0; i < 8; i++) { const t = mesh(new THREE.CylinderGeometry(0.5, 1.4, 12, 5), 0x9b5fc9); const a = i / 8 * Math.PI * 2; t.position.set(Math.cos(a) * 8, 3, Math.sin(a) * 8); g.add(t); g.userData.tent.push({ m: t, a }); }
+    g.add(mesh(new THREE.SphereGeometry(1, 6, 6), 0xffffff, -2, 4.5, 4.5)); g.add(mesh(new THREE.SphereGeometry(1, 6, 6), 0xffffff, 2, 4.5, 4.5)); g.add(mesh(new THREE.SphereGeometry(0.5, 6, 6), 0x111111, -2, 4.6, 5.3)); g.add(mesh(new THREE.SphereGeometry(0.5, 6, 6), 0x111111, 2, 4.6, 5.3)); return g; }
+  const s = me ? 1 : 0.95, hullC = me ? 0x8a5a33 : 0x3d3330;
+  const shape = new THREE.Shape(); shape.moveTo(0, 6); shape.quadraticCurveTo(2.6, 3, 2.4, -3.5); shape.lineTo(-2.4, -3.5); shape.quadraticCurveTo(-2.6, 3, 0, 6);
+  const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 2, bevelEnabled: false }), mat(hullC)); hull.rotation.x = Math.PI / 2; hull.position.y = 1.6; g.add(hull);
+  g.add(mesh(new THREE.BoxGeometry(4.2, 0.4, 8.6), me ? 0xc99a5e : 0x5a4a44, 0, 1.6, 0.6));
+  g.add(mesh(new THREE.CylinderGeometry(0.25, 0.3, 11, 5), 0x6b4a2a, 0, 7, 0.6));
+  const sail = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 6, 4, 4), new THREE.MeshLambertMaterial({ color: me ? 0xfdfaf2 : 0x1c1c22, side: THREE.DoubleSide }));
+  const sp = sail.geometry.attributes.position; for (let i = 0; i < sp.count; i++) { const x = sp.getX(i); sp.setZ(i, (1 - (x / 3.25) ** 2) * 1.1); } sail.geometry.computeVertexNormals(); sail.position.set(0, 7.5, 0.6); g.add(sail); g.userData.sail = sail;
+  if (!me) { const sk = mesh(new THREE.CircleGeometry(1.2, 10), 0xffffff, 0, 7.8, 1.85); g.add(sk); }
+  g.add(mesh(new THREE.BoxGeometry(0.5, 0.5, 2.4), 0x222222, 2.4, 2.2, 0.5)); g.add(mesh(new THREE.BoxGeometry(0.5, 0.5, 2.4), 0x222222, -2.4, 2.2, 0.5));
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshBasicMaterial({ color: me ? 0x2f7fd8 : 0xd2453a, side: THREE.DoubleSide })); fl.position.set(0.9, 12.8, 0.6); g.add(fl); g.userData.flag = fl;
+  g.scale.setScalar(s); return g; }
+
+/* 血條（敵人頭上） */
+function hpBar() { const c = document.createElement('canvas'); c.width = 64; c.height = 10; const t = new THREE.CanvasTexture(c); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false })); sp.scale.set(8, 1.25, 1); sp.renderOrder = 5; sp.userData = { c, t, v: -1 }; return sp; }
+function setBar(sp, f) { if (Math.abs(sp.userData.v - f) < 0.01) return; sp.userData.v = f; const g = sp.userData.c.getContext('2d'); g.clearRect(0, 0, 64, 10); g.fillStyle = '#0008'; g.fillRect(0, 0, 64, 10); g.fillStyle = f > 0.5 ? '#3fc06b' : f > 0.25 ? '#f2b632' : '#e0443a'; g.fillRect(1, 1, 62 * f, 8); sp.userData.t.needsUpdate = true; }
+
+/* ================= 遊戲物件 ================= */
+const HOME = PORTS[0]; if (S.x == null) { S.x = HOME.dx; S.z = HOME.dz; S.a = HOME.da; }
+const ship = { x: S.x, z: S.z, a: S.a, v: 0, hp: S.hp, cd: 0, tx: null, tz: null, g: makeShip('me'), dead: 0, fishT: 0 }; scene.add(ship.g);
+const pathLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 4, gapSize: 3, transparent: true, opacity: 0.7 })); scene.add(pathLine);
+const marker = new THREE.Mesh(new THREE.RingGeometry(2.2, 3, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 })); marker.rotation.x = -Math.PI / 2; marker.position.y = 0.8; marker.visible = false; scene.add(marker);
+const rangeRing = new THREE.Mesh(new THREE.RingGeometry(1, 1.03, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25 })); rangeRing.rotation.x = -Math.PI / 2; rangeRing.position.y = 0.7; scene.add(rangeRing);
+const foes = [], balls = [], fx = [], loot = [];
+for (const I of ISL) makeIsland(I);
+function spawnGuards(I) { if (owned(I)) return; const n = guardsOf(I); I.guards = [];
+  for (let i = 0; i < n; i++) { const boss = I.boss; const hp = boss ? 520 : 30 + I.lv * 34, a = i / n * Math.PI * 2; const f = { isl: I, boss, x: I.dx + Math.cos(a) * 26, z: I.dz + Math.sin(a) * 26, a: 0, v: 0, ph: a, hp, max: hp, cd: rnd(1, 3), dmg: boss ? 30 : 3 + I.lv * 4, range: boss ? 90 : 58 + I.lv * 3, spd: boss ? 20 : 18 + I.lv * 1.5, g: makeShip(boss ? 'boss' : 'foe'), bar: hpBar(), dead: 0 };
+    f.g.add(f.bar); f.bar.position.y = 15; if (!boss) { const F = FAC[I.f]; f.g.userData.sail.material = f.g.userData.sail.material.clone(); f.g.userData.sail.material.color.setHex(I.f === 'pir' ? 0x1c1c22 : new THREE.Color(F.c).lerp(new THREE.Color(0xffffff), 0.45).getHex()); f.g.userData.flag.material = f.g.userData.flag.material.clone(); f.g.userData.flag.material.color.setHex(F.c); } scene.add(f.g); foes.push(f); I.guards.push(f); } }
+for (const I of ISL) spawnGuards(I);
+
+/* ================= 聲音 ================= */
+let AC = null; function ac() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} return AC; }
+function noise(dur, f0, vol) { const a = ac(); if (!a) return; const n = a.createBufferSource(), b = a.createBuffer(1, a.sampleRate * dur, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2; n.buffer = b; const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = f0; const g = a.createGain(); g.gain.value = vol; n.connect(f).connect(g).connect(a.destination); n.start(); }
+function tone(fr, dur, vol = 0.08, type = 'triangle') { const a = ac(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = fr; g.gain.setValueAtTime(vol, a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + dur); o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + dur); }
+const SFX = { boom: () => noise(0.5, 420, 0.5), hit: () => noise(0.35, 900, 0.4), splash: () => noise(0.4, 2200, 0.15), coin: () => { tone(988, 0.08); setTimeout(() => tone(1319, 0.12), 70); }, win: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.25, 0.1), i * 120)), click: () => tone(660, 0.05, 0.05) };
+
+/* ================= 特效 ================= */
+const puffGeo = new THREE.IcosahedronGeometry(1, 0);
+function puff(x, y, z, c, n, sp, life, sz) { for (let i = 0; i < n; i++) { const m = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true })); m.position.set(x, y, z); scene.add(m); fx.push({ m, v: new V3(rnd(-sp, sp), rnd(sp * 0.3, sp * 1.2), rnd(-sp, sp)), t: life * rnd(0.6, 1), t0: life, s: sz * rnd(0.6, 1.2), g: c === 0xffffff || c === 0x9fdcff ? 18 : 4 }); } }
+function ringFx(x, z, c, r1) { const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.2, 20), new THREE.MeshBasicMaterial({ color: c, transparent: true })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.8, z); scene.add(m); fx.push({ m, ring: r1, t: 0.6, t0: 0.6 }); }
+function fxTick(dt) { for (const f of fx) { f.t -= dt; const q = f.t / f.t0; if (f.ring) { f.m.scale.setScalar(1 + (1 - q) * f.ring); } else { f.v.y -= f.g * dt; f.m.position.addScaledVector(f.v, dt); f.m.scale.setScalar(f.s * (0.4 + q * 0.6)); } f.m.material.opacity = Math.max(0, q); if (f.t <= 0) { scene.remove(f.m); f.m.material.dispose(); if (f.ring) f.m.geometry.dispose(); } } for (let i = fx.length - 1; i >= 0; i--) if (fx[i].t <= 0) fx.splice(i, 1); }
+let shake = 0;
+const ballGeo = new THREE.SphereGeometry(0.7, 8, 6);
+function fire(from, tx, tz, tvx, tvz, dmg, mine, big) { const d = Math.hypot(tx - from.x, tz - from.z), T = clamp(d / 70, 0.35, 1.6); const px = tx + tvx * T * 0.85, pz = tz + tvz * T * 0.85, G = 40;
+  const m = new THREE.Mesh(ballGeo, mat(big ? 0x3a1f55 : 0x222222)); if (big) m.scale.setScalar(2); const sy = 3; m.position.set(from.x, sy, from.z); scene.add(m);
+  balls.push({ m, v: new V3((px - from.x) / T, (G * T) / 2 - sy / T, (pz - from.z) / T), mine, dmg, t: T + 0.4, big });
+  const side = angDiff(from.a, Math.atan2(tx - from.x, tz - from.z)) > 0 ? 1 : -1, ox = Math.cos(from.a) * 3 * side, oz = -Math.sin(from.a) * 3 * side;
+  puff(from.x + ox, 3, from.z + oz, 0xf5f0e6, 4, 3, 0.7, 1.4); if (mine) { SFX.boom(); } else if (Math.hypot(from.x - ship.x, from.z - ship.z) < 150) noise(0.4, 300, 0.25); }
+function ballTick(dt) { for (const b of balls) { b.v.y -= 40 * dt; b.m.position.addScaledVector(b.v, dt); b.t -= dt;
+    if (b.m.position.y <= (isLand(b.m.position.x, b.m.position.z) ? 2.5 : 0.5)) { b.t = -1; const p = b.m.position; let hit = null;
+      if (b.mine) { for (const f of foes) if (!f.dead && Math.hypot(f.x - p.x, f.z - p.z) < (f.boss ? 8 : 5.5)) { hit = f; break; } } else if (!ship.dead && Math.hypot(ship.x - p.x, ship.z - p.z) < 5.5) hit = ship;
+      if (hit) { hit.hp -= b.dmg; puff(p.x, 2.5, p.z, 0xff9a3a, 6, 6, 0.45, 1.3); puff(p.x, 2.5, p.z, 0x5b4636, 4, 4, 0.8, 1.6); SFX.hit(); if (hit === ship) { shake = 0.35; hurtFlash(); } else { hit.hitT = 0.12; if (hit.hp <= 0) sink(hit); } dmgText(p.x, p.z, b.dmg, hit === ship); }
+      else if (isLand(p.x, p.z)) { puff(p.x, 2, p.z, 0xb59a6a, 6, 3, 0.7, 1.1); } else { puff(p.x, 0.8, p.z, 0xffffff, 7, 3, 0.6, 0.9); ringFx(p.x, p.z, 0xffffff, 4); if (Math.hypot(p.x - ship.x, p.z - ship.z) < 120) SFX.splash(); } } }
+  for (let i = balls.length - 1; i >= 0; i--) if (balls[i].t < 0) { scene.remove(balls[i].m); balls.splice(i, 1); } }
+/* 傷害數字 */
+const DN = []; function dmgText(x, z, d, me) { const e = document.createElement('div'); e.textContent = '-' + Math.round(d); e.style.cssText = `position:fixed;z-index:8;pointer-events:none;font:900 ${me ? 20 : 17}px/1 inherit;color:${me ? '#ff5a4a' : '#fff'};text-shadow:0 2px 0 #0007;transform:translate(-50%,-50%)`; document.body.appendChild(e); DN.push({ e, x, z, t: 0.9 }); }
+function dnTick(dt) { for (const d of DN) { d.t -= dt; const p = new V3(d.x, 8 + (0.9 - d.t) * 8, d.z).project(cam); d.e.style.left = (p.x * 0.5 + 0.5) * innerWidth + 'px'; d.e.style.top = (-p.y * 0.5 + 0.5) * innerHeight + 'px'; d.e.style.opacity = Math.min(1, d.t * 2); if (d.t <= 0) d.e.remove(); } for (let i = DN.length - 1; i >= 0; i--) if (DN[i].t <= 0) DN.splice(i, 1); }
+let hurtT = 0; function hurtFlash() { hurtT = 0.25; }
+
+/* 打沉 */
+function sink(f) { f.dead = 0.001; f.bar.visible = false; S.kills++; puff(f.x, 3, f.z, 0xff8a2a, 14, 9, 0.6, 1.8); puff(f.x, 3, f.z, 0x3b3330, 10, 5, 1.4, 2.4); shake = Math.max(shake, 0.3); SFX.boom();
+  const I = f.isl, gold = f.boss ? 1500 : 20 + I.lv * 22; for (let i = 0; i < (f.boss ? 10 : 3); i++) dropLoot(f.x + rnd(-5, 5), f.z + rnd(-5, 5), Math.round(gold / (f.boss ? 10 : 3)));
+  if (I.guards.every(g => g.dead)) setTimeout(() => capture(I), 900); }
+const crateGeo = new THREE.BoxGeometry(2, 1.6, 2);
+function dropLoot(x, z, v) { const m = new THREE.Mesh(crateGeo, mat(0xc98d3e)); m.position.set(x, 0.6, z); scene.add(m); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.25, 10), mat(0xf2c037)); c.position.y = 1.3; c.rotation.x = Math.PI / 2; m.add(c); loot.push({ m, x, z, v, t: 40 }); }
+function lootTick(dt) { for (const l of loot) { l.t -= dt; l.m.position.y = 0.6 + Math.sin(T * 2 + l.x) * 0.3; l.m.rotation.y += dt; const d = Math.hypot(l.x - ship.x, l.z - ship.z);
+    if (d < 16 && !ship.dead) { l.x += (ship.x - l.x) * dt * 5; l.z += (ship.z - l.z) * dt * 5; l.m.position.x = l.x; l.m.position.z = l.z; } if (d < 4 && !ship.dead) { l.t = -1; S.coins += l.v; SFX.coin(); coinPop(l.v); } }
+  for (let i = loot.length - 1; i >= 0; i--) if (loot[i].t < 0) { scene.remove(loot[i].m); loot.splice(i, 1); } }
+let coinAcc = 0, coinAccT = 0; function coinPop(v) { coinAcc += v; coinAccT = 1.2; }
+
+/* 佔領 */
+function capture(I) { if (owned(I)) return; S.own.push(I.id); setFlag(I); const bonus = I.boss ? 3000 : 60 + I.lv * 90; S.coins += bonus; save(); SFX.win(); tip(`🚩 佔領 ${I.n}！`); toast(`${I.n} 成為藍鷹的港口！獎勵 🪙${bonus}。停在港口旁邊會自動釣魚，也能進港修船、升級。`);
+  for (let i = 0; i < 16; i++) puff(I.x + rnd(-8, 8), 20, I.z, [0xff5a5a, 0xffd84a, 0x5ad1ff, 0x7aff7a][i % 4], 1, 8, 1.4, 0.8);
+  if (I.boss) setTimeout(() => talk([['🧓', '老舵手', '你打垮了傑爾巴的海盜王艦隊！地中海的海盜再也不敢囂張了。'], ['🧓', '老舵手', '藍鷹的旗子插滿了地中海。之後還有更遠的海等著你，船長！']]), 2000); }
+
+
+/* ================= 找路：繞過陸地 ================= */
+const CG = 8, GW2 = Math.ceil((XMAX - XMIN) / CG), GH2 = Math.ceil((ZMAX - ZMIN) / CG);
+const WGRID = (() => { const g = new Uint8Array(GW2 * GH2); for (let j = 0; j < GH2; j++) for (let i = 0; i < GW2; i++) g[j * GW2 + i] = landNear(XMIN + (i + 0.5) * CG, ZMIN + (j + 0.5) * CG, 5) ? 0 : 1; return g; })();
+function clearLine(x0, z0, x1, z1) { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 4); for (let k = 1; k <= n; k++) { const t = k / n; if (landNear(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 3)) return false; } return true; }
+function cellOf(x, z) { return [clamp(Math.floor((x - XMIN) / CG), 0, GW2 - 1), clamp(Math.floor((z - ZMIN) / CG), 0, GH2 - 1)]; }
+function nearWater(i, j) { if (WGRID[j * GW2 + i]) return [i, j]; for (let r = 1; r < 12; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const a = i + di, b = j + dj; if (a >= 0 && b >= 0 && a < GW2 && b < GH2 && WGRID[b * GW2 + a]) return [a, b]; } return null; }
+function findPath(x0, z0, x1, z1) { if (clearLine(x0, z0, x1, z1)) return [[x1, z1]];
+  const s0 = nearWater(...cellOf(x0, z0)), s1 = nearWater(...cellOf(x1, z1)); if (!s0 || !s1) return null; const N = GW2 * GH2, st = s0[1] * GW2 + s0[0], en = s1[1] * GW2 + s1[0];
+  const gS = new Float32Array(N).fill(1e9), came = new Int32Array(N).fill(-1), done = new Uint8Array(N); const heap = []; const push = (k, f) => { heap.push([f, k]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  const h = k => Math.hypot(k % GW2 - s1[0], (k / GW2 | 0) - s1[1]); gS[st] = 0; push(st, h(st)); let it = 0;
+  while (heap.length && it++ < 120000) { const [, k] = pop(); if (done[k]) continue; done[k] = 1; if (k === en) break; const ci = k % GW2, cj = k / GW2 | 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const a = ci + di, b = cj + dj; if (a < 0 || b < 0 || a >= GW2 || b >= GH2) continue; const nk = b * GW2 + a; if (!WGRID[nk] || done[nk]) continue; if (di && dj && (!WGRID[cj * GW2 + a] || !WGRID[b * GW2 + ci])) continue; const ng = gS[k] + (di && dj ? 1.414 : 1); if (ng < gS[nk]) { gS[nk] = ng; came[nk] = k; push(nk, ng + h(nk)); } } }
+  if (came[en] < 0 && en !== st) return null; const pts = []; for (let k = en; k >= 0 && k !== st; k = came[k]) pts.push([XMIN + (k % GW2 + 0.5) * CG, ZMIN + ((k / GW2 | 0) + 0.5) * CG]); pts.reverse(); pts.push([x1, z1]);
+  const out = []; let cx = x0, cz = z0, i = 0; while (i < pts.length) { let j = pts.length - 1; while (j > i && !clearLine(cx, cz, pts[j][0], pts[j][1])) j--; out.push(pts[j]); [cx, cz] = pts[j]; i = j + 1; } return out; }
+function goTo(x, z) { if (isLand(x, z)) { const c = nearWater(...cellOf(x, z)); if (!c) return false; x = XMIN + (c[0] + 0.5) * CG; z = ZMIN + (c[1] + 0.5) * CG; } const p = findPath(ship.x, ship.z, x, z); if (!p) { toast('到不了那裡'); return false; } ship.path = p; ship.tx = p[0][0]; ship.tz = p[0][1]; marker.visible = true; marker.position.set(x, 0.8, z); return true; }
+/* ================= 操作 ================= */
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(new V3(0, 1, 0), 0), ndc = new THREE.Vector2();
+function seaPoint(cx, cy) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, cam); const p = new V3(); return ray.ray.intersectPlane(plane, p) ? p : null; }
+let held = false;
+cv.addEventListener('pointerdown', e => { held = true; ac(); setDest(e); }); cv.addEventListener('pointermove', e => { if (held) setDest(e); }); addEventListener('pointerup', () => held = false); addEventListener('pointercancel', () => held = false);
+let lastPlan = 0; function setDest(e) { if (ship.dead || sheetOn() || $('#talk').classList.contains('on')) return; const p = seaPoint(e.clientX, e.clientY); if (!p) return; const now = performance.now(); if (e.type === 'pointermove' && now - lastPlan < 180) return; lastPlan = now; if (goTo(p.x, p.z)) S.told.moved = true; }
+const KEYS = {}; addEventListener('keydown', e => KEYS[e.key.toLowerCase()] = 1); addEventListener('keyup', e => KEYS[e.key.toLowerCase()] = 0);
+
+/* ================= 每一格 ================= */
+let T = 0, fishMsgT = 0;
+function step(dt) { T += dt; seaU.t.value = T;
+  // 自己的船
+  if (ship.dead) { ship.dead += dt; ship.g.position.y = -ship.dead * 2; ship.g.rotation.z = Math.min(1.2, ship.dead); if (ship.dead > 2.2) respawn(); }
+  else { const kx = (KEYS.d || KEYS.arrowright ? 1 : 0) - (KEYS.a || KEYS.arrowleft ? 1 : 0), kz = (KEYS.s || KEYS.arrowdown ? 1 : 0) - (KEYS.w || KEYS.arrowup ? 1 : 0);
+    if (kx || kz) { ship.path = null; ship.tx = ship.x + kx * 30; ship.tz = ship.z + kz * 30; marker.visible = false; }
+    const max = sailSpd(S.up.sail); let want = 0;
+    if (ship.tx != null) { const dx = ship.tx - ship.x, dz = ship.tz - ship.z, d = Math.hypot(dx, dz); if (ship.path && ship.path.length > 1 ? (d < 8 || d < Math.max(10, ship.v * 0.7) && clearLine(ship.x, ship.z, ship.path[1][0], ship.path[1][1])) : d < 4) { if (ship.path && ship.path.length > 1) { ship.path.shift(); ship.tx = ship.path[0][0]; ship.tz = ship.path[0][1]; } else { ship.tx = null; ship.path = null; marker.visible = false; } } else { const ta = Math.atan2(dx, dz), da = angDiff(ship.a, ta); ship.a += clamp(da, -1.9 * dt, 1.9 * dt); want = max * (ship.path && ship.path.length > 1 ? 1 : clamp(d / 25, 0.25, 1)) * clamp(1.15 - Math.abs(da) / 1.6, 0.3, 1); if (Math.abs(da) > 1.4 && d < ship.v * 0.9) want = Math.min(want, 8); } }
+    ship.v += (want - ship.v) * Math.min(1, dt * 1.4); const nx = ship.x + Math.sin(ship.a) * ship.v * dt, nz = ship.z + Math.cos(ship.a) * ship.v * dt;
+    const blk = (x, z) => isLand(x, z) || isLand(x + Math.sin(ship.a) * 3.5, z + Math.cos(ship.a) * 3.5); if (!blk(nx, nz)) { ship.x = nx; ship.z = nz; } else if (!blk(nx, ship.z)) { ship.x = nx; ship.v *= 0.9; } else if (!blk(ship.x, nz)) { ship.z = nz; ship.v *= 0.9; } else { ship.v *= 0.3; ship.stuck = (ship.stuck || 0) + dt; if (ship.stuck > 0.8 && ship.path) { ship.stuck = 0; const L = ship.path[ship.path.length - 1]; const p = findPath(ship.x, ship.z, L[0], L[1]); if (p) { ship.path = p; ship.tx = p[0][0]; ship.tz = p[0][1]; } } if (ship.tx != null && !ship.bump && !ship.path) { ship.bump = 1; toast('前面是陸地，繞過去'); setTimeout(() => ship.bump = 0, 3000); } }
+    // 自動開炮：射程內最近的敵人
+    ship.cd -= dt; const rg = gunRange(S.up.range); let best = null, bd = rg; for (const f of foes) { if (f.dead) continue; const d = Math.hypot(f.x - ship.x, f.z - ship.z); if (d < bd) { bd = d; best = f; } }
+    if (best && ship.cd <= 0) { ship.cd = 1.1; fire(ship, best.x, best.z, Math.sin(best.a) * best.v, Math.cos(best.a) * best.v, gunDmg(S.up.gun) * rnd(0.85, 1.15), true); }
+    // 釣魚：停在自己的島旁邊
+    const home = ISL.find(I => owned(I) && Math.hypot(ship.x - I.dx, ship.z - I.dz) < 55); const calm = home && ship.v < 3 && !foes.some(f => !f.dead && Math.hypot(f.x - ship.x, f.z - ship.z) < 90);
+    $('#fishing').style.display = calm ? 'block' : 'none';
+    if (calm) { ship.fishT += dt; if (ship.fishT > 2.6) { ship.fishT = 0; if (S.fish.length < holdCap(S.up.hold)) { S.fish.push(home.fish); puff(ship.x + 4, 2, ship.z, 0x9fdcff, 5, 2, 0.5, 0.6); tone(880, 0.06, 0.05); } else if (T > fishMsgT) { fishMsgT = T + 8; toast('🧺 魚艙滿了！進港把魚賣掉'); } } }
+    if (ship.hp <= 0) { ship.dead = 0.001; SFX.boom(); puff(ship.x, 3, ship.z, 0xff8a2a, 14, 9, 0.6, 1.8); } }
+  ship.g.position.set(ship.x, ship.dead ? ship.g.position.y : Math.sin(T * 1.6) * 0.25, ship.z); ship.g.rotation.y = ship.a; if (!ship.dead) ship.g.rotation.z = Math.sin(T * 1.2) * 0.04 - clamp(ship.v / 30, 0, 1) * 0.0;
+  rangeRing.position.x = ship.x; rangeRing.position.z = ship.z; rangeRing.scale.setScalar(gunRange(S.up.range)); rangeRing.visible = !ship.dead && foes.some(f => !f.dead && Math.hypot(f.x - ship.x, f.z - ship.z) < gunRange(S.up.range) + 60);
+  if (ship.v > 6 && Math.random() < dt * 8) puff(ship.x - Math.sin(ship.a) * 5, 0.6, ship.z - Math.cos(ship.a) * 5, 0xffffff, 1, 1, 0.9, 0.9);
+  if (ship.hp < maxHp(S.up.hull) && !ship.dead) { const atPort = ISL.some(I => owned(I) && Math.hypot(ship.x - I.dx, ship.z - I.dz) < 45); if (atPort) ship.hp = Math.min(maxHp(S.up.hull), ship.hp + dt * 6); }
+  // 敵人
+  for (const f of foes) { if (f.dead) { f.dead += dt; f.g.position.y = -f.dead * 2.5; f.g.rotation.z = Math.min(1.3, f.dead * 0.8); if (f.dead > 3) f.g.visible = false; continue; }
+    const I = f.isl, dS = Math.hypot(ship.x - f.x, ship.z - f.z), dHome = Math.hypot(ship.x - I.dx, ship.z - I.dz), angry = !ship.dead && dS < 110 && dHome < 190;
+    if (false) { for (const t of f.g.userData.tent) { t.m.rotation.z = Math.sin(T * 2 + t.a * 3) * 0.5; t.m.rotation.x = Math.cos(T * 1.7 + t.a) * 0.4; } f.g.position.set(f.x, Math.sin(T) * 0.6, f.z); f.g.rotation.y = Math.atan2(ship.x - f.x, ship.z - f.z); }
+    else { let tx, tz; if (angry) { const ka = Math.atan2(f.x - ship.x, f.z - ship.z) + 0.5; tx = ship.x + Math.sin(ka) * f.range * 0.75; tz = ship.z + Math.cos(ka) * f.range * 0.75; } else { f.ph += dt * 0.12; tx = I.dx + Math.cos(f.ph) * 30; tz = I.dz + Math.sin(f.ph) * 30; }
+      const ta = Math.atan2(tx - f.x, tz - f.z); f.a += clamp(angDiff(f.a, ta), -1.3 * dt, 1.3 * dt); const d = Math.hypot(tx - f.x, tz - f.z); f.v += ((d > 3 ? f.spd * (angry ? 1 : 0.5) : 0) - f.v) * Math.min(1, dt); const fx2 = f.x + Math.sin(f.a) * f.v * dt, fz2 = f.z + Math.cos(f.a) * f.v * dt; if (!isLand(fx2, fz2) && !isLand(fx2 + Math.sin(f.a) * 3.5, fz2 + Math.cos(f.a) * 3.5)) { f.x = fx2; f.z = fz2; } else { f.v *= 0.3; f.a += dt * 1.5; }
+      f.g.position.set(f.x, Math.sin(T * 1.5 + f.ph) * 0.25, f.z); f.g.rotation.y = f.a; }
+    f.cd -= dt; if (angry && dS < f.range && f.cd <= 0) { f.cd = f.boss ? 2.2 : rnd(1.6, 2.4); fire(f, ship.x, ship.z, Math.sin(ship.a) * ship.v, Math.cos(ship.a) * ship.v, f.dmg * rnd(0.85, 1.15), false, f.boss); if (f.boss) setTimeout(() => !f.dead && fire(f, ship.x + rnd(-8, 8), ship.z + rnd(-8, 8), 0, 0, f.dmg * 0.6, false, true), 300); }
+    if (f.hitT > 0) { f.hitT -= dt; } setBar(f.bar, Math.max(0, f.hp / f.max)); f.bar.visible = dS < 160; }
+  // 被打過的島：沒打完就走掉，守衛慢慢回血
+  for (const I of ISL) if (I.guards && !owned(I)) { const far = Math.hypot(ship.x - I.dx, ship.z - I.dz) > 240; if (far) for (const f of I.guards) { if (f.dead && f.dead > 3 && !I.guards.every(g => g.dead)) { Object.assign(f, { dead: 0, hp: f.max, x: I.dx + Math.cos(f.ph) * 26, z: I.dz + Math.sin(f.ph) * 26 }); f.g.visible = true; f.g.rotation.z = 0; f.bar.visible = true; } else if (!f.dead) f.hp = Math.min(f.max, f.hp + dt * f.max * 0.05); } }
+  for (const I of ISL) { if (I.flag) I.flag.rotation.y = Math.sin(T * 3 + I.x) * 0.3; }
+  ballTick(dt); fxTick(dt); lootTick(dt); dnTick(dt);
+  marker.scale.setScalar(1 + Math.sin(T * 6) * 0.12); { const P = ship.path && ship.tx != null ? [[ship.x, ship.z], ...ship.path] : null; pathLine.visible = !!P && P.length > 1; if (P && P.length > 1) { pathLine.geometry.setFromPoints(P.map(p => new V3(p[0], 1, p[1]))); pathLine.computeLineDistances(); } }
+  // 鏡頭
+  shake = Math.max(0, shake - dt); const sx = (Math.random() - 0.5) * shake * 3, sz = (Math.random() - 0.5) * shake * 3;
+  cam.position.set(ship.x + sx, 95, ship.z + 70 + sz); cam.lookAt(ship.x, 0, ship.z - 6); sea.position.x = Math.round(ship.x / 10) * 10; sea.position.z = Math.round(ship.z / 10) * 10;
+  hud(dt); }
+function respawn() { const I = ISL.filter(owned).sort((a, b) => Math.hypot(a.dx - ship.x, a.dz - ship.z) - Math.hypot(b.dx - ship.x, b.dz - ship.z))[0] || ISL[0]; const lost = S.fish.length, fee = Math.min(S.coins, 30 + S.up.hull * 20);
+  S.fish = []; S.coins -= fee; ship.dead = 0; ship.hp = maxHp(S.up.hull) * 0.5; ship.x = I.dx; ship.z = I.dz; ship.a = I.da; ship.v = 0; ship.tx = null; ship.path = null; ship.g.rotation.z = 0; save();
+  talk([['🧓', '老舵手', `船被打沉了！我把你拖回${I.n}。${lost ? `魚艙的 ${lost} 條魚都沒了，` : ''}拖船費 🪙${fee}。`], ['🧓', '老舵手', '打不贏就先進港升級大炮和船身，再回來報仇。']]); }
+
+/* ================= 畫面上的字 ================= */
+let lastHud = {};
+function hud(dt) { const hm = maxHp(S.up.hull); if (ship.hp > hm) ship.hp = hm;
+  const set = (id, v) => { if (lastHud[id] !== v) { lastHud[id] = v; $(id).textContent = v; } };
+  set('#coins', S.coins.toLocaleString()); set('#hold', `${S.fish.length}/${holdCap(S.up.hold)}`); $('#hp').style.width = Math.max(0, ship.hp / hm * 100) + '%';
+  if (hurtT > 0) { hurtT -= dt; cv.style.filter = `saturate(1.3) brightness(${1 + hurtT})`; } else if (cv.style.filter) cv.style.filter = '';
+  if (coinAccT > 0) { coinAccT -= dt; if (coinAccT <= 0 && coinAcc) { toast(`撿到 🪙${coinAcc}`); coinAcc = 0; } }
+  const port = ISL.find(I => owned(I) && Math.hypot(ship.x - I.dx, ship.z - I.dz) < 45); $('#port').classList.toggle('on', !!port && !ship.dead && !sheetOn()); $('#port').dataset.isl = port ? port.id : '';
+  goalTick(); miniTick(); }
+let toastT = 0; function toast(s) { const t = $('#toast'); t.textContent = s; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, 3200); }
+let tipT = 0; function tip(s) { const t = $('#tip'); t.textContent = s; t.style.opacity = 1; clearTimeout(tipT); tipT = setTimeout(() => t.style.opacity = 0, 1800); }
+
+/* 目標：永遠告訴玩家下一步 */
+function nextIsland() { return ISL.filter(I => !owned(I)).sort((a, b) => a.lv - b.lv || Math.hypot(a.dx - ship.x, a.dz - ship.z) - Math.hypot(b.dx - ship.x, b.dz - ship.z))[0]; }
+function goalNow() {
+  if (!S.told.moved) return { ic: '👆', t: '點一下海面，船就會開過去', s: '按住拖著也可以一直開', p: '' };
+  const I = nextIsland(); if (!I) return { ic: '👑', t: '整片地中海都是藍鷹的了！', s: '繼續升級、釣魚', p: '' };
+  const left = I.guards ? I.guards.filter(g => !g.dead).length : guardsOf(I), need = 20 + I.lv * 16, pw = power();
+  if (S.fish.length >= holdCap(S.up.hold)) return { ic: '🧺', t: '魚艙滿了：回自己的港口賣魚', s: '開到藍旗的港口，按右下「進港」', p: `${S.fish.length}/${holdCap(S.up.hold)}`, go: 'port' };
+  if (pw < need && I.lv > 1) { const k = cheapestUp(); return { ic: UPS[k].ic, t: `先變強：${I.n} 的海盜很兇`, s: `戰力 ${pw} / 建議 ${need}・進港升級「${UPS[k].n}」（🪙${UPS[k].cost(S.up[k])}）・錢不夠就停在自己的港口釣魚`, p: `${pw}/${need}`, go: 'port' }; }
+  return { ic: I.boss ? '💀' : '⚓', t: I.boss ? `擊垮 ${I.n} 的海盜王艦隊` : `打沉 ${I.n}（${FAC[I.f].n}）的守船，佔領港口`, s: `開到敵船旁邊，大炮會自動開火（白圈是射程）・還有 ${left} 艘`, p: `${guardsOf(I) - left}/${guardsOf(I)}`, go: I.id }; }
+function cheapestUp() { return Object.keys(UPS).filter(k => k !== 'hold' && S.up[k] < UPMAX).sort((a, b) => UPS[a].cost(S.up[a]) - UPS[b].cost(S.up[b]))[0] || 'gun'; }
+let goalNowC = null; function goalTick() { const G = goalNow(), g = $('#goal'); goalNowC = G; g.hidden = false; const k = G.ic + G.t + G.s + G.p; if (g.dataset.k === k) return; g.dataset.k = k; g.querySelector('.gi').textContent = G.ic; g.querySelector('b').textContent = G.t; g.querySelector('small').textContent = G.s; const gp = g.querySelector('.gp'); gp.textContent = G.p; gp.style.display = G.p ? '' : 'none'; }
+$('#goal').addEventListener('click', () => { SFX.click(); const G = goalNowC; if (!G || !G.go) return; const I = G.go === 'port' ? ISL.filter(owned).sort((a, b) => Math.hypot(a.dx - ship.x, a.dz - ship.z) - Math.hypot(b.dx - ship.x, b.dz - ship.z))[0] : islById(G.go); if (!I) return;
+  goTo(I.dx + Math.cos(I.da) * (G.go === 'port' ? 0 : 40), I.dz + Math.sin(I.da) * (G.go === 'port' ? 0 : 40)); toast(`往 ${I.n} 開過去`); });
+
+/* 小地圖：整個地中海 */
+const mg = $('#mini').getContext('2d'), MMW = 440, MMH = 220, msc = Math.min(MMW / (XMAX - XMIN), MMH / (ZMAX - ZMIN));
+const MMBG = (() => { const c = document.createElement('canvas'); c.width = MMW; c.height = MMH; const g = c.getContext('2d'); g.fillStyle = '#2a78b6'; g.fillRect(0, 0, MMW, MMH); g.drawImage(MASK.c, 0, 0, MW * MS * msc, MH * MS * msc);
+  const d = g.getImageData(0, 0, MMW, MMH); for (let i = 0; i < d.data.length; i += 4) if (d.data[i] > 200 && d.data[i + 2] > 200) { d.data[i] = 168; d.data[i + 1] = 196; d.data[i + 2] = 120; } g.putImageData(d, 0, 0); return c; })();
+function miniTick() { mg.drawImage(MMBG, 0, 0); const P = (x, z) => [(x - XMIN) * msc, (z - ZMIN) * msc];
+  for (const I of ISL) { const [x, y] = P(I.x, I.z), F = facOf(I); mg.fillStyle = '#' + F.c.toString(16).padStart(6, '0'); mg.strokeStyle = '#fff'; mg.lineWidth = 2; mg.beginPath(); mg.arc(x, y, I.boss ? 7 : 5.5, 0, 7); mg.fill(); mg.stroke(); }
+  const G = goalNowC; if (G && G.go && G.go !== 'port') { const I = islById(G.go); const [x, y] = P(I.x, I.z); mg.strokeStyle = '#ffd84a'; mg.lineWidth = 3; mg.beginPath(); mg.arc(x, y, 11 + Math.sin(T * 5) * 2, 0, 7); mg.stroke(); }
+  const [sx, sy] = P(ship.x, ship.z); mg.save(); mg.translate(sx, sy); mg.rotate(-ship.a + Math.PI); mg.fillStyle = '#fff'; mg.strokeStyle = '#16324a'; mg.lineWidth = 2; mg.beginPath(); mg.moveTo(0, -9); mg.lineTo(6, 7); mg.lineTo(-6, 7); mg.closePath(); mg.fill(); mg.stroke(); mg.restore(); }
+$('#mini').addEventListener('click', e => { const r = $('#mini').getBoundingClientRect(), x = (e.clientX - r.left) / r.width * MMW / msc + XMIN, z = (e.clientY - r.top) / r.height * MMH / msc + ZMIN; let best = null, bd = 1e9; for (const I of ISL) { const d = Math.hypot(I.x - x, I.z - z); if (d < bd) { bd = d; best = I; } } if (best && bd < 160 && goTo(best.dx + Math.cos(best.da) * 30, best.dz + Math.sin(best.da) * 30)) { toast(`往 ${best.n} 開過去`); S.told.moved = true; } });
+
+/* ================= 港口 ================= */
+const sheetOn = () => $('#sheet').classList.contains('on');
+$('#port').addEventListener('click', () => { SFX.click(); openPort(islById($('#port').dataset.isl)); });
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+function closeSheet() { $('#sheet').classList.remove('on'); save(); }
+function openPort(I) { if (!I) return; ship.tx = null; ship.path = null; ship.v = 0; marker.visible = false; const box = $('#sheet .box'); box.innerHTML = ''; $('#sheet').classList.add('on');
+  const h = document.createElement('h2'); h.textContent = `⚓ ${I.n}`; box.appendChild(h); const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = `🪙 ${S.coins.toLocaleString()}・戰力 ${power()}`; box.appendChild(sub);
+  const row = (ic, t, s, label, ok, fn) => { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = `<span class="ic">${ic}</span><span class="tx"><b></b><small></small></span>`; r.querySelector('b').textContent = t; r.querySelector('small').textContent = s; const b = document.createElement('button'); b.className = 'btn'; b.textContent = label; b.disabled = !ok; b.addEventListener('click', () => { SFX.coin(); fn(); openPort(I); }); r.appendChild(b); box.appendChild(r); };
+  const fv = S.fish.reduce((a, b) => a + b, 0); row('🐟', `賣魚（${S.fish.length} 條）`, fv ? `能賣 🪙${fv}・越遠的港口釣到的魚越值錢` : '魚艙是空的：停在自己的港口旁邊會自動釣魚', fv ? `賣 🪙${fv}` : '沒有魚', fv > 0, () => { S.coins += fv; S.fish = []; });
+  const hm = maxHp(S.up.hull), miss = Math.ceil(hm - ship.hp), rc = Math.ceil(miss * 0.6); row('🔧', '修船', miss > 0 ? `耐久 ${Math.floor(ship.hp)} / ${hm}・停在港口旁邊也會慢慢自己修好` : '船是好的', miss > 0 ? `修 🪙${rc}` : '不用修', miss > 0 && S.coins >= rc, () => { S.coins -= rc; ship.hp = hm; });
+  for (const k in UPS) { const U = UPS[k], lv = S.up[k], mx = lv >= UPMAX, c = U.cost(lv); row(U.ic, `${U.n}  Lv.${lv}${mx ? '（滿級）' : ''}`, mx ? U.d(lv) : `${U.d(lv)} → ${U.d(lv + 1).replace(/^[^\d]*/, '')}`, mx ? '滿級' : `🪙${c.toLocaleString()}`, !mx && S.coins >= c, () => { S.coins -= c; S.up[k]++; if (k === 'hull') ship.hp += maxHp(lv + 1) - maxHp(lv); }); }
+  const cl = document.createElement('button'); cl.className = 'btn alt'; cl.textContent = '出港'; cl.style.cssText = 'margin-top:12px;width:100%'; cl.addEventListener('click', () => { SFX.click(); closeSheet(); }); box.appendChild(cl);
+  if (!S.told.port) { S.told.port = true; setTimeout(() => talk([['🧓', '老舵手', '這裡是港口。賣魚換錢，錢拿來修船、升級。'], ['🧓', '老舵手', '「大炮」打得痛、「射程」打得遠、「船身」耐打、「船帆」開得快、「魚艙」一趟裝更多魚。']]), 200); } }
+
+/* 對話 */
+function talk(lines, done) { let i = 0; const d = $('#talk'); d.classList.add('on'); const show = () => { const [ic, who, tx] = lines[i]; d.innerHTML = `<div class="who"><span></span><b></b></div><p></p>`; d.querySelector('span').textContent = ic; d.querySelector('b').textContent = who; d.querySelector('p').textContent = tx; const b = document.createElement('button'); b.className = 'btn'; b.textContent = i < lines.length - 1 ? '下一句' : '好'; b.addEventListener('click', e => { e.stopPropagation(); SFX.click(); i++; if (i < lines.length) show(); else { d.classList.remove('on'); if (done) done(); } }); d.appendChild(b); }; show(); }
+
+/* ================= 開始 ================= */
+let last = performance.now(), running = false;
+function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.__pause) step(dt); R.render(scene, cam); requestAnimationFrame(loop); }
+$('#go').addEventListener('click', () => { ac(); $('#start').style.display = 'none'; if (!S.told.intro) { S.told.intro = true; talk([['🧓', '老舵手', '船長，這裡是中世紀的地中海。我們藍鷹只有馬賽一個港口，其他港口被海盜、金沙蘇丹國、赤獅和各地豪族佔著。'], ['🧓', '老舵手', '點一下海面，船就會開過去；點左下的地圖，會直接往那個港口開。靠近敵船，大炮會自動開火。'], ['🧓', '老舵手', '把一個港口的守船全部打沉，那個港口就插上藍鷹的旗：可以停在旁邊釣魚、進港修船升級。上面那條會一直告訴你下一步。']], save); } });
+setInterval(save, 5000); addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+step(0.016); requestAnimationFrame(loop);
+window.__S = { goTo: (x, z) => goTo(x, z), step, S, ship, foes, ISL, openPort, capture, sink, goalNow, power, talk };
+</script>
+</body>
+</html>
