@@ -84,7 +84,7 @@ canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 <div id="err"></div>
 </div>
 <script>
-const SOLO_VER = 'solo-6';
+const SOLO_VER = 'solo-7';
 (function () { try { fetch('./?nocache=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/SOLO_VER = '([^']+)'/); if (m && m[1] !== SOLO_VER && !sessionStorage.getItem('soloReload' + m[1])) { sessionStorage.setItem('soloReload' + m[1], 1); location.replace('./?v=' + m[1]); } }).catch(() => {}); } catch (e) {} })();
 window.addEventListener('error', e => { const d = document.getElementById('err'); d.style.display = 'block'; d.textContent = '出錯了：' + e.message; });
 </script>
@@ -123,9 +123,10 @@ const coolCap = lv => 15 + lv * 10, rodK = () => 1 + S.up.rod * 0.14, reelSpd = 
 
 /* ================= 畫面 ================= */
 const cv = $('#cv'), R = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); R.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); R.outputColorSpace = THREE.SRGBColorSpace;
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.1, 600); cam.position.set(1.1, 3.6, 5.6); cam.lookAt(0, 0.15, -10);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, 0.1, 600); cam.position.set(0.95, 3.05, 3.7); cam.lookAt(0, 0.45, -10);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x447799, 1); scene.add(hemi); const sun = new THREE.DirectionalLight(0xfff2dd, 1.2); sun.position.set(-20, 30, 10); scene.add(sun);
-function resize() { const r = $('#app').getBoundingClientRect(); R.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.fov = cam.aspect < 0.7 ? 62 : 50; cam.updateProjectionMatrix(); } addEventListener('resize', resize);
+const CAM = { p: [2.2, 2.05, 3.0], l: [-0.25, 1.05, -2.5], f: 74 };
+function resize() { const r = $('#app').getBoundingClientRect(); R.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.updateProjectionMatrix(); } addEventListener('resize', resize);
 const waterU = { t: { value: 0 }, a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, sky: { value: new THREE.Color() } };
 const water = new THREE.Mesh(new THREE.PlaneGeometry(400, 400, 100, 100), new THREE.ShaderMaterial({ uniforms: waterU, fog: false,
   vertexShader: `uniform float t; varying float vH; varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.); float h = sin(w.x*.25+t*1.2)*.12 + cos(w.z*.3+t*.9)*.14 + sin((w.x-w.z)*.6+t*2.)*.05; w.y += h; vH = h; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
@@ -178,6 +179,8 @@ function villageRod(par) { const blank = vmat('#3b2a1e', 0.35, { metalness: 0.25
   const root = new THREE.Group(), sc = gl.scene, grp = sc.children[0]; root.add(sc);
   const mount = new THREE.Object3D(); mount.name = 'rodMount'; grp.add(mount); VK.hd = villageRod(mount);
   sc.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (o.material) o.material.side = THREE.FrontSide; } });
+  { const ft = await new THREE.TextureLoader().loadAsync('models/kid_face.jpg'); ft.flipY = false; ft.colorSpace = THREE.SRGBColorSpace; sc.traverse(o => { if (o.isMesh && /k3_face/.test(o.name)) { o.material = o.material.clone(); o.material.map = ft; o.material.color.set(0xffffff); o.material.emissive = new THREE.Color(0x4a4a4a); o.material.emissiveMap = ft; o.material.needsUpdate = true; } }); }
+  if (J.bp) sc.traverse(o => { if (J.bp[o.name] && (o.isBone || o.type === 'Bone' || o.type === 'Object3D')) o.position.fromArray(J.bp[o.name]); });
   VK.mixer = new THREE.AnimationMixer(sc);
   for (const [nm, C] of Object.entries(J.clips)) { const n = C.q.length, times = Array.from({ length: n }, (_, k) => k / J.fps), tr = [];
     J.bones.forEach((b, bi) => tr.push(new THREE.QuaternionKeyframeTrack(b + '.quaternion', times, C.q.flatMap(f => f.slice(bi * 4, bi * 4 + 4)))));
@@ -185,9 +188,11 @@ function villageRod(par) { const blank = vmat('#3b2a1e', 0.35, { metalness: 0.25
     tr.push(new THREE.QuaternionKeyframeTrack('rodMount.quaternion', times, C.rod.flatMap(f => f.slice(0, 4)))); tr.push(new THREE.VectorKeyframeTrack('rodMount.position', times, C.rod.flatMap(f => f.slice(4, 7))));
     mount.scale.fromArray(C.rs);
     const a = VK.mixer.clipAction(new THREE.AnimationClip(nm, n / J.fps, tr)); if (nm === 'cast') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } if (nm === 'windup') a.paused = true; a.play(); a.setEffectiveWeight(0); VK.acts[nm] = a; VK.w[nm] = 0; }
-  VK.mixer.update(0); grp.remove(mount); sc.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(sc, true); grp.add(mount); const h = bb.max.y - bb.min.y; root.scale.setScalar(1.55 / h); root.position.set(0.15, 1.02 - bb.min.y * 1.55 / h, 0.2); root.rotation.y = Math.PI;
+  VK.mixer.update(0); grp.remove(mount); sc.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(sc, true); grp.add(mount); const h = bb.max.y - bb.min.y; root.scale.setScalar(1.55 / h); root.position.set(0.15, 1.02 - bb.min.y * 1.55 / h, 0.2); root.rotation.y = Math.PI + (window.__YAW ?? VK_YAW);
   scene.add(root); VK.root = root; KID.visible = false; VK.ok = true;
 } catch (e) { console.warn('主角模型沒載入，先用簡單版', e); } })();
+const VK_YAW = -0.85;
+const bzOf = d => -1.4 - d * 0.62;   /* 浮標離岸多遠（畫面上） */
 function rodTip() { return (VK.ok ? VK.hd.tip : tip).getWorldPosition(new V3()); }
 function vkTick(dt) { const W = {}, st = F.st;
   if (st === 'charge') { VK.windup += (1 - VK.windup) * Math.min(1, dt * 6); W.windup = 1; } else VK.windup = 0;
@@ -204,7 +209,13 @@ function vkTick(dt) { const W = {}, st = F.st;
   H.handle.rotation.x += (st === 'fight' && F.held ? 16 : st === 'fight' && F.run > 0 ? -6 : 0) * dt; }
 const lineGeo = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 16 }, () => new V3())); const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })); scene.add(line);
 const bob = new THREE.Group(); bob.add(mesh(new THREE.SphereGeometry(0.18, 10, 8), 0xffffff, 0, 0.05, 0)); { const t = mesh(new THREE.SphereGeometry(0.185, 10, 8, 0, 6.3, 0, 1.4), 0xe0443a, 0, 0.05, 0); bob.add(t); } bob.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.35, 5), 0xe0443a, 0, 0.3, 0)); bob.visible = false; scene.add(bob);
-const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 20), new THREE.MeshBasicMaterial({ color: 0x0a1a2a, transparent: true, opacity: 0.35, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.scale.set(1.6, 0.6, 1); shadow.visible = false; scene.add(shadow);
+/* 魚影：魚的形狀（身體＋尾巴），會轉向。等魚的時候從旁邊游過來繞浮標、咬的時候衝上去、拉魚的時候在浮標下面往外掙扎 */
+const shadow = new THREE.Group(); { const m = new THREE.MeshBasicMaterial({ color: 0x06121e, transparent: true, opacity: 0.55, depthWrite: false, depthTest: false }), inner = new THREE.Group(); inner.rotation.x = -Math.PI / 2; shadow.add(inner);
+  const b = new THREE.Mesh(new THREE.CircleGeometry(1, 20), m); b.scale.set(0.34, 1, 1); inner.add(b); const tl = new THREE.Mesh(new THREE.CircleGeometry(0.42, 3), m); tl.rotation.z = Math.PI / 2; tl.position.y = -1.12; inner.add(tl); shadow.userData.tail = tl; }
+shadow.visible = false; shadow.renderOrder = 3; shadow.traverse(o => o.renderOrder = 3); scene.add(shadow);
+const SH = { x: 0, z: 0, h: 0, k: 0.45 };
+function shadowAt(x, z, head, k, wig) { SH.x = x; SH.z = z; shadow.position.set(x, 0.1, z); shadow.rotation.y = head; shadow.scale.set(k * 2.2, k * 2.2, k * 2.6); shadow.userData.tail.rotation.y = 0; shadow.userData.tail.position.x = Math.sin(T * (wig || 6)) * 0.12; shadow.visible = true; }
+const awayHead = (x, z) => Math.atan2(-(x - 0.15), -(z - 0.2)) + Math.PI;   /* 魚頭朝離岸的方向 */
 const ripple = []; function rippleAt(x, z, s = 1) { const m = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.12, z); scene.add(m); ripple.push({ m, t: 0, s }); }
 const spray = []; function splash(x, z, n = 10, c = 0xffffff) { for (let i = 0; i < n; i++) { const m = mesh(new THREE.IcosahedronGeometry(0.09, 0), c, x, 0.2, z); scene.add(m); spray.push({ m, v: new V3(rnd(-1.5, 1.5), rnd(2, 4.5), rnd(-1.5, 1.5)), t: 0 }); } }
 /* 每個釣場的景 */
@@ -248,8 +259,8 @@ function up() { F.held = false; act.classList.remove('down'); if (F.st === 'char
 act.addEventListener('pointerdown', e => { e.preventDefault(); try { act.setPointerCapture(e.pointerId); } catch (er) {} down(); }); act.addEventListener('pointerup', up); act.addEventListener('pointercancel', up);
 addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat) down(); }); addEventListener('keyup', e => { if (e.code === 'Space') up(); });
 function cast() { $('#power').style.display = 'none'; F.dist = 4 + F.pow * 16; F.st = 'fly'; F.t = 0; SFX.cast(); setAct('…', ''); hint('');
-  const a = rnd(-0.25, 0.25); F.bx = Math.sin(a) * F.dist * 0.5; F.bz = 4.8 - F.dist * 1.4; }
-function landed() { F.st = 'wait'; bob.visible = true; rippleAt(F.bx, F.bz); SFX.plop(); F.waitT = rnd(2, 7) * (1 - S.up.bait * 0.07); setAct('收線', ''); hint('等浮標沉下去…（按一下可以收回來重甩）'); }
+  const a = rnd(-0.25, 0.25); F.bx = Math.sin(a) * F.dist * 0.3 - F.dist * 0.22; F.bx0 = F.bx; F.bz = bzOf(F.dist); }
+function landed() { F.st = 'wait'; F.shA = Math.random() * 6.28; bob.visible = true; rippleAt(F.bx, F.bz); SFX.plop(); F.waitT = rnd(2, 7) * (1 - S.up.bait * 0.07); setAct('收線', ''); hint('等浮標沉下去…（按一下可以收回來重甩）'); }
 function reelIn(early) { F.st = 'idle'; bob.visible = false; shadow.visible = false; setAct('按住<br>甩竿', ''); hint(early ? '' : '按住下面的按鈕蓄力，放開甩竿'); }
 function pickFish() { const sp = S.spot, per = period(), far = F.pow;
   const pool = FISH.filter(f => f.s === sp && (!f.t || f.t === per)); const rb = S.up.bait * 0.03, w = [0.72 - rb - far * 0.06, 0.25 + rb + far * 0.04, 0.03 + S.up.bait * 0.004 + far * 0.02];
@@ -281,8 +292,8 @@ function fightTick(dt) { const f = F.fish, p = f.p ?? 0.5, t = T, rodT = 1 / rod
   F.S = Math.max(0, F.S - dt * (0.04 + (F.held && inZone ? 0.09 : 0)) / (0.6 + p * 0.8));
   { const d = (t - F.t0) / F.Td, g = Math.min(3, Math.max(0.012, 1 + 2.2 * (d - F.P))); if (F.P > _P0) F.P = _P0 + (F.P - _P0) * g; const want = Math.min(0.9, d / 0.85 * 0.9), gS = Math.min(3, Math.max(0.03, 1 + 2.2 * (want - (1 - F.S)))); if (F.S < _S0) F.S = _S0 - (_S0 - F.S) * gS; }
   F.ten = Math.min(1, F.T);
-  F.D = Math.max(0.6, F.dist * (1 - F.P) / 0.7); F.bx = F.bx * 0.97 + Math.sin(t * 3 + F.seed) * 0.4 * (1 - F.P) * 0.03 + (F.run > 0 ? Math.sin(t * 7) * 0.05 : 0); F.bz += ((4.8 - (0.6 + F.D * 1.4)) - F.bz) * Math.min(1, dt * 3);
-  const big = 0.55 + p * 0.9; shadow.position.set(F.bx, 0.1, F.bz - 0.6); shadow.scale.set(0.6 + big, 0.3 + big * 0.3, 1); shadow.visible = F.jump <= 0;
+  F.D = Math.max(0.6, F.dist * (1 - F.P) / 0.7); F.bx += (F.bx0 * Math.min(1, F.D / F.dist) - F.bx) * Math.min(1, dt * 2) + Math.sin(t * 3 + F.seed) * 0.4 * (1 - F.P) * 0.03 + (F.run > 0 ? Math.sin(t * 7) * 0.05 : 0); F.bz += (bzOf(F.D) - F.bz) * Math.min(1, dt * 3);
+  { const hd = awayHead(F.bx, F.bz) + Math.sin(t * (F.run > 0 ? 9 : 3)) * (F.run > 0 ? 0.35 : 0.2), k = 0.45 + p * 0.4; shadowAt(F.bx - Math.sin(hd) * 0.35 * k, F.bz - Math.cos(hd) * 0.35 * k, hd, k, F.run > 0 ? 18 : 8); shadow.visible = F.jump <= 0; }
   const Tc = Math.min(1, F.T), arc = $('#tArc'); arc.style.strokeDashoffset = (339.3 * (1 - Tc)).toFixed(1); arc.style.stroke = Tc > 0.8 ? '#f05a4a' : Tc > 0.62 ? '#f3b33d' : Tc < 0.3 ? '#8fb7d6' : '#3fbf9d'; $('#tRing').classList.toggle('hot', Tc > 0.8);
   $('#fight .hp i').style.width = (F.S * 100).toFixed(1) + '%'; $('#fDist').textContent = F.D.toFixed(1) + ' m';
   const ht = F.jump > 0 ? '🐟 跳起來了！快放開！' : Tc > 0.8 ? '線快斷了！放開！' : F.run > 0 ? '💨 往外衝！先放開讓牠跑' : F.slack > 0.9 ? '線太鬆！按住收線' : Tc < 0.3 ? '太鬆了，按住拉' : F.S < 0.25 ? '魚沒力氣了，一口氣拉上來！' : '很好，保持在綠色';
@@ -325,11 +336,11 @@ let T = 0, last = performance.now();
 function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt; waterU.t.value = T;
   if (F.st === 'charge') { F.t += dt; F.pow = (Math.sin(F.t * 2.6 - Math.PI / 2) + 1) / 2; $('#power i').style.width = (F.pow * 100) + '%'; }
   if (F.st === 'fly') { F.t += dt * 1.6; const k = Math.min(1, F.t); bob.visible = true; const tp = rodTip(); bob.position.set(tp.x + (F.bx - tp.x) * k, tp.y + (0.1 - tp.y) * k + Math.sin(k * Math.PI) * (2 + F.dist * 0.25), tp.z + (F.bz - tp.z) * k); if (k >= 1) landed(); }
-  if (F.st === 'wait') { F.waitT -= dt; bob.position.set(F.bx, 0.12 + Math.sin(T * 2.5) * 0.06, F.bz); if (F.waitT < 1.2 && Math.random() < dt * 3) { rippleAt(F.bx, F.bz, 0.6); bob.position.y -= 0.08; } if (F.waitT <= 0) bite(); }
-  if (F.st === 'bite') { F.t += dt; bob.position.set(F.bx, -0.25 + Math.sin(T * 30) * 0.05, F.bz); if (F.t > 1.8) { msg('太慢了，魚跑掉了'); reelIn(); } }
+  if (F.st === 'wait') { F.waitT -= dt; bob.position.set(F.bx, 0.12 + Math.sin(T * 2.5) * 0.06, F.bz); if (F.waitT < 2.4) { const u = Math.min(1, (2.4 - F.waitT) / 2.4), ang = F.shA + u * 2.2, r = 2.6 * (1 - u) + 0.55, x = F.bx + Math.cos(ang) * r, z = F.bz + Math.sin(ang) * r; shadowAt(x, z, Math.atan2(-(Math.cos(ang + 0.05) - Math.cos(ang)), -(Math.sin(ang + 0.05) - Math.sin(ang))) + Math.PI, 0.4 + u * 0.1, 5); shadow.children[0].children[0].material.opacity = 0.2 + u * 0.38; } if (F.waitT < 1.2 && Math.random() < dt * 3) { rippleAt(F.bx, F.bz, 0.6); bob.position.y -= 0.08; } if (F.waitT <= 0) bite(); }
+  if (F.st === 'bite') { F.t += dt; bob.position.set(F.bx, -0.25 + Math.sin(T * 30) * 0.05, F.bz); { const k = 0.45 + (F.fish ? (F.fish.p ?? 0.5) * 0.4 : 0); shadowAt(SH.x + (F.bx - SH.x) * Math.min(1, dt * 12), SH.z + (F.bz - SH.z) * Math.min(1, dt * 12), awayHead(F.bx, F.bz), k, 14); } if (F.t > 1.8) { msg('太慢了，魚跑掉了'); reelIn(); } }
   if (F.st === 'fight') { fightTick(dt); if (F.st === 'fight') { bob.position.set(F.bx, -0.1 + Math.sin(T * 20) * 0.05 * (F.run > 0 ? 3 : 1), F.bz); if (Math.random() < dt * (F.run > 0 ? 8 : 2)) rippleAt(F.bx, F.bz, 0.8); } }
   /* 線：從竿尖垂到浮標 */
-  { const a = rodTip(), P = lineGeo.attributes.position, b = bob.visible ? bob.position : a, sag = F.st === 'fight' ? 0.4 * (1 - Math.min(1, F.ten)) : 1.2; for (let i = 0; i < 16; i++) { const k = i / 15; P.setXYZ(i, a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * sag, a.z + (b.z - a.z) * k); } P.needsUpdate = true; line.visible = bob.visible; }
+  { const a = rodTip(), P = lineGeo.attributes.position, b = bob.visible ? bob.position : a, sag = F.st === 'fight' ? 0.4 * (1 - Math.min(1, F.ten)) : 0.7; for (let i = 0; i < 16; i++) { const k = i / 15; P.setXYZ(i, a.x + (b.x - a.x) * k, Math.max(b.y, a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * sag * k), a.z + (b.z - a.z) * k); } P.needsUpdate = true; line.visible = bob.visible; }
   for (const r of ripple) { r.t += dt; r.m.scale.setScalar(1 + r.t * 4 * r.s); r.m.material.opacity = Math.max(0, 0.8 - r.t * 0.8); } for (let i = ripple.length - 1; i >= 0; i--) if (ripple[i].t > 1) { scene.remove(ripple[i].m); ripple[i].m.geometry.dispose(); ripple[i].m.material.dispose(); ripple.splice(i, 1); }
   for (const s of spray) { s.t += dt; s.v.y -= 12 * dt; s.m.position.addScaledVector(s.v, dt); } for (let i = spray.length - 1; i >= 0; i--) if (spray[i].t > 0.9) { scene.remove(spray[i].m); spray.splice(i, 1); }
   for (const g of deco.children) if (g.userData.tw != null) g.visible = Math.sin(T * 2 + g.userData.tw) > -0.3;
@@ -338,7 +349,7 @@ function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (F.st === 'charge') { ax = 0.75 + F.pow * 1.5; rt = -0.8 + F.pow * 1.35; lean = 0.1 * F.pow; } else if (F.st === 'fly') { const k = Math.max(0, 1 - F.t * 3); ax = 0.6 + k * 1.2; rt = -1.05 + k * 1.2; lean = -0.08; } else if (F.st === 'fight') { ax = 1.15 + Math.min(1, F.ten) * 0.35; rt = -0.35 + Math.min(1, F.ten) * 0.15; lean = 0.06 + Math.min(1, F.ten) * 0.14; lx = 0.95 + (F.held ? Math.sin(T * 14) * 0.35 : 0); } else if (F.st === 'bite') { ax = 1.2; rt = -0.4; } else if (F.st === 'wait') { rt = -0.95; }
     ar.rotation.x += (ax - ar.rotation.x) * Math.min(1, dt * 12); KID.userData.rt = (KID.userData.rt ?? rt) + (rt - (KID.userData.rt ?? rt)) * Math.min(1, dt * 12); rod.rotation.x = KID.userData.rt - ar.rotation.x; al.rotation.x += (lx - al.rotation.x) * Math.min(1, dt * 10); al.rotation.z = -0.5; ar.rotation.z = 0.15;
     KID.rotation.x += (lean - KID.rotation.x) * Math.min(1, dt * 6); KID.position.y = 1.02 + Math.sin(T * 2.2) * 0.008; U.head.rotation.y = F.st === 'idle' ? Math.sin(T * 0.4) * 0.25 : 0; U.head.rotation.x = F.st === 'wait' ? 0.12 : 0; }
-  cam.position.x = 1.1 + Math.sin(T * 0.3) * 0.08; cam.position.y = 3.6 + Math.sin(T * 0.5) * 0.04; cam.lookAt(0, 0.15, -10);
+  { const C = window.__CAM || CAM; cam.position.set(C.p[0] + Math.sin(T * 0.3) * 0.04, C.p[1] + Math.sin(T * 0.5) * 0.03, C.p[2]); cam.lookAt(C.l[0], C.l[1], C.l[2]); if (cam.fov !== C.f) { cam.fov = C.f; cam.updateProjectionMatrix(); } }
   R.render(scene, cam); requestAnimationFrame(loop); }
 
 /* ================= 畫面上的字 ================= */
