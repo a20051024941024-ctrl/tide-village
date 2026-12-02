@@ -18,12 +18,14 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 #goal .gi{font-size:22px}#goal b{display:block;font-size:14px;line-height:1.3}#goal small{display:block;font-size:11.5px;opacity:.75;line-height:1.3}
 #goal .gp{min-width:52px;text-align:center;font-weight:800;font-size:13px;background:#0001;border-radius:8px;padding:2px 6px}
 #mini{position:fixed;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));width:200px;height:100px;border-radius:14px;z-index:5;border:3px solid var(--paper);box-shadow:0 4px 14px #0004;background:#1f6aa3}
-#port{position:fixed;right:max(128px,calc(env(safe-area-inset-right) + 120px));bottom:max(24px,env(safe-area-inset-bottom));z-index:6;border:0;border-radius:50%;width:74px;height:74px;font:900 15px/1.2 inherit;color:#fff;background:radial-gradient(circle at 40% 35%,#ffc463,#e98a1c);box-shadow:0 5px 0 #b4600e,0 8px 18px #0004;display:none}
+#port{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(168px,calc(env(safe-area-inset-bottom) + 160px));z-index:6;border:0;border-radius:50%;width:74px;height:74px;font:900 15px/1.2 inherit;color:#fff;background:radial-gradient(circle at 40% 35%,#ffc463,#e98a1c);box-shadow:0 5px 0 #b4600e,0 8px 18px #0004;display:none}
 #port.on{display:block;animation:pul 1.2s infinite}@keyframes pul{50%{transform:scale(1.06)}}
 #joy{position:fixed;left:max(22px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));width:130px;height:130px;border-radius:50%;background:#ffffff33;border:3px solid #ffffffaa;z-index:6;touch-action:none}
 #joy i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:#fffaf0;box-shadow:0 3px 8px #0004}
-#fire{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:96px;height:96px;border-radius:50%;border:0;z-index:6;font:900 16px/1.15 inherit;color:#fff;background:radial-gradient(circle at 40% 35%,#ff7a5a,#d2453a);box-shadow:0 5px 0 #9a2a20,0 8px 18px #0004;touch-action:none}
-#fire svg{position:absolute;inset:-6px;width:108px;height:108px;pointer-events:none;transform:rotate(-90deg)}#fire.cd{filter:saturate(.4) brightness(.9)}#fire.aim{animation:pul .8s infinite}
+#fireL{background:radial-gradient(circle at 40% 35%,#ff7a6a,#d2352a)!important;box-shadow:0 5px 0 #8f1f18,0 8px 18px #0004!important;right:max(116px,calc(env(safe-area-inset-right) + 108px));bottom:max(18px,env(safe-area-inset-bottom))}#fireR{background:radial-gradient(circle at 40% 35%,#6fe08f,#22a352)!important;box-shadow:0 5px 0 #157038,0 8px 18px #0004!important;right:max(14px,env(safe-area-inset-right));bottom:max(64px,calc(env(safe-area-inset-bottom) + 56px))}
+.fire{position:fixed;width:90px;height:90px;border-radius:50%;border:0;z-index:6;font:900 16px/1.15 inherit;color:#fff;background:radial-gradient(circle at 40% 35%,#ff7a5a,#d2453a);box-shadow:0 5px 0 #9a2a20,0 8px 18px #0004;touch-action:none}
+
+.fire svg{position:absolute;inset:-6px;width:102px;height:102px;pointer-events:none;transform:rotate(-90deg)}.fire.cd{filter:saturate(.4) brightness(.9)}.fire.aim{animation:pul .8s infinite;outline:4px solid #ffd84a;outline-offset:3px}
 #fishing{position:fixed;left:50%;bottom:24px;white-space:nowrap;transform:translateX(-50%);z-index:5;padding:6px 14px;font-weight:800;font-size:13px;display:none}
 #tip{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:9;pointer-events:none;font:900 26px/1.2 inherit;color:#fff;text-shadow:0 3px 0 #0006,0 0 18px #0008;opacity:0;transition:opacity .25s;text-align:center;white-space:nowrap}
 #toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:9;padding:7px 14px;font-size:13.5px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;max-width:86vw;text-align:center}
@@ -46,7 +48,7 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div id="top"><div class="pn pill">🪙 <span id="coins">0</span></div><div class="pn pill">❤️ <div id="hpw"><div id="hp"></div></div></div><div class="pn pill">🐟 <span id="hold">0/10</span></div></div>
 <div id="goal" class="pn" hidden><span class="gi"></span><span style="flex:1"><b></b><small></small></span><span class="gp"></span></div>
 <canvas id="mini" width="440" height="220"></canvas>
-<button id="port">⚓<br>進港</button><div id="joy"><i></i></div><button id="fire">💣<br>開炮<svg viewBox="0 0 108 108"><circle cx="54" cy="54" r="51" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="320.4" stroke-dashoffset="0" stroke-linecap="round"/></svg></button>
+<button id="port">⚓<br>進港</button><div id="joy"><i></i></div><button id="fireL" class="fire" data-side="-1">左舷<br>開炮<svg viewBox="0 0 108 108"><circle cx="54" cy="54" r="51" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="320.4" stroke-dashoffset="0" stroke-linecap="round"/></svg></button><button id="fireR" class="fire" data-side="1">右舷<br>開炮<svg viewBox="0 0 108 108"><circle cx="54" cy="54" r="51" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="320.4" stroke-dashoffset="0" stroke-linecap="round"/></svg></button>
 <div id="fishing" class="pn">🎣 停在自己的港口旁邊，自動釣魚中…</div>
 <div id="tip"></div><div id="toast" class="pn"></div>
 <div id="sheet"><div class="box pn"></div></div>
@@ -56,7 +58,7 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
 <script>
 /* 版本檢查：瀏覽器會把舊網頁留 10 分鐘，打開時問一下網站有沒有新版，有就自己換 */
-const SEA_VER = 'sea-4';
+const SEA_VER = 'sea-7';
 (function () { try { fetch('./?nocache=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/SEA_VER = '([^']+)'/); if (m && m[1] !== SEA_VER && !sessionStorage.getItem('seaReload' + m[1])) { sessionStorage.setItem('seaReload' + m[1], 1); location.replace('./?v=' + m[1]); } }).catch(() => {}); } catch (e) {} })();
 </script>
 <script>
@@ -236,9 +238,18 @@ function fire(from, tx, tz, tvx, tvz, dmg, mine, big) { const d = Math.hypot(tx 
   balls.push({ m, v: new V3((px - from.x) / T, (G * T) / 2 - sy / T, (pz - from.z) / T), mine, dmg, t: T + 0.4, big });
   const side = angDiff(from.a, Math.atan2(tx - from.x, tz - from.z)) > 0 ? 1 : -1, ox = Math.cos(from.a) * 3 * side, oz = -Math.sin(from.a) * 3 * side;
   puff(from.x + ox, 3, from.z + oz, 0xf5f0e6, 4, 3, 0.7, 1.4); if (mine) { SFX.boom(); } else if (Math.hypot(from.x - ship.x, from.z - ship.z) < 150) noise(0.4, 300, 0.25); }
-function ballTick(dt) { for (const b of balls) { b.v.y -= 40 * dt; b.m.position.addScaledVector(b.v, dt); b.t -= dt;
-    if (b.m.position.y <= (isLand(b.m.position.x, b.m.position.z) ? 2.5 : 0.5)) { b.t = -1; const p = b.m.position; let hit = null;
-      if (b.mine) { for (const f of foes) if (!f.dead && Math.hypot(f.x - p.x, f.z - p.z) < (f.boss ? 8 : 5.5)) { hit = f; break; } } else if (!ship.dead && Math.hypot(ship.x - p.x, ship.z - p.z) < 5.5) hit = ship;
+/* 橫向齊射（照歷史：大炮排在船的兩側，要把船側對著敵人） side：1 右舷、-1 左舷 */
+const sideVec = (a, side) => [-Math.cos(a) * side, Math.sin(a) * side];
+function broadside(from, side, n, dmg, range, mine, big) { const [sx, sz] = sideVec(from.a, side), fx = Math.sin(from.a), fz = Math.cos(from.a), V = 95, T = range / V, G = 24, sc = from === ship ? 1 : (from.boss ? 1.6 : 0.95);
+  for (let i = 0; i < n; i++) { const off = n === 1 ? 0 : (i / (n - 1) - 0.5) * 5.2 * sc, x0 = from.x + sx * 2.6 * sc + fx * off, z0 = from.z + sz * 2.6 * sc + fz * off, spr = rnd(-0.05, 0.05), dx = sx * Math.cos(spr) - sz * Math.sin(spr), dz = sx * Math.sin(spr) + sz * Math.cos(spr), tt = T * rnd(0.92, 1.05);
+    const m = new THREE.Mesh(ballGeo, mat(0x222222)); if (big) m.scale.setScalar(1.5); m.position.set(x0, 3, z0); scene.add(m);
+    balls.push({ m, v: new V3(dx * V + (from.v || 0) * fx * 0.3, G * tt / 2 - 3 / tt, dz * V + (from.v || 0) * fz * 0.3), mine, dmg, t: tt + 0.5, flat: 1, g: G, from });
+    setTimeout(() => puff(x0 + sx * 1.5, 3, z0 + sz * 1.5, 0xf5f0e6, 3, 3, 0.8, 1.3), i * 60); }
+  if (mine) { SFX.boom(); setTimeout(() => noise(0.35, 380, 0.3), 90); } else if (Math.hypot(from.x - ship.x, from.z - ship.z) < 150) noise(0.45, 300, 0.3); }
+function ballHitTest(b) { const p = b.m.position; if (p.y > 7) return null; if (b.mine) { for (const f of foes) if (!f.dead && Math.hypot(f.x - p.x, f.z - p.z) < (f.boss ? 7.5 : 5.2)) return f; } else if (!ship.dead && Math.hypot(ship.x - p.x, ship.z - p.z) < 5) return ship; return null; }
+function ballTick(dt) { for (const b of balls) { b.v.y -= (b.g || 40) * dt; b.m.position.addScaledVector(b.v, dt); b.t -= dt; const midHit = b.flat ? ballHitTest(b) : null;
+    if (midHit || b.m.position.y <= (isLand(b.m.position.x, b.m.position.z) ? 2.5 : 0.5)) { b.t = -1; const p = b.m.position; let hit = midHit;
+      if (!hit) { if (b.mine) { for (const f of foes) if (!f.dead && Math.hypot(f.x - p.x, f.z - p.z) < (f.boss ? 8 : 5.5)) { hit = f; break; } } else if (!ship.dead && Math.hypot(ship.x - p.x, ship.z - p.z) < 5.5) hit = ship; }
       if (hit) { hit.hp -= b.dmg; puff(p.x, 2.5, p.z, 0xff9a3a, 6, 6, 0.45, 1.3); puff(p.x, 2.5, p.z, 0x5b4636, 4, 4, 0.8, 1.6); SFX.hit(); if (hit === ship) { shake = 0.35; hurtFlash(); } else { hit.hitT = 0.12; if (hit.hp <= 0) sink(hit); } dmgText(p.x, p.z, b.dmg, hit === ship); }
       else if (isLand(p.x, p.z)) { puff(p.x, 2, p.z, 0xb59a6a, 6, 3, 0.7, 1.1); } else { puff(p.x, 0.8, p.z, 0xffffff, 7, 3, 0.6, 0.9); ringFx(p.x, p.z, 0xffffff, 4); if (Math.hypot(p.x - ship.x, p.z - ship.z) < 120) SFX.splash(); } } }
   for (let i = balls.length - 1; i >= 0; i--) if (balls[i].t < 0) { scene.remove(balls[i].m); balls.splice(i, 1); } }
@@ -290,13 +301,15 @@ const JOY = { x: 0, y: 0, id: null }; { const J = $('#joy'), K = J.querySelector
   J.addEventListener('pointerdown', e => { ac(); JOY.id = e.pointerId; J.setPointerCapture(e.pointerId); mv(e); }); J.addEventListener('pointermove', e => { if (e.pointerId === JOY.id) mv(e); });
   const up = e => { if (e.pointerId !== JOY.id) return; JOY.id = null; JOY.x = JOY.y = 0; K.style.transform = ''; }; J.addEventListener('pointerup', up); J.addEventListener('pointercancel', up); }
 /* 開炮：自己按。射程內有敵船就瞄最近的那艘，沒有就往船頭前面打 */
-let fireHeld = false; { const B = $('#fire'); B.addEventListener('pointerdown', e => { ac(); fireHeld = true; B.setPointerCapture(e.pointerId); shoot(); }); const up = () => fireHeld = false; B.addEventListener('pointerup', up); B.addEventListener('pointercancel', up); }
-addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'j') { fireHeld = true; shoot(); } }); addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'j') fireHeld = false; });
-const GUN_CD = 1.1;
-function aimTarget() { const rg = gunRange(S.up.range); let best = null, bd = rg; for (const f of foes) { if (f.dead) continue; const d = Math.hypot(f.x - ship.x, f.z - ship.z); if (d < bd) { bd = d; best = f; } } return best; }
-function shoot() { if (ship.dead || ship.cd > 0 || sheetOn() || $('#talk').classList.contains('on')) return; ship.cd = GUN_CD; S.told.shot = true; const t = aimTarget(), dm = gunDmg(S.up.gun);
-  if (t) fire(ship, t.x, t.z, Math.sin(t.a) * t.v, Math.cos(t.a) * t.v, dm * rnd(0.85, 1.15), true);
-  else { const r = gunRange(S.up.range) * 0.8; fire(ship, ship.x + Math.sin(ship.a) * r, ship.z + Math.cos(ship.a) * r, 0, 0, dm, true); } shake = Math.max(shake, 0.08); } addEventListener('pointerup', () => held = false); addEventListener('pointercancel', () => held = false);
+const fireHeld = { '-1': false, '1': false }; for (const B of document.querySelectorAll('.fire')) { const sd = B.dataset.side; B.addEventListener('pointerdown', e => { ac(); fireHeld[sd] = true; B.setPointerCapture(e.pointerId); shoot(+sd); }); const up = () => fireHeld[sd] = false; B.addEventListener('pointerup', up); B.addEventListener('pointercancel', up); }
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'q') { fireHeld['-1'] = true; shoot(-1); } if (k === 'e') { fireHeld['1'] = true; shoot(1); } }); addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === 'q') fireHeld['-1'] = false; if (k === 'e') fireHeld['1'] = false; });
+const GUN_CD = 2.4, gunsPer = lv => 2 + Math.floor(lv / 3);   /* 一側幾門炮；裝填要時間 */
+ship.cdS = { '-1': 0, '1': 0 };
+/* 敵人在不在這一側的射界裡（側面 ±35 度、射程內） */
+function inArc(from, side, x, z, range) { const d = Math.hypot(x - from.x, z - from.z); if (d > range) return false; const [sx, sz] = sideVec(from.a, side); return (sx * (x - from.x) + sz * (z - from.z)) / (d || 1) > Math.cos(0.62); }
+function shoot(side) { if (ship.dead || ship.cdS[side] > 0 || sheetOn() || $('#talk').classList.contains('on')) return; ship.cdS[side] = GUN_CD; S.told.shot = true; broadside(ship, side, gunsPer(S.up.gun), gunDmg(S.up.gun) * 0.6, gunRange(S.up.range), true); shake = Math.max(shake, 0.1); ship.g.rotation.z = -side * 0.09; }
+/* 兩側的射界：海面上的扇形 */
+const ARC = {}; for (const sd of [-1, 1]) { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 24, -0.62, 1.24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.75; scene.add(m); ARC[sd] = m; } addEventListener('pointerup', () => held = false); addEventListener('pointercancel', () => held = false);
 let lastPlan = 0; function setDest(e) { if (ship.dead || sheetOn() || $('#talk').classList.contains('on')) return; const p = seaPoint(e.clientX, e.clientY); if (!p) return; const now = performance.now(); if (e.type === 'pointermove' && now - lastPlan < 180) return; lastPlan = now; if (goTo(p.x, p.z)) S.told.moved = true; }
 const KEYS = {}; addEventListener('keydown', e => KEYS[e.key.toLowerCase()] = 1); addEventListener('keyup', e => KEYS[e.key.toLowerCase()] = 0);
 
@@ -314,7 +327,9 @@ function step(dt) { T += dt; seaU.t.value = T;
     const blk = (x, z) => isLand(x, z) || isLand(x + Math.sin(ship.a) * 3.5, z + Math.cos(ship.a) * 3.5); if (!blk(nx, nz)) { ship.x = nx; ship.z = nz; } else if (!blk(nx, ship.z)) { ship.x = nx; ship.v *= 0.9; } else if (!blk(ship.x, nz)) { ship.z = nz; ship.v *= 0.9; } else { ship.v *= 0.3; ship.stuck = (ship.stuck || 0) + dt; if (ship.stuck > 0.8 && ship.path) { ship.stuck = 0; const L = ship.path[ship.path.length - 1]; const p = findPath(ship.x, ship.z, L[0], L[1]); if (p) { ship.path = p; ship.tx = p[0][0]; ship.tz = p[0][1]; } } if (ship.tx != null && !ship.bump && !ship.path) { ship.bump = 1; toast('前面是陸地，繞過去'); setTimeout(() => ship.bump = 0, 3000); } }
     // 自動開炮：射程內最近的敵人
     ship.cd -= dt; const rg = gunRange(S.up.range); let best = null, bd = rg; for (const f of foes) { if (f.dead) continue; const d = Math.hypot(f.x - ship.x, f.z - ship.z); if (d < bd) { bd = d; best = f; } }
-    if (fireHeld && ship.cd <= 0) shoot(); aimRing.visible = !!best; if (best) { aimRing.position.set(best.x, 0.9, best.z); aimRing.scale.setScalar(best.boss ? 1.6 : 1); }
+    for (const sd of ['-1', '1']) { ship.cdS[sd] = Math.max(0, ship.cdS[sd] - dt); if (fireHeld[sd] && ship.cdS[sd] <= 0) shoot(+sd); }
+    const near = foes.some(f => !f.dead && Math.hypot(f.x - ship.x, f.z - ship.z) < gunRange(S.up.range) + 70); ship.hot = {}; for (const sd of [-1, 1]) { const A = ARC[sd], rg = gunRange(S.up.range); A.visible = near; if (!near) continue; const [sx, sz] = sideVec(ship.a, sd); A.position.x = ship.x; A.position.z = ship.z; A.scale.setScalar(rg); A.rotation.z = Math.atan2(-sz, sx); const hot = foes.some(f => !f.dead && inArc(ship, sd, f.x, f.z, rg)); ship.hot[sd] = hot; A.material.color.setHex(sd < 0 ? 0xff3b2f : 0x2bd65f); A.material.opacity = hot ? 0.5 : 0.2; }
+    aimRing.visible = false;
     // 釣魚：停在自己的島旁邊
     const home = ISL.find(I => owned(I) && Math.hypot(ship.x - I.dx, ship.z - I.dz) < 55); const calm = home && ship.v < 3 && !foes.some(f => !f.dead && Math.hypot(f.x - ship.x, f.z - ship.z) < 90);
     $('#fishing').style.display = calm ? 'block' : 'none';
@@ -328,10 +343,10 @@ function step(dt) { T += dt; seaU.t.value = T;
   for (const f of foes) { if (f.dead) { f.dead += dt; f.g.position.y = -f.dead * 2.5; f.g.rotation.z = Math.min(1.3, f.dead * 0.8); if (f.dead > 3) f.g.visible = false; continue; }
     const I = f.isl, dS = Math.hypot(ship.x - f.x, ship.z - f.z), dHome = Math.hypot(ship.x - I.dx, ship.z - I.dz), angry = !ship.dead && dS < 110 && dHome < 190;
     if (false) { for (const t of f.g.userData.tent) { t.m.rotation.z = Math.sin(T * 2 + t.a * 3) * 0.5; t.m.rotation.x = Math.cos(T * 1.7 + t.a) * 0.4; } f.g.position.set(f.x, Math.sin(T) * 0.6, f.z); f.g.rotation.y = Math.atan2(ship.x - f.x, ship.z - f.z); }
-    else { let tx, tz; if (angry) { const ka = Math.atan2(f.x - ship.x, f.z - ship.z) + 0.5; tx = ship.x + Math.sin(ka) * f.range * 0.75; tz = ship.z + Math.cos(ka) * f.range * 0.75; } else { f.ph += dt * 0.12; tx = I.dx + Math.cos(f.ph) * 30; tz = I.dz + Math.sin(f.ph) * 30; }
+    else { let tx, tz; if (angry) { const ka = Math.atan2(f.x - ship.x, f.z - ship.z) + 0.9 * (f.ph % 2 > 1 ? 1 : -1); tx = ship.x + Math.sin(ka) * f.range * 0.65; tz = ship.z + Math.cos(ka) * f.range * 0.65; } else { f.ph += dt * 0.12; tx = I.dx + Math.cos(f.ph) * 30; tz = I.dz + Math.sin(f.ph) * 30; }
       const ta = Math.atan2(tx - f.x, tz - f.z); f.a += clamp(angDiff(f.a, ta), -1.3 * dt, 1.3 * dt); const d = Math.hypot(tx - f.x, tz - f.z); f.v += ((d > 3 ? f.spd * (angry ? 1 : 0.5) : 0) - f.v) * Math.min(1, dt); const fx2 = f.x + Math.sin(f.a) * f.v * dt, fz2 = f.z + Math.cos(f.a) * f.v * dt; if (!isLand(fx2, fz2) && !isLand(fx2 + Math.sin(f.a) * 3.5, fz2 + Math.cos(f.a) * 3.5)) { f.x = fx2; f.z = fz2; } else { f.v *= 0.3; f.a += dt * 1.5; }
       f.g.position.set(f.x, Math.sin(T * 1.5 + f.ph) * 0.25, f.z); f.g.rotation.y = f.a; }
-    f.cd -= dt; if (angry && dS < f.range && f.cd <= 0) { f.cd = f.boss ? 2.2 : rnd(1.6, 2.4); fire(f, ship.x, ship.z, Math.sin(ship.a) * ship.v, Math.cos(ship.a) * ship.v, f.dmg * rnd(0.85, 1.15), false, f.boss); if (f.boss) setTimeout(() => !f.dead && fire(f, ship.x + rnd(-8, 8), ship.z + rnd(-8, 8), 0, 0, f.dmg * 0.6, false, true), 300); }
+    f.cd -= dt; if (angry && f.cd <= 0) { for (const sd of [-1, 1]) if (inArc(f, sd, ship.x, ship.z, f.range)) { f.cd = f.boss ? 2.6 : rnd(2.6, 3.4); broadside(f, sd, f.boss ? 5 : 2 + (f.isl.lv >= 4 ? 1 : 0), f.dmg * 0.55, f.range, false, f.boss); break; } }
     if (f.hitT > 0) { f.hitT -= dt; } setBar(f.bar, Math.max(0, f.hp / f.max)); f.bar.visible = dS < 160; }
   // 被打過的島：沒打完就走掉，守衛慢慢回血
   for (const I of ISL) if (I.guards && !owned(I)) { const far = Math.hypot(ship.x - I.dx, ship.z - I.dz) > 240; if (far) for (const f of I.guards) { if (f.dead && f.dead > 3 && !I.guards.every(g => g.dead)) { Object.assign(f, { dead: 0, hp: f.max, x: I.dx + Math.cos(f.ph) * 26, z: I.dz + Math.sin(f.ph) * 26 }); f.g.visible = true; f.g.rotation.z = 0; f.bar.visible = true; } else if (!f.dead) f.hp = Math.min(f.max, f.hp + dt * f.max * 0.05); } }
@@ -354,7 +369,7 @@ function hud(dt) { const hm = maxHp(S.up.hull); if (ship.hp > hm) ship.hp = hm;
   if (hurtT > 0) { hurtT -= dt; cv.style.filter = `saturate(1.3) brightness(${1 + hurtT})`; } else if (cv.style.filter) cv.style.filter = '';
   if (coinAccT > 0) { coinAccT -= dt; if (coinAccT <= 0 && coinAcc) { toast(`撿到 🪙${coinAcc}`); coinAcc = 0; } }
   const port = ISL.find(I => owned(I) && Math.hypot(ship.x - I.dx, ship.z - I.dz) < 45); $('#port').classList.toggle('on', !!port && !ship.dead && !sheetOn()); $('#port').dataset.isl = port ? port.id : '';
-  { const B = $('#fire'), q = clamp(ship.cd / GUN_CD, 0, 1); B.querySelector('circle').setAttribute('stroke-dashoffset', (320.4 * q).toFixed(1)); B.classList.toggle('cd', q > 0); B.classList.toggle('aim', q <= 0 && aimRing.visible); }
+  for (const B of document.querySelectorAll('.fire')) { const sd = B.dataset.side, q = clamp(ship.cdS[sd] / GUN_CD, 0, 1); B.querySelector('circle').setAttribute('stroke-dashoffset', (320.4 * q).toFixed(1)); B.classList.toggle('cd', q > 0); B.classList.toggle('aim', q <= 0 && !!(ship.hot && ship.hot[sd])); }
   goalTick(); miniTick(); }
 let toastT = 0; function toast(s) { const t = $('#toast'); t.textContent = s; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, 3200); }
 let tipT = 0; function tip(s) { const t = $('#tip'); t.textContent = s; t.style.opacity = 1; clearTimeout(tipT); tipT = setTimeout(() => t.style.opacity = 0, 1800); }
@@ -367,7 +382,7 @@ function goalNow() {
   const left = I.guards ? I.guards.filter(g => !g.dead).length : guardsOf(I), need = 20 + I.lv * 16, pw = power();
   if (S.fish.length >= holdCap(S.up.hold)) return { ic: '🧺', t: '魚艙滿了：回自己的港口賣魚', s: '開到藍旗的港口，按右下「進港」', p: `${S.fish.length}/${holdCap(S.up.hold)}`, go: 'port' };
   if (pw < need && I.lv > 1) { const k = cheapestUp(); return { ic: UPS[k].ic, t: `先變強：${I.n} 的海盜很兇`, s: `戰力 ${pw} / 建議 ${need}・進港升級「${UPS[k].n}」（🪙${UPS[k].cost(S.up[k])}）・錢不夠就停在自己的港口釣魚`, p: `${pw}/${need}`, go: 'port' }; }
-  return { ic: I.boss ? '💀' : '⚓', t: I.boss ? `擊垮 ${I.n} 的海盜王艦隊` : `打沉 ${I.n}（${FAC[I.f].n}）的守船，佔領港口`, s: `開到敵船旁邊（白圈是射程，紅圈是瞄準的船），按右下「開炮」・還有 ${left} 艘`, p: `${guardsOf(I) - left}/${guardsOf(I)}`, go: I.id }; }
+  return { ic: I.boss ? '💀' : '⚓', t: I.boss ? `擊垮 ${I.n} 的海盜王艦隊` : `打沉 ${I.n}（${FAC[I.f].n}）的守船，佔領港口`, s: `大炮在船的兩側：把船側面對著敵船，敵船進到紅色扇形按紅色「左舷」，進到綠色扇形按綠色「右舷」・還有 ${left} 艘`, p: `${guardsOf(I) - left}/${guardsOf(I)}`, go: I.id }; }
 function cheapestUp() { return Object.keys(UPS).filter(k => k !== 'hold' && S.up[k] < UPMAX).sort((a, b) => UPS[a].cost(S.up[a]) - UPS[b].cost(S.up[b]))[0] || 'gun'; }
 let goalNowC = null; function goalTick() { const G = goalNow(), g = $('#goal'); goalNowC = G; g.hidden = false; const k = G.ic + G.t + G.s + G.p; if (g.dataset.k === k) return; g.dataset.k = k; g.querySelector('.gi').textContent = G.ic; g.querySelector('b').textContent = G.t; g.querySelector('small').textContent = G.s; const gp = g.querySelector('.gp'); gp.textContent = G.p; gp.style.display = G.p ? '' : 'none'; }
 $('#goal').addEventListener('click', () => { SFX.click(); const G = goalNowC; if (!G || !G.go) return; const I = G.go === 'port' ? ISL.filter(owned).sort((a, b) => Math.hypot(a.dx - ship.x, a.dz - ship.z) - Math.hypot(b.dx - ship.x, b.dz - ship.z))[0] : islById(G.go); if (!I) return;
@@ -403,10 +418,10 @@ function talk(lines, done) { let i = 0; const d = $('#talk'); d.classList.add('o
 /* ================= 開始 ================= */
 let last = performance.now(), running = false;
 function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!window.__pause) step(dt); R.render(scene, cam); requestAnimationFrame(loop); }
-$('#go').addEventListener('click', () => { ac(); $('#start').style.display = 'none'; if (!S.told.intro) { S.told.intro = true; talk([['🧓', '老舵手', '船長，這裡是中世紀的地中海。我們藍鷹只有馬賽一個港口，其他港口被海盜、金沙蘇丹國、赤獅和各地豪族佔著。'], ['🧓', '老舵手', '左下的搖桿開船，右下的「開炮」發射炮彈。靠近敵船時，紅圈圈住的就是你瞄準的那艘，按住開炮可以一直打。點右上的地圖或上面的目標，船會自己開過去。'], ['🧓', '老舵手', '把一個港口的守船全部打沉，那個港口就插上藍鷹的旗：可以停在旁邊釣魚、進港修船升級。上面那條會一直告訴你下一步。']], save); } });
+$('#go').addEventListener('click', () => { ac(); $('#start').style.display = 'none'; if (!S.told.intro) { S.told.intro = true; talk([['🧓', '老舵手', '船長，這裡是中世紀的地中海。我們藍鷹只有馬賽一個港口，其他港口被海盜、金沙蘇丹國、赤獅和各地豪族佔著。'], ['🧓', '老舵手', '左下的搖桿開船。這時代的大炮排在船的兩側，只能往側面打：把船側面對著敵船，海面上會出現兩個扇形：紅色是左舷、綠色是右舷（跟真的船一樣：左紅右綠）。敵船進到哪個顏色的扇形（會變亮），就按那個顏色的開炮按鈕。一次齊射要等裝填才能再打。'], ['🧓', '老舵手', '敵船也一樣只能側面開炮，別讓牠的側面對著你！點右上的地圖或上面的目標，船會自己開過去。'], ['🧓', '老舵手', '把一個港口的守船全部打沉，那個港口就插上藍鷹的旗：可以停在旁邊釣魚、進港修船升級。上面那條會一直告訴你下一步。']], save); } });
 setInterval(save, 5000); addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 step(0.016); requestAnimationFrame(loop);
-window.__S = { goTo: (x, z) => goTo(x, z), step, S, ship, foes, ISL, openPort, capture, sink, goalNow, power, talk };
+window.__S = { shoot: s => shoot(s), goTo: (x, z) => goTo(x, z), step, S, ship, foes, ISL, openPort, capture, sink, goalNow, power, talk };
 </script>
 </body>
 </html>
