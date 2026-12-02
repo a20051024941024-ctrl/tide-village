@@ -3027,3 +3027,14 @@ body.ui3 #menu .mbtn.g3[hidden]{display:none!important}
 .rs-bar{display:block;height:8px;border-radius:99px;background:#e3eff6;overflow:hidden}.rs-bar b{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ffd27a,#ff9a2e)}
 .rs-row em{font-style:normal;font-weight:900;color:#9aaab5}.rs-row em.up{color:#2f9d5b}.rs-row em.dn{color:#d9534f}
 .tbtn.short{background:#e9eef2!important;color:#7d8f9c!important;box-shadow:none!important}
+
+/* v1099 下一艘船的目標條、還沒買船的新玩家先收起來的按鈕 */
+#goal3{position:fixed;top:calc(var(--gt) + 46px);left:50%;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;border-radius:999px;min-height:44px;font:700 14px/1.2 inherit;color:#2a3a4a;cursor:pointer}
+#goal3[hidden]{display:none}
+#goal3 .gi{font-size:22px}
+#goal3 .gb{display:block;width:90px;height:10px;border-radius:6px;background:#0002;overflow:hidden}
+#goal3 .gb i{display:block;height:100%;background:linear-gradient(90deg,#3fa0d0,#2fb0a8);border-radius:6px;transition:width .4s}
+#goal3.ready{animation:goalPulse 1.2s ease-in-out infinite}#goal3.ready .gb i{background:linear-gradient(90deg,#f2b532,#e0713f)}
+@keyframes goalPulse{50%{transform:translateX(-50%) scale(1.06)}}
+body.photo #goal3, body.fish3 #goal3, body.subcine #goal3, body.welcomeOn #goal3{display:none!important}
+body.nb #menu .mbtn[data-group="quest"], body.nb #menu .mbtn[data-group="ach"], body.nb #menu .mbtn[data-group="people"], body.nb #side3 .mbtn[data-group="island"], body.nb #side3 .mbtn[data-group="dex"], body.nb #fish3c, body.nb #chat, body.nb #chat3, body.nb #emotes, body.nb #chumBtn, body.nb #pet3, body.nb #bike3, body.nb #order3, body.nb #today3{display:none!important}

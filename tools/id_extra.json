@@ -10206,5 +10206,16 @@
  "🛋️ 輕鬆模式": "🛋️ Mode santai",
  "打開後，魚咬餌時會自動幫你揚竿，只要負責把魚拉上來。適合反應比較慢、或只想輕鬆釣的人。": "Jika aktif, joran menyentak otomatis saat ikan menggigit; kamu cukup menarik ikannya. Cocok untuk yang reaksinya lambat atau ingin santai.",
  "魚咬餌之後，2 秒內按「拉」都算數，不用再很趕。想要難一點，可以在設定改成「挑戰」。": "Setelah umpan dimakan, kamu punya 2 detik untuk menekan \"Tarik\". Mau lebih sulit? Pilih \"Tantangan\" di Pengaturan.",
- "設定新增「輕鬆模式」：魚咬餌會自動幫你揚竿；也可以把畫面搖晃調小或關掉。": "Baru di Pengaturan: \"Mode santai\" menyentak otomatis saat ikan menggigit, dan guncangan layar bisa dikurangi atau dimatikan."
+ "設定新增「輕鬆模式」：魚咬餌會自動幫你揚竿；也可以把畫面搖晃調小或關掉。": "Baru di Pengaturan: \"Mode santai\" menyentak otomatis saat ikan menggigit, dan guncangan layar bisa dikurangi atau dimatikan.",
+ "存錢買第一艘船": "Menabung untuk perahu pertama",
+ "划船出港": "Dayung keluar pelabuhan",
+ "走到港口西邊棧橋旁你自己的船，按「上船」，用搖桿划出去，在海上拋竿試試看。": "Jalan ke perahumu di dekat dermaga barat, tekan \"Naik\", dayung keluar dengan joystick, lalu coba lempar kail di laut.",
+ "釣魚、賣魚存錢，到港口的「潮汐船行」買": "Memancing dan jual ikan untuk menabung, lalu beli ",
+ "。有了船就能出海，去更遠的地方釣。": " di Toko Perahu Tide dekat pelabuhan. Dengan perahu kamu bisa melaut dan memancing lebih jauh.",
+ "你有自己的船了！可以出海了": "Kamu punya perahu sendiri! Saatnya melaut",
+ "現在打開了：💬 聊天、👫 好友、📋 今天、🏆 成就、📖 圖鑑、🛒 商店": "Sekarang terbuka: 💬 Obrolan, 👫 Teman, 📋 Hari ini, 🏆 Prestasi, 📖 Ensiklopedia ikan, 🛒 Toko",
+ "到港口的潮汐船行買船": "Beli perahu di Toko Perahu Tide dekat pelabuhan",
+ "老港塞給你 🪙300，當買船的基金": "Pak Tua Pelabuhan memberimu 🪙300 untuk dana perahu",
+ "畫面上方多了一條「下一艘船」的進度，點一下會帶你去潮汐船行。": "Sekarang ada bilah progres \"perahu berikutnya\" di atas layar; ketuk untuk diantar ke Toko Perahu Tide.",
+ "新手主線改成：釣魚 → 賣魚 → 存錢買第一艘船 → 划船出港；老港的 🪙300 在買船這一步就給。": "Jalur pemula sekarang: memancing → jual ikan → menabung untuk perahu pertama → dayung keluar pelabuhan. 🪙300 dari Pak Tua Pelabuhan diberikan di langkah perahu."
 }
