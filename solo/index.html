@@ -84,7 +84,7 @@ canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 <div id="err"></div>
 </div>
 <script>
-const SOLO_VER = 'solo-8';
+const SOLO_VER = 'solo-9';
 (function () { try { fetch('./?nocache=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/SOLO_VER = '([^']+)'/); if (m && m[1] !== SOLO_VER && !sessionStorage.getItem('soloReload' + m[1])) { sessionStorage.setItem('soloReload' + m[1], 1); location.replace('./?v=' + m[1]); } }).catch(() => {}); } catch (e) {} })();
 window.addEventListener('error', e => { const d = document.getElementById('err'); d.style.display = 'block'; d.textContent = '出錯了：' + e.message; });
 </script>
@@ -307,7 +307,7 @@ function lose(t) { msg(t); SFX.snap(); buzz(120); shake(0.45); fightEnd(); reelI
 function price(f, size) { return Math.max(1, Math.round(RAR[f.r].base * (0.6 + size / f.b * 0.8) * SPOTS[f.s].mult)); }
 function land() { const f = F.fish, size = F.size, bx = F.bx, bz = F.bz; fightEnd(); splash(bx, bz, 22); SFX.splash(); reelIn(); F.st = 'show'; setAct('…', ''); hint(''); catchShow(f, bx, bz);
   const isNew = !S.dex[f.i], rec = !isNew && size > S.dex[f.i].max; S.dex[f.i] = { n: (S.dex[f.i]?.n || 0) + 1, max: Math.max(S.dex[f.i]?.max || 0, size) }; S.total++; S.cooler.push({ i: f.i, z: size, v: price(f, size) });
-  qProg('catch', f, size, isNew); checkSpotDone(); save(); hud(); setTimeout(() => { F.st = 'idle'; setAct('按住<br>甩竿', ''); reveal(f, size, isNew, rec); }, 1250); }
+  qProg('catch', f, size, isNew); checkSpotDone(); save(); hud(); setTimeout(() => { if (F.st === 'show') { F.st = 'idle'; setAct('按住<br>甩竿', ''); } reveal(f, size, isNew, rec); }, 1250); }
 /* 釣到的那一刻（照釣魚村）：魚跳出水面、畫面慢下來、水面亮一圈光（顏色看稀有度），然後才出卡片 */
 const SHOW = []; function catchShow(f, x, z) { const m = fishMesh(f); m.scale.multiplyScalar(0.7 + (f.p ?? 0.5) * 0.5); scene.add(m); const col = [0xffffff, 0x5fb8ff, 0xffc83a][f.r];
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.75, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.14, z); scene.add(ring);
