@@ -21588,7 +21588,9 @@ function navList(){ if (W2S.on && W2 && W2.near(me.pos.x, me.pos.z)) return w2Na
   L.push(['⚓', '老港（每週限量）', [31.4, -34.4]]);
   return L; }
 function guideMark(k){ if (k === 'row') LS.set('tide.guideRow', true); if (k === 'sell') LS.set('tide.guideSold', true); if (k === 'taxi') LS.set('tide.guideTaxi', true); if (k === 'hi') LS.set('tide.guideHi', true); if (k === 'voy') LS.set('tide.guideVoy', true); if (k === 'isle') LS.set('tide.guideIsle', true); if (k === 'dive') LS.set('tide.guideDive', true); }
-function guideInit(){ let v = LS.get('tide.guide3', null); if (v == null){ const g2 = LS.get('tide.guide2', null); v = g2 === 'done' || rec.total >= 20 ? 'done' : 0; LS.set('tide.guide3', v); Guide.i = v; Guide.hide = !!LS.get('tide.guideHide', false); return; }   /* v1012 新的五步：走完舊版的人不用重來 */
+function guideInit(){ guideInit0();   /* v1101 作者：「帶所有玩家走一遍」→ 已經走完新手任務的老玩家，也從「存錢買第一艘船」接著走一次（已經有船就自動跳過）；老玩家的按鈕不收起來 */
+  if (Guide.i === 'done' && !LS.get('tide.guide4', false)){ LS.set('tide.guide4', true); LS.set('tide.guideOld', true); const k = GUIDE.findIndex(g => g.t === '存錢買第一艘船'); if (k >= 0){ Guide.i = k; LS.set('tide.guide3', k); Guide.hide = false; LS.set('tide.guideHide', false); Guide.pop = now(); } } }
+function guideInit0(){ let v = LS.get('tide.guide3', null); if (v == null){ const g2 = LS.get('tide.guide2', null); v = g2 === 'done' || rec.total >= 20 ? 'done' : 0; LS.set('tide.guide3', v); Guide.i = v; Guide.hide = !!LS.get('tide.guideHide', false); return; }   /* v1012 新的五步：走完舊版的人不用重來 */
   if (v == null){ const old = LS.get('tide.guide', null);   /* 舊的五步（v304）走完的人不用重來；走到一半的人，做過的步驟會自動算完成 */
     if (old === 'done' || rec.total >= 20) v = 'done'; else { v = 0; if (old != null && old >= 1) LS.set('tide.guideDex', true); }
     LS.set('tide.guide2', v); }
@@ -26630,7 +26632,7 @@ function ui3Menu(){ const M = $('#menu'); if (!M) return; M.innerHTML = '';
   let fc = $('#fish3c'); if (!fc){ fc = document.createElement('span'); fc.id = 'fish3c'; fc.title = '圖鑑收集了幾種魚'; fc.addEventListener('click', () => ui3OpenGroup('dex')); C.appendChild(fc); } }
 /* v1099 設計文件「開頭流程」：還沒有船的新玩家，畫面只留釣魚、賣魚、地圖、背包、選單（設定）；買了第一艘船才打開聊天、好友、今天、成就、圖鑑、商店。
    上面中間多一條「下一艘船」的目標條（金幣／船價），點了帶路到船行。已經玩很久（新手主線走完）的人不擋。 */
-function nbGate(){ return !((rec && rec.boats) || []).length && Guide.i != null && Guide.i !== 'done'; }
+function nbGate(){ return !((rec && rec.boats) || []).length && Guide.i != null && Guide.i !== 'done' && !LS.get('tide.guideOld', false); }
 function goalBar(){ let g = $('#goal3'); const k = BOAT_ORDER.find(x => !((rec && rec.boats) || []).includes(x)), B = k && BOAT_KINDS[k];
   document.body.classList.toggle('nb', nbGate());
   if (!B || !UI3.on){ if (g) g.hidden = true; return; }
@@ -26656,6 +26658,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1101', d:'12/2', items:[['🛶','老玩家也有新任務了：存錢買一艘自己的船，划出港口看看。已經有船的人直接從划船出港開始。']] },
   { id:'u1100', d:'12/2', items:[['🛶','畫面上方多了一條「下一艘船」的進度，點一下會帶你去潮汐船行。','map'],['🧭','新手主線改成：釣魚 → 賣魚 → 存錢買第一艘船 → 划船出港；老港的 🪙300 在買船這一步就給。']] },
   { id:'u1099', d:'12/2', items:[['🎯','魚咬餌之後，2 秒內按「拉」都算數，不用再很趕。想要難一點，可以在設定改成「挑戰」。','settings'],['🛋️','設定新增「輕鬆模式」：魚咬餌會自動幫你揚竿；也可以把畫面搖晃調小或關掉。','settings']] },
   { id:'u1098', d:'11/30', items:[['🏪','主島的魚市場和釣具店換成新的樣子：魚市場是藍白條紋的大棚子，裡面一攤攤鋪著碎冰的魚，掛著魚形木招牌、門口有黑板；釣具店是藍色兩層樓，條紋遮雨棚、鮪魚招牌，門口一排釣竿、櫥窗裡掛滿竿子']] },
