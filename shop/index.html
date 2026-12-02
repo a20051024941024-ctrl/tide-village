@@ -118,6 +118,7 @@ const moneyOr = p => payOpts(p).map(o => money(o.price, o.cur)).join('<span clas
 const moneyAll = tot => { const ks = CUR_ORDER.filter(k => tot[k]).concat(Object.keys(tot).filter(k => !CUR[k] && tot[k])); return ks.length ? ks.map(k => money(tot[k], k)).join(' ') : '<span class="price">免費</span>'; };
 
 const CATS = [['res', '⛏️', '資源礦物'], ['block', '🧱', '方塊建材'], ['tool', '🪓', '工具'], ['gear', '🛡️', '武器盔甲'], ['book', '📕', '附魔書'], ['potion', '🧪', '藥水'], ['food', '🍞', '食物'], ['farm', '🌾', '農作物'], ['mob', '🐑', '生物'], ['redstone', '⚙️', '紅石機器'], ['build', '🏠', '建築委託'], ['trim', '📜', '鍛造模板'], ['sherd', '🏺', '陶器碎片'], ['other', '📦', '其他']];
+const WORK_CATS = ['redstone', 'build', 'other'];   /* 要人「做」的分類：才需要材料、教學連結 */
 const CAT = Object.fromEntries(CATS.map(c => [c[0], c]));
 const DIMS = ['世界出生點', '主世界', '地獄', '終界'], SPAWN = '世界出生點';
 const ST = { new: ['等店家接單', 'new'], accepted: ['店家處理中', 'wait'], ready: ['可以交貨了', 'ok'], done: ['交易完成', 'ok'], cancelled: ['已取消', 'bad'] };
@@ -509,16 +510,17 @@ async function checkout() { const s = await DB.store(V.cart.store); if (!s) retu
 
 /* ---------- 發委託／改委託 ---------- */
 function reqForm(r) { const p = V.prof || {}, x = r ? Object.assign({}, r) : { title: '', descr: '', cat: 'build', budget: 0, cur: 'diamond', link: '', photos: [], address: p.home || '', mats: '', deadline: '', owner_name: p.name || '', contact: p.phone || '' }; x.photos = (x.photos || []).slice();
-  const draw = () => { sheet(`<h2>${r ? '✏️ 修改委託' : '📋 發委託'}</h2>
-    <label class="f">想找人做什麼 ${ITEM_LIST[x.cat] ? '<button class="btn sm ghost" id="rList" style="padding:3px 10px;margin-left:6px">📋 從清單選</button>' : ''}</label><input id="rTitle" maxlength="60" value="${esc(x.title)}" placeholder="例如：幫我蓋一台刷鐵機、挖 10 組鑽石礦">
+  const draw = () => { const work = WORK_CATS.includes(x.cat); if (!work) { x.mats = ''; x.link = ''; }
+    sheet(`<h2>${r ? '✏️ 修改委託' : '📋 發委託'}</h2>
+    <label class="f">${work ? '想找人做什麼' : '想收什麼'} ${ITEM_LIST[x.cat] ? '<button class="btn sm ghost" id="rList" style="padding:3px 10px;margin-left:6px">📋 從清單選</button>' : ''}</label><input id="rTitle" maxlength="60" value="${esc(x.title)}" placeholder="${work ? '例如：幫我蓋一台刷鐵機、海景小屋' : '例如：惱鬼 鍛造模板、經驗修補 附魔書'}">
     <label class="f">分類</label><select id="rCat">${CATS.map(c => `<option value="${c[0]}" ${c[0] === x.cat ? 'selected' : ''}>${c[1]} ${c[2]}</option>`).join('')}</select>
-    <label class="f">詳細說明</label><textarea id="rDescr" maxlength="1000" placeholder="要多大、什麼風格、有什麼要求…">${esc(x.descr)}</textarea>
-    <label class="f">🔗 教學或參考連結（可不填）</label><input id="rLink" maxlength="400" inputmode="url" value="${esc(x.link)}" placeholder="例如影片或教學網頁的網址 https://…">
+    <label class="f">詳細說明</label><textarea id="rDescr" maxlength="1000" placeholder="${work ? '要多大、什麼風格、有什麼要求…' : '要幾個、什麼時候要、其他要求…'}">${esc(x.descr)}</textarea>
+    ${work ? `<label class="f">🔗 教學或參考連結（可不填）</label><input id="rLink" maxlength="400" inputmode="url" value="${esc(x.link)}" placeholder="例如影片或教學網頁的網址 https://…">` : ''}
     <label class="f">🖼️ 參考圖片（最多 4 張）</label><div class="gal">${x.photos.map((u, i) => `<div class="x"><img src="${esc(u)}" alt=""><button data-rmph="${i}">✕</button></div>`).join('')}${x.photos.length < 4 ? '<button class="btn ghost" id="rAddPh" style="flex:none;width:120px;height:90px">＋ 加圖片</button>' : ''}</div>
     <label class="f">預算（0＝可以談）</label><div class="row" style="gap:6px;align-items:flex-start"><input id="rBudget" inputmode="numeric" style="width:100px" value="${x.budget || 0}"><div class="grow">${curPick('rCur', x.cur)}</div></div>
-    <label class="f">材料</label><select id="rMats"><option value="">可以談</option><option value="buyer" ${x.mats === 'buyer' ? 'selected' : ''}>我出材料</option><option value="seller" ${x.mats === 'seller' ? 'selected' : ''}>接的人出材料</option></select>
-    <label class="f">地點（座標，可不填）</label>${coordInputs('rA', x.address)}
-    <label class="f">希望什麼時候好（可不填）</label><input id="rDead" maxlength="40" value="${esc(x.deadline)}" placeholder="例如：這週末前">
+    ${work ? `<label class="f">材料</label><select id="rMats"><option value="">可以談</option><option value="buyer" ${x.mats === 'buyer' ? 'selected' : ''}>我出材料</option><option value="seller" ${x.mats === 'seller' ? 'selected' : ''}>接的人出材料</option></select>` : ''}
+    <label class="f">${work ? '地點（座標，可不填）' : '送到哪裡（座標，可不填）'}</label>${coordInputs('rA', x.address)}
+    <label class="f">${work ? '希望什麼時候好（可不填）' : '什麼時候要（可不填）'}</label><input id="rDead" maxlength="40" value="${esc(x.deadline)}" placeholder="例如：這週末前">
     <label class="f">你的遊戲 ID</label><input id="rName" maxlength="30" value="${esc(x.owner_name)}">
     <label class="f">其他聯絡方式（可不填）</label><input id="rContact" maxlength="40" value="${esc(x.contact)}" placeholder="Discord 等">
     <br><div class="row" style="gap:8px"><button class="btn ghost grow" id="rX">取消</button><button class="btn grow" id="rOk">${r ? '儲存' : '發出去'}</button></div>`);
@@ -530,7 +532,7 @@ function reqForm(r) { const p = V.prof || {}, x = r ? Object.assign({}, r) : { t
     $('#rOk').onclick = e => busy(e.target, async () => { if (x.upl) return toast('照片還在上傳，等一下'); keep(); if (!x.title) return toast('請寫想找人做什麼'); if (!x.owner_name) return toast('請填遊戲 ID'); if (x.link && !/^https?:\/\//i.test(x.link)) return toast('連結要是 http 或 https 開頭的網址'); if (!x.cur) return toast('「其他」要打用什麼付');
       const d = { title: x.title, descr: x.descr, cat: x.cat, budget: Math.max(0, parseInt(x.budget) || 0), cur: x.cur, link: x.link, photos: x.photos, address: x.address, mats: x.mats, deadline: x.deadline, owner_name: x.owner_name, contact: x.contact }; if (r) d.id = r.id;
       const saved = await DB.saveReq(d); closeSheet(); toast(r ? '存好了' : '委託發出去了！有人出價會通知你'); if (!r) { V.tab = 'board'; V.stack = []; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === 'board')); go('req', saved.id); } else render(); }); };
-  const keep = () => { const g = id => $('#' + id); if (!g('rTitle')) return; x.title = g('rTitle').value.trim(); x.cat = g('rCat').value; x.descr = g('rDescr').value.trim(); x.link = g('rLink').value.trim(); x.budget = g('rBudget').value; x.cur = curRead('rCur'); x.mats = g('rMats').value; x.address = coordRead('rA'); x.deadline = g('rDead').value.trim(); x.owner_name = g('rName').value.trim(); x.contact = g('rContact').value.trim(); };
+  const keep = () => { const g = id => $('#' + id); if (!g('rTitle')) return; x.title = g('rTitle').value.trim(); x.cat = g('rCat').value; x.descr = g('rDescr').value.trim(); x.link = g('rLink') ? g('rLink').value.trim() : ''; x.budget = g('rBudget').value; x.cur = curRead('rCur'); x.mats = g('rMats') ? g('rMats').value : ''; x.address = coordRead('rA'); x.deadline = g('rDead').value.trim(); x.owner_name = g('rName').value.trim(); x.contact = g('rContact').value.trim(); };
   draw(); }
 function offerForm(r, o) { const p = V.prof || {}, x = o || { price: r.budget || 0, cur: r.cur, msg: '', name: p.name || '', contact: p.phone || '' };
   sheet(`<h2>🙋 我來接</h2><div class="muted">${esc(r.title)}</div>
