@@ -26670,9 +26670,10 @@ function goFerry(Z){ const q = W2S.on && W2 && W2.posts && W2.posts.voy && W2.po
 /* 現在該做什麼（目標條用） */
 function goalNow(){ const t = boatTier(), boatGo = () => { const q = W2S.on && W2 && W2.posts && W2.posts.boatshop; if (q) navTo('潮汐船行', q.x, q.z); else toast('到港口的潮汐船行買船'); };
   if (t < 0){ const B = BOAT_KINDS[BOAT_ORDER[0]]; return { ic:B.ic, t: rec.coins >= B.price ? `錢夠了！去潮汐船行買${B.name}` : `存錢買第一艘船：${B.name}`, s:`有了船就能划出港口：${zoneFish(ZONES[0]).length} 種海魚等你釣`, c:rec.coins, m:B.price, go:boatGo }; }
-  for (const Z of ZONES){ if (Z.boat > t) continue; const all = zoneFish(Z).length, need = Math.min(Z.need, all), got = zoneGot(Z); if (got < need) return { ic:Z.ic, t:`${Z.c ? '去' : '開船去'}${Z.n}，釣到 ${need} 種那裡的魚`, s: Z.c ? `找港口的阿海坐船過去・${Z.why || ''}${Z.why ? '・' : ''}一共 ${all} 種` : '上自己的船划出港口，在海上拋竿', c:got, m:need, go: () => { if (Z.c) goFerry(Z); else toast('上你自己的船，划出港口在海上拋竿'); } }; }
-  const nk = BOAT_ORDER[t + 1], B = nk && BOAT_KINDS[nk];
-  if (B){ const Zs = ZONES.filter(z => z.boat === t + 1), nf = Zs.reduce((a, z) => a + zoneFish(z).length - zoneGot(z), 0); const st = Zs.map(zoneStar).filter(Boolean).sort((a, b) => b.max - a.max)[0];
+  for (const Z of ZONES){ if (Z.boat > t && !zoneOK(Z)) continue; const all = zoneFish(Z).length, need = Math.min(Z.need, all), got = zoneGot(Z); if (got < need) return { ic:Z.ic, t:`${Z.c ? '去' : '開船去'}${Z.n}，釣到 ${need} 種那裡的魚`, s: Z.c ? `找港口的阿海坐船過去・${Z.why || ''}${Z.why ? '・' : ''}一共 ${all} 種` : '上自己的船划出港口，在海上拋竿', c:got, m:need, go: () => { if (Z.c) goFerry(Z); else toast('上你自己的船，划出港口在海上拋竿'); } }; }
+  let ni = t + 1; while (ni < BOAT_ORDER.length && !ZONES.some(z => z.boat === ni && !zoneOK(z))) ni++;   /* v1105 作者：「去苔森之島還是一樣」→ 以前就去過的海不算「買了才能去」，跳到真的還去不了的那艘 */
+  const nk = BOAT_ORDER[ni], B = nk && BOAT_KINDS[nk];
+  if (B){ const Zs = ZONES.filter(z => z.boat === ni && !zoneOK(z)), nf = Zs.reduce((a, z) => a + zoneFish(z).length - zoneGot(z), 0); const st = Zs.map(zoneStar).filter(Boolean).sort((a, b) => b.max - a.max)[0];
     return { ic:B.ic, t: rec.coins >= B.price ? `錢夠了！去潮汐船行買${B.name}` : `存錢買下一艘船：${B.name}`, s:`能去${Zs.map(z => z.n).join('、')}：${nf} 種新魚${st ? `・招牌「${st.name}」${st.rarity}` : ''}`, c:rec.coins, m:B.price, go:boatGo }; }
   let best = null; for (const Z of ZONES){ const left = zoneFish(Z).length - zoneGot(Z); if (left > 0 && (!best || left > best.left)) best = { Z, left }; }
   if (best) return { ic:'📖', t:`圖鑑：${best.Z.n}還有 ${best.left} 種沒釣過`, s:'沒釣過的魚在圖鑑裡是黑影，看提示換時間、天氣、魚餌', c:zoneGot(best.Z), m:zoneFish(best.Z).length, go: () => ui3OpenGroup('dex') };
