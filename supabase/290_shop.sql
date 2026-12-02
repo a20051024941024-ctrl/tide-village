@@ -43,7 +43,7 @@ create table if not exists public.shop_products (
   name text not null check (char_length(name) between 1 and 60),
   descr text not null default '' check (char_length(descr) <= 300),
   price int not null check (price between 0 and 10000000),
-  cur text not null default 'diamond' check (cur in ('diamond', 'emerald', 'iron', 'gold', 'netherite', 'lapis', 'redstone', 'copper')),
+  cur text not null default 'diamond',   -- 用什麼付（291 之後可以填任何東西）
   unit text not null default '' check (char_length(unit) <= 12),   -- 一份是多少，例如「1 組(64)」「1 盒」「1 次」
   photo text not null default '' check (char_length(photo) <= 500),
   category text not null default '' check (char_length(category) <= 20),
