@@ -427,6 +427,9 @@ async function onChange() { try { const os = await DB.myOrders(); for (const o o
     dots(); clearTimeout(rT); rT = setTimeout(() => { if (!$('#sheet').classList.contains('on') && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') render(); }, 250); } catch (e) {} }
 
 /* ---------- 開始 ---------- */
+/* 手機開成「電腦版網頁」時畫面會變很寬、字變很小：用手指操作的裝置就把整個畫面放大到填滿寬度 */
+function fitPhone() { try { const coarse = matchMedia('(pointer:coarse)').matches, w = innerWidth; document.body.style.zoom = coarse && w > 600 && innerHeight > innerWidth * 0.9 ? (w / 430).toFixed(3) : ''; } catch (e) {} }
+fitPhone(); addEventListener('resize', fitPhone);
 try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (e) {}
 (async () => {
   try { await Cloud.init(); DB = Cloud; API.mode = 'cloud'; }
