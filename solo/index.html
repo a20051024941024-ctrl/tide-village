@@ -54,6 +54,8 @@ canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 #start{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(#7cc6f2,#2a7bb8);text-align:center;padding:20px}
 #start h1{margin:0;font-size:40px;color:#fff;text-shadow:0 4px 0 #0005;letter-spacing:3px}#start p{margin:0;color:#fff;opacity:.92;font-weight:700;line-height:1.6}
 #start .btn{font-size:18px;padding:12px 34px}
+#intro{position:absolute;inset:0;z-index:45;background:#000;display:none}#intro.on{display:block}#intro canvas{width:100%;height:100%;display:block}#intro .skip{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 4px);right:12px;border:0;border-radius:16px;padding:6px 14px;background:#0006;color:#fff;font:800 13px inherit}
+#start .rep{background:none;border:0;color:#fff;font:700 14px inherit;opacity:.85;text-decoration:underline}
 #err{position:absolute;left:0;right:0;top:0;background:#c21;color:#fff;font-size:12px;padding:4px;z-index:99;display:none}
 </style>
 </head>
@@ -71,11 +73,12 @@ canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 <div id="sheet"><div class="box pn"></div></div>
 <div id="reveal"><div class="card pn"></div></div>
 <div id="toast" class="pn"></div>
-<div id="start"><h1>潮汐小釣手</h1><p>甩竿、拉魚、收集圖鑑<br>賣魚升級釣竿和船，去更遠的海<br>不玩的時候，船也會自己慢慢釣</p><button class="btn gold" id="go">開始釣魚</button></div>
+<div id="start"><h1>潮汐小釣手</h1><p>甩竿、拉魚、收集圖鑑<br>賣魚升級釣竿和船，去更遠的海<br>不玩的時候，船也會自己慢慢釣</p><button class="btn gold" id="go">開始釣魚</button><button class="rep" id="rep">▶ 再看一次開場</button></div>
+<div id="intro"><canvas></canvas><button class="skip">跳過 ▶</button></div>
 <div id="err"></div>
 </div>
 <script>
-const SOLO_VER = 'solo-2';
+const SOLO_VER = 'solo-3';
 (function () { try { fetch('./?nocache=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/SOLO_VER = '([^']+)'/); if (m && m[1] !== SOLO_VER && !sessionStorage.getItem('soloReload' + m[1])) { sessionStorage.setItem('soloReload' + m[1], 1); location.replace('./?v=' + m[1]); } }).catch(() => {}); } catch (e) {} })();
 window.addEventListener('error', e => { const d = document.getElementById('err'); d.style.display = 'block'; d.textContent = '出錯了：' + e.message; });
 </script>
@@ -312,9 +315,70 @@ function offline() { const now = Date.now(), min = Math.min(8 * 60, (now - (S.la
 
 /* ================= 開始 ================= */
 resize(); buildSpot(); dailyCheck(); hud(); setInterval(() => { skyTint(); hud(); }, 60000); setInterval(save, 10000); addEventListener('visibilitychange', () => { if (document.hidden) save(); });
-$('#go').addEventListener('click', () => { ac(); SFX.click(); $('#start').style.display = 'none'; offline(); if (!S.told.intro) { S.told.intro = 1; save(); toast('按住大按鈕蓄力，放開甩竿；浮標沉下去就快按！'); } });
+/* ================= 開場動畫〈爺爺的釣竿〉 =================
+   作者生的 6 張圖（ChatGPT），拆成背景和人物兩層；鏡頭推近拉遠、前後景錯開、光和灰塵、字幕一個字一個字出來、配樂。 */
+const IMG = {}; for (const k of ['intro1_bg', 'intro1_kid', 'intro2_box', 'intro3_memory', 'intro4_sunrise', 'intro4_kid']) { const im = new Image(); im.src = 'img/' + k + '.webp'; IMG[k] = im; }
+const ease = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * t;
+const SHOTS = [
+  { d: 7, sub: '潮汐港，天剛亮。' },
+  { d: 7, sub: '爺爺留下一支釣竿，\n和一本只畫了一半的圖鑑。' },
+  { d: 8.5, sub: '他說，這片海住著一百九十一種魚……\n還有一條，他一輩子都沒釣上來。' },
+  { d: 7, sub: '換我了。' },
+  { d: 4.5, sub: '' } ];
+const IN = { on: false, t: 0, dust: Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random(), s: Math.random() })) };
+/* 把圖鋪滿畫面：cx, cy 是要對準圖上哪一點（0～1），z 是放大倍率 */
+function cover(g, im, W, H, cx, cy, z, rot) { if (!im.complete || !im.naturalWidth) return null; const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * z, w = im.naturalWidth * k, h = im.naturalHeight * k;
+  let x = W / 2 - cx * w, y = H / 2 - cy * h; x = Math.min(0, Math.max(W - w, x)); y = Math.min(0, Math.max(H - h, y)); g.save(); if (rot) { g.translate(W / 2, H / 2); g.rotate(rot); g.translate(-W / 2, -H / 2); } g.drawImage(im, x, y, w, h); g.restore(); return { x, y, w, h }; }
+function glow(g, x, y, r, col, a) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col.replace('A', a)); gr.addColorStop(1, col.replace('A', 0)); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+function drawShot(g, i, t, W, H) { const D = SHOTS[i].d, u = t / D;
+  if (i === 0) { const r = cover(g, IMG.intro1_bg, W, H, 0.5, lerp(0.18, 0.6, ease(u * 1.2)), lerp(1.25, 1.02, ease(u)));
+    if (r) for (let k = 0; k < 14; k++) { const px = r.x + r.w * (0.45 + 0.5 * ((k * 0.37) % 1)), py = r.y + r.h * (0.6 + 0.1 * ((k * 0.61) % 1)), a = Math.max(0, Math.sin(t * 3 + k * 1.7)) * 0.8; glow(g, px, py, 6, 'rgba(255,250,220,A)', a); }
+    glow(g, W * 0.95, H * 0.02, W * 0.9, 'rgba(255,236,180,A)', 0.18 + Math.sin(t) * 0.05);
+    const k2 = IMG.intro1_kid; if (k2.complete && k2.naturalWidth && t > 2.2) { const e = ease((t - 2.2) / 2), h = H * 0.36, w = h * k2.naturalWidth / k2.naturalHeight; g.drawImage(k2, W * 0.5 - w / 2 + (1 - e) * 20, H - h * 0.96 + (1 - e) * h * 0.6 - Math.abs(Math.sin(t * 1.6)) * 2, w, h); } }
+  if (i === 1) { cover(g, IMG.intro2_box, W, H, lerp(0.5, 0.62, ease(u)), lerp(0.5, 0.62, ease(u)), lerp(1.0, 1.32, ease(u)));
+    for (const p of IN.dust) { const x = (p.x + t * 0.01 * (p.s + 0.3)) % 1 * W, y = (p.y - t * 0.015 * (p.s + 0.2) + 1) % 1 * H; glow(g, x, y, 2 + p.s * 3, 'rgba(255,240,200,A)', 0.5 * (0.5 + 0.5 * Math.sin(t * 2 + p.s * 9))); }
+    glow(g, W * 0.9, 0, W * 0.8, 'rgba(255,230,170,A)', 0.2); }
+  if (i === 2) { const r = cover(g, IMG.intro3_memory, W, H, 0.5, lerp(0.45, 0.6, ease(u)), lerp(1.2, 1.04, ease(u)), Math.sin(t * 0.9) * 0.012);
+    if (r) { glow(g, r.x + r.w * 0.48, r.y + r.h * 0.385, W * 0.35, 'rgba(255,200,110,A)', 0.28 + Math.sin(t * 7) * 0.05 + Math.sin(t * 13) * 0.03);
+      /* 船底下的大魚影慢慢游過去 */ g.save(); g.globalAlpha = 0.22 * Math.sin(Math.min(1, u * 1.3) * Math.PI); g.fillStyle = '#04121c'; g.beginPath(); g.ellipse(r.x + r.w * lerp(0.9, 0.25, u), r.y + r.h * 0.78, r.w * 0.32, r.h * 0.07, -0.05, 0, 7); g.fill(); g.restore(); }
+    for (let k = 0; k < 160; k++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,240,210' : '30,20,10'},${Math.random() * 0.08})`; g.fillRect(Math.random() * W, Math.random() * H, 2, 2); }
+    const vg = g.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.75); vg.addColorStop(0, 'rgba(40,25,10,0)'); vg.addColorStop(1, 'rgba(40,25,10,.55)'); g.fillStyle = vg; g.fillRect(0, 0, W, H); }
+  if (i === 3) { const r = cover(g, IMG.intro4_sunrise, W, H, 0.5, lerp(0.48, 0.55, ease(u)), lerp(1.18, 1.0, ease(u)));
+    if (r) glow(g, r.x + r.w * 0.525, r.y + r.h * 0.42, W * (0.5 + Math.sin(t * 1.3) * 0.04), 'rgba(255,235,170,A)', 0.45);
+    const k2 = IMG.intro4_kid; if (k2.complete && k2.naturalWidth) { const e = ease(u * 1.1), h = H * lerp(0.55, 0.4, e), w = h * k2.naturalWidth / k2.naturalHeight; g.drawImage(k2, W * 0.5 - w * 0.52, H - h * lerp(0.82, 1.08, e) - Math.abs(Math.sin(t * 4.2)) * 6, w, h); } }
+  if (i === 4) { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#7cc6f2'); gr.addColorStop(1, '#1e5f94'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    const e = ease(t / 0.9), sc = 0.6 + e * 0.4 + Math.sin(Math.min(t, 1.5) * 9) * 0.04 * (1 - Math.min(1, t / 1.5));
+    g.save(); g.translate(W / 2, H * 0.42); g.scale(sc, sc); g.globalAlpha = e; g.textAlign = 'center'; g.font = `900 ${Math.round(W * 0.13)}px "Noto Sans TC",sans-serif`; g.shadowColor = '#0b2a44'; g.shadowBlur = 0; g.shadowOffsetY = 6; g.lineJoin = 'round'; g.lineWidth = Math.max(8, W * 0.02); g.strokeStyle = '#17324a'; g.strokeText('潮汐小釣手', 0, 0); g.shadowOffsetY = 0; g.fillStyle = '#fff'; g.fillText('潮汐小釣手', 0, 0); g.restore();
+    for (let k = 0; k < 30; k++) { const a = k / 30 * Math.PI * 2, d = t * 180 * (0.6 + (k % 5) * 0.12), y = H * 0.42 + Math.sin(a) * d * 0.5 + t * t * 120; g.fillStyle = `rgba(220,245,255,${Math.max(0, 1 - t / 1.6)})`; g.beginPath(); g.arc(W / 2 + Math.cos(a) * d, y, 4 + (k % 3) * 2, 0, 7); g.fill(); }
+    if (t > 1.6) { g.globalAlpha = Math.min(1, (t - 1.6) * 2) * (0.6 + 0.4 * Math.sin(t * 4)); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `700 ${Math.round(W * 0.042)}px "Noto Sans TC",sans-serif`; g.fillText('點一下開始釣魚', W / 2, H * 0.62); g.globalAlpha = 1; } } }
+function drawSub(g, i, t, W, H) { const s = SHOTS[i].sub; if (!s) return; const D = SHOTS[i].d, n = Math.floor(Math.max(0, t - 0.6) * 14), txt = s.slice(0, n), a = Math.min(1, (t - 0.4) * 3) * Math.min(1, (D - t) * 2.5); if (a <= 0) return;
+  const lines = txt.split('\n'), fs = Math.round(W * 0.05); g.save(); g.globalAlpha = a; g.font = `700 ${fs}px "Noto Sans TC",sans-serif`; g.textAlign = 'center';
+  const bh = (lines.length * 1.5 + 0.9) * fs, by = H * (i === 3 ? 0.2 : 0.8) - bh / 2; const bg = g.createLinearGradient(0, by - fs, 0, by + bh + fs); bg.addColorStop(0, 'rgba(0,0,0,0)'); bg.addColorStop(0.3, 'rgba(0,0,0,.45)'); bg.addColorStop(0.7, 'rgba(0,0,0,.45)'); bg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = bg; g.fillRect(0, by - fs, W, bh + fs * 2);
+  g.fillStyle = '#fff'; g.shadowColor = '#000a'; g.shadowBlur = 6; lines.forEach((l, k) => g.fillText(l, W / 2, by + fs * 1.2 + k * fs * 1.5)); g.restore(); }
+/* 配樂：溫柔的四個和弦＋琶音，約 30 秒 */
+let musicNodes = [];
+function introMusic() { const a = ac(); if (!a) return; const t0 = a.currentTime + 0.1, master = a.createGain(); master.gain.value = 0.0001; master.gain.exponentialRampToValueAtTime(0.18, t0 + 2); master.connect(a.destination); musicNodes.push(master);
+  const chords = [[261.6, 329.6, 392], [220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.7]], beat = 0.5;
+  for (let bar = 0; bar < 15; bar++) { const ch = chords[bar % 4], tb = t0 + bar * beat * 4;
+    for (const f of ch) { const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f / 2; g.gain.setValueAtTime(0.0001, tb); g.gain.exponentialRampToValueAtTime(0.12, tb + 0.6); g.gain.exponentialRampToValueAtTime(0.0001, tb + beat * 4 + 0.3); o.connect(g).connect(master); o.start(tb); o.stop(tb + beat * 4 + 0.4); }
+    for (let k = 0; k < 8; k++) { const f = ch[k % 3] * (k > 3 ? 2 : 1), o = a.createOscillator(), g = a.createGain(), tt = tb + k * beat / 2; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.07, tt + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.9); o.connect(g).connect(master); o.start(tt); o.stop(tt + 1); } } }
+function stopMusic() { const a = ac(); for (const m of musicNodes) { try { m.gain.cancelScheduledValues(a.currentTime); m.gain.setValueAtTime(m.gain.value, a.currentTime); m.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.6); setTimeout(() => m.disconnect(), 800); } catch (e) {} } musicNodes = []; }
+function playIntro(done) { const box = $('#intro'), cvI = box.querySelector('canvas'), g = cvI.getContext('2d'); box.classList.add('on'); IN.on = true; IN.t = 0; IN.done = done; introMusic(); let lastI = performance.now();
+  const total = SHOTS.reduce((a, s) => a + s.d, 0);
+  (function frame(now) { if (!IN.on) return; const dt = Math.min(0.05, (now - lastI) / 1000); lastI = now; IN.t += dt; const r = box.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(r.width * dpr), H = Math.round(r.height * dpr); if (cvI.width !== W || cvI.height !== H) { cvI.width = W; cvI.height = H; }
+    let acc = 0, i = 0; while (i < SHOTS.length - 1 && IN.t >= acc + SHOTS[i].d) { acc += SHOTS[i].d; i++; } const t = IN.t - acc;
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H); drawShot(g, i, t, W, H);
+    const xf = 0.9; if (i > 0 && t < xf) { g.save(); g.globalAlpha = 1 - t / xf; drawShot(g, i - 1, SHOTS[i - 1].d + t, W, H); g.restore(); }   /* 前一個鏡頭慢慢淡出 */
+    drawSub(g, i, t, W, H); if (IN.t < 0.8) { g.fillStyle = `rgba(0,0,0,${1 - IN.t / 0.8})`; g.fillRect(0, 0, W, H); }
+    if (IN.t > total + 6) return endIntro(); requestAnimationFrame(frame); })(performance.now()); }
+function endIntro() { if (!IN.on) return; IN.on = false; stopMusic(); $('#intro').classList.remove('on'); S.told.introSeen = 1; save(); if (IN.done) IN.done(); }
+$('#intro .skip').addEventListener('click', e => { e.stopPropagation(); SFX.click(); endIntro(); });
+$('#intro').addEventListener('click', () => { const total = SHOTS.reduce((a, s) => a + s.d, 0); if (IN.t > total - SHOTS[4].d + 1.2) endIntro(); });
+$('#rep').addEventListener('click', () => { ac(); SFX.click(); playIntro(() => {}); });
+function startGame() { $('#start').style.display = 'none'; offline(); if (!S.told.intro) { S.told.intro = 1; save(); toast('按住大按鈕蓄力，放開甩竿；浮標沉下去就快按！'); } }
+$('#go').addEventListener('click', () => { ac(); SFX.click(); if (!S.told.introSeen) playIntro(startGame); else startGame(); });
 requestAnimationFrame(loop);
-window.__G = { S, F, FISH, down, up, bite, hook, land, offline, openShop, openDex, openQuest, openSpots, scene, R, cam };
+window.__G = { playIntro, IN, S, F, FISH, down, up, bite, hook, land, offline, openShop, openDex, openQuest, openSpots, scene, R, cam };
 </script>
 </body>
 </html>
