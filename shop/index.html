@@ -188,7 +188,7 @@ const Cloud = (() => { let sb = null, user = null, subs = [], ch = null; const e
     async init() { const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm'); sb = mod.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit', storageKey: 'mcshop.auth' } });
       let { data } = await sb.auth.getSession(); if (!data.session) { const r = await sb.auth.signInAnonymously(); if (r.error) throw r.error; data = { session: r.data.session }; }
       user = data.session.user; API.uid = user.id;
-      const t = await T('shop_stores').select('id').limit(1); if (t.error) { const e = new Error('nosql'); e.code = t.error.code; throw e; }
+      const t = await T('shop_stores').select('id').limit(1); if (t.error) { const missing = /42P01|PGRST20|does not exist|schema cache/i.test((t.error.code || '') + ' ' + (t.error.message || '')); const e = new Error(missing ? 'nosql' : 'net'); if (missing) Cloud.noSql = true; throw e; }
       sb.auth.onAuthStateChange((ev, s) => { if (s && s.user && s.user.id !== API.uid) location.reload(); else if (s && s.user) user = s.user; });
       ch = sb.channel('shop-orders').on('postgres_changes', { event: '*', schema: 'public', table: 'shop_orders' }, p => subs.forEach(f => f(p))).subscribe();
       setInterval(() => { if (!document.hidden) subs.forEach(f => f(null)); }, 20000); },
@@ -440,8 +440,12 @@ function fitPhone() { try { const coarse = matchMedia('(pointer:coarse)').matche
 fitPhone(); addEventListener('resize', fitPhone);
 try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (e) {}
 (async () => {
-  try { await Cloud.init(); DB = Cloud; API.mode = 'cloud'; }
-  catch (e) { console.warn('雲端還沒準備好，用試玩模式', e); await Local.init(); DB = Local; API.mode = 'local'; $('#mode').hidden = false; }
+  /* 只有「資料庫還沒設定」才用試玩模式；網路斷掉就叫你重試（不然會以為店和訂單都不見了） */
+  let ok = false;
+  for (let k = 0; k < 3 && !ok; k++) { try { await Cloud.init(); ok = true; } catch (e) { if (e && e.message === 'nosql') break; console.warn('連線失敗，再試一次', e); await new Promise(r => setTimeout(r, 1500 * (k + 1))); } }
+  if (ok) { DB = Cloud; API.mode = 'cloud'; }
+  else if (Cloud.noSql) { await Local.init(); DB = Local; API.mode = 'local'; $('#mode').hidden = false; }
+  else { $('#main').innerHTML = `<div class="empty"><b>📡</b>連不上伺服器<br><span class="small">網路不穩或剛好斷線，你的店和訂單都還在</span><br><br><button class="btn" onclick="location.reload()">重試</button></div>`; return; }
   DB.subscribe(() => onChange()); await onChange(); V.prof = await DB.profile().catch(() => null);
   render(); if (V.prof && !V.prof.name) setTimeout(() => toast('先到「我」填你的遊戲 ID', 3500), 800);
   window.__S = { DB, V, API, render, go };
