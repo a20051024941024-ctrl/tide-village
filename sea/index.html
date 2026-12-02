@@ -28,7 +28,7 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 .fire{position:fixed;width:100px;height:100px;border-radius:50%;border:0;z-index:6;font:900 16px/1.15 inherit;color:#fff;background:radial-gradient(circle at 40% 35%,#ff7a5a,#d2453a);box-shadow:0 5px 0 #9a2a20,0 8px 18px #0004;touch-action:none}
 
 .fire svg{position:absolute;inset:-4px;width:108px;height:108px;pointer-events:none}.fire.cd{filter:saturate(.4) brightness(.9)}.fire.aim{animation:pul .8s infinite;outline:4px solid #ffd84a;outline-offset:3px}
-#zone{position:fixed;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 64px);transform:translateX(-50%);z-index:5;padding:4px 12px;font-weight:800;font-size:12.5px;white-space:nowrap}#zone.bad{background:#d2352a;color:#fff;animation:pul 1s infinite}
+#zone{white-space:normal;max-width:260px}#zone.bad{background:#d2352a;color:#fff;animation:pul 1s infinite}
 #fishing{position:fixed;left:50%;bottom:24px;white-space:nowrap;transform:translateX(-50%);z-index:5;padding:6px 14px;font-weight:800;font-size:13px;display:none}
 #tip{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:9;pointer-events:none;font:900 26px/1.2 inherit;color:#fff;text-shadow:0 3px 0 #0006,0 0 18px #0008;opacity:0;transition:opacity .25s;text-align:center;white-space:nowrap}
 #toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:9;padding:7px 14px;font-size:13.5px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;max-width:86vw;text-align:center}
@@ -48,11 +48,11 @@ canvas#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 </head>
 <body>
 <canvas id="cv"></canvas>
-<div id="top"><div class="pn pill">🪙 <span id="coins">0</span>　🪵 <span id="wood">0</span></div><div class="pn pill">❤️ <div id="hpw"><div id="hp"></div></div></div><div class="pn pill">🐟 <span id="hold">0/10</span></div></div>
+<div id="top"><div class="pn pill">🪙 <span id="coins">0</span>　🪵 <span id="wood">0</span></div><div class="pn pill">❤️ <div id="hpw"><div id="hp"></div></div></div><div id="zone" class="pn pill"></div><div class="pn pill">🐟 <span id="hold">0/10</span></div></div>
 <div id="goal" class="pn" hidden><span class="gi"></span><span style="flex:1"><b></b><small></small></span><span class="gp"></span></div>
 <canvas id="mini" width="440" height="220"></canvas><div id="zoom"><button id="zin">＋</button><button id="zout">－</button></div>
 <button id="port">⚓<br>進港</button><div id="joy"><i></i></div><button id="fire" class="fire">💣<br>開炮<i class="sdL">左</i><i class="sdR">右</i><svg viewBox="0 0 108 108"><path class="cL" d="M54 3 A51 51 0 0 0 54 105" fill="none" stroke="#ff5a4a" stroke-width="6" stroke-linecap="round"/><path class="cR" d="M54 3 A51 51 0 0 1 54 105" fill="none" stroke="#3fdc72" stroke-width="6" stroke-linecap="round"/></svg></button>
-<div id="zone" class="pn"></div><div id="fishing" class="pn">🎣 停在自己的港口旁邊，自動釣魚中…</div>
+<div id="fishing" class="pn">🎣 停在自己的港口旁邊，自動釣魚中…</div>
 <div id="tip"></div><div id="toast" class="pn"></div>
 <div id="sheet"><div class="box pn"></div></div>
 <div id="talk" class="pn"></div>
@@ -65,7 +65,7 @@ window.THREE = THREE_; window.GLTFLoader = GLTFLoader; window.SkeletonUtils = Sk
 </script>
 <script>
 /* 版本檢查：瀏覽器會把舊網頁留 10 分鐘，打開時問一下網站有沒有新版，有就自己換 */
-const SEA_VER = 'sea-12';
+const SEA_VER = 'sea-13';
 (function () { try { fetch('./?nocache=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => { const m = t.match(/SEA_VER = '([^']+)'/); if (m && m[1] !== SEA_VER && !sessionStorage.getItem('seaReload' + m[1])) { sessionStorage.setItem('seaReload' + m[1], 1); location.replace('./?v=' + m[1]); } }).catch(() => {}); } catch (e) {} })();
 </script>
 <script type="module">
@@ -241,9 +241,12 @@ const marker = new THREE.Mesh(new THREE.RingGeometry(2.2, 3, 20), new THREE.Mesh
 const rangeRing = new THREE.Mesh(new THREE.RingGeometry(1, 1.03, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25 })); rangeRing.rotation.x = -Math.PI / 2; rangeRing.position.y = 0.7; scene.add(rangeRing);
 const foes = [], balls = [], fx = [], loot = [];
 for (const I of ISL) makeIsland(I);
+/* 守船的位置：碼頭附近、確定是開闊的海（不會生在小島或岸上） */
+function waterSpot(cx, cz, r0, r1, ang) { for (let t = 0; t < 60; t++) { const a = (ang ?? 0) + (t ? rnd(-3.14, 3.14) : 0), r = rnd(r0, r1), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (!landNear(x, z, 9)) return [x, z]; } return [cx, cz]; }
 function spawnGuards(I) { if (owned(I)) return; const n = guardsOf(I); I.guards = [];
-  for (let i = 0; i < n; i++) { const boss = I.boss; const ht = boss ? 'galleon' : FOE_HULL(I.lv), HH = HULLS[ht], hp = Math.round((boss ? 380 : 30 + I.lv * 26) * HH.hp), a = i / n * Math.PI * 2; const f = { isl: I, boss, x: I.dx + Math.cos(a) * 26, z: I.dz + Math.sin(a) * 26, a: 0, v: 0, ph: a, hp, max: hp, cd: rnd(1, 3), dmg: boss ? 30 : 3 + I.lv * 4, range: boss ? 90 : 58 + I.lv * 3, spd: (boss ? 12 : 11 + I.lv * 0.6) * HH.spd, turn: 1.3 * HH.turn, guns: (boss ? 3 : gunsPer0(Math.max(0, I.lv - 1))) + HH.guns, ht, g: null, bar: hpBar(), dead: 0 };
+  for (let i = 0; i < n; i++) { const boss = I.boss; const ht = boss ? 'galleon' : FOE_HULL(I.lv), HH = HULLS[ht], hp = Math.round((boss ? 380 : 30 + I.lv * 26) * HH.hp), a = i / n * Math.PI * 2; const f = { isl: I, boss, x: 0, z: 0, a: 0, v: 0, ph: a, hp, max: hp, cd: rnd(1, 3), dmg: boss ? 30 : 3 + I.lv * 4, range: boss ? 90 : 58 + I.lv * 3, spd: (boss ? 12 : 11 + I.lv * 0.6) * HH.spd, turn: 1.3 * HH.turn, guns: (boss ? 3 : gunsPer0(Math.max(0, I.lv - 1))) + HH.guns, ht, g: null, bar: hpBar(), dead: 0 };
     const F = FAC[I.f]; f.g = buildShip({ type: ht, guns: f.guns, sailLv: I.lv, armor: I.lv >= 5, paint: 0x3d3330, deck: 0x5a4a44, sail: I.f === 'pir' || boss ? 0x1c1c22 : new THREE.Color(F.c).lerp(new THREE.Color(0xffffff), 0.45).getHex(), flag: boss ? 0x8a1c1c : F.c, skull: I.f === 'pir' || boss, scale: 0.95 });
+    [f.x, f.z] = waterSpot(I.dx, I.dz, 18, 40, a); f.g.position.set(f.x, 0, f.z);
     f.g.add(f.bar); f.bar.position.y = 16; scene.add(f.g); foes.push(f); I.guards.push(f); } }
 for (const I of ISL) spawnGuards(I);
 
@@ -310,7 +313,7 @@ function capture(I) { if (owned(I)) return; S.own.push(I.id); setFlag(I); const 
    用潮汐村原本的模型：海豚、鯨魚、鬼蝠魟（Quaternius Animated Fish Pack，CC0）、抹香鯨（專案自己的 Meshy 模型）。
    海面不透明，所以牠們會浮上來：海豚一路跳、鯨魚露出背噴水、鬼蝠魟跳出水面（地中海真的有）、抹香鯨在水面休息。 */
 const LIFE_DEF = { dolphin: { file: '../models/sealife/Dolphin.glb', len: 5 }, whale: { file: '../models/sealife/Whale.glb', len: 20, col: { Top: '#3a4250', Bottom: '#d8dce0' } }, manta: { file: '../models/sealife/Manta_ray.glb', len: 6, col: { Top: '#2a2e34', Bottom: '#e8eaec' } }, sperm: { file: '../models/sperm.glb', len: 17, rot: -Math.PI / 2 } };
-const LIFE = [], GLB = {}; let lifeT = 3;
+const LIFE = [], GLB = {}; let lifeT = 20;
 function loadGlb(f) { return GLB[f] || (GLB[f] = new GLTFLoader().loadAsync(f)); }
 async function makeCreature(kind) { const D = LIFE_DEF[kind], gl = await loadGlb(D.file); const inner = gl.animations.length ? SkeletonUtils.clone(gl.scene) : gl.scene.clone(true), wrap = new THREE.Group(); inner.rotation.y = D.rot ?? 0; wrap.add(inner);
   inner.traverse(o => { if (o.isMesh) { o.frustumCulled = false; if (D.col && o.material && D.col[o.material.name]) { o.material = o.material.clone(); o.material.color.set(D.col[o.material.name]); } } });
@@ -318,24 +321,26 @@ async function makeCreature(kind) { const D = LIFE_DEF[kind], gl = await loadGlb
   const sz = bb.getSize(new V3()); wrap.scale.setScalar(D.len / Math.max(0.001, sz.x, sz.z)); let mixer = null; if (gl.animations[0]) { mixer = new THREE.AnimationMixer(inner); const a = mixer.clipAction(gl.animations[0]); a.play(); a.time = Math.random() * a.getClip().duration; }
   scene.add(wrap); return { m: wrap, mixer }; }
 function openSea(x, z, r) { return !landNear(x, z, r) && !isLand(x, z); }
-async function spawnLife() { if (!window.GLTFLoader || ship.dead) return; const k = Math.random(); let x, z, ok = false; for (let t = 0; t < 8 && !ok; t++) { const a = ship.a + rnd(-1.2, 1.2), d = rnd(50, 100); x = ship.x + Math.sin(a) * d; z = ship.z + Math.cos(a) * d; ok = openSea(x, z, 20); } if (!ok) return;
+async function spawnLife() { if (!window.GLTFLoader || ship.dead) return; const k = Math.random(); let x, z, ok = false; for (let t = 0; t < 8 && !ok; t++) { const a = ship.a + rnd(-1.2, 1.2), d = rnd(50, 100); x = ship.x + Math.sin(a) * d; z = ship.z + Math.cos(a) * d; ok = openSea(x, z, 40); } if (!ok) return;
   const kind = k < 0.45 ? 'dolphin' : k < 0.65 ? 'manta' : k < 0.85 ? 'whale' : 'sperm', n = kind === 'dolphin' ? 3 + (Math.random() * 3 | 0) : 1, hd = ship.a + rnd(-0.8, 0.8);
   for (let i = 0; i < n; i++) { try { const c = await makeCreature(kind); Object.assign(c, { kind, x: x + rnd(-8, 8), z: z + rnd(-8, 8), a: hd + rnd(-0.15, 0.15), ph: rnd(0, 6.28), t: 0, life: kind === 'manta' ? 1.6 : 60, spd: kind === 'dolphin' ? rnd(13, 17) : kind === 'whale' ? 3.5 : kind === 'manta' ? 9 : 0.6 }); LIFE.push(c); } catch (e) { console.warn('life', e); return; } } }
-function lifeTick(dt) { lifeT -= dt; const atSea = openSea(ship.x, ship.z, 30); if (lifeT <= 0) { lifeT = atSea ? rnd(5, 9) : 3; if (atSea && LIFE.length < 12) spawnLife(); }
+function lifeTick(dt) { lifeT -= dt; const atSea = openSea(ship.x, ship.z, 30); if (lifeT <= 0) { lifeT = atSea ? rnd(35, 75) : 10; if (atSea && LIFE.length < 6) spawnLife(); }
   for (const c of LIFE) { c.t += dt; if (c.mixer) c.mixer.update(dt * (c.kind === 'whale' ? 0.6 : 1)); const fx = Math.sin(c.a), fz = Math.cos(c.a);
-    if (c.kind === 'dolphin') { if (Math.hypot(ship.x - c.x, ship.z - c.z) < 70 && ship.v > 4) { c.a += clamp(angDiff(c.a, ship.a), -0.6 * dt, 0.6 * dt); c.spd = Math.max(c.spd, ship.v + 3); }   /* 海豚愛跟船 */
+    if (c.kind === 'dolphin') { if (Math.hypot(ship.x - c.x, ship.z - c.z) < 70 && ship.v > 4 && openSea(ship.x, ship.z, 35)) { c.a += clamp(angDiff(c.a, ship.a), -0.6 * dt, 0.6 * dt); c.spd = Math.max(c.spd, ship.v + 3); }   /* 海豚愛跟船 */
       const p = (c.t * 1.6 + c.ph) % (Math.PI * 2), up = Math.sin(p), y = up > 0 ? up * 2.6 - 0.4 : up * 3; c.m.position.set(c.x, y, c.z); c.m.rotation.set(0, c.a, 0); c.m.rotateX(-Math.cos(p) * 0.7); if (c.prevY < 0 && y >= 0 || c.prevY >= 0 && y < 0) { puff(c.x, 0.5, c.z, 0xffffff, 3, 2, 0.5, 0.6); } c.prevY = y; }
     else if (c.kind === 'whale') { const p = (c.t * 0.22 + c.ph) % (Math.PI * 2), y = Math.sin(p) * 2.6 - 1.4; c.m.position.set(c.x, y, c.z); c.m.rotation.set(0, c.a, 0); if (y > 0.3 && !c.blow) { c.blow = 1; for (let i = 0; i < 10; i++) setTimeout(() => puff(c.x + fx * 6, 3, c.z + fz * 6, 0xeef6ff, 2, 2.5, 1.2, 1), i * 60); } if (y < -1) c.blow = 0; }
     else if (c.kind === 'manta') { const q = c.t / c.life, y = Math.sin(q * Math.PI) * 6 - 0.8; c.m.position.set(c.x, y, c.z); c.m.rotation.set(0, c.a, 0); c.m.rotateZ(q * 6.28); if (!c.sp0) { c.sp0 = 1; puff(c.x, 0.5, c.z, 0xffffff, 6, 3, 0.6, 0.8); } if (q > 0.92 && !c.sp1) { c.sp1 = 1; puff(c.x, 0.5, c.z, 0xffffff, 8, 4, 0.7, 1); ringFx(c.x, c.z, 0xffffff, 5); } }
     else if (c.kind === 'sperm') { c.m.position.set(c.x, Math.sin(c.t * 0.8) * 0.15 - 0.55, c.z); c.m.rotation.set(0, c.a, 0); if (c.t % 7 < dt) for (let i = 0; i < 8; i++) setTimeout(() => puff(c.x + fx * 7, 2.5, c.z + fz * 7, 0xeef6ff, 2, 2, 1, 0.9), i * 60); }
-    const nx = c.x + fx * c.spd * dt, nz = c.z + fz * c.spd * dt; if (openSea(nx, nz, 6)) { c.x = nx; c.z = nz; } else c.a += dt * 1.2;
-    if (Math.hypot(c.x - ship.x, c.z - ship.z) > 240 || c.t > c.life) c.dead = 1; }
+    /* 前面 30 公尺有陸地就轉向開闊的那一邊 */
+    if (c.spd > 1) { const look = (da) => !landNear(c.x + Math.sin(c.a + da) * 30, c.z + Math.cos(c.a + da) * 30, 8); if (!look(0)) { c.a += (look(0.8) ? 1 : look(-0.8) ? -1 : 1.5) * dt * 1.8; c.blocked = (c.blocked || 0) + dt; } else c.blocked = 0; if (c.blocked > 4) c.dead = 1; }
+    const nx = c.x + fx * c.spd * dt, nz = c.z + fz * c.spd * dt; if (openSea(nx, nz, 6)) { c.x = nx; c.z = nz; } else { c.a += dt * 2; c.blocked = (c.blocked || 0) + dt; }
+    if (Math.hypot(c.x - ship.x, c.z - ship.z) > 240 || c.t > c.life) c.dead = 1; if (c.kind !== 'manta' && c.t > 40) c.dead = 1; }   /* 待一下就游走 */
   for (let i = LIFE.length - 1; i >= 0; i--) if (LIFE[i].dead) { scene.remove(LIFE[i].m); LIFE.splice(i, 1); }
   gullTick(dt); }
 /* 海鷗：靠近海岸時在頭上繞圈 */
 const GULLS = []; { const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, -1.6, 0.3, -0.4, -0.2, 0, -0.6, 0, 0, 0, 1.6, 0.3, -0.4, 0.2, 0, -0.6]), 3)); wing.computeVertexNormals();
   for (let i = 0; i < 6; i++) { const g = new THREE.Group(); const L = new THREE.Mesh(wing, new THREE.MeshLambertMaterial({ color: 0xf8f8f8, side: THREE.DoubleSide })); g.add(L); g.add(mesh(new THREE.BoxGeometry(0.35, 0.3, 1.1), 0xf0f0f0, 0, 0, -0.2)); g.userData.w = L; g.visible = false; scene.add(g); GULLS.push({ g, ph: i * 1.05, r: rnd(18, 34), h: rnd(16, 24), s: rnd(0.35, 0.55) }); } }
-function gullTick(dt) { const coast = landNear(ship.x, ship.z, 70); for (const G of GULLS) { G.g.visible = coast; if (!coast) continue; G.ph += dt * G.s; const x = ship.x + Math.cos(G.ph) * G.r, z = ship.z + Math.sin(G.ph) * G.r; G.g.position.set(x, G.h + Math.sin(T * 2 + G.r) * 0.6, z); G.g.rotation.set(0, -G.ph, 0); G.g.userData.w.scale.y = 1 + Math.sin(T * 9 + G.r) * 0.8; } }
+let gullT = 25, gullOn = 0; function gullTick(dt) { gullT -= dt; if (gullT <= 0) { if (gullOn > 0) { gullOn = 0; gullT = rnd(60, 120); } else { gullOn = 1; gullT = rnd(15, 25); } } const coast = gullOn > 0 && landNear(ship.x, ship.z, 70); for (const G of GULLS) { G.g.visible = coast; if (!coast) continue; G.ph += dt * G.s; const x = ship.x + Math.cos(G.ph) * G.r, z = ship.z + Math.sin(G.ph) * G.r; G.g.position.set(x, G.h + Math.sin(T * 2 + G.r) * 0.6, z); G.g.rotation.set(0, -G.ph, 0); G.g.userData.w.scale.y = 1 + Math.sin(T * 9 + G.r) * 0.8; } }
 /* ================= 海域：近海／外海／遠海（企劃：船不夠好去不了遠的海） ================= */
 const ZONE_NAMES = ['', '近海', '近海＋外海', '整片地中海'];
 const ZONES = [{ n: '近海', tier: 1, desc: '西地中海' }, { n: '外海', tier: 2, desc: '義大利到希臘之間' }, { n: '遠海', tier: 3, desc: '愛琴海到黎凡特、北非東邊' }];
@@ -345,7 +350,7 @@ function shipTier() { return HT().tier || 1; }
 let zoneWarnT = 0, zoneLast = null;
 function zoneTick(dt) { if (ship.dead) return; const Z = zoneAt(ship.x, ship.z), bad = Z.tier > shipTier(); const el = $('#zone');
   if (zoneLast !== Z.n) { zoneLast = Z.n; tip(`🌊 ${Z.n}`); }
-  el.textContent = bad ? `⚠️ ${Z.n}：浪太大，你的${HT().n}撐不住，船身一直受損！` : `🌊 ${Z.n}`; el.classList.toggle('bad', bad);
+  el.textContent = bad ? `⚠️ ${Z.n}浪太大！${HT().n}撐不住，船身一直受損` : `🌊 ${Z.n}`; el.classList.toggle('bad', bad);
   if (bad) { ship.hp -= dt * 2.5; if (Math.random() < dt * 0.6) { shake = Math.max(shake, 0.2); puff(ship.x + rnd(-3, 3), 1, ship.z + rnd(-3, 3), 0xffffff, 4, 3, 0.6, 0.9); } } }
 /* 海上漂流木：開過去撿 */
 const DRIFT = []; let driftT = 4;
@@ -440,14 +445,14 @@ function step(dt) { T += dt; seaU.t.value = T;
   for (const f of foes) { if (f.dead) { f.dead += dt; f.g.position.y = -f.dead * 2.5; f.g.rotation.z = Math.min(1.3, f.dead * 0.8); if (f.dead > 3) f.g.visible = false; continue; }
     const I = f.isl, dS = Math.hypot(ship.x - f.x, ship.z - f.z), dHome = Math.hypot(ship.x - I.dx, ship.z - I.dz), angry = !ship.dead && dS < 110 && dHome < 190;
     if (false) { for (const t of f.g.userData.tent) { t.m.rotation.z = Math.sin(T * 2 + t.a * 3) * 0.5; t.m.rotation.x = Math.cos(T * 1.7 + t.a) * 0.4; } f.g.position.set(f.x, Math.sin(T) * 0.6, f.z); f.g.rotation.y = Math.atan2(ship.x - f.x, ship.z - f.z); }
-    else { let tx, tz; if (angry) { const ka = Math.atan2(f.x - ship.x, f.z - ship.z) + 0.9 * (f.ph % 2 > 1 ? 1 : -1); tx = ship.x + Math.sin(ka) * f.range * 0.65; tz = ship.z + Math.cos(ka) * f.range * 0.65; } else { f.ph += dt * 0.12; tx = I.dx + Math.cos(f.ph) * 30; tz = I.dz + Math.sin(f.ph) * 30; }
-      const ta = Math.atan2(tx - f.x, tz - f.z); steer(f, angDiff(f.a, ta), dt, f.spd, f.turn / 1.3); const d = Math.hypot(tx - f.x, tz - f.z); f.v += ((d > 3 ? f.spd * (angry ? 1 : 0.5) : 0) - f.v) * Math.min(1, dt); const fx2 = f.x + Math.sin(f.a) * f.v * dt, fz2 = f.z + Math.cos(f.a) * f.v * dt; if (!isLand(fx2, fz2) && !isLand(fx2 + Math.sin(f.a) * 3.5, fz2 + Math.cos(f.a) * 3.5)) { f.x = fx2; f.z = fz2; } else { f.v *= 0.3; f.a += dt * 1.5; }
+    else { let tx, tz; if (angry) { const ka = Math.atan2(f.x - ship.x, f.z - ship.z) + 0.9 * (f.ph % 2 > 1 ? 1 : -1); tx = ship.x + Math.sin(ka) * f.range * 0.65; tz = ship.z + Math.cos(ka) * f.range * 0.65; } else { f.ph += dt * 0.12; tx = I.dx + Math.cos(f.ph) * 30; tz = I.dz + Math.sin(f.ph) * 30; if (landNear(tx, tz, 6)) { f.ph += dt * 0.8; tx = f.x + Math.sin(f.a) * 10; tz = f.z + Math.cos(f.a) * 10; } }
+      const ta = Math.atan2(tx - f.x, tz - f.z); steer(f, angDiff(f.a, ta), dt, f.spd, f.turn / 1.3); const d = Math.hypot(tx - f.x, tz - f.z); f.v += ((d > 3 ? f.spd * (angry ? 1 : 0.5) : 0) - f.v) * Math.min(1, dt); const fx2 = f.x + Math.sin(f.a) * f.v * dt, fz2 = f.z + Math.cos(f.a) * f.v * dt; const fine = !isLand(fx2, fz2) && !isLand(fx2 + Math.sin(f.a) * 4, fz2 + Math.cos(f.a) * 4); if (fine && (!landNear(fx2, fz2, 4) || landNear(f.x, f.z, 4))) { f.x = fx2; f.z = fz2; } else { f.v *= 0.3; f.a += dt * 1.5; }
       f.g.position.set(f.x, Math.sin(T * 1.5 + f.ph) * 0.25, f.z); f.g.rotation.y = f.a; f.g.rotation.z = (f.rud || 0) * 0.12 * clamp(f.v / f.spd, 0, 1); }
     /* 敵船跟你同一套規則：兩側各自裝填 GUN_CD 秒、一側的炮數照等級 */
     f.cdS = f.cdS || { '-1': rnd(0.5, GUN_CD), '1': rnd(0.5, GUN_CD) }; for (const sd of ['-1', '1']) { f.cdS[sd] = Math.max(0, f.cdS[sd] - dt); if (angry && f.cdS[sd] <= 0 && inArc(f, +sd, ship.x, ship.z, f.range)) { f.cdS[sd] = GUN_CD; broadside(f, +sd, f.guns, f.dmg * 0.55, f.range, false, f.boss, ship); } }
     if (f.hitT > 0) { f.hitT -= dt; } setBar(f.bar, Math.max(0, f.hp / f.max)); f.bar.visible = dS < 160; }
   // 被打過的島：沒打完就走掉，守衛慢慢回血
-  for (const I of ISL) if (I.guards && !owned(I)) { const far = Math.hypot(ship.x - I.dx, ship.z - I.dz) > 240; if (far) for (const f of I.guards) { if (f.dead && f.dead > 3 && !I.guards.every(g => g.dead)) { Object.assign(f, { dead: 0, hp: f.max, x: I.dx + Math.cos(f.ph) * 26, z: I.dz + Math.sin(f.ph) * 26 }); f.g.visible = true; f.g.rotation.z = 0; f.bar.visible = true; } else if (!f.dead) f.hp = Math.min(f.max, f.hp + dt * f.max * 0.05); } }
+  for (const I of ISL) if (I.guards && !owned(I)) { const far = Math.hypot(ship.x - I.dx, ship.z - I.dz) > 240; if (far) for (const f of I.guards) { if (f.dead && f.dead > 3 && !I.guards.every(g => g.dead)) { Object.assign(f, { dead: 0, hp: f.max, x: 0, z: 0 }); [f.x, f.z] = waterSpot(I.dx, I.dz, 18, 40, f.ph); f.g.visible = true; f.g.rotation.z = 0; f.bar.visible = true; } else if (!f.dead) f.hp = Math.min(f.max, f.hp + dt * f.max * 0.05); } }
   for (const I of ISL) { if (I.flag) I.flag.rotation.y = Math.sin(T * 3 + I.x) * 0.3; }
   ballTick(dt); fxTick(dt); lootTick(dt); dnTick(dt); lifeTick(dt); zoneTick(dt); driftTick(dt);
   marker.scale.setScalar(1 + Math.sin(T * 6) * 0.12); { const P = ship.path && ship.tx != null ? [[ship.x, ship.z], ...ship.path] : null; pathLine.visible = !!P && P.length > 1; if (P && P.length > 1) { pathLine.geometry.setFromPoints(P.map(p => new V3(p[0], 1, p[1]))); pathLine.computeLineDistances(); } }
@@ -531,7 +536,7 @@ function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now;
 $('#go').addEventListener('click', () => { ac(); $('#start').style.display = 'none'; if (!S.told.intro) { S.told.intro = true; talk([['🧓', '老舵手', '船長，這裡是中世紀的地中海。我們藍鷹只有馬賽一個港口，其他港口被海盜、金沙蘇丹國、赤獅和各地豪族佔著。'], ['🧓', '老舵手', '左下的搖桿開船。這時代的大炮排在船的兩側，只能往側面打：把船側面對著敵船，海面上會出現兩個扇形：紅色是左舷、綠色是右舷（跟真的船一樣：左紅右綠）。敵船進到扇形（會變亮），按右下的「開炮」，哪一邊有船就自動打哪一邊。一次齊射要等裝填才能再打。'], ['🧓', '老舵手', '敵船也一樣只能側面開炮，別讓牠的側面對著你！點右上的地圖或上面的目標，船會自己開過去。'], ['🧓', '老舵手', '把一個港口的守船全部打沉，那個港口就插上藍鷹的旗：可以停在旁邊釣魚、進港修船升級。上面那條會一直告訴你下一步。']], save); } });
 setInterval(save, 5000); addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 step(0.016); requestAnimationFrame(loop);
-window.__S = { spawnLife: () => spawnLife(), makeCreature: k => makeCreature(k), LIFE, HULLS, rebuildShip: () => rebuildShip(), cam, shoot: s => shoot(s), goTo: (x, z) => goTo(x, z), step, S, ship, foes, ISL, openPort, capture, sink, goalNow, power, talk };
+window.__S = { landNear: (x, z, r) => landNear(x, z, r), spawnLife: () => spawnLife(), makeCreature: k => makeCreature(k), LIFE, HULLS, rebuildShip: () => rebuildShip(), cam, shoot: s => shoot(s), goTo: (x, z) => goTo(x, z), step, S, ship, foes, ISL, openPort, capture, sink, goalNow, power, talk };
 </script>
 </body>
 </html>
