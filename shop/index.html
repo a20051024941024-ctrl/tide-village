@@ -2,13 +2,13 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#3f7a3a">
 <title>伺服器市集</title>
 <style>
 :root{--bg:#f3efe4;--card:#fffdf7;--ink:#2a2a22;--soft:#6d6a5c;--line:#e3dccb;--g:#3f7a3a;--g2:#5fa052;--dirt:#8a5a35;--red:#c9473b;--gold:#d39b1f;--blue:#2f73c9;--r:12px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:15px}
+html,body{touch-action:manipulation;margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:15px}
 button,input,select,textarea{font:inherit;color:inherit}
 #app{max-width:560px;margin:0 auto;min-height:100vh;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:20;background:var(--g);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px;box-shadow:0 3px 0 #2d5a2a}
@@ -24,7 +24,7 @@ main{padding:12px}
 .btn.full{width:100%}.btn.ghost{background:#fff;color:var(--g);border:2px solid var(--g);box-shadow:none}.btn.red{background:var(--red);box-shadow:0 3px 0 #8e2e25}.btn.gold{background:var(--gold);box-shadow:0 3px 0 #9a7012}.btn.blue{background:var(--blue);box-shadow:0 3px 0 #1f4f8e}
 .btn.sm{padding:7px 11px;font-size:13px}
 .btn[disabled]{opacity:.5}
-input,select,textarea{width:100%;border:2px solid var(--line);background:#fff;border-radius:10px;padding:10px 11px;outline:none}
+input,select,textarea{font-size:16px;width:100%;border:2px solid var(--line);background:#fff;border-radius:10px;padding:10px 11px;outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--g2)}
 textarea{min-height:76px;resize:vertical}
 label.f{display:block;margin:10px 0 4px;font-weight:800;font-size:13px}
@@ -432,7 +432,7 @@ async function onChange() { try { const os = await DB.myOrders(); for (const o o
 
 /* ---------- 開始 ---------- */
 /* 手機開成「電腦版網頁」時畫面會變很寬、字變很小：用手指操作的裝置就把整個畫面放大到填滿寬度 */
-function fitPhone() { try { const coarse = matchMedia('(pointer:coarse)').matches, w = innerWidth; const z = coarse && w > 600 && innerHeight > innerWidth * 0.9 ? w / 430 : 1; document.body.style.zoom = z === 1 ? '' : z.toFixed(3); $('#app').style.minHeight = (innerHeight / z) + 'px'; } catch (e) {} }   /* 放大後高度也要跟著縮，不然下面會多一大片空白可以滑 */
+function fitPhone() { try { const coarse = matchMedia('(pointer:coarse)').matches, w = document.documentElement.clientWidth, sw = Math.min(screen.width || w, screen.height || w); const z = coarse && w > sw * 1.4 && w > 600 ? w / Math.max(360, Math.min(sw, 480)) : 1; document.body.style.zoom = z === 1 ? '' : z.toFixed(3); $('#app').style.minHeight = (innerHeight / z) + 'px'; } catch (e) {} }   /* 放大後高度也要跟著縮，不然下面會多一大片空白可以滑 */
 fitPhone(); addEventListener('resize', fitPhone);
 try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (e) {}
 (async () => {
