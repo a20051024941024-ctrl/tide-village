@@ -7103,11 +7103,19 @@ function wakeStep(o, w, dt, t){ const x = o.position.x, z = o.position.z, h = o.
     C.setXYZW(i * 3, 1, 1, 1, al * 0.15); C.setXYZW(i * 3 + 1, 1, 1, 1, al); C.setXYZW(i * 3 + 2, 1, 1, 1, al * 0.15); }
   P.needsUpdate = true; C.needsUpdate = true; w.m.visible = n > 1; }
 function shadowFishGeo(){ const b = new THREE.SphereGeometry(0.5, 10, 6); b.scale(1, 0.22, 0.36); const tl = new THREE.ConeGeometry(0.22, 0.34, 4); tl.rotateZ(Math.PI / 2); tl.scale(1, 0.25, 1); tl.translate(-0.6, 0, 0); return mergeGeometries([b.toNonIndexed(), tl.toNonIndexed()]); }
-function boatShadowTick(dt, t, on, bx, bz){ if (!on){ if (SHAD.g) SHAD.g.visible = false; return; }
+function boatShadowTick(dt, t, on, bx, bz){ if (!on){ if (SHAD.g) SHAD.g.visible = false; SHAD.cx = null; return; }
   if (!SHAD.g){ SHAD.g = new THREE.Group(); scene.add(SHAD.g); const geo = shadowFishGeo(), m = new THREE.MeshBasicMaterial({ color: '#0b2236', transparent: true, opacity: 0.38, depthWrite: false });
     SHAD.im = new THREE.InstancedMesh(geo, m, 14); SHAD.im.frustumCulled = false; SHAD.g.add(SHAD.im); SHAD.off = Array.from({ length: 14 }, (_, i) => [(Math.random() - 0.5) * 3.2, (Math.random() - 0.5) * 2.2, Math.random() * 6.28, 0.7 + Math.random() * 0.5]);
     SHAD.big = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#081a2a', transparent: true, opacity: 0.32, depthWrite: false })); SHAD.big.visible = false; SHAD.g.add(SHAD.big); SHAD.bigAt = t + 20 + Math.random() * 30; }
-  SHAD.g.visible = true; SHAD.a += dt * 0.18; const R = 7 + 2.5 * Math.sin(t * 0.13), cx = bx + Math.cos(SHAD.a) * R, cz = bz + Math.sin(SHAD.a) * R, hd = Math.atan2(-Math.cos(SHAD.a), -Math.sin(SHAD.a)), y = WATER_LEVEL - 0.75;   /* 一群小魚繞著船游 */
+  SHAD.g.visible = true;
+  /* v1102 作者：「魚影會跟船的方向移動」→ 以前魚群是繞著船轉，船開到哪跟到哪。改成魚群有自己在海裡的位置、自己慢慢游；船開遠了（22 公尺）就淡掉，在船附近別的地方重新出現 */
+  const spawn = () => { const a = Math.random() * 6.28, r = 9 + Math.random() * 7; SHAD.cx = bx + Math.cos(a) * r; SHAD.cz = bz + Math.sin(a) * r; SHAD.dir = Math.random() * 6.28; SHAD.a = Math.random() * 6.28; };
+  if (SHAD.cx == null) { spawn(); SHAD.fade = 0; SHAD.leaving = false; }
+  if (Math.hypot(SHAD.cx - bx, SHAD.cz - bz) > 22) SHAD.leaving = true;
+  SHAD.fade = clamp((SHAD.fade || 0) + (SHAD.leaving ? -1.2 : 0.6) * dt, 0, 1); if (SHAD.leaving && SHAD.fade <= 0){ spawn(); SHAD.leaving = false; }
+  SHAD.im.material.opacity = 0.38 * SHAD.fade;
+  SHAD.dir += Math.sin(t * 0.07) * dt * 0.15; SHAD.cx += Math.cos(SHAD.dir) * dt * 0.35; SHAD.cz += Math.sin(SHAD.dir) * dt * 0.35;   /* 整群慢慢往一個方向漂 */
+  SHAD.a += dt * 0.3; const R = 2.6 + 0.8 * Math.sin(t * 0.13), cx = SHAD.cx + Math.cos(SHAD.a) * R, cz = SHAD.cz + Math.sin(SHAD.a) * R, hd = Math.atan2(-Math.cos(SHAD.a), -Math.sin(SHAD.a)), y = WATER_LEVEL - 0.75;   /* 在自己的位置小圈圈打轉 */
   const d = new THREE.Object3D(), c = Math.cos(hd), sn = Math.sin(hd);
   SHAD.off.forEach(([ox, oz, ph, sc], i) => { const wx = ox + Math.sin(t * 1.3 + ph) * 0.25, wz = oz + Math.cos(t * 1.1 + ph) * 0.2; d.position.set(cx + wx * c + wz * sn, y - (i % 3) * 0.15, cz - wx * sn + wz * c); d.rotation.set(0, hd + Math.sin(t * 6 + ph) * 0.15, 0); d.scale.setScalar(sc); d.updateMatrix(); SHAD.im.setMatrixAt(i, d.matrix); });
   SHAD.im.instanceMatrix.needsUpdate = true;
@@ -26637,7 +26645,8 @@ function goalBar(){ let g = $('#goal3'); const k = BOAT_ORDER.find(x => !((rec &
   document.body.classList.toggle('nb', nbGate());
   if (!B || !UI3.on){ if (g) g.hidden = true; return; }
   if (!g){ g = document.createElement('button'); g.id = 'goal3'; g.className = 'panel'; g.innerHTML = '<span class="gi"></span><span class="gt"></span><span class="gb"><i></i></span>'; g.addEventListener('click', () => { SFX.click(); const q = W2S.on && W2 && W2.posts && W2.posts.boatshop; if (q) navTo('潮汐船行', q.x, q.z); else toast('到港口的潮汐船行買船'); }); document.body.appendChild(g); }
-  g.hidden = false; const c = Math.min(rec.coins, B.price), t = `${B.name} 🪙 ${c.toLocaleString()} / ${B.price.toLocaleString()}`;
+  g.hidden = false; const c = Math.min(rec.coins, B.price), t = rec.coins >= B.price ? `${B.name}的錢存夠了！點我去船行買` : `下一艘船：${B.name} 🪙 ${c.toLocaleString()} / ${B.price.toLocaleString()}`;   /* v1102 作者：「沒人講上面那個船是什麼意思」→ 前面寫清楚是「下一艘船」，錢夠了直接說可以去買 */
+  if (!LS.get('tide.goalTold', false) && !nbGate()){ LS.set('tide.goalTold', true); setTimeout(() => { try { toast('上面那條是「下一艘船」：存夠錢就能到潮汐船行買，船越好能開越遠。點它會帶你去船行。'); } catch(e){} }, 4000); }
   const gi = g.querySelector('.gi'), gt = g.querySelector('.gt'); if (gi.textContent !== B.ic) gi.textContent = B.ic; if (gt.textContent !== t) gt.textContent = t; g.querySelector('.gb i').style.width = (c / B.price * 100).toFixed(1) + '%'; g.classList.toggle('ready', rec.coins >= B.price); }
 setInterval(() => { try { goalBar(); } catch(e){} try { const g = Guide.i !== 'done' && Guide.i != null && GUIDE[Guide.i]; if (g && g.t === '存錢買第一艘船' && rec.total >= 5 && !LS.get('tide.guideRw', false) && now() > (goalBar.rt || 0)){ goalBar.rt = now() + 30; guideReward(); } } catch(e){} }, 700);   /* v1099 買船基金提早到「存錢買船」這一步就給（伺服器只要釣過 5 條） */
 /* v1095 作者：「多一個建造按鈕在那個今天的旁邊」→ 在自己（或一起住）的小島上，「今天」旁邊多一顆 🔨 建造，再按一次就完成 */
@@ -26658,6 +26667,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1102', d:'12/2', items:[['🐟','划船時看到的魚群影子，現在會待在海裡自己游，不會再跟著船跑。'],['🛶','上面的船進度條寫清楚是「下一艘船」，錢夠了會直接說可以去買。']] },
   { id:'u1101', d:'12/2', items:[['🛶','老玩家也有新任務了：存錢買一艘自己的船，划出港口看看。已經有船的人直接從划船出港開始。']] },
   { id:'u1100', d:'12/2', items:[['🛶','畫面上方多了一條「下一艘船」的進度，點一下會帶你去潮汐船行。','map'],['🧭','新手主線改成：釣魚 → 賣魚 → 存錢買第一艘船 → 划船出港；老港的 🪙300 在買船這一步就給。']] },
   { id:'u1099', d:'12/2', items:[['🎯','魚咬餌之後，2 秒內按「拉」都算數，不用再很趕。想要難一點，可以在設定改成「挑戰」。','settings'],['🛋️','設定新增「輕鬆模式」：魚咬餌會自動幫你揚竿；也可以把畫面搖晃調小或關掉。','settings']] },

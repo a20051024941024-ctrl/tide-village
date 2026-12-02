@@ -10493,5 +10493,10 @@
  "老港塞給你 🪙300，當買船的基金": "Old Gang slips you 🪙300 for your boat fund",
  "畫面上方多了一條「下一艘船」的進度，點一下會帶你去潮汐船行。": "A \"next boat\" progress bar now sits at the top of the screen; tap it to be guided to the Tide Boat Shop.",
  "新手主線改成：釣魚 → 賣魚 → 存錢買第一艘船 → 划船出港；老港的 🪙300 在買船這一步就給。": "The beginner path is now: fish → sell → save for your first boat → row out of the harbor. Old Gang's 🪙300 comes at the boat step.",
- "老玩家也有新任務了：存錢買一艘自己的船，划出港口看看。已經有船的人直接從划船出港開始。": "Veteran players get a new quest too: save up for your own boat and row out of the harbor. If you already have a boat, start straight from rowing out."
+ "老玩家也有新任務了：存錢買一艘自己的船，划出港口看看。已經有船的人直接從划船出港開始。": "Veteran players get a new quest too: save up for your own boat and row out of the harbor. If you already have a boat, start straight from rowing out.",
+ "的錢存夠了！點我去船行買": " — you have enough! Tap to go to the boat shop",
+ "下一艘船：": "Next boat: ",
+ "上面那條是「下一艘船」：存夠錢就能到潮汐船行買，船越好能開越遠。點它會帶你去船行。": "The bar at the top is your \"next boat\": save enough to buy it at the Tide Boat Shop. Better boats go farther. Tap it to be guided there.",
+ "划船時看到的魚群影子，現在會待在海裡自己游，不會再跟著船跑。": "Fish school shadows you see while boating now stay in the sea and swim on their own instead of following your boat.",
+ "上面的船進度條寫清楚是「下一艘船」，錢夠了會直接說可以去買。": "The boat bar at the top now says \"Next boat\", and tells you when you can afford it."
 }
