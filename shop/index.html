@@ -65,6 +65,8 @@ nav .dot{position:absolute;top:4px;left:56%;min-width:18px;height:18px;border-ra
 .banner{background:#fff4cf;border:2px solid #f0d77a;border-radius:10px;padding:9px 11px;font-size:13px;margin-bottom:10px}
 hr{border:0;border-top:2px dashed var(--line);margin:10px 0}
 .photoPick{display:flex;align-items:center;gap:10px}
+#turn{display:none;position:fixed;inset:0;z-index:99;background:var(--g);color:#fff;font-weight:900;font-size:20px;text-align:center;align-items:center;justify-content:center;flex-direction:column;gap:10px}#turn b{font-size:56px;animation:tn 1.6s infinite}@keyframes tn{0%,40%{transform:rotate(90deg)}70%,100%{transform:rotate(0)}}
+@media (orientation:landscape) and (max-height:520px){#turn{display:flex}}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14px}.kv b{color:var(--soft);font-weight:700}
 </style>
 </head>
@@ -82,6 +84,7 @@ hr{border:0;border-top:2px dashed var(--line);margin:10px 0}
 </div></nav>
 <div class="sheet" id="sheet"><div class="box" id="sheetBox"></div></div>
 <div id="toast"></div>
+<div id="turn"><b>📱</b>把手機轉成直的用</div>
 <input type="file" id="filePick" accept="image/*" hidden>
 
 <script type="module">
@@ -424,6 +427,7 @@ async function onChange() { try { const os = await DB.myOrders(); for (const o o
     dots(); clearTimeout(rT); rT = setTimeout(() => { if (!$('#sheet').classList.contains('on') && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') render(); }, 250); } catch (e) {} }
 
 /* ---------- 開始 ---------- */
+try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (e) {}
 (async () => {
   try { await Cloud.init(); DB = Cloud; API.mode = 'cloud'; }
   catch (e) { console.warn('雲端還沒準備好，用試玩模式', e); await Local.init(); DB = Local; API.mode = 'local'; $('#mode').hidden = false; }
