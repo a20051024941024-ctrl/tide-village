@@ -10470,5 +10470,16 @@
  "去釣具店看看": "Visit the tackle shop",
  "賣魚的錢存起來，可以到釣具店買更好的竿子和魚餌。走進釣具店，看看下一支竿子要多少錢。": "Save the money from selling fish to buy better rods and bait at the tackle shop. Walk in and see what the next rod costs.",
  "🤿 潛水用品（潛水衣、氧氣瓶、潛水燈）": "🤿 Diving gear (wetsuit, tanks, dive light)",
- "主島的魚市場和釣具店換成新的樣子：魚市場是藍白條紋的大棚子，裡面一攤攤鋪著碎冰的魚，掛著魚形木招牌、門口有黑板；釣具店是藍色兩層樓，條紋遮雨棚、鮪魚招牌，門口一排釣竿、櫥窗裡掛滿竿子": "The fish market and tackle shop on the main island have a new look: the fish market is a big blue-and-white striped shed with stalls of fish on crushed ice, a wooden fish sign and a chalkboard out front; the tackle shop is a blue two-storey building with a striped awning, a tuna sign, a rack of rods by the door and rods filling the window"
+ "主島的魚市場和釣具店換成新的樣子：魚市場是藍白條紋的大棚子，裡面一攤攤鋪著碎冰的魚，掛著魚形木招牌、門口有黑板；釣具店是藍色兩層樓，條紋遮雨棚、鮪魚招牌，門口一排釣竿、櫥窗裡掛滿竿子": "The fish market and tackle shop on the main island have a new look: the fish market is a big blue-and-white striped shed with stalls of fish on crushed ice, a wooden fish sign and a chalkboard out front; the tackle shop is a blue two-storey building with a striped awning, a tuna sign, a rack of rods by the door and rods filling the window",
+ "🌊 畫面搖晃": "🌊 Screen shake",
+ "減少（預設）": "Reduced (default)",
+ "大魚拉扯、揚竿時畫面會震一下。看了會頭暈的話選「關」。": "The screen shakes a little when a big fish pulls or when you strike. Choose \"Off\" if it makes you dizzy.",
+ "🎯 魚咬餌後要多快按": "🎯 How fast to strike after a bite",
+ "普通（2 秒內）": "Normal (within 2 s)",
+ "挑戰（不到 1 秒）": "Challenge (under 1 s)",
+ "浮標沉下去之後，要在這段時間內按「拉」才會上鉤。釣到什麼魚不會因此改變。": "After the bobber sinks, press \"Reel\" within this time to hook the fish. It does not change which fish you catch.",
+ "🛋️ 輕鬆模式": "🛋️ Relaxed mode",
+ "打開後，魚咬餌時會自動幫你揚竿，只要負責把魚拉上來。適合反應比較慢、或只想輕鬆釣的人。": "When on, the rod strikes automatically when a fish bites; you only reel it in. Good for slower reactions or relaxed fishing.",
+ "魚咬餌之後，2 秒內按「拉」都算數，不用再很趕。想要難一點，可以在設定改成「挑戰」。": "After a bite you now have 2 seconds to press \"Reel\". Want it harder? Switch to \"Challenge\" in Settings.",
+ "設定新增「輕鬆模式」：魚咬餌會自動幫你揚竿；也可以把畫面搖晃調小或關掉。": "New in Settings: \"Relaxed mode\" strikes for you when a fish bites, and you can reduce or turn off screen shake."
 }

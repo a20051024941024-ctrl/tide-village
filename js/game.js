@@ -5344,6 +5344,8 @@ const FX = (() => {
   return { emit, update };
 })();
 let camShake = 0;
+/* v1099 所有年齡：畫面搖晃（開／減少／關，預設減少）、難度（普通：魚咬餌後 2 秒內按都算／挑戰：原本的 0.8～1.15 秒）、輕鬆模式（魚咬餌自動揚竿） */
+const Opt = { shakeK(){ return [1, 0.4, 0][LS.get('tide.motion', 1)] ?? 0.4; }, hard(){ return LS.get('tide.hard', false) === true; }, easy(){ return LS.get('tide.easy', false) === true; } };
 const BIG_FISH = new Set(['tarpon', 'cobia', 'sailfish', 'swordfish', 'yellowcheek', 'alligatorgar', 'napoleon', 'goblinshark', 'goblinshark_albino', 'sixgill', 'sixgill_albino', 'galapagosshark', 'galapagosshark_albino', 'sleepershark', 'sleepershark_albino', 'bullshark', 'sawfish', 'shark_red', 'shark_red_albino', 'toothfish', 'narwhal', 'angler', 'sturgeon', 'grouper', 'hammer', 'oarfish', 'turtle', 'giantsquid', 'tuna', 'marlin', 'shark', 'whale', 'dolphin', 'manta', 'orca', 'beluga', 'sperm', 'sunfish', 'whaleshark', 'baskingshark', 'greatwhite', 'baskingshark_albino', 'greatwhite_albino', 'bluewhale', 'bluewhale_albino']);
 function rareBurst(){
   if (CLASSIC || !F.fish || F.fish.rarity === '常見') return;
@@ -7838,7 +7840,7 @@ function updateCamera2(dt){
     const normal = new THREE.Vector3(tg.x + Math.sin(cam.yaw)*cp*cam.dist, Math.max(House.on ? ROOM_Y + 0.8 : Dive.on ? DIVE.y + 0.5 : 0.8, tg.y + sp*cam.dist), tg.z + Math.cos(cam.yaw)*cp*cam.dist);
     camera.position.lerp(normal.lerp(want, reelCam.k), 1 - Math.exp(-8 * dt));
     camera.lookAt(tg.lerp(look, reelCam.k)); camLook.copy(tg);
-    if (camShake > 0.002){ camera.position.x += (Math.random() - 0.5) * camShake; camera.position.y += (Math.random() - 0.5) * camShake; camShake *= Math.pow(0.03, dt); }
+    if (camShake > 0.002){ const k = Opt.shakeK(); camera.position.x += (Math.random() - 0.5) * camShake * k; camera.position.y += (Math.random() - 0.5) * camShake * k; camShake *= Math.pow(0.03, dt); }
     return;
   }
   const target = tmpV.set(me.pos.x, me.baseY + 1.3, me.pos.z);   // 用地面高度，不跟著走路的上下晃動（不然鏡頭會一直震）
@@ -7866,7 +7868,7 @@ function updateCamera2(dt){
     if (!fp && Dive.on && Dive.inTun && !Photo.on){ const hx = me.pos.x, hy = me.baseY + 0.7, hz = me.pos.z, fx2 = Math.sin(me.rot), fz2 = Math.cos(me.rot); camera.position.set(hx - fx2 * 1.5, hy + 0.25, hz - fz2 * 1.5); camLook.set(hx + fx2 * 3, hy, hz + fz2 * 3); camera.lookAt(camLook); }   /* v469 一般視角進隧道：鏡頭貼到背後，不然會被岩壁擋住 */
     if (!fp && Dive.on && Dive.solid && !Dive.inTun){ if (diveSolidPush(camera.position, 0.35)) camera.lookAt(camLook); }
     if (fp !== !!Dive.fpOn){ Dive.fpOn = fp; me.av.g.visible = !fp; if (me.tag) me.tag.style.visibility = fp ? 'hidden' : ''; } else if (fp && me.av.g.visible) me.av.g.visible = false; }
-  if (camShake > 0.002){ camera.position.x += (Math.random() - 0.5) * camShake; camera.position.y += (Math.random() - 0.5) * camShake; camShake *= Math.pow(0.03, dt); }
+  if (camShake > 0.002){ const k = Opt.shakeK(); camera.position.x += (Math.random() - 0.5) * camShake * k; camera.position.y += (Math.random() - 0.5) * camShake * k; camShake *= Math.pow(0.03, dt); }
 }
 
 /* ================= FISHING ================= */
@@ -8327,12 +8329,13 @@ function updateFishing(dt, t){
       else { F.ev = false; F.fish = F.pre || pickFish(F.spot, F.castCharge); const wild = breedSeason() && WILD_BREED.has(F.fish.id); F.weight = +(F.fish.min + (F.fish.max - F.fish.min) * Math.pow(Math.random(), wild ? 2.4 : 1.7)).toFixed(2); F.sex = Math.random() < 0.5 ? 'M' : 'F'; F.brood = F.sex === 'F' && wild && BROOD.has(F.fish.id) && Math.random() < 0.3; F.gp = isGuppy(F.fish.id) ? gpyWild() : null; }
       F.phase = 'bite'; F.biteAt = t; F.drift = 0;
       if (F.spot && F.spot.id === 'shrimp'){ F.biteUntil = t + (F.fish.rarity === '傳說' ? 1.5 : F.fish.rarity === '稀有' ? 1.7 : 1.9) + curSrod().win; ripple(me.bobPos.x, me.bobPos.z); }   // 釣蝦場：沒有「!」，浮標會慢慢沉下去
-      else { rareBurst(); F.biteUntil = t + (F.fish.rarity === '傳說' ? 0.8 : F.fish.rarity === '稀有' ? 0.95 : 1.15); me.say(starsOf(F.fish) >= 2 ? `！${F.fish.name}` : '!', 'alert', 1);   /* v287 兩顆星：咬餌時認得出是什麼魚 */ SFX.bite(); ripple(me.bobPos.x, me.bobPos.z, true);
+      else { rareBurst(); F.biteUntil = t + (Opt.hard() ? (F.fish.rarity === '傳說' ? 0.8 : F.fish.rarity === '稀有' ? 0.95 : 1.15) : (F.fish.rarity === '傳說' ? 1.6 : F.fish.rarity === '稀有' ? 1.8 : 2.0)); F.easyHit = false; me.say(starsOf(F.fish) >= 2 ? `！${F.fish.name}` : '!', 'alert', 1);   /* v287 兩顆星：咬餌時認得出是什麼魚 */ SFX.bite(); ripple(me.bobPos.x, me.bobPos.z, true);
         FX.emit(me.bobPos.x, waterY(me.bobPos.x, me.bobPos.z, t) + 0.1, me.bobPos.z, 14, '#e8f7ff', 0.9, 2.2, 0.7); try { buzz([70, 40, 110]); } catch(e){}   /* v249 真的咬了：浮標猛沉、水花、手機震動 */
         F.drift = probeKind(F.fish) === 'grab' ? (Math.random() < 0.5 ? -1 : 1) : 0; }
       pushPresence(true);
     }
   }
+  if (F.phase === 'bite' && Opt.easy() && !AutoF.on && !F.held && !F.easyHit && !(F.spot && F.spot.id === 'shrimp') && t - F.biteAt > 0.35){ F.easyHit = true; try { actionDown(); setTimeout(() => { try { if (F.phase === 'reeling') F.hold = false; } catch(e){} }, 120); } catch(e){} }   /* v1099 輕鬆模式：自動揚竿 */
   if (F.phase === 'bite'){
     if (F.spot && F.spot.id === 'shrimp'){ const k = clamp((t - F.biteAt) / 0.5, 0, 1); me.dip = 0.3 + k * 1.1 + Math.sin(t * 24) * 0.06 * k; me.bobJit = 0.04 * k; if (!F.drift) F.drift = Math.random() < 0.5 ? -1 : 1; const nx = me.bobPos.x + F.drift * 0.25 * dt; if (inShrimpPool(nx, me.bobPos.z)) me.bobPos.x = nx; }   // 慢慢沉到底、一直抖、往旁邊跑   // 慢慢沉到底、一直抖
     else { const k = clamp((t - F.biteAt) / 0.12, 0, 1); me.dip = k * 3.2 + Math.sin(t * 30) * 0.15; me.bobJit = 0.03;
@@ -16917,7 +16920,7 @@ function renderSettings(body){
   const grid = el('div', 'setgrid'), colL = el('div', 'setcol'), colR = el('div', 'setcol'); grid.append(colL, colR); body.appendChild(grid);
   const card = (col, t) => { const c = el('div', 'setcard'); c.appendChild(el('div', 'sethead', t)); col.appendChild(c); return c; };
   const C = { snd: card(colL, '🔊 聲音'), acc: card(colR, '👤 帳號'), scr: card(colL, '🖥️ 畫面'), soc: card(colR, '🌐 語言、聊天'), etc: card(colR, '📎 其他') };
-  const WHERE = { '🌐 語言':'soc', '🔊 音效':'snd', '🎵 背景音樂':'snd', '🎨 設計我的環保袋':'etc', '🎁 兌換碼':'etc', '📳 震動':'snd', '🔠 字體大小':'scr', '🔭 鏡頭遠近':'scr', '🎣 釣魚視角':'scr', '🧒 人物樣子':'etc', '📱 iPhone 直向鎖定時':'scr', '🖥️ 畫質':'scr', '🔋 省電（每秒最多畫幾張）':'scr', '🚢 深海驚嚇效果':'snd', '👋 陌生人':'soc', '💬 聊天':'soc', '🔔 通知':'soc', '📜 素材來源與授權':'etc', '📄 隱私權政策':'etc', '🗑️ 刪除我的帳號':'etc' };
+  const WHERE = { '🌐 語言':'soc', '🔊 音效':'snd', '🎵 背景音樂':'snd', '🎨 設計我的環保袋':'etc', '🎁 兌換碼':'etc', '📳 震動':'snd', '🔠 字體大小':'scr', '🌊 畫面搖晃':'scr', '🎯 魚咬餌後要多快按':'scr', '🛋️ 輕鬆模式':'scr', '🔭 鏡頭遠近':'scr', '🎣 釣魚視角':'scr', '🧒 人物樣子':'etc', '📱 iPhone 直向鎖定時':'scr', '🖥️ 畫質':'scr', '🔋 省電（每秒最多畫幾張）':'scr', '🚢 深海驚嚇效果':'snd', '👋 陌生人':'soc', '💬 聊天':'soc', '🔔 通知':'soc', '📜 素材來源與授權':'etc', '📄 隱私權政策':'etc', '🗑️ 刪除我的帳號':'etc' };
   const field = (title, sub) => { const f = el('div', 'field'); f.appendChild(el('label', '', title)); (C[WHERE[title]] || C.etc).appendChild(f); if (sub) f._sub = sub; return f; };
   const tgl = (on, fn) => { const b = el('button', 'tgl' + (on ? ' on' : ''), on ? '開啟' : '關閉'); b.setAttribute('aria-pressed', String(!!on)); b.addEventListener('click', fn); return b; };
   { const id = Cloud.userId || myId || ''; const r = el('div', 'field setid'); r.appendChild(el('label', '', 'ID')); const v = el('span', 'setidv ignore-opencc', id ? id.slice(0, 8).toUpperCase() : '—'); r.appendChild(v);
@@ -16938,6 +16941,11 @@ function renderSettings(body){
   /* v311 上架（34）：字體大小。標準／大／特大，選單、聊天、提示、釣到魚的卡片一起放大 */
   { const f = field('🔠 字體大小'), seg = el('div', 'seg'), cur = LS.get('tide.fs', 0); [[0, '標準'], [1, '大'], [2, '特大']].forEach(([k, l]) => { const b = el('button', '', l); b.style.fontSize = [14, 16, 18][k] + 'px'; b.setAttribute('aria-pressed', String(cur === k)); b.addEventListener('click', () => { LS.set('tide.fs', k); applyFontSize(); renderTab(); }); seg.appendChild(b); });
     f.appendChild(seg); f.appendChild(el('p', 'sub', '字太小看不清楚的話選「大」或「特大」。選單、聊天、提示文字和釣到魚的卡片都會變大。')); }
+  { const f = field('🌊 畫面搖晃'), seg = el('div', 'seg'), cur = LS.get('tide.motion', 1); [[0, '開'], [1, '減少（預設）'], [2, '關']].forEach(([k, l]) => { const b = el('button', '', l); b.setAttribute('aria-pressed', String(cur === k)); b.addEventListener('click', () => { LS.set('tide.motion', k); renderTab(); }); seg.appendChild(b); });
+    f.appendChild(seg); f.appendChild(el('p', 'sub', '大魚拉扯、揚竿時畫面會震一下。看了會頭暈的話選「關」。')); }
+  { const f = field('🎯 魚咬餌後要多快按'), seg = el('div', 'seg'), cur = Opt.hard(); [[false, '普通（2 秒內）'], [true, '挑戰（不到 1 秒）']].forEach(([k, l]) => { const b = el('button', '', l); b.setAttribute('aria-pressed', String(cur === k)); b.addEventListener('click', () => { LS.set('tide.hard', k); renderTab(); }); seg.appendChild(b); });
+    f.appendChild(seg); f.appendChild(el('p', 'sub', '浮標沉下去之後，要在這段時間內按「拉」才會上鉤。釣到什麼魚不會因此改變。')); }
+  { const f = field('🛋️ 輕鬆模式'), on = Opt.easy(); f.appendChild(tgl(on, () => { LS.set('tide.easy', !on); renderTab(); })); f.appendChild(el('p', 'sub', '打開後，魚咬餌時會自動幫你揚竿，只要負責把魚拉上來。適合反應比較慢、或只想輕鬆釣的人。')); }
   { const f = field('🔭 鏡頭遠近'), L = camLimits(), row = el('div', 'volrow'), sl = el('input'), pct = el('span', 'volpct', '');   /* v573 */
     sl.type = 'range'; sl.min = L.dmin; sl.max = L.dmax; sl.step = 0.5; sl.value = clamp(cam.dist, L.dmin, L.dmax); sl.setAttribute('aria-label', '鏡頭遠近');
     const show = () => { const k = (+sl.value - L.dmin) / (L.dmax - L.dmin); pct.textContent = k < 0.2 ? '很近' : k < 0.45 ? '近' : k < 0.7 ? '遠' : '很遠'; }; show();
@@ -26638,6 +26646,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1099', d:'12/2', items:[['🎯','魚咬餌之後，2 秒內按「拉」都算數，不用再很趕。想要難一點，可以在設定改成「挑戰」。','settings'],['🛋️','設定新增「輕鬆模式」：魚咬餌會自動幫你揚竿；也可以把畫面搖晃調小或關掉。','settings']] },
   { id:'u1098', d:'11/30', items:[['🏪','主島的魚市場和釣具店換成新的樣子：魚市場是藍白條紋的大棚子，裡面一攤攤鋪著碎冰的魚，掛著魚形木招牌、門口有黑板；釣具店是藍色兩層樓，條紋遮雨棚、鮪魚招牌，門口一排釣竿、櫥窗裡掛滿竿子']] },
   { id:'u1097', d:'11/30', items:[['🎣','魚市場和釣具店分開了：魚市場只賣魚，門口一塊「今日行情」黑板，寫今天哪幾種魚漲價、哪幾種跌價；釣具店只賣釣竿、魚餌、釣法、工具，每支竿子有力量、收線、稀有三條長條，跟你手上那支比（▲ 比較好、▼ 比較差），錢不夠會寫還差多少。潛水用品搬到船行，愛海點數換東西搬到選單。新手教學賣完魚會帶你去釣具店看看']] },
   { id:'u1096', d:'11/30', items:[['🧹','面板上面的大標題跟分頁寫一樣的字（包包｜包包、設定｜設定），現在只留分頁那排'], ['🎒','背包裡重複的東西拿掉：金幣、愛海點數（最上面就有）、魚缸和造型捷徑']] },

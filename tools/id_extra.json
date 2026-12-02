@@ -10195,5 +10195,16 @@
  "去釣具店看看": "Kunjungi toko pancing",
  "賣魚的錢存起來，可以到釣具店買更好的竿子和魚餌。走進釣具店，看看下一支竿子要多少錢。": "Simpan uang hasil menjual ikan untuk membeli joran dan umpan yang lebih baik di toko pancing. Masuk dan lihat harga joran berikutnya.",
  "🤿 潛水用品（潛水衣、氧氣瓶、潛水燈）": "🤿 Alat selam (baju selam, tabung, lampu selam)",
- "主島的魚市場和釣具店換成新的樣子：魚市場是藍白條紋的大棚子，裡面一攤攤鋪著碎冰的魚，掛著魚形木招牌、門口有黑板；釣具店是藍色兩層樓，條紋遮雨棚、鮪魚招牌，門口一排釣竿、櫥窗裡掛滿竿子": "Pasar ikan dan toko pancing di pulau utama punya tampilan baru: pasar ikan adalah gudang besar bergaris biru-putih dengan lapak ikan di atas es serut, papan kayu berbentuk ikan dan papan tulis di depan; toko pancing adalah bangunan biru dua lantai dengan kanopi bergaris, papan tuna, rak joran di pintu dan jendela penuh joran"
+ "主島的魚市場和釣具店換成新的樣子：魚市場是藍白條紋的大棚子，裡面一攤攤鋪著碎冰的魚，掛著魚形木招牌、門口有黑板；釣具店是藍色兩層樓，條紋遮雨棚、鮪魚招牌，門口一排釣竿、櫥窗裡掛滿竿子": "Pasar ikan dan toko pancing di pulau utama punya tampilan baru: pasar ikan adalah gudang besar bergaris biru-putih dengan lapak ikan di atas es serut, papan kayu berbentuk ikan dan papan tulis di depan; toko pancing adalah bangunan biru dua lantai dengan kanopi bergaris, papan tuna, rak joran di pintu dan jendela penuh joran",
+ "🌊 畫面搖晃": "🌊 Guncangan layar",
+ "減少（預設）": "Dikurangi (bawaan)",
+ "大魚拉扯、揚竿時畫面會震一下。看了會頭暈的話選「關」。": "Layar sedikit berguncang saat ikan besar menarik atau saat kamu menyentak joran. Pilih \"Mati\" jika membuatmu pusing.",
+ "🎯 魚咬餌後要多快按": "🎯 Seberapa cepat menyentak setelah umpan dimakan",
+ "普通（2 秒內）": "Normal (dalam 2 detik)",
+ "挑戰（不到 1 秒）": "Tantangan (kurang dari 1 detik)",
+ "浮標沉下去之後，要在這段時間內按「拉」才會上鉤。釣到什麼魚不會因此改變。": "Setelah pelampung tenggelam, tekan \"Tarik\" dalam waktu ini agar ikan terkait. Ikan yang didapat tidak berubah.",
+ "🛋️ 輕鬆模式": "🛋️ Mode santai",
+ "打開後，魚咬餌時會自動幫你揚竿，只要負責把魚拉上來。適合反應比較慢、或只想輕鬆釣的人。": "Jika aktif, joran menyentak otomatis saat ikan menggigit; kamu cukup menarik ikannya. Cocok untuk yang reaksinya lambat atau ingin santai.",
+ "魚咬餌之後，2 秒內按「拉」都算數，不用再很趕。想要難一點，可以在設定改成「挑戰」。": "Setelah umpan dimakan, kamu punya 2 detik untuk menekan \"Tarik\". Mau lebih sulit? Pilih \"Tantangan\" di Pengaturan.",
+ "設定新增「輕鬆模式」：魚咬餌會自動幫你揚竿；也可以把畫面搖晃調小或關掉。": "Baru di Pengaturan: \"Mode santai\" menyentak otomatis saat ikan menggigit, dan guncangan layar bisa dikurangi atau dimatikan."
 }
