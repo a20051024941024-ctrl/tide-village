@@ -170,7 +170,7 @@ begin
   if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception '購物車是空的'; end if;
   if jsonb_array_length(p_items) > 50 then raise exception '一次最多 50 項'; end if;
   for it in select * from jsonb_array_elements(p_items) loop
-    q := greatest(1, least(99, coalesce((it->>'qty')::int, 1)));
+    q := greatest(1, least(999, coalesce((it->>'qty')::int, 1)));
     select * into p from public.shop_products where id = (it->>'id')::uuid and store_id = p_store for update;
     if p.id is null or not p.active then raise exception '有商品已經下架了，請重新整理'; end if;
     if p.stock is not null then
