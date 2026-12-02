@@ -452,6 +452,11 @@ const DEEP_Q = [
   { id:'glassocto', spot:'abyss', sub:true, name:'玻璃章魚', rarity:'稀有', color:'#888888', min:0.05, max:0.4, power:0.3, depth:400, desc:'整隻章魚幾乎是透明的，像用玻璃做的，只看得到眼睛、連著眼睛的細神經和一小條肚子裡的消化器官。牠的眼睛是長長的，不是圓的，這樣從下面往上看時影子會比較小，比較不容易被發現。' },
   { id:'glassocto_albino', spot:'abyss', of:'glassocto', sub:true, name:'白化玻璃章魚', rarity:'稀有', color:'#f4f2f2', min:0.05, max:0.4, power:0.3, w:0.03, depth:400, desc:'本來就快看不見了，這隻連眼睛都是淡淡的粉紅色，像一顆漂在水裡的白色泡泡。' },
   { id:'glassocto_glow', spot:'abyss', of:'glassocto', sub:true, name:'螢光玻璃章魚', rarity:'稀有', color:'#b08aff', min:0.05, max:0.4, power:0.3, w:0.02, depth:400, desc:'八隻腕和兩顆長長的眼睛發出淡紫色的光，像一盞會游泳的水晶燈。' },
+  /* 每週新增：草莓魷魚（Histioteuthis heteropsis，cock-eyed squid） */
+  { id:'cockeyed', spot:'abyss', sub:true, name:'草莓魷魚', rarity:'稀有', color:'#888888', min:0.05, max:0.3, power:0.3, depth:300, desc:'全身紫紅色、滿身小小的發光點，看起來像一顆草莓。最奇怪的是牠的兩隻眼睛不一樣大：左眼又大又黃，往上看頭頂微弱的光；右眼小小藍藍的，往下找會發光的東西。剛出生時兩隻眼睛其實一樣大。' },
+  { id:'cockeyed_albino', spot:'abyss', of:'cockeyed', sub:true, name:'白化草莓魷魚', rarity:'稀有', color:'#f4f2f2', min:0.05, max:0.3, power:0.3, w:0.03, depth:300, desc:'全身粉白色，像一顆還沒熟的白草莓，兩隻大小不一樣的眼睛是淡粉紅色的。' },
+  { id:'cockeyed_glow', spot:'abyss', of:'cockeyed', sub:true, name:'螢光草莓魷魚', rarity:'稀有', color:'#5ab8ff', min:0.05, max:0.3, power:0.3, w:0.02, depth:300, desc:'全身的小發光點一起亮起藍光，像一顆插滿小燈泡的草莓。' },
+  { id:'cockeyed_web', spot:'abyss', of:'cockeyed', sub:true, name:'傘膜魷魚', rarity:'稀有', color:'#5a1430', min:0.1, max:0.5, power:0.3, w:0.05, depth:500, desc:'草莓魷魚的近親，住在大西洋。八隻腕之間連著一大片深紫紅色的薄膜，張開時像一把小傘；牠的兩隻眼睛也是一大一小。' },
 ];
 var DeepQ = { got:new Set(), at:0 };
 for (const d of DEEP_Q) FISH_BY_ID[d.id] = d;   /* 查得到（魚缸裡已經有的不會被當成不認識的魚丟掉），但還不在 FISH 名單裡（圖鑑、清單看不到） */

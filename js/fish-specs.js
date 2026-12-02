@@ -719,6 +719,11 @@ Object.assign(SPECS, {
   glassocto: VAR('octopus', { Top:'#dce8ec', Arms:'#e4eef0', Bottom:'#eef4f6', Spots:'#c8a868', Eye:'#2a2a30', EyeW:'#c8d0d8' }, { armLen:0.6, spots:0 }, { glow:true }),
   glassocto_albino: VAR('octopus', { Top:'#f6f2f2', Arms:'#f8f6f6', Bottom:'#fcfafa', Spots:'#f0e4e4', Eye:'#d07080', EyeW:'#f4e8ea' }, { armLen:0.6, spots:0 }, { glow:true }),
   glassocto_glow: VAR('octopus', { Top:'#16122a', Arms:'#b08aff', Bottom:'#221a3a', Spots:'#2a2040', Eye:'#d0b8ff', EyeW:'#e8dcff' }, { armLen:0.6, spots:0 }, { glow:true, glowParts:['Arms', 'Eye'] }),
+  // 草莓魷魚（Histioteuthis heteropsis）：紫紅色、滿身發光點，左眼大右眼小
+  cockeyed: VAR('squid', { Top:'#9a1a3a', Bottom:'#c84a64', Spots:'#f0e0e8', Fins:'#a82a48', Arms:'#8a1632', Eye:'#e8c030', EyeW:'#f4e0a0' }, { mantle:0.42, R:0.1, armLen:0.26, tentLen:0.42, finS:0.55, finW:1.2, spots:70, eye:1.5 }, { glow:true }),
+  cockeyed_albino: VAR('squid', { Top:'#f4e8ec', Bottom:'#f8f0f2', Spots:'#fcf6f8', Fins:'#f0e2e6', Arms:'#efe0e4', Eye:'#d07080', EyeW:'#f6e4e8' }, { mantle:0.42, R:0.1, armLen:0.26, tentLen:0.42, finS:0.55, finW:1.2, spots:70, eye:1.5 }, { glow:true }),
+  cockeyed_glow: VAR('squid', { Top:'#1a0e1e', Bottom:'#2a1630', Spots:'#5ab8ff', Fins:'#24142a', Arms:'#1e1024', Eye:'#9ad8ff', EyeW:'#d0ecff' }, { mantle:0.42, R:0.1, armLen:0.26, tentLen:0.42, finS:0.55, finW:1.2, spots:70, eye:1.5 }, { glow:true, glowParts:['Spots', 'Eye'] }),
+  cockeyed_web: VAR('squid', { Top:'#5a1430', Bottom:'#7a2444', Spots:'#e8d0dc', Fins:'#4a0e26', Arms:'#4a0e26', Eye:'#e8c030', EyeW:'#f4e0a0' }, { mantle:0.4, R:0.11, armLen:0.34, tentLen:0.38, finS:0.55, finW:1.3, spots:60, eye:1.5 }, { glow:true }),
   fangtooth_gold: VAR('fangtooth', { Top:'#a07820', Mid:'#c89830', Bottom:'#e8c860', Spots:'#806010', Fins:'#a07820' }, {}, { glow:true }),
   goblinshark_albino: VAR('goblinshark', { Top:'#f4ecec', Mid:'#f8f0f0', Bottom:'#fcf8f8', Accent:'#e8d8d8', Gill:'#d8c0c0', Fins:'#f0e4e4', Eye:'#c0303a' }, {}, { glow:true }),
   sixgill_albino: VAR('sixgill', { Top:'#ece8e0', Mid:'#f0ece6', Bottom:'#f8f6f2', Gill:'#d0c8c0', Eye:'#c0303a' }, {}, { glow:true }),
