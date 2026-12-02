@@ -3032,7 +3032,12 @@ body.ui3 #menu .mbtn.g3[hidden]{display:none!important}
 #goal3{position:fixed;top:calc(var(--gt) + 46px);left:50%;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;border-radius:999px;min-height:44px;font:700 14px/1.2 inherit;color:#2a3a4a;cursor:pointer}
 #goal3[hidden]{display:none}
 #goal3 .gi{font-size:22px}
-#goal3 .gb{display:block;width:90px;height:10px;border-radius:6px;background:#0002;overflow:hidden}
+#goal3 .gw{display:flex;flex-direction:column;align-items:flex-start;text-align:left;max-width:46vw}
+#goal3 .gt{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#goal3 .gs{font-size:11.5px;font-weight:600;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#goal3 .gs:empty{display:none}
+#goal3 .gb{position:relative;display:block;width:110px;height:18px;border-radius:9px;background:#0002;overflow:hidden}
+#goal3 .gb em{position:absolute;inset:0;font:700 11px/18px inherit;font-style:normal;color:#123;text-align:center}
 #goal3 .gb i{display:block;height:100%;background:linear-gradient(90deg,#3fa0d0,#2fb0a8);border-radius:6px;transition:width .4s}
 #goal3.ready{animation:goalPulse 1.2s ease-in-out infinite}#goal3.ready .gb i{background:linear-gradient(90deg,#f2b532,#e0713f)}
 @keyframes goalPulse{50%{transform:translateX(-50%) scale(1.06)}}
