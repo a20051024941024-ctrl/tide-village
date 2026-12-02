@@ -3047,8 +3047,9 @@ body.nb #menu .mbtn[data-group="quest"], body.nb #menu .mbtn[data-group="ach"], 
 /* v1106 出海儀表（跟潛水艇一樣）、劇情對話卡 */
 #seaHud{position:fixed;top:calc(var(--gt) + 108px);left:50%;transform:translateX(-50%);z-index:5;padding:6px 14px;border-radius:14px;font:700 13px/1.35 inherit;color:#123;min-width:220px;text-align:center}
 #seaHud[hidden]{display:none}
-#seaHud .sh1{display:flex;gap:10px;justify-content:center;align-items:baseline}#seaHud .wv{font-size:12px;opacity:.8}
-#seaHud .sh2{display:flex;gap:14px;justify-content:center}#seaHud .fu.low{color:#d23;animation:goalPulse 1s infinite}
+#seaHud .sh1{display:flex;gap:10px;justify-content:center;align-items:center}#seaHud .ok{font-size:12px;padding:1px 7px;border-radius:8px;background:#2a9d5c22;color:#1d7a45}#seaHud.bad .ok{background:#d2233322;color:#c21}#seaHud .sq{font-style:normal;font-size:11px;width:18px;height:18px;line-height:18px;border-radius:50%;background:#1f6fa8;color:#fff}
+#seaHud{cursor:pointer;pointer-events:auto}#seaHud.teach{box-shadow:0 0 0 3px #ffd84a,0 0 22px #ffd84a;animation:goalPulse 1.2s infinite}
+#seaHud .sh2{display:flex;gap:14px;justify-content:center;font-size:12.5px}#seaHud .fu.low{color:#d23;animation:goalPulse 1s infinite}
 #seaHud .shw{margin-top:4px;color:#fff;background:#d23;border-radius:8px;padding:3px 8px;font-size:12.5px}
 #seaHud.bad{box-shadow:0 0 0 3px #e33,0 0 24px #e338}
 body.photo #seaHud{display:none!important}
