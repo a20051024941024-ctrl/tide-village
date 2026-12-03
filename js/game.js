@@ -15288,7 +15288,9 @@ function cardDraw(c, r, peerId){ c.innerHTML = ''; c.classList.add('pcard', 'pca
     if (!ul.children.length) ul.appendChild(el('p', 'sub', '還沒有釣到魚')); sec.appendChild(ul); P1.appendChild(sec); }
   { const sp = r.sports || {}, sec = el('div', 'pc-sec'); sec.appendChild(el('div', 'pc-st', '🎱 撞球戰績')); const g = el('div', 'pc-stats pc-sport'); for (const [k, ic, lab] of [['pool', '🎱', '撞球']]){   /* v1023 體育場拿掉了，足球、籃球、羽球的戰績不再顯示 */ const x = k === 'pool' && (sp.pool || sp.zhe) ? { w: ((sp.pool || {}).w || 0) + ((sp.zhe || {}).w || 0), l: ((sp.pool || {}).l || 0) + ((sp.zhe || {}).l || 0) } : sp[k], d = el('div', 'pc-stat'); d.appendChild(el('i', '', ic)); d.appendChild(el('span', '', lab)); d.appendChild(el('b', '', x ? `${x.w} 勝 ${x.l} 敗` : '—')); if (x && x.d) d.appendChild(el('span', '', `${x.d} 平`)); g.appendChild(d); } sec.appendChild(g); P2.appendChild(sec); }   /* v544 */
   /* 稱號、成就（自己的看得到全部；別人的只看得到他現在掛的稱號） */
-  if (isMe){ try { const ts = myTitles(), sec = el('div', 'pc-sec'); const st = el('div', 'pc-st', `🎖 稱號　${ts.length} 個`); const mb = el('button', 'pc-more', '換稱號 ›'); mb.addEventListener('click', () => { duelCardClose('pcard'); openSheet('ach'); }); st.appendChild(mb); sec.appendChild(st); const box = el('div', 'pc-chips'); for (const t of ts.slice(-8).reverse()) box.appendChild(el('span', 'pc-chip' + (t.name === title ? ' on' : ''), t.name)); if (!ts.length) box.appendChild(el('span', 'sub', '還沒有稱號')); sec.appendChild(box); P3.appendChild(sec); } catch(e){}
+  if (isMe){ try { const ts = myTitles(), sec = el('div', 'pc-sec'); const st = el('div', 'pc-st', `🎖 稱號　${ts.length} 個`); sec.appendChild(st); const box = el('div', 'pc-chips');
+      /* v1119 維護室：作者截圖「這裡換稱號三個字不要，改成點一下就可以換」→ 拿掉「換稱號 ›」，稱號直接點就換；以前只列最近 8 個，現在全部列出來才都選得到 */
+      for (const t of ts.slice().reverse()){ const ch = el('button', 'pc-chip' + (t.name === title ? ' on' : ''), t.name); ch.type = 'button'; ch.title = t.how || ''; ch.addEventListener('click', e => { e.stopPropagation(); if (ch.classList.contains('on')) return; Lv.title = t.name; Lv.cur = t.name; LS.set('tide.title', t.name); refreshMyName(); renderLvChip(); pushPresence(true); for (const o of box.querySelectorAll('.pc-chip')) o.classList.toggle('on', o === ch); let tt = c.querySelector('.pc-title'); if (!tt){ const h = c.querySelector('h3'); if (h){ tt = el('div', 'pc-title', ''); h.after(tt); } } if (tt) tt.textContent = t.name; try { SFX.click(); } catch(e2){} toast(`稱號「${t.name}」顯示在你的名字上面了`); }); box.appendChild(ch); } if (!ts.length) box.appendChild(el('span', 'sub', '還沒有稱號')); sec.appendChild(box); P3.appendChild(sec); } catch(e){}
     try { const done = ACH.filter(a => { try { return a.cur() >= a.goal; } catch(e){ return false; } }), sec = el('div', 'pc-sec'); const st = el('div', 'pc-st', `🏅 成就　${done.length}／${ACH.length}`); const mb = el('button', 'pc-more', '看全部 ›'); mb.addEventListener('click', () => { duelCardClose('pcard'); openSheet('ach'); }); st.appendChild(mb); sec.appendChild(st); const box = el('div', 'pc-ach'); for (const a of done.slice(-8).reverse()){ const b = el('span', 'pc-medal', a.icon || '🏅'); b.title = a.name; box.appendChild(b); } if (!done.length) box.appendChild(el('span', 'sub', '還沒有完成的成就')); sec.appendChild(box); P3.appendChild(sec); } catch(e){} }
   const row = el('div', 'dc-btns pc-btns');
   if (!isMe){ if (peerId && peers.get(peerId)){ const dz = el('button', 'tbtn', '⚔️ 邀對決'); dz.addEventListener('click', () => { duelCardClose('pcard'); duelInvite(r.id, nm); }); row.appendChild(dz); }
@@ -26844,6 +26846,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1119', d:'12/3', items:[['🎖','名片的「稱號成就」：稱號直接點一下就換，不用再跳到別頁'], ['💬','聊天框展開以後不會一碰就收：點遊戲畫面或最下面那一行才收，打字的時候不會收']] },
   { id:'u1118', d:'12/3', items:[['👥','好友頁「周圍」：點「⋯」跳出來的選單不會再馬上收回去'], ['💬','聊天框展開以後，點那幾句話或點框框外面就會收起來'], ['🙂','「周圍」名單：沒選頭像的人會顯示他現在的造型，不再只有笑臉']] },
   { id:'u1110', d:'12/2', items:[['🐟','魚市場桌上的魚原本直直立著，改成側躺在冰上。']] },
   { id:'u1118', d:'12/3', items:[['🪧','商店街每一間店門口的直式招牌都轉成正面對著路，走在路上就看得到字'], ['🤿','潛水裝備在釣具店也買得到了（最後一個分頁「潛水」）'], ['💙','上面的愛海點數拿掉了，之後會換成新的東西'], ['🎉','升級的恭喜每一級只跳一次']] },
@@ -27448,9 +27451,9 @@ function c2Build(){ if (C2.el) return; const b = C2.el = document.createElement(
   b.innerHTML = '<div class="c2lines" hidden></div><div class="c2row"><button class="c2seg" aria-label="要看誰的聊天"></button><div class="c2last"></div><button class="c2gear" aria-label="聊天設定">⚙️</button></div>';
   document.body.appendChild(b);
   b.querySelector('.c2last').addEventListener('click', e => { e.stopPropagation(); C2.open = !C2.open; c2Render(); });
-  /* v1118 維護室：作者截圖「這個畫面聊天框收不回去」→ 原本只有點最下面那一行才會收；現在點展開的那幾句、或點框框外面任何地方都會收 */
-  b.querySelector('.c2lines').addEventListener('click', e => { if (e.target.closest('.c2hist')) return; e.stopPropagation(); C2.open = false; c2Render(); });
-  document.addEventListener('pointerdown', e => { if (!C2.open || b.contains(e.target) || (C2.menu && C2.menu.contains(e.target)) || e.target.closest('#chat3, #chatHist, #c2menu')) return; C2.open = false; c2Render(); }, true);
+  /* v1118 維護室：作者截圖「這個畫面聊天框收不回去」→ 原本只有點最下面那一行才會收；現在點遊戲畫面也會收 */
+  /* v1119 作者「也不要點下來就馬上收掉啊」→ 點展開的那幾句不會收；正在打字（鍵盤開著）也不會收。只有點遊戲畫面（走路、看風景的地方）或搖桿才收 */
+  document.addEventListener('pointerdown', e => { if (!C2.open) return; const ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) return; if (e.target !== canvas && !(e.target.closest && e.target.closest('#joy'))) return; C2.open = false; c2Render(); }, true);
   b.querySelector('.c2seg').addEventListener('click', e => { e.stopPropagation(); C2.view = C2.view === 'all' ? 'near' : C2.view === 'near' ? 'off' : 'all'; LS.set('tide.c2view', C2.view); c2Render(); toast(C2.view === 'near' ? '📍 只看附近 28 公尺內的人說的話' : C2.view === 'off' ? '🙈 聊天先藏起來（頭上的對話泡泡還在）' : '🌐 看全村的聊天'); });
   b.querySelector('.c2gear').addEventListener('click', e => { e.stopPropagation(); c2Menu(); });
   C2.mode = () => c2Render(); c2Render(); setInterval(() => { try { c2Fit(); } catch(e){} }, 400); addEventListener('resize', () => setTimeout(c2Fit, 50)); }
