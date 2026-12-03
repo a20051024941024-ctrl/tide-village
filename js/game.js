@@ -5634,10 +5634,27 @@ K3.neckTrim = body => { body.scene.traverse(o => { if (!o.isMesh) return; const 
     if (hd && fill.length){ const fg = new THREE.BufferGeometry(), n = fill.length, pp = new Float32Array(n * 3), nn = new Float32Array(n * 3), uv = new Float32Array(n * 2), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), N = g.attributes.normal, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight;
       for (let i = 0; i < n; i++){ const j = fill[i]; pp[i * 3] = P.getX(j); pp[i * 3 + 1] = P.getY(j); pp[i * 3 + 2] = P.getZ(j); nn[i * 3] = N.getX(j); nn[i * 3 + 1] = N.getY(j); nn[i * 3 + 2] = N.getZ(j); uv[i * 2] = P.getX(j) + 0.5; uv[i * 2 + 1] = 1.15 - P.getY(j); for (let c = 0; c < 4; c++){ si[i * 4 + c] = SI.getComponent(j, c); sw[i * 4 + c] = SW.getComponent(j, c); } }
       fg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); fg.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); fg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); fg.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); fg.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); K3.asset.fillGeo = fg; } }); };
+/* v1127 作者：「我的手長這樣」（近看手指張開像爪子、拇指翹在旁邊）→ 人物沒有手指骨頭，手是「手臂皮膚」網格的一部分（每一種上衣各有一份：Ttee_skin、Thoodie_skin…）。
+   載入時把手的點往「手腕 → 指尖」那條線收攏：拇指貼回手掌、手指併起來，看起來像自然微握 */
+K3.handSoft = (body, rg) => { if (/[#&]nohs\b/.test(location.hash) || !rg || !rg.order || !rg.pos) return; let n = 0;
+  body.scene.traverse(o => { if (!o.isMesh || !/(^skin$|_skin$|^mjskin$|^msskin$)/.test(o.material.name || '')) return; const P = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight; if (!SI || !SW) return; let m0 = 0;
+    for (const s of ['l', 'r']){ const ix = nm => rg.order.indexOf(nm), iw = ix('wrist' + s), il = ix('lowerarm' + s), ih = ix('hand' + s), p0 = rg.pos['lowerarm' + s], pe = rg.pos['handend' + s]; if (il < 0 || !p0 || !pe) continue;
+      const d = new THREE.Vector3(...pe).sub(new THREE.Vector3(...p0)).normalize(), v = new THREE.Vector3(), perp = new THREE.Vector3(), idx = [];
+      for (let i = 0; i < P.count; i++){ let w = 0; for (let c = 0; c < 4; c++){ const bn = SI.getComponent(i, c); if (bn === iw || bn === il || bn === ih) w += SW.getComponent(i, c); } if (w >= 0.5) idx.push(i); }
+      if (idx.length < 20) continue;
+      { const ts = idx.map(i => v.fromBufferAttribute(P, i).dot(d)).sort((x, y) => x - y), lo = ts[Math.floor(ts.length * 0.15)], hi = ts[Math.floor(ts.length * 0.85)], c0 = new THREE.Vector3(), c1 = new THREE.Vector3(); let n0 = 0, n1 = 0;   /* 手臂真正的方向：用網格自己的點算（手肘那一頭的中心 → 指尖那一頭的中心） */
+        for (const i of idx){ v.fromBufferAttribute(P, i); const t = v.dot(d); if (t <= lo){ c0.add(v); n0++; } else if (t >= hi){ c1.add(v); n1++; } } if (n0 && n1){ const nd = c1.multiplyScalar(1 / n1).sub(c0.multiplyScalar(1 / n0)); if (nd.length() > 1e-4) d.copy(nd.normalize()); } }
+      let tmax = -1e9; for (const i of idx) tmax = Math.max(tmax, v.fromBufferAttribute(P, i).dot(d));
+      const HL = 0.085, t0 = tmax - HL, a = new THREE.Vector3(); let m = 0; for (const i of idx){ v.fromBufferAttribute(P, i); if (v.dot(d) > t0){ a.add(v); m++; } } if (!m) continue; a.multiplyScalar(1 / m); a.addScaledVector(d, t0 - a.dot(d));   /* 手的中線：手腕那一圈的中心 */
+      for (const i of idx){ v.fromBufferAttribute(P, i).sub(a); const t = v.dot(d); if (t <= 0) continue; perp.copy(v).addScaledVector(d, -t);
+        const k = Math.min(1, t / (HL * 0.35)), sq = 1 - 0.55 * k, sl = 1 - 0.12 * k;   /* 往中線收 55%、長度縮 12%：拇指貼回手掌、手指併起來 */
+        v.copy(d).multiplyScalar(t * sl).addScaledVector(perp, sq).add(a); P.setXYZ(i, v.x, v.y, v.z); n++; m0++; } }
+    if (m0){ P.needsUpdate = true; o.geometry.computeVertexNormals(); o.geometry.computeBoundingSphere(); } });
+  K3.handN = n; };
 K3.fetch = () => { if (K3.asset || K3.loading || K3.err) return; K3.loading = true; const P = 'models/kid3/', TL = new THREE.TextureLoader(), GL = new GLTFLoader();
   const V = '?v=' + K3.V + (K3.tries ? '&r=' + K3.tries : '');   /* v915 重試的時候網址加一個數字，不會又拿到暫存裡壞掉的那份 */ /* v716 模型檔加版本號：手機或網路中間的暫存會留住舊的 body.glb（作者：「釣魚背心沒東西」——程式是新的、模型是舊的）。改了模型就把 K3.V 加一 */
   Promise.all([fetch(P + 'rig.json' + V).then(r => r.json()), GL.loadAsync(P + 'body.glb' + V), GL.loadAsync(P + 'hair_long.glb' + V), GL.loadAsync(P + 'hair_short.glb' + V), TL.loadAsync(P + 'mask_b.png'), TL.loadAsync(P + 'mask_g.png'), TL.loadAsync(P + 'face_base.jpg' + V), TL.loadAsync(P + 'eyes.jpg' + V)])
-    .then(([rg, body, hl, hs, mb, mg, fbase, feyes]) => { mb.flipY = mg.flipY = false; K3.asset = { rg, body, hair: { long: hl, short: hs }, mask: { b: mb, g: mg }, faces: {}, clipsJ: null, fbase: fbase.image, feyes: feyes.image }; try { K3.neckTrim(body); K3.asset.neckTrim = true; } catch(e){ console.warn('neckTrim', e); } try { K3.rimSmooth(body); } catch(e){ console.warn('rimSmooth', e); } try { body.scene.traverse(o => { if (!o.isMesh || o.material.name !== 'face') return; const P = o.geometry.attributes.position, N = o.geometry.attributes.normal, v = new THREE.Vector3();   /* v749 臉的模型在原本眉毛的位置有一點凸起，換成別種眉毛（或生氣、哭）時會看到淡淡的舊眉毛形狀 → 那一帶的光影改用平滑的蛋形 */
+    .then(([rg, body, hl, hs, mb, mg, fbase, feyes]) => { mb.flipY = mg.flipY = false; K3.asset = { rg, body, hair: { long: hl, short: hs }, mask: { b: mb, g: mg }, faces: {}, clipsJ: null, fbase: fbase.image, feyes: feyes.image }; try { K3.neckTrim(body); K3.asset.neckTrim = true; } catch(e){ console.warn('neckTrim', e); } try { K3.rimSmooth(body); } catch(e){ console.warn('rimSmooth', e); } try { K3.handSoft(body, rg); } catch(e){ console.warn('handSoft', e); } try { body.scene.traverse(o => { if (!o.isMesh || o.material.name !== 'face') return; const P = o.geometry.attributes.position, N = o.geometry.attributes.normal, v = new THREE.Vector3();   /* v749 臉的模型在原本眉毛的位置有一點凸起，換成別種眉毛（或生氣、哭）時會看到淡淡的舊眉毛形狀 → 那一帶的光影改用平滑的蛋形 */
         for (let i = 0; i < P.count; i++){ const x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (z < 0.1 || y < 0.55 || y > 0.7 || Math.abs(x) > 0.3) continue; const w = Math.min(1, (y - 0.55) / 0.02, (0.7 - y) / 0.02, (0.3 - Math.abs(x)) / 0.03); v.set(x / (0.39 * 0.39), (y - 0.6) / (0.38 * 0.38), z / (0.35 * 0.35)).normalize(); N.setXYZ(i, N.getX(i) + (v.x - N.getX(i)) * w, N.getY(i) + (v.y - N.getY(i)) * w, N.getZ(i) + (v.z - N.getZ(i)) * w); } N.needsUpdate = true; }); } catch(e){ console.warn('browflat', e); } K3.loading = false;
       fetch(P + 'clips.json' + V).then(r => r.json()).then(j => { K3.asset.clipsJ = j; }).catch(e => console.warn('新人物動作載入失敗', e)); })
     .catch(e => { K3.loading = false; console.warn('新人物載入失敗', e); K3.tries = (K3.tries || 0) + 1; try { errReport('k3', 'load fail #' + K3.tries + ' ' + String(e).slice(0, 200)); } catch(_){}
@@ -26913,6 +26930,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1127', d:'12/3', items:[['✋','手改得比較自然：拇指貼回手掌、手指併起來，近看不會再像爪子']] },
   { id:'u1126', d:'12/3', items:[['🏊','新主島的水邊可以直接走下水游泳：身體泡在水裡划水，走回岸上就站起來；別人也看得到你在游泳']] },
   { id:'u1125', d:'12/3', items:[['🪸','陽光沙灘外面的珊瑚礁改成一叢一叢的真珊瑚，不再是滿地彩色小碎片，晚上也不會自己發亮']] },
   { id:'u1124', d:'12/3', items:[['🤿','潛水畫面整理：水底光紋只照在朝上的地方、晚上幾乎沒有，不再整片像保鮮膜；用不到的按鈕和聊天框先收起來，氧氣列移到左上'], ['🪸','珊瑚模型減肥：海底要畫的三角形從 550 萬降到 200 萬左右，潛水比較不卡']] },
