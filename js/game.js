@@ -19446,7 +19446,7 @@ function sellFish(ts, batch){
   if (!batch) cloudCall('sell_fish', { p_ts: [ts] });
   return price;
 }
-const SHOPS = [ { id:'tackle', label:'釣具店', mode:'rod' }, { id:'shop', label:'魚市場・賣魚', mode:'sell' }, { id:'cook', label:'潮汐食堂', mode:'cook' }, { id:'tailor', label:'阿綾服裝店', mode:'tailor' }, { id:'mu', label:'阿木木工坊', mode:'mu' }, { id:'fu', label:'魚市場・阿福海產', mode:'fu' }, { id:'cai', label:'阿彩畫廊', mode:'cai' }, { id:'market', label:'魚市場・釣客擺攤', mode:'market' } ];
+const SHOPS = [ { id:'tackle', label:'釣具店', mode:'sell' }, { id:'shop', label:'魚市場・賣魚', mode:'sell' }, { id:'cook', label:'潮汐食堂', mode:'cook' }, { id:'tailor', label:'阿綾服裝店', mode:'tailor' }, { id:'mu', label:'阿木木工坊', mode:'mu' }, { id:'fu', label:'魚市場・阿福海產', mode:'fu' }, { id:'cai', label:'阿彩畫廊', mode:'cai' }, { id:'market', label:'魚市場・釣客擺攤', mode:'market' } ];
 /* ===== v899 潮汐大看板：作者「做一個很大的電子大看板，上面放潮汐釣魚村的動畫，所有東西所有玩法所有活動，現在有的、未來新加的」
    港邊廣場釣具店（藍色兩層樓）屋頂一面大螢幕，輪流播遊戲本身錄的短片（models/bb/*.mp4，走到廣場附近才下載）；「即將推出」用字卡。
    站在廣場噴水池旁按「大看板」可以全螢幕看。之後每做好一個新功能就錄一段加進 BB_LIST。 */
@@ -19590,7 +19590,7 @@ const W2_FIX = [
 ];
 /* 會搬的村民：新主島的位置名字 → 是哪一個村民 */
 const W2_NPC = { craft: n => n.shopNpc === 'craft', gang: n => n.wid === 'gang', news: n => n.shopNpc === 'news', salon: n => n.shopNpc === 'salon', sci: n => n.shopNpc === 'sci',
-  chao: n => n.npcName.startsWith('阿潮'), xi: n => n.npcName.startsWith('小溪'), lan: n => n.npcName.startsWith('阿蘭'), gui: n => n.npcName.startsWith('龜博士'), bo: n => n.npcName.startsWith('阿伯'), amo: n => n.amo, yin: n => n.yin };
+  chao: n => n.npcName.startsWith('阿潮'), xi: n => n.npcName.startsWith('小溪'), lan: n => n.npcName.startsWith('阿蘭'), gui: n => n.npcName.startsWith('龜博士'), bo: n => n.npcName.startsWith('阿伯'), amo: n => n.amo, yin: n => n.yin, fu: n => n.shopNpc === 'fu' };   /* v1114 魚市場拆了，阿福去棧橋釣魚 */
 /* v969 搬到新主島後講的話（原本的話在講舊島的地方） */
 const W2_LINES = { bo: ['學校的池子搬不過來，我就換到這個池子邊釣了', '這個池子比較新，魚還不太怕人', '琵琶鼠魚現在跑到河裡去了，一樣到處都是', '下雨天去紅樹林看看，會有攀鱸爬上岸喔', '大肚魚現在住在紅樹林那邊的水裡', '看到垃圾就順手撿一下啦'] };
 const W2_QNPC = ['chief', 'wang'];   /* 發任務的村長、老王也搬（美雲姨在食堂裡面，從新主島的食堂門進去就看得到）*/
@@ -19627,7 +19627,7 @@ function w2SiteApply(on){ const PO = W2.posts; if (!houseBuilder || !questNpcs.l
     const p = PO.ferry, x = on ? p.x : W2S.fv.x, z = on ? p.z : W2S.fv.z; f.pos.set(x, groundHeight(x, z), z); f.baseY = f.pos.y; f.rot = on ? p.face : W2S.fv.rot; FERRY.at[0] = on ? p.x : W2S.fv.at[0]; FERRY.at[1] = on ? p.z : W2S.fv.at[1]; }
   if (PO.voy){ if (!W2S.vv) W2S.vv = { d: VOY_DOCK.slice(), e: VOY_EDGE.slice() }; const d = on ? PO.voy.dock : W2S.vv.d, e = on ? PO.voy.edge : W2S.vv.e; for (let i = 0; i < 3; i++) VOY_DOCK[i] = d[i]; VOY_EDGE[0] = e[0]; VOY_EDGE[1] = e[1]; }
   try { granMove(on); } catch(e){ console.warn('gran', e); }   /* v952 阿嬤搬到苔森之島 */
-  { const md = (W2.doors || []).find(q => q.k === 'market'); if (md){ if (!W2S.cv) W2S.cv = { x: CARGO_AT.village.x, z: CARGO_AT.village.z }; CARGO_AT.village.x = on ? md.x : W2S.cv.x; CARGO_AT.village.z = on ? md.z : W2S.cv.z; CARGO_AT.village.name = on ? '新主島・中央市場' : '村子・潮汐魚市場'; } }
+  { const md = (W2.doors || []).find(q => q.k === 'market') || (W2.posts && W2.posts.orders); if (md){ if (!W2S.cv) W2S.cv = { x: CARGO_AT.village.x, z: CARGO_AT.village.z }; CARGO_AT.village.x = on ? md.x : W2S.cv.x; CARGO_AT.village.z = on ? md.z : W2S.cv.z; CARGO_AT.village.name = on ? ((W2.doors || []).some(q => q.k === 'market') ? '新主島・中央市場' : '新主島・港口廣場') : '村子・潮汐魚市場'; } }
   /* v935 發光的好釣點：人在新主島時，村子的釣點（同一個代號）搬到新主島那一種水的岸邊；光圈、旁邊的標示柱、魚訊跟著搬 */
   for (const id in (W2.spotsAt || {})){ const sp = SPOT_BY_ID[id]; if (!sp || !sp.pos || !sp.dir) continue; if (!sp.w2v) sp.w2v = { x: sp.pos.x, z: sp.pos.z, dx: sp.dir.x, dz: sp.dir.y, mk: sp.marker ? sp.marker.position.clone() : null };
     const q = W2.spotsAt[id], x = on ? q.x : sp.w2v.x, z = on ? q.z : sp.w2v.z; sp.pos.x = x; sp.pos.z = z; if (on){ sp.dir.x = Math.sin(q.face); sp.dir.y = Math.cos(q.face); } else { sp.dir.x = sp.w2v.dx; sp.dir.y = sp.w2v.dz; }
@@ -19917,7 +19917,7 @@ function drvTick(dt, t){ const S = taxiStand(); if (!S) return; if (!Drv.f){ try
 const Busk = { f: null, acc: null, t: 0, ch: 0, off: true };   /* v1029 作者：「風琴伯先不要了」→ 先不出現（程式留著，off 改回 false 就回來） */
 /* v1002 作者：「不用莫名其妙就歡呼」→ 只有附近有人釣到稀有、傳說的魚，旁邊的村民才轉過去拍手歡呼 */
 function npcCheerAt(x, z){ try { let n0 = 0; for (const n of npcs){ if (n0 >= 4 || !n.av || !n.av.g.visible || n.emote || n.sitting || n.fishing) continue; if (Math.hypot(n.pos.x - x, n.pos.z - z) > 14) continue; n.rot = Math.atan2(x - n.pos.x, z - n.pos.z); startEmote(n, 'cheer'); n0++; } } catch(e){} }
-function buskTick(dt, t){ if (Busk.off) return; const d = W2.doors && W2.doors.find(q => q.k === 'market'); if (!d) return;
+function buskTick(dt, t){ if (Busk.off) return; const d = (W2.doors && W2.doors.find(q => q.k === 'market')) || (W2.posts && W2.posts.orders && { x: W2.posts.orders.x - 4, z: W2.posts.orders.z - 4, face: Math.PI, k: 'plaza' }); if (!d) return;
   if (!Busk.f){ const f = new Fisher({ shirt: '#c8463a', hat: '#2b3a55', name: '風琴伯・街頭樂手', kind: 'npc' }); f.lines = ['來來來，聽一首漁港的歌！', '今天船都回來了，大家開心一下', '釣到大魚的，我幫你拉一首慶祝！', '手風琴是我阿公留下來的']; Busk.f = f;
     const acc = new THREE.Group(), red = new THREE.MeshLambertMaterial({ color: '#c8262c' }), wh = new THREE.MeshLambertMaterial({ color: '#f4efe4' }); for (const sx of [-1, 1]){ const b = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.26, 0.2), red); b.position.x = sx * 0.15; acc.add(b); } const bel = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.24, 0.18), wh); acc.add(bel); acc.userData.bel = bel; acc.position.set(0, 0.62, 0.24); f.av.g.add(acc); Busk.acc = acc; }
   const f = Busk.f, fx = Math.sin(d.face), fz = Math.cos(d.face), x = d.x + fx * 3.2 + fz * 3.5, z = d.z + fz * 3.2 - fx * 3.5, near = Math.hypot(me.pos.x - x, me.pos.z - z);
@@ -20900,12 +20900,14 @@ function renderShop(body){
   if (shopName === '釣具店') LS.set('tide.guideTackle', true);
   const isMkt = shopName === '魚市場・賣魚', isTackle = shopName === '釣具店', isDive = shopName === '潛水用品', isLove = shopName === '愛海點數';
   if (isMkt){ shopMode = 'sell'; mktBoard(body); }
-  if (isTackle && !['rod', 'bait', 'rig', 'tool'].includes(shopMode)) shopMode = 'rod';
+  /* v1114 作者：「魚市場不要了，跟釣具店合併」→ 釣具店第一個分頁就是賣魚（上面有今日行情板） */
+  if (isTackle && !['sell', 'rod', 'bait', 'rig', 'tool'].includes(shopMode)) shopMode = 'sell';
+  if (isTackle && shopMode === 'sell') mktBoard(body);
   if (isDive){ renderDiveShop(body); return; } if (isLove) shopMode = 'love';
   const seg = el('div', 'seg'), tailor = shopName === '阿綾服裝店';
   /* 衣服都搬到阿綾服裝店：店裡有原本的服飾，也有阿綾自己設計的 */
   if (tailor && !['wear', 'ling'].includes(shopMode)) shopMode = 'wear'; if (!tailor && ['wear', 'ling'].includes(shopMode)) shopMode = 'sell';
-  (tailor ? [['wear', '👕 服飾'], ['ling', '👗 阿綾設計']] : isTackle ? [['rod', '🎣 釣竿'], ['bait', '🪱 魚餌'], ['rig', '🪢 釣法'], ['tool', '🧰 工具']] : (isMkt || isLove) ? [] : [['sell','賣魚'],['rod','釣竿'],['tool','🧰工具'],['rig','釣法'],['bait','魚餌'],['dive','🤿潛水'],['love','💙愛海']]).forEach(([k, l]) => { const b = el('button', '', l); b.setAttribute('aria-pressed', String(shopMode === k)); b.addEventListener('click', () => { shopMode = k; sellConfirm = 0; renderTab(); }); seg.appendChild(b); });
+  (tailor ? [['wear', '👕 服飾'], ['ling', '👗 阿綾設計']] : isTackle ? [['sell', '🐟 賣魚'], ['rod', '🎣 釣竿'], ['bait', '🪱 魚餌'], ['rig', '🪢 釣法'], ['tool', '🧰 工具']] : (isMkt || isLove) ? [] : [['sell','賣魚'],['rod','釣竿'],['tool','🧰工具'],['rig','釣法'],['bait','魚餌'],['dive','🤿潛水'],['love','💙愛海']]).forEach(([k, l]) => { const b = el('button', '', l); b.setAttribute('aria-pressed', String(shopMode === k)); b.addEventListener('click', () => { shopMode = k; sellConfirm = 0; renderTab(); }); seg.appendChild(b); });
   body.appendChild(seg);
   if (shopMode === 'wear'){ renderWardrobe(body); return; }
   if (shopMode === 'ling'){ if (Market.mode !== 'ling'){ Market.mode = 'ling'; Market.list = null; } renderMarket(body, true); return; }
@@ -21594,7 +21596,7 @@ $('#ccShow').addEventListener('click', () => { if (ccEarly()) return;   // 釣�
 /* v582 作者：「新手教學那些再去重做」→ 五步、大約 10 分鐘：釣魚 → 手機看圖鑑 → 賣魚 → 坐阿海的船出海 → 在島上釣滿 5 條（伺服器的新手獎勵本來就要 5 條）。做完跳「你現在可以自由玩了」 */
 const GUIDE = [   /* v1012 作者 11/28：「新手教學」→ 換新主島後重排：釣魚 → 賣魚 → 叫潮搭Go → 跟人打招呼 → 換地方釣到 4 種魚（水裡的地形） */
   { t:'釣一條魚', h:() => { const n = nearestSpot(), can = n && (n.d < 1.7 || shoreSpot()); return can ? '到了！按住右下的「拋竿」，放開就甩出去。' : (isTouch ? '用左下的搖桿，走到地上發光的地方。' : '用 WASD 走到地上發光的地方。'); }, at:() => { const n = nearestSpot(); return n && n.spot && n.d > 1.5 ? n.spot.pos : null; }, ok:() => rec.total >= 1 },
-  { t:'把魚賣掉', h:() => W2S.on ? '卡片上有寫在哪裡釣到的，像「在水草邊」，記著。魚放久了不新鮮，拿去中央市場旁邊的魚市場賣掉，捨不得的先養在魚缸。' : '魚放久了不新鮮。拿去港邊的魚市場賣掉，捨不得的先養在魚缸。', at:() => { const d = W2S.on && W2 && (W2.doors || []).find(q => q.k === 'market'); return d ? new THREE.Vector3(d.x, 0, d.z) : LANDMARKS.find(l => l.id === 'shop').pos; },   /* v935 新主島：帶去新主島的魚市場門口 */ ok:() => !!LS.get('tide.guideSold', false) },
+  { t:'把魚賣掉', h:() => W2S.on ? '卡片上有寫在哪裡釣到的，像「在水草邊」，記著。魚放久了不新鮮，拿去港口的釣具店賣掉（釣具也在那裡買），捨不得的先養在魚缸。' : '魚放久了不新鮮。拿去港邊的魚市場賣掉，捨不得的先養在魚缸。', at:() => { const d = W2S.on && W2 && ((W2.doors || []).find(q => q.k === 'market') || (W2.doors || []).find(q => q.k === 'tackle')); return d ? new THREE.Vector3(d.x, 0, d.z) : LANDMARKS.find(l => l.id === 'shop').pos; },   /* v935 新主島：帶去新主島的魚市場門口 */ ok:() => !!LS.get('tide.guideSold', false) },
   { t:'去釣具店看看', h:'賣魚的錢存起來，可以到釣具店買更好的竿子和魚餌。走進釣具店，看看下一支竿子要多少錢。', at:() => { const d = W2S.on && W2 && (W2.doors || []).find(q => q.k === 'tackle'); return d ? new THREE.Vector3(d.x, 0, d.z) : LANDMARKS.find(l => l.id === 'tackle').pos; }, ok:() => !!LS.get('tide.guideTackle', false) },   /* v1096 作者：「釣魚 → 魚市場 → 釣具店」 */
   { t:'存錢買第一艘船', h:() => `釣魚、賣魚存錢，到港口的「潮汐船行」買${BOAT_KINDS.sampan.name}（🪙 ${Math.min(rec.coins, BOAT_KINDS.sampan.price).toLocaleString()} / ${BOAT_KINDS.sampan.price.toLocaleString()}）。有了船就能出海，去更遠的地方釣。`, at:() => { const q = W2S.on && W2 && W2.posts && W2.posts.boatshop; return q && rec.coins >= BOAT_KINDS.sampan.price ? new THREE.Vector3(q.x, 0, q.z) : null; }, ok:() => NO_START_BOAT || ((rec && rec.boats) || []).length > 0 },   /* v1099 設計文件：新手主線改成 釣魚 → 賣魚 → 存錢買船 → 划船出港 */
   { t:'划船出港', h:'走到港口西邊棧橋旁你自己的船，按「上船」，用搖桿划出去。出港後上面會出現「出海儀表」（浪、油、冰艙），阿海會教你怎麼看，然後在海上拋竿試試看。', at:() => { const K = W2S.on && W2 && W2.posts && W2.posts.kayak, d = K && K[0]; return d ? new THREE.Vector3(d.x, 0, d.z) : null; }, ok:() => NO_START_BOAT || !!LS.get('tide.guideRow', false) },
@@ -23232,14 +23234,15 @@ function zcuScan(){ ZCU.box = ZCU.box || new THREE.Box3(); ZCU.v = ZCU.v || new 
     const sx = ZCU.box.max.x - ZCU.box.min.x, sz = ZCU.box.max.z - ZCU.box.min.z, size = Math.max(sx, sz), h = ZCU.box.max.y - ZCU.box.min.y;
     if (size > 40 && o.children.length){ for (const c of o.children) walk(c, dep + 1); return; }   /* 太大的一組（整座島、整條街）往下拆 */
     ZCU.seen.add(o); if (size > 80 || h > 18 || o.isInstancedMesh) return;   /* 地形、海、高地標：一直畫 */
-    const e = o.matrixWorld.elements; ZCU.units.push({ o, ox: (ZCU.box.min.x + ZCU.box.max.x) / 2 - e[12], oz: (ZCU.box.min.z + ZCU.box.max.z) / 2 - e[14], r: size / 2, sm: size < 6 && h < 4, hid: false }); };
+    const e = o.matrixWorld.elements; ZCU.units.push({ o, x0: e[12], z0: e[14], ox: (ZCU.box.min.x + ZCU.box.max.x) / 2 - e[12], oz: (ZCU.box.min.z + ZCU.box.max.z) / 2 - e[14], r: size / 2, sm: size < 6 && h < 4, hid: false }); };
   for (const c of scene.children) walk(c, 0); }
 function zcuTick(){ if (ZCU.off || !me || !me.pos) return; const t = performance.now();
   if (t - ZCU.scanAt > 6000){ ZCU.scanAt = t; try { zcuScan(); } catch(e){} }
   const dive = (typeof Sub !== 'undefined' && Sub.on) || Dive.on, R = ZCR[Quality.tier] || ZCR.mid, px = me.pos.x, pz = me.pos.z; let n = 0, keep = 0;
   for (const u of ZCU.units){ const o = u.o; if (!o.parent){ u.dead = true; continue; }
     if (u.hid && o.visible){ u.dead = true; o.userData.noCull = true; continue; }   /* 別的程式自己打開了：交給它 */
-    const e = o.matrixWorld.elements, d = Math.hypot(e[12] + u.ox - px, e[14] + u.oz - pz) - u.r, far = !dive && d > (u.sm ? R[0] : R[1]);
+    const e = o.matrixWorld.elements; if (Math.abs(e[12] - u.x0) + Math.abs(e[14] - u.z0) > 0.3){ if (u.hid){ o.visible = true; } u.dead = true; o.userData.noCull = true; continue; }   /* v1114 作者：「他們走路都在瞬移」→ 會動的東西（走路的人、車、動物）不歸區塊管：被藏起來時它的走路可能停了，再出現就像瞬移 */
+    const d = Math.hypot(e[12] + u.ox - px, e[14] + u.oz - pz) - u.r, far = !dive && d > (u.sm ? R[0] : R[1]);
     if (far && !u.hid){ if (!o.visible){ u.dead = true; continue; } o.visible = false; u.hid = true; } else if (!far && u.hid){ o.visible = true; u.hid = false; }
     if (u.hid) n++; keep++; }
   if (ZCU.units.some(u => u.dead)) ZCU.units = ZCU.units.filter(u => !u.dead); ZCU.n = n; }
@@ -23431,7 +23434,7 @@ const EV_WEAR_HOW = { mig: n => `魚群洄游完成 ${n} 次`, bounty: n => `懸
 function evWearBlock(sel){ const w = evWearOf(sel.id); if (!w) return null; const box = el('div', 'evwear'), S = EvWear.st && EvWear.st[sel.id], need = S ? S.need : ({ mig: 3, bounty: 3, boss: 3, fest: 5 }[sel.id] || 1);
   box.appendChild(k3ShotImg(evWearCfg(w), w.part === 'hat' ? 'hat' : 'top', w.name));
   const d = el('div', 'evwt'); d.appendChild(el('div', 'evwn', '🎪 ' + w.name)); d.appendChild(el('div', 'evwh', '限定：' + EV_WEAR_HOW[sel.id](need)));
-  if (sel.id === 'meteor' || EvWear.na || !Cloud.on){ d.appendChild(el('div', 'evwp', !Cloud.on ? '連上線才看得到進度' : '即將推出')); }
+  if (sel.id === 'meteor' || EvWear.na || !Cloud.on){ const tx = !Cloud.on ? '連上線才看得到進度' : '即將推出'; if (EV_WEAR_HOW[sel.id](need) !== tx) d.appendChild(el('div', 'evwp', tx)); }   /* v1114 作者截圖：流星夜連帽衣「即將推出」寫了兩次 */
   else if (!S){ d.appendChild(el('div', 'evwp', '讀取中…')); evWearLoad(); }
   else if (S.got){ d.appendChild(el('div', 'evwp got', '已經拿到了，去「造型」穿上')); }
   else { const n = Math.min(S.n, S.need), bar = el('div', 'evwbar'), f = el('i'); f.style.width = (n / S.need * 100) + '%'; bar.appendChild(f); d.appendChild(bar); d.appendChild(el('div', 'evwp', `${n} / ${S.need}`));
@@ -25191,7 +25194,7 @@ function renderTab0(){
         "🌊 我的海：在自己的小島上打開「手機 → 我的島 → 🌊 我的海」，從魚簍把魚放進海裡或拿出來",
         "🐠 家裡的魚缸：家具店買小魚缸、方形魚缸或大水族箱擺在家裡，走到前面按「🐟 放魚」，從魚簍挑魚放進去",
         "🚤 開船的時候往船底下看：會有魚群的影子繞著船游，偶爾有大魚的影子從船下經過",
-        "🧭 畫面：右上一排是活動、任務、成就、好友、☰ 選單（設定、訊息、拍照……都在選單裡），頭像下面一排是地圖、背包、商店、圖鑑",
+        "🧭 畫面：右上一排是活動、任務、成就、好友、📱 手機（設定、訊息、拍照……都在手機裡），頭像下面一排是地圖、背包、商店、圖鑑",
         "🚕 坐潮搭Go：你坐在右前座、阿萬開車，一起坐的朋友坐後座，從外面看得到車裡的人",
         "🐙 潛水看章魚：章魚平常貼著海底一陣一陣地爬、爬累了會停下來；靠太近會噴一團墨、腳收成一束往後衝走。深海的大王魷魚也是腳拖在後面一縮一放往前衝，有時候會被抹香鯨追",
         "📣 好友頁按「去找他」直接到朋友旁邊，按「📣 叫他來」叫朋友過來你這裡",
@@ -26586,7 +26589,7 @@ function perfTick(){ const ms = performance.now(), g = Perf.last ? ms - Perf.las
   if (Perf.on){ let e = Perf.el; if (!e){ e = Perf.el = el('div', 'perfhud'); document.body.appendChild(e); } const I = renderer.info.render; e.textContent = `${(1000 / avg).toFixed(0)} 張/秒・最慢 ${Perf.worst.toFixed(0)}ms・卡 ${Perf.hitch} 次\n物件 ${I.calls}・三角形 ${(I.triangles / 1000).toFixed(0)}k・解析度 ${renderer.getPixelRatio().toFixed(2)}・${TIERS[Quality.tier].label}`; }
   else if (Perf.el){ Perf.el.remove(); Perf.el = null; }
   Perf.t0 = ms; Perf.n = Perf.acc = Perf.worst = 0; }
-if (/[?&]dbg\b/.test(location.search)) window.__tdbg = { scene, camera, renderer, get me(){ return me; }, get W2(){ return W2; } };   /* 測效能用（網址加 ?dbg 才有） */
+if (/[?&]dbg\b/.test(location.search)) window.__tdbg = { scene, camera, renderer, get me(){ return me; }, get W2(){ return W2; }, ev: src => eval(src) };   /* 測效能用（網址加 ?dbg 才有） */
 function frame(){
   { const ms = performance.now(), d0 = ms - (Power.raw || ms); Power.raw = ms; if (d0 > 4 && d0 < 50) Power.iv = Power.iv ? Power.iv + (d0 - Power.iv) * 0.05 : d0;
     const cap = Power.want(); if (cap){ const n = Math.max(1, Math.floor(1000 / (Power.iv || 16.7) / cap + 0.15));   /* v1010 用無條件捨去：120Hz 限 60 → 每 2 格畫 1 格（60 張）；90Hz → 每格都畫 */ Power.k = (Power.k || 0) + 1; if (Power.k < n){ requestAnimationFrame(frame); return; } Power.k = 0; Power.last = ms; } }   /* v245 省電：限制每秒畫幾張（手機發燙的主要原因）。v939 作者：「完全不會卡超順的」→ 以前 60Hz 螢幕限 45 張是「畫一張、跳一張」不平均，看起來一頓一頓；現在照螢幕的更新率每 n 格畫一格，間隔一樣（60Hz：平常 60 張、閒置 30 張） */   /* v245 省電：限制每秒畫幾張（手機發燙的主要原因） */
@@ -26680,7 +26683,7 @@ function ui3Tabs(){ if (!UI3.on) return; const T = $('#tabs'); if (!T) return; c
 /* v1087 作者：「整體太亂了」（貼了一張排得很清楚的設計圖）→ 照那張的規則重排，底部不加按鈕：
    右上一排：活動、任務、成就、好友、≡ 選單（手機裡的全部東西）；左邊一直排：地圖、背包、商店、圖鑑；上面中間：金幣、愛海點數、魚收集了幾種。
    所有按鈕同一種樣子（圓的、立體、白邊）；「今天」那塊大面板拿掉，改成「任務」按鈕上的數字。 */
-const UI3_TOP = [['quest', '📋', '今天', '#4fb07a'], ['build', '🔨', '建造', '#e0713f'], ['ach', '🏆', '成就', '#f2b532'], ['people', '👫', '好友', '#e86a8a'], ['ph', '☰', '選單', '#3f6fd0']];
+const UI3_TOP = [['quest', '📋', '今天', '#4fb07a'], ['build', '🔨', '建造', '#e0713f'], ['ach', '🏆', '成就', '#f2b532'], ['people', '👫', '好友', '#e86a8a'], ['ph', '📱', '手機', '#3f6fd0']];   /* v1114 作者：「選單改成原本的手機」 */
 const UI3_SIDE = [['map', '🗺️', '地圖', '#3fa0d0'], ['bag', '🎒', '背包', '#e0713f'], ['island', '🛒', '商店', '#8e6bd0'], ['dex', '📖', '圖鑑', '#2fb0a8']];
 function ui3Btn(k, ic, lab, col, fn){ const b = document.createElement('button'); b.className = 'mbtn panel g3'; b.dataset.group = k; b.setAttribute('aria-label', lab); b.style.setProperty('--ic', col);
   b.innerHTML = `<span class="g3i">${ic}</span><span class="g3l">${i18nT(lab)}</span>`; b.addEventListener('click', () => { SFX.click(); fn(); }); return b; }
@@ -26837,6 +26840,7 @@ const PHONE_APPS = [
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
   { id:'u1110', d:'12/2', items:[['🐟','魚市場桌上的魚原本直直立著，改成側躺在冰上。']] },
+  { id:'u1114', d:'12/3', items:[['🎣','魚市場拆掉了，賣魚改到港口的釣具店（第一頁就是賣魚和今日行情）；阿福改去棧橋釣魚'], ['📋','訂單板從路中間搬到廣場的留言板旁邊'], ['📱','右上角換回「手機」；手機裡不再放畫面上已經有的按鈕，最下面那排拿掉'], ['🚶','遠處的人走路不會再一跳一跳']] },
   { id:'u1113', d:'12/3', items:[['🧱','手機變順：像麥塊一樣分區塊，遠處一整棟房子、攤位先不畫，走近才出現（廣場上要畫的東西少一半）；手機的高畫質改成 1.6 倍、影子小一號']] },
   { id:'u1112', d:'12/3', items:[['💬','兒童模式的快速聊天收成一顆「💬 說話」按鈕，不會再一直蓋在畫面中間'], ['🚤','一開始不用先存錢買船了：按鈕一開始就全部打開，上面那條「存錢買船／阿嬤第一章」的目標條拿掉'], ['🎱','撞球換回原本的樣子：一般的黑球袋、白點，打的時候不冒泡泡、不起漣漪，先不用魚花色球'], ['📱','手機太卡會自己處理：畫質「自動」時下次打開自動換低畫質；自己選了中／高畫質的話，會跳出「換低畫質？」按一下就換']] },
   { id:'u1108', d:'12/2', items:[['🐟','魚市場縮小了（原本的七成），不會再大到擋住半個畫面'], ['🔧','魚市場的模型重做，近看不再破破的、有洞']] },
@@ -27336,15 +27340,17 @@ function phoneHdr(){ const hd = $('#sheet header'); if (!hd) return; let b = $('
 const PH_COL = { tidego: ['#ffd84a', '#f2a200'], map: ['#5fd0ff', '#1f7fd8'], phfeed: ['#ff8a6a', '#e2503a'], upd: ['#7ee0c0', '#17a07a'], quest: ['#ffffff', '#dfe6ee'], events: ['#ff9ad0', '#e04f9a'], news: ['#f3e9d2', '#c9b48a'], story: ['#ffc58a', '#e07a2a'], fest: ['#ff7a6a', '#c8262c'],
   dm: ['#6ee07a', '#1fae3a'], scope: ['#9ad0ff', '#2f5f9a'], chumhot: ['#ffe0a0', '#e8a83a'], people: ['#8ac8ff', '#3f7fe0'], duelhub: ['#ff7a7a', '#b8262c'], tboard: ['#7ad8ff', '#1f8fb8'], board: ['#ffd27a', '#e09a2a'], rank: ['#ffe066', '#e0a800'],
   photo: ['#6a7480', '#2b313a'], dex: ['#c79a6b', '#8a5a2b'], gyotaku: ['#f2efe6', '#bfb6a0'], tank: ['#7ad0f0', '#1f6fb8'], pets: ['#ffb88a', '#e07a3a'], island: ['#9ee07a', '#3fa83a'], isleapp: ['#7ac8f0', '#2f8fd0'], closet: ['#d8a8ff', '#8a4fe0'], ach: ['#ffd84a', '#c88a00'], seachart: ['#5a8ac8', '#1f3f78'], help: ['#a8b8c8', '#5a6a7a'], settings: ['#c8ced6', '#6a7480'] };
-const PH_DOCK = ['tidego', 'map', 'people'];   /* v1089 作者：「把訊息跟好友那個合在一起」→ 好友頁上面多一個「訊息」分頁 */
+/* v1114 作者：「重複的東西不要放」「最下面這三個按鈕不要，會擋到」→ 畫面上已經有按鈕的（今天、成就、好友、地圖、商店、圖鑑）手機裡不再放一次；最下面那排底座拿掉 */
+const PH_DOCK = [];
+function phDup(tab){ if (!UI3.on) return false; return [...UI3_TOP, ...UI3_SIDE].some(x => x[0] === tab) || tab === 'island'; }   /* v1089 作者：「把訊息跟好友那個合在一起」→ 好友頁上面多一個「訊息」分頁 */
 function renderPhone(body){ const scr = el('div', 'ph-home ph2');
   { const top = el('div', 'ph-top'), ck = $('#clock'), wx = $('#wxChip'); top.appendChild(el('span', '', ((ck && ck.textContent) || '').trim())); top.appendChild(el('span', '', ((wx && wx.textContent) || '').trim())); scr.appendChild(top); }
   const un = phoneUnread(), fr = phoneFrN(), all = [].concat(...PHONE_APPS.map(x => x[1])), by = Object.fromEntries(all.map(a => [a[0], a]));
   const mk = ([tab, ic, lab]) => { const b = el('button', 'ph-app'), C = PH_COL[tab] || ['#9fb3c8', '#4a6a8a'], i = el('span', 'ph-ic', ic); i.style.background = `linear-gradient(160deg,${C[0]},${C[1]})`; b.append(i, el('span', 'ph-lab', lab));
     const n = tab === 'phfeed' ? un : tab === 'people' ? fr + dmUnreadN() : tab === 'dm' ? dmUnreadN() : tab === 'isleapp' ? (IMail.unread | 0) : 0; if (n) b.appendChild(el('i', 'ph-dot', n > 9 ? '9+' : String(n)));
     b.addEventListener('click', () => { SFX.click(); if (tab === 'scope'){ scopeOpen(); return; } phoneGo(tab); }); return b; };
-  const g = el('div', 'ph-grid'); for (const a of all) if (!PH_DOCK.includes(a[0])) g.appendChild(mk(a)); if (scopeHas()) g.appendChild(mk(['scope', '🔭', '望遠鏡']));   /* v1008 買了望遠鏡，手機多一個 */ scr.appendChild(g);
-  const dk = el('div', 'ph-dock'); for (const k of PH_DOCK) if (by[k]) dk.appendChild(mk(by[k])); scr.appendChild(dk);
+  const g = el('div', 'ph-grid'); for (const a of all) if (!PH_DOCK.includes(a[0]) && !phDup(a[0])) g.appendChild(mk(a)); if (scopeHas()) g.appendChild(mk(['scope', '🔭', '望遠鏡']));   /* v1008 買了望遠鏡，手機多一個 */ scr.appendChild(g);
+  if (PH_DOCK.length){ const dk = el('div', 'ph-dock'); for (const k of PH_DOCK) if (by[k]) dk.appendChild(mk(by[k])); scr.appendChild(dk); }
   body.appendChild(scr); }
 function phAgo(t){ const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? '剛剛' : s < 3600 ? `${Math.floor(s / 60)} 分鐘前` : `${Math.floor(s / 3600)} 小時前`; }
 function phLive(){ const L = [], ms = bossNow(), s = Math.floor(ms / 1000), left = en => `還有 ${Math.max(1, Math.ceil((en - s) / 60))} 分鐘`;

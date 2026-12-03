@@ -394,10 +394,13 @@ export function init(A){
         const bb = new THREE.Box3().setFromObject(m), sz = bb.getSize(new THREE.Vector3()), k = W / Math.max(0.01, sz.x); m.scale.setScalar(k); m.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k);
         if (!keep) g.clear(); g.add(m); }).catch(e => { console.warn('shop glb', url, e); if (fail) fail(); }); };
     /* 中央市場 */
-    { const [x, z] = P(1210, 640);   /* 圓形前廣場的正中間 */
+    /* v1114 作者：「魚市場不要了，跟釣具店合併」→ 這棟不蓋（空地留著當廣場，訂單板搬到這裡），賣魚改在釣具店 */
+    const NO_MARKET = true;
+    if (!NO_MARKET) { const [x, z] = P(1210, 640);   /* 圓形前廣場的正中間 */
       if (TWB){ const g = new THREE.Group(); g.position.set(x, PAVE_Y, z); g.rotation.y = Math.PI; g.scale.setScalar(1.05); /* v1108 維護室：作者截圖「這棟太大了」→ 縮成原本的七成（寬 21.8 → 15.2 公尺、高 13.9 → 9.7），牆、門口、招牌字跟著縮 */ twRoot.add(g); glbFit('models/shops/market.glb?v=1108', g, 14.5, false, () => TWB.market(g, { w: 15, d: 7.4, front: 3.7 })); }   /* 模型載不到才用原本的樣子 */   /* 村子魚市場的樣子，拉長、放大，正面朝前廣場 */
       else { B(parts, '#f0e6d0', 24, 5, 11, x, 2.8, z); B(parts, '#2c6fb5', 25.4, 1.6, 12.4, x, 5.9, z); ['#e2574c', '#f0a02a', '#4bb57b', '#3c8fd8', '#a46ad8'].forEach((c, i) => B(parts, c, 3.6, 0.2, 2.2, x - 9.2 + i * 4.6, 3.3, z + 6.4)); }
       colliders.push({ t: 'b', x: OX + x, z: OZ + z, hw: 8.1, hd: 4.1, big: true }); RSV.push([x - 6, z, 11], [x + 6, z, 11]); label('中央市場', x, 9, z); }
+    else { const [x, z] = P(1210, 640); RSV.push([x - 6, z, 11], [x + 6, z, 11]); label('港口廣場', x, 6, z); }
     /* 燈塔（港口外的小岩島） */
     { const [x, z] = P(655, 870), y = Math.max(0.3, hAt(x, z)); G(parts, '#ffffff', new THREE.CylinderGeometry(1.5, 2.3, 11, 14), x, y + 5.5, z); for (let i = 0; i < 3; i++) G(parts, RED, new THREE.CylinderGeometry(1.62 + (2 - i) * 0.25, 1.78 + (2 - i) * 0.25, 1.5, 14), x, y + 2.6 + i * 3.1, z); G(parts, '#333a44', new THREE.CylinderGeometry(1.9, 1.9, 0.3, 14), x, y + 11.1, z); G(parts, '#ffe5a4', new THREE.CylinderGeometry(1.1, 1.1, 1.5, 10), x, y + 12, z); G(parts, RED, new THREE.ConeGeometry(1.7, 1.6, 12), x, y + 13.5, z); colliders.push({ t: 'c', x: OX + x, z: OZ + z, r: 2.4, big: true }); RSV.push([x, z, 5]); label('燈塔', x, 17.5, z, 0.8); }
     /* 港口碼頭：五條棧橋 */
@@ -451,7 +454,7 @@ export function init(A){
         const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace; const sg2 = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.66), new THREE.MeshBasicMaterial({ map: st })); sg2.position.set(0, 2.95, h.d / 2 + 0.03); g.add(sg2); }   /* 外觀：淺綠色的兩層樓、綠白條紋遮雨棚、門上的招牌 */    /* v968 撞球館、釣蝦場搬到潮汐娛樂館 */ put(Wc.length > 3 ? Wc[Wc.length - 1] : null, 'tackle', '釣具店', '🎣'); { const h = Wc.length > 3 ? Wc[Wc.length - 1] : null; if (h && h.g){ const sub = new THREE.Group(); sub.userData.noSign = true; h.g.add(sub); A.loadGLB && A.loadGLB('models/shops/tackle.glb?v=1098').then(() => { h.g.children.filter(c => c !== sub).forEach(c => h.g.remove(c)); }).catch(() => {}); glbFit('models/shops/tackle.glb?v=1098', sub, Math.min(h.w || 7, 8) * 0.98, true); } }
       put(Ec.find(q => q.row === 5 && !q.used) || null, 'tailor', '阿綾服裝店', '👗');   /* v951 阿綾服裝店：商店街東排最靠港口那間（v927 就留給她，裡面擺衣架） */
       for (const [k, label, icon] of free){ const h = street.find(q => !q.used); if (h){ h.used = 1; door(k, label, icon, h.x + Math.sin(h.face) * (h.d / 2 + 0.9), h.z + Math.cos(h.face) * (h.d / 2 + 0.9), h.face); } }
-      { const [x, z] = P(1210, 640); door('market', '潮汐魚市場', '🐟', x, z - 5.0, Math.PI); } { const [x, z] = P(764, 663); door('museum', '海洋博物館', '🏛️', x, z - 7.4, Math.PI); } { const [x, z] = P(1255, 296); door('pool', '潮汐撞球館', '🎱', x - 8, z + 7.4, 0); door('shrimp', '釣蝦場', '🦐', x + 8, z + 7.4, 0); }   /* v968 潮汐娛樂館的兩個門 */ { const [x, z] = P(1480, 430); /* v997 體育場拿掉 */ } }
+      if (!NO_MARKET) { const [x, z] = P(1210, 640); door('market', '潮汐魚市場', '🐟', x, z - 5.0, Math.PI); } { const [x, z] = P(764, 663); door('museum', '海洋博物館', '🏛️', x, z - 7.4, Math.PI); } { const [x, z] = P(1255, 296); door('pool', '潮汐撞球館', '🎱', x - 8, z + 7.4, 0); door('shrimp', '釣蝦場', '🦐', x + 8, z + 7.4, 0); }   /* v968 潮汐娛樂館的兩個門 */ { const [x, z] = P(1480, 430); /* v997 體育場拿掉 */ } }
     { const [x, z] = P(470, 585); label('居民區', x, 9, z); } { const [x, z] = P(985, 700); label('商店街', x, 9, z, 0.8); }
     /* 預留的空地：照規劃圖把房子放滿以後，還空著的大塊草地剩這兩塊（西邊海岸、水族館和村公所中間）；全島空草地約 25% */
     for (const [px, py, t] of [[221, 556, '預留・以後擴建'], [783, 355, '預留']]){ const [x, z] = P(px, py); label(t, x, 6, z, 0.75); }
@@ -766,7 +769,7 @@ export function init(A){
        這裡只決定「站哪裡、面朝哪」（世界座標；face 0＝朝南、π/2＝朝東）；人和板子本身還是 game.js 原本那一份——你人在新主島，game.js 就把他們放到這裡（見 game.js 的 w2Site）。
        位置附近不長樹（RSV）。 */
     const post = (k, x, z, face, o) => { posts[k] = Object.assign({ x: OX + x, z: OZ + z, face }, o || {}); RSV.push([x, z, (o && o.r) || 2.6]); };   /* relax：顧攤的人就在攤位旁邊幾步走動，草地也可以（附近 r 公尺不長樹） */
-    { const [x, z] = P(1143, 640); post('orders', x, z, -Math.PI / 2); }                        /* 📋 訂單板：中央市場西邊的牆外，面向西邊的廣場（從圓環大道、活動場地走過來都看得到正面）。v928 從主城廣場搬過來——總規劃寫的是「中央市場（交易、跑商、訂單板）」，v926 我放錯地方 */
+    { if (NO_MARKET){ const [x, z] = P(1044, 580); post('orders', x - 3.4, z, Math.PI); } else { const [x, z] = P(1143, 640); post('orders', x, z, -Math.PI / 2); } }   /* v1114 作者：「告示欄都在路中間了」「委託板放在留言板旁邊」→ 訂單板搬到留言板左邊，一樣面向廣場 */                        /* 📋 訂單板：中央市場西邊的牆外，面向西邊的廣場（從圓環大道、活動場地走過來都看得到正面）。v928 從主城廣場搬過來——總規劃寫的是「中央市場（交易、跑商、訂單板）」，v926 我放錯地方 */
     { const [x, z] = P(1044, 580); post('board', x, z, Math.PI); }   /* v942 作者截圖指定：廣場東南邊長椅後面那塊空地，面向廣場 */                                   /* 📌 留言板：主城廣場南邊、出生點的西南，斜斜朝著噴水池和出生點 */
     /* 🔧 阿鐵：釣具店旁邊擺攤（村子裡他也是在釣具店旁邊）。釣具店是商店街最靠港口的那一間，攤子擺在它靠港口那一側的轉角：
        一張工作台（工具箱、虎鉗、線軸、捲線器、幾個假餌）、後面一座竿架靠著四支竿子、一塊掛牌；阿鐵站在工作台後面，面對巷子。竿架上的小旗子會飄 */
@@ -786,6 +789,7 @@ export function init(A){
     /* v946 自己的小船（平台舟）：新主島港口最西、最東兩條棧橋的外側各停一艘，在水深的地方 */
     posts.kayak = []; for (const [pi, sg] of [[0, -1], [4, 1]]){ const pr = PIERS[pi]; if (!pr) continue; for (const f of [0.7, 0.8, 0.6, 0.9]){ const x = pr.x + sg * 3.4, z = pr.z0 + pr.L * f; if (samp(HG, x, z) < WL - 0.6 && !deck(x, z)){ posts.kayak.push({ x: OX + x, z: OZ + z, rot: 0 }); break; } } }
     /* v933 阿默、阿穎：港口東邊第二條棧橋的尾巴，兩個人一起釣（阿默的船和出海找紅鯊，等外海做好再接） */
+    { const pr = piers[1]; if (pr) post('fu', pr.x + 1.05, pr.z0 + pr.L - 6, Math.PI / 2, { fishing: true }); }   /* v1114 魚市場拆了，阿福去棧橋釣魚 */
     { const pr = piers[3]; if (pr){ post('amo', pr.x + 1.05, pr.z0 + pr.L - 4, Math.PI / 2, { fishing: true }); post('yin', pr.x - 1.05, pr.z0 + pr.L - 5.5, -Math.PI / 2, { fishing: true }); } }
     /* ⚓ 老港：港口中間那條棧橋上，面朝東邊的海釣魚（走棧橋的人從他左邊過）。腳邊一個保冷箱、一個水桶 */
     { const pr = piers[2]; if (pr){ const x = pr.x + 1.05, z = pr.z0 + 7.5; post('gang', x, z, Math.PI / 2, { fishing: true });
