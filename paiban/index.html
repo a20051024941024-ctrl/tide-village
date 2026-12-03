@@ -108,7 +108,7 @@ th{font-size:12px;color:var(--muted)}
 <div id="turn"><div>📱 這個 App 用直的<br><button class="btn" id="lockBtn" style="margin-top:14px">點我自動轉直的</button><div class="small muted" style="margin-top:10px">iPhone 不能自動轉，請關掉「螢幕方向鎖定」再把手機轉直</div></div></div>
 <div id="app"><header><h1 id="ttl">排班小幫手</h1><span class="badge" id="roleB" style="display:none"></span><button id="swT" style="display:none">切換</button></header><div id="demoBar"></div><main id="main"><div class="empty"><b>⏳</b>讀取中…</div></main></div>
 <nav id="nav" style="display:none"><div class="in">
-  <button data-tab="week" class="on"><b>📅</b>班表</button><button data-tab="me"><b>🙋</b>我的<i class="dot" id="dotMe" style="display:none"></i></button><button data-tab="pay" id="navPay"><b>💰</b>工時</button><button data-tab="team"><b>👥</b>團隊</button>
+  <button data-tab="week" class="on"><b>📅</b>班表</button><button data-tab="me"><b>🙋</b>我的<i class="dot" id="dotMe" style="display:none"></i></button><button data-tab="pay" id="navPay"><b>📊</b>統計</button><button data-tab="team"><b>👥</b>團隊</button>
 </div></nav>
 <div id="mask"></div><div id="sheet"></div><div id="toast"></div>
 <script type="module">
@@ -161,6 +161,8 @@ const Local = (() => {
     async delNeed(t, nid) { const d = db(); need(d, t, ['admin', 'manager']); d.needs = d.needs.filter(n => n.id !== nid); const gone = d.assigns.filter(a => a.need_id === nid).map(a => a.id); d.assigns = d.assigns.filter(a => a.need_id !== nid); d.swaps = d.swaps.filter(s => !gone.includes(s.assign_id)); save(d); },
     async assign(t, rows) { const d = db(); need(d, t, ['admin']); rows.forEach(r => { if (!d.assigns.some(a => a.need_id === r.need_id && a.user_id === r.user_id)) d.assigns.push({ id: id(), team_id: t, ...r }); }); save(d); },
     async unassign(t, aid) { const d = db(); need(d, t, ['admin']); d.assigns = d.assigns.filter(a => a.id !== aid); d.swaps = d.swaps.filter(s => s.assign_id !== aid); save(d); },
+    async pick(t, nid) { const d = db(), n = d.needs.find(x => x.id === nid); if (!n) err('找不到這個班'); if (n.day < TODAY()) err('這個班已經過了'); if (d.assigns.some(a => a.need_id === nid && a.user_id === me)) return; if (d.assigns.filter(a => a.need_id === nid).length >= n.cnt) err('這個班已經滿了'); d.assigns.push({ id: id(), team_id: t, need_id: nid, user_id: me }); save(d); },
+    async unpick(t, nid) { const d = db(), n = d.needs.find(x => x.id === nid); if (new Date() > deadline(monday(n.day)).at) err('這週已經截止了，不能自己取消，請用「想換班」'); d.assigns = d.assigns.filter(a => !(a.need_id === nid && a.user_id === me)); save(d); },
     async addOff(t, r) { const d = db(); d.offs.push({ id: id(), team_id: t, user_id: me, ...r }); save(d); },
     async delOff(t, oid) { const d = db(); d.offs = d.offs.filter(o => !(o.id === oid && o.user_id === me)); save(d); },
     async swapAsk(t, aid, note) { const d = db(); if (!d.assigns.some(a => a.id === aid && a.user_id === me)) err('只能換自己的班'); d.swaps.push({ id: id(), team_id: t, assign_id: aid, from_user: me, to_user: null, note, status: 'open', created_at: new Date().toISOString() }); save(d); },
@@ -225,6 +227,8 @@ const Cloud = (() => {
     async delNeed(t, id) { chk(await T('pb_needs').delete().eq('id', id)); },
     async assign(t, rows) { chk(await T('pb_assigns').upsert(rows.map(r => ({ team_id: t, ...r })), { onConflict: 'need_id,user_id', ignoreDuplicates: true })); },
     async unassign(t, id) { chk(await T('pb_assigns').delete().eq('id', id)); },
+    async pick(t, nid) { const r = await sb.rpc('pb_pick', { p_need: nid }); if (r.error && /function|schema cache|PGRST202/i.test(r.error.message)) err('排班的人還沒貼最新的 300 那段 SQL'); chk(r); },
+    async unpick(t, nid) { chk(await sb.rpc('pb_unpick', { p_need: nid })); },
     async addOff(t, r) { chk(await T('pb_offs').insert({ team_id: t, ...r })); },
     async delOff(t, id) { chk(await T('pb_offs').delete().eq('id', id)); },
     async swapAsk(t, aid, note) { chk(await T('pb_swaps').insert({ team_id: t, assign_id: aid, note })); },
@@ -305,7 +309,7 @@ function startScreen() {
   $('#nav').style.display = 'none'; $('#ttl').textContent = '排班小幫手'; $('#roleB').style.display = 'none'; $('#swT').style.display = V.teams && V.teams.length ? '' : 'none';
   const code = V.joinCode || '';
   $('#main').innerHTML = `
-    <div class="card"><h2>👋 歡迎</h2><div class="muted small">經理說哪天缺人 → 排班的人點一點就排好 → 員工手機看自己的班。員工可以先填哪天、幾點不能上，換班也不用在群組喊。</div></div>
+    <div class="card"><h2>👋 歡迎</h2><div class="muted small">排班的人丟出要排的班 → 員工自己選想上的 → 沒人選的再由排班的人補。員工也可以先填哪天、幾點不能上，換班不用在群組喊。</div></div>
     <div class="card"><h3>🙋 我是員工／經理：加入團隊</h3><label class="f">排班的人給你的加入碼</label><input id="jc" maxlength="8" value="${esc(code)}" placeholder="例如 7F3K2A" style="text-transform:uppercase;letter-spacing:3px;font-weight:900">
       <label class="f">你的名字（大家看到的）</label><input id="jn" maxlength="20" placeholder="例如 小明"><label class="f">團編（可不填）</label><input id="jno" maxlength="10" placeholder="例如 C16" style="text-transform:uppercase"><br><br><button class="btn full" id="jGo">加入</button></div>
     <div class="card"><h3>🗓️ 我是排班的人：開一個新團隊</h3><label class="f">店名或團隊名</label><input id="cn" maxlength="30" placeholder="例如 XX 飲料店 中正店"><label class="f">你的名字</label><input id="cm" maxlength="20" placeholder="例如 阿凱"><br><br><button class="btn full ghost" id="cGo">開團隊</button></div>
@@ -344,12 +348,14 @@ function vWeek(m) {
     ${wn.length ? `<div class="card row" style="padding:10px 14px"><div class="grow"><b>${tot - miss}</b> / ${tot} 個位置排好了${miss ? `　<span class="st bad">還缺 ${miss}</span>` : '　<span class="st ok">全部排好 ✓</span>'}</div>${isAdmin() && miss ? '<button class="btn sm" id="auto">⚡ 自動排</button>' : ''}</div>` : ''}
     <div class="seg" id="vs" style="margin-bottom:10px"><button data-v="0" class="${V.byP ? '' : 'on'}">依時段</button><button data-v="1" class="${V.byP ? 'on' : ''}">依人（像紙本班表）</button></div>
     ${wk > monday(today) && (isAdmin() || V.role === 'manager') ? `<div class="small muted" style="margin:-4px 2px 10px">📮 這週不能上的時間，回報截止 ${dlText(wk)}；目前 ${new Set(V.D.offs.filter(o => o.day >= wk && o.day < addD(wk, 7)).map(o => o.user_id)).size} 人有填，沒填的當作都可以上</div>` : ''}
-    ${V.byP ? byPerson(wk) : `${canNeed() ? `<button class="btn full ghost" id="addN" style="margin-bottom:10px">＋ ${V.role === 'manager' ? '說哪天缺人' : '加缺人需求'}</button>` : ''}
+    ${V.byP ? byPerson(wk) : `${canNeed() ? `<button class="btn full ghost" id="addN" style="margin-bottom:10px">＋ ${V.role === 'manager' ? '說哪天缺人' : '丟出要排的班'}</button>` : ''}
+    ${V.me.works && wn.some(n => n.day >= today && needInfo(n).miss) ? `<div class="small" style="background:var(--okb);color:var(--ok);border-radius:10px;padding:8px 10px;font-weight:800;margin-bottom:10px">🙋 有「缺」的班，按「我要上」自己選；${dlText(wk)} 前都可以取消</div>` : ''}
     ${days.map(d => { const ns = wn.filter(n => n.day === d).sort((a, b) => mins(a.t1) - mins(b.t1)); const offs = V.D.offs.filter(o => o.day === d);
       return `<div class="day ${d === today ? 'today' : ''}"><div class="dh"><span class="d">${dlabel(d)}</span>${d === today ? '<span class="small">今天</span>' : ''}<span class="sum muted">${offs.length && (isAdmin() || V.role === 'manager') ? `🚫 ${offs.length} 人不能` : ''}</span></div>
         ${ns.length ? ns.map(n => { const { as, miss } = needInfo(n), mine = as.some(a => a.user_id === DB.uid);
           return `<div class="need" data-need="${n.id}"><div class="row"><span class="tm">${tr(n)}</span><span class="small muted">要 ${n.cnt} 人</span><span class="grow"></span>${miss ? `<span class="st bad">缺 ${miss}</span>` : '<span class="st ok">滿了</span>'}</div>${n.note ? `<div class="small muted">📝 ${esc(n.note)}</div>` : ''}
-            <div class="chips">${as.map(a => `<span class="chip ${a.user_id === DB.uid ? 'me' : ''}">${esc(memName(a.user_id))}</span>`).join('')}${[...Array(miss)].map(() => '<span class="chip miss">？</span>').join('')}</div>${mine ? '<div class="small" style="color:var(--acc);font-weight:800;margin-top:4px">👆 你有這個班</div>' : ''}</div>`; }).join('') : `<div class="need muted small" style="cursor:default">沒有缺人需求</div>`}</div>`; }).join('')}
+            <div class="chips">${as.map(a => `<span class="chip ${a.user_id === DB.uid ? 'me' : ''}">${esc(memName(a.user_id))}</span>`).join('')}${[...Array(miss)].map(() => '<span class="chip miss">？</span>').join('')}</div>
+            ${n.day >= today && V.me.works ? (mine ? `<div class="row" style="margin-top:6px"><span class="small grow" style="color:var(--acc);font-weight:800">👆 你有這個班</span>${new Date() <= deadline(monday(n.day)).at ? `<button class="btn sm red" data-un="${n.id}">取消</button>` : ''}</div>` : miss ? `<div class="row" style="margin-top:6px"><span class="grow small muted">${(o => o ? '⚠️ 你說這天' + offText(o) : '')(offFor(DB.uid, n.day, n.t1, n.t2))}</span><button class="btn sm ok" data-pk="${n.id}">🙋 我要上</button></div>` : '') : (mine ? '<div class="small" style="color:var(--acc);font-weight:800;margin-top:4px">👆 你有這個班</div>' : '')}</div>`; }).join('') : `<div class="need muted small" style="cursor:default">沒有缺人需求</div>`}</div>`; }).join('')}
     ${!wn.length && canNeed() ? '<div class="empty">這週還沒有缺人需求，按上面「＋」加</div>' : ''}`}`;
   $('#vs').onclick = e => { const b = e.target.closest('button'); if (!b) return; V.byP = b.dataset.v === '1'; LS.set('pb.byP', V.byP); render(); };
   $('#pw').onclick = () => { V.wk = addD(V.wk, -7); render(); }; $('#nw').onclick = () => { V.wk = addD(V.wk, 7); render(); };
@@ -357,6 +363,8 @@ function vWeek(m) {
   const an = $('#addN'); if (an) an.onclick = () => needForm();
   const gsb = $('#gs'); if (gsb) gsb.onclick = e => { const b = e.target.closest('button'); if (!b) return; V.grp = b.dataset.g; LS.set('pb.grp', V.grp); render(); };
   const xi = $('#xImg'); if (xi) xi.onclick = e => busy(e.target, () => exportImg(wk));
+  m.querySelectorAll('[data-pk]').forEach(b => b.onclick = e => { e.stopPropagation(); busy(b, async () => { await DB.pick(V.team, b.dataset.pk); await reload(); render(); toast('選好了 ✅'); }); });
+  m.querySelectorAll('[data-un]').forEach(b => b.onclick = e => { e.stopPropagation(); busy(b, async () => { if (!confirm('取消這個班？')) return; await DB.unpick(V.team, b.dataset.un); await reload(); render(); toast('取消了'); }); });
   m.querySelectorAll('[data-pp]').forEach(el => el.onclick = () => { const n = V.D.needs.find(x => x.id === el.dataset.pp); if (n) needSheet(n); });
   const au = $('#auto'); if (au) au.onclick = autoPlan;
   m.querySelectorAll('[data-need]').forEach(el => el.onclick = () => needSheet(V.D.needs.find(n => n.id === el.dataset.need)));
@@ -534,19 +542,19 @@ function offSheet(day) {
 
 /* ---------- 工時：月底算錢 ---------- */
 function monthRows(M) {
-  const rows = V.D.members.map(m => { let h = 0, c = 0, u = 0; V.D.assigns.forEach(a => { if (a.user_id !== m.user_id) return; const n = V.D.needs.find(x => x.id === a.need_id); if (n && n.day.slice(0, 7) === M) { h += hours(n.t1, n.t2); c++; if (!n.t2) u++; } }); return { m, h, c, u, pay: Math.round(h * (m.wage || 0)) }; }).filter(r => r.c || r.m.works);
-  return rows.sort((a, b) => b.h - a.h);
+  const rows = V.D.members.map(m => { let h = 0, c = 0, u = 0; V.D.assigns.forEach(a => { if (a.user_id !== m.user_id) return; const n = V.D.needs.find(x => x.id === a.need_id); if (n && n.day.slice(0, 7) === M) { h += hours(n.t1, n.t2); c++; if (!n.t2) u++; } }); return { m, h, c, u }; }).filter(r => r.c || r.m.works);
+  return rows.sort((a, b) => sortMem(a.m, b.m));
 }
 function vPay(m) {
-  const M = V.payM, rows = monthRows(M), th = rows.reduce((s, r) => s + r.h, 0), tp = rows.reduce((s, r) => s + r.pay, 0);
+  const M = V.payM, rows = monthRows(M), th = rows.reduce((s, r) => s + r.h, 0), tc = rows.reduce((s, r) => s + r.c, 0);
   m.innerHTML = `<div class="weekbar"><button class="btn sm ghost" id="pm">‹</button><div class="t">${+M.slice(0, 4)} 年 ${+M.slice(5)} 月</div><button class="btn sm ghost" id="nm">›</button></div>
-    <div class="card row"><div class="grow"><div class="small muted">總工時</div><div class="big">${fmtH(th)} <span class="small">小時</span></div></div><div class="grow"><div class="small muted">薪水合計</div><div class="big">$${tp.toLocaleString()}</div></div></div>
-    <div class="card"><table><tr><th>名字</th><th>班數</th><th>小時</th><th>時薪</th><th>薪水</th></tr>${rows.map(r => `<tr><td><b>${esc(r.m.name)}</b></td><td>${r.c}</td><td>${fmtH(r.h)}</td><td>${r.m.wage ? '$' + r.m.wage : '<span class="muted small">沒填</span>'}</td><td><b>$${r.pay.toLocaleString()}</b></td></tr>`).join('')}</table>
-      <div class="small muted" style="margin-top:8px">照「排進去的班」算。時薪在「團隊」頁每個人那裡改。${rows.some(r => r.u) ? `<br>⚠️ 有 ${rows.reduce((s, r) => s + r.u, 0)} 個班沒寫下班時間，沒算進小時和薪水，請照打卡紀錄補。` : ''}</div></div>
-    <div class="row"><button class="btn ghost grow" id="x1">⬇️ 工時表（Excel）</button><button class="btn ghost grow" id="x2">⬇️ 這個月班表（Excel）</button></div>`;
+    <div class="card row"><div class="grow"><div class="small muted">總班數</div><div class="big">${tc} <span class="small">班</span></div></div><div class="grow"><div class="small muted">有寫下班時間的時數</div><div class="big">${fmtH(th)} <span class="small">小時</span></div></div></div>
+    <div class="card"><table><tr><th>團編</th><th>名字</th><th>班數</th><th>小時</th></tr>${rows.map(r => `<tr><td class="muted">${esc(r.m.no || '')}</td><td style="text-align:left"><b>${esc(r.m.name)}</b></td><td><b>${r.c}</b></td><td>${r.h ? fmtH(r.h) : '<span class="muted">—</span>'}</td></tr>`).join('')}</table>
+      <div class="small muted" style="margin-top:8px">照「排進去的班」算。${rows.some(r => r.u) ? `只寫開始時間的班（${rows.reduce((s, r) => s + r.u, 0)} 個）只算班數，不算小時。` : ''}</div></div>
+    <div class="row"><button class="btn ghost grow" id="x1">⬇️ 班數統計（Excel）</button><button class="btn ghost grow" id="x2">⬇️ 這個月班表（Excel）</button></div>`;
   const mv = k => { const d = parse(V.payM + '-01'); d.setMonth(d.getMonth() + k); V.payM = ymd(d).slice(0, 7); render(); };
   $('#pm').onclick = () => mv(-1); $('#nm').onclick = () => mv(1);
-  $('#x1').onclick = () => csv(`${V.D.team.name}-${M}-工時.csv`, [['名字', '班數', '小時', '時薪', '薪水'], ...rows.map(r => [r.m.name, r.c, fmtH(r.h), r.m.wage, r.pay]), ['合計', '', fmtH(th), '', tp]]);
+  $('#x1').onclick = () => csv(`${V.D.team.name}-${M}-班數.csv`, [['團編', '名字', '班數', '小時'], ...rows.map(r => [r.m.no || '', r.m.name, r.c, r.h ? fmtH(r.h) : '']), ['', '合計', tc, fmtH(th)]]);
   $('#x2').onclick = () => { const ns = V.D.needs.filter(n => n.day.slice(0, 7) === M).sort((a, b) => a.day.localeCompare(b.day) || mins(a.t1) - mins(b.t1)); csv(`${V.D.team.name}-${M}-班表.csv`, [['日期', '星期', '時段', '要幾人', '排了誰', '還缺', '備註'], ...ns.map(n => { const { as, miss } = needInfo(n); return [n.day, WK[parse(n.day).getDay()], hm(n.t1) + (n.t2 ? '-' + hm(n.t2) : '起'), n.cnt, as.map(a => memName(a.user_id)).join('、'), miss, n.note || '']; })]); };
 }
 function csv(name, rows) {
@@ -559,8 +567,8 @@ function vTeam(m) {
   const t = V.D.team, link = location.origin + location.pathname + '?join=' + t.code, ms = V.D.members.slice().sort(sortMem);
   m.innerHTML = `<div class="card"><h3>📨 邀請同事</h3><div class="small muted">把加入碼或連結傳到群組，同事打開就能加入（一開始是員工，經理要在下面改）。</div>
       <div class="big" style="letter-spacing:6px;text-align:center;margin:10px 0;color:var(--acc)">${esc(t.code)}</div><div class="row"><button class="btn ghost grow" id="cpC">複製加入碼</button><button class="btn grow" id="shL">分享連結</button></div></div>
-    <div class="card"><h3>👥 成員（${ms.length} 人）</h3>${ms.map(x => `<div class="mem" data-m="${x.user_id}" style="${isAdmin() ? '' : 'cursor:default'}"><div class="av" style="background:${colorOf(x.user_id)}">${esc(x.name.slice(0, 1))}</div><div class="grow"><div class="nm">${x.no ? `<span class="small muted">${esc(x.no)}</span> ` : ''}${esc(x.name)}${x.user_id === DB.uid ? '（我）' : ''}<span class="tag role">${ROLE[x.role]}</span>${x.works ? '' : '<span class="tag warn">不排班</span>'}</div>${isAdmin() ? `<div class="small muted">時薪 ${x.wage ? '$' + x.wage : '沒填'}</div>` : ''}</div>${isAdmin() ? '<span class="muted">›</span>' : ''}</div>`).join('')}
-      <div class="small muted" style="margin-top:6px">排班：可以排人、加需求、看工時　經理：可以說哪天缺人　員工：看班、填不能上、換班</div></div>
+    <div class="card"><h3>👥 成員（${ms.length} 人）</h3>${ms.map(x => `<div class="mem" data-m="${x.user_id}" style="${isAdmin() ? '' : 'cursor:default'}"><div class="av" style="background:${colorOf(x.user_id)}">${esc(x.name.slice(0, 1))}</div><div class="grow"><div class="nm">${x.no ? `<span class="small muted">${esc(x.no)}</span> ` : ''}${esc(x.name)}${x.user_id === DB.uid ? '（我）' : ''}<span class="tag role">${ROLE[x.role]}</span>${x.works ? '' : '<span class="tag warn">不排班</span>'}</div></div>${isAdmin() ? '<span class="muted">›</span>' : ''}</div>`).join('')}
+      <div class="small muted" style="margin-top:6px">排班：丟出要排的班、排人、看統計　經理：可以說哪天缺人　員工：自己選班、填不能上、換班</div></div>
     ${isAdmin() ? `<div class="card"><h3>⚙️ 團隊設定</h3><label class="f">店名</label><input id="tn" maxlength="30" value="${esc(t.name)}">
       <label class="f">員工回報「下週不能上的時間」截止</label><div class="row"><select id="dd">${WKN.map((w, i) => `<option value="${i}" ${(t.dl_dow ?? 4) === i ? 'selected' : ''}>每${w}</option>`).join('')}</select><input type="time" id="dt" value="${hm(t.dl_time || '23:00')}" step="900"></div>
       <div class="small muted" style="margin-top:6px">過了截止時間，員工就不能再改下週；沒填的當作都可以上。</div><br><button class="btn full" id="tSave">存好</button></div>` : ''}
@@ -575,12 +583,11 @@ function vTeam(m) {
 function memberSheet(x) {
   sheet(`<h2>${esc(x.name)}</h2><label class="f">角色</label><div class="seg" id="rs">${['admin', 'manager', 'staff'].map(r => `<button data-r="${r}" class="${x.role === r ? 'on' : ''}">${ROLE[r]}</button>`).join('')}</div>
     <label class="f">團編（可不填，例如 C16：C 團 16 號）</label><input id="no" maxlength="10" value="${esc(x.no || '')}" placeholder="例如 C16" style="text-transform:uppercase">
-    <label class="f">時薪（算薪水用，可不填）</label><input id="wg" inputmode="numeric" value="${x.wage || ''}" placeholder="例如 190">
     <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="wk" ${x.works ? 'checked' : ''} style="width:auto"> 要排班（經理或老闆不用上班的話取消）</label>
     <br><div class="row">${x.user_id !== DB.uid ? '<button class="btn red" id="rm">移除</button>' : ''}<button class="btn ghost grow" id="cx">取消</button><button class="btn grow" id="ok">存好</button></div>`);
   let role = x.role; $('#rs').onclick = e => { const b = e.target.closest('button'); if (!b) return; role = b.dataset.r; $('#rs').querySelectorAll('button').forEach(y => y.classList.toggle('on', y === b)); sheetDirty = true; };
   $('#cx').onclick = () => closeSheet();
-  $('#ok').onclick = e => busy(e.target, async () => { await DB.setMember(V.team, x.user_id, role, Math.max(0, parseInt($('#wg').value, 10) || 0), $('#wk').checked, $('#no').value.trim()); sheetDirty = false; closeSheet(); await reload(); render(); toast('存好了'); });
+  $('#ok').onclick = e => busy(e.target, async () => { await DB.setMember(V.team, x.user_id, role, x.wage || 0, $('#wk').checked, $('#no').value.trim()); sheetDirty = false; closeSheet(); await reload(); render(); toast('存好了'); });
   const rm = $('#rm'); if (rm) rm.onclick = e => busy(e.target, async () => { if (!confirm(`把 ${x.name} 移出團隊？他之後的班會被拿掉。`)) return; await DB.remove(V.team, x.user_id); closeSheet(); await reload(); render(); });
 }
 function teamSheet() {

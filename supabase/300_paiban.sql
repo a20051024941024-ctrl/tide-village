@@ -232,3 +232,33 @@ do $$ declare t text; begin
     end if;
   end loop;
 exception when undefined_object then null; end $$;
+
+-- 員工自己選班：排班的人丟出缺人的時段，員工按「我要上」（還有位置、還沒過的才可以）
+create or replace function public.pb_pick(p_need uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare n public.pb_needs;
+begin
+  select * into n from public.pb_needs where id = p_need for update;
+  if n.id is null then raise exception '找不到這個班'; end if;
+  if public.pb_role(n.team_id) is null then raise exception '你不是這個團隊的人'; end if;
+  if n.day < (now() at time zone 'Asia/Taipei')::date then raise exception '這個班已經過了'; end if;
+  if exists (select 1 from public.pb_assigns where need_id = p_need and user_id = auth.uid()) then return; end if;
+  if (select count(*) from public.pb_assigns where need_id = p_need) >= n.cnt then raise exception '這個班已經滿了'; end if;
+  insert into public.pb_assigns (need_id, team_id, user_id) values (p_need, n.team_id, auth.uid());
+end $$;
+
+-- 員工取消自己選的班：只能在那週的回報截止之前；過了要用「換班」
+create or replace function public.pb_unpick(p_need uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare n public.pb_needs; t public.pb_teams; wk date; dl timestamp;
+begin
+  select * into n from public.pb_needs where id = p_need;
+  if n.id is null then raise exception '找不到這個班'; end if;
+  select * into t from public.pb_teams where id = n.team_id;
+  wk := n.day - ((extract(isodow from n.day)::int) - 1);
+  dl := (wk - 7 + ((t.dl_dow + 6) % 7))::timestamp + t.dl_time;
+  if (now() at time zone 'Asia/Taipei') > dl then raise exception '這週已經截止了，不能自己取消，請用「想換班」'; end if;
+  delete from public.pb_assigns where need_id = p_need and user_id = auth.uid();
+end $$;
+revoke all on function public.pb_pick(uuid), public.pb_unpick(uuid) from public, anon;
+grant execute on function public.pb_pick(uuid), public.pb_unpick(uuid) to authenticated;
