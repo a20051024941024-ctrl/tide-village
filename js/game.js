@@ -4918,8 +4918,10 @@ const CFX = { fx_spark: ['✨ 星光', '到 Lv.10', ['#fff6c8', '#ffe066'], () =
   fx_legend: ['💜 傳說紫焰', '釣到任何一條傳說魚', ['#d38cff', '#ff4fd8'], () => myFishPlates().length > 0], fx_rainbow: ['🌈 彩虹', '到 Lv.50', ['#ff5a5a', '#ffd34a', '#4fd88a', '#4fb3ff', '#b56bff'], () => lvOf(calcXP()) >= 50],
   fx_cying: ['🌸 櫻浪', '阿穎週拿到聯名釣竿', ['#ff7fb0', '#ffd1e3', '#ffffff'], () => (rec.owned || []).includes('rs_cying')], fx_cmo: ['🖤 黑影', '阿默週拿到聯名釣竿', ['#8a5cff', '#c7a8ff'], () => (rec.owned || []).includes('rs_cmo')], fx_cwan: ['🚕 夜騎', '阿萬週拿到聯名釣竿', ['#3ff0e0', '#9ffcf2'], () => (rec.owned || []).includes('rs_cwan')] };
 function cfxHas(k){ try { return !!(CFX[k] && CFX[k][3]()); } catch(e){ return false; } }
-function myCastFx(){ const k = LS.get('tide.cfx', ''); return k && cfxHas(k) ? k : null; }
-function castFxTrail(f, x, y, z, end){ const C = CFX[f.castFx]; if (!C) return; const cs = C[2], c = cs[Math.floor(Math.random() * cs.length)];
+function myCastFx(){ if (CFX_OFF) return null; const k = LS.get('tide.cfx', ''); return k && cfxHas(k) ? k : null; }
+/* v1120 作者：「拋竿特效不要，因為也沒什麼用」→ 整個關掉：自己的不顯示、別人的也不畫、成就頁那一區拿掉 */
+var CFX_OFF = true;
+function castFxTrail(f, x, y, z, end){ if (CFX_OFF) return; const C = CFX[f.castFx]; if (!C) return; const cs = C[2], c = cs[Math.floor(Math.random() * cs.length)];
   if (end){ for (const cc of cs) FX.emit(x, y + 0.1, z, Math.ceil(24 / cs.length), cc, 1.3, 2.4, 1.1); return; } FX.emit(x, y, z, 4, c, 0.18, 0.15, 0.8); }
 function nffFish(id){ const m = NFF_RE.exec(id || ''), f = m && FISH_BY_ID[m[1]]; return f && f.rarity === '傳說' ? f : null; }
 function myFishPlates(){ return Object.keys(rec.count || {}).filter(k => (rec.count[k] || 0) > 0 && FISH_BY_ID[k] && FISH_BY_ID[k].rarity === '傳說' && !FISH_BY_ID[k].rs).map(k => 'nfa_f_' + k); }
@@ -13568,7 +13570,7 @@ const ALL_TITLES = new Set(LV_TITLES.map(([, n]) => n).concat(ACH.filter(a => a.
 var Lv = { L:null, title: LS.get('tide.title', ''), seen: new Set(LS.get('tide.achSeen', [])), init: LS.get('tide.achInit', false) };
 function curTitle(){ return myTitles().some(t => t.name === Lv.title) ? Lv.title : ''; }
 function renderLvChip(){
-  let c = $('#lvChip'); if (!c){ c = document.createElement('span'); c.id = 'lvChip'; c.title = '等級和成就'; c.addEventListener('click', () => openSheet('ach')); const h1 = $('#brand h1'); if (h1) h1.appendChild(c); else return; }
+  let c = $('#lvChip'); if (!c){ c = document.createElement('span'); c.id = 'lvChip'; c.title = '等級和成就'; c.addEventListener('click', () => openMyAch()); const h1 = $('#brand h1'); if (h1) h1.appendChild(c); else return; }
   const xp = calcXP(), L = lvOf(xp), k = L >= 99 ? 1 : (xp - lvNeed(L)) / (lvNeed(L + 1) - lvNeed(L)); let tt = ''; try { tt = curTitle(); } catch(e){} const t = `⭐ Lv.${L}${tt ? `・${tt}` : ''}`; if (c._t !== t){ c.textContent = t; c._t = t; } c.style.setProperty('--k', (k * 100).toFixed(0) + '%');
 }
 async function claimLevels(){ if (!Cloud.on) return; const before = rec.coins, row = await cloudCall('claim_levels'); if (!row) return; const got = (Number(row.coins) || 0) - before; if (got > 0){ SFX.catch(); flash(`升級獎勵 🪙${got.toLocaleString()}！`, 2); } }
@@ -13593,19 +13595,25 @@ function lvTick(){
     flash(`成就達成：${a.icon} ${a.name}`, 2); SFX.catch(); ticker(`🏅 成就達成：<b>${esc(a.name)}</b>${a.title ? `，得到稱號「${esc(a.title)}」` : ''}${fresh.length > 1 ? `（還有 ${fresh.length - 1} 個）` : ''}`); }
 }
 setInterval(lvTick, 2500);
-function renderAch(body){
-  const xp = calcXP(), L = lvOf(xp), nx = lvNeed(L + 1), k = L >= 99 ? 1 : (xp - lvNeed(L)) / (nx - lvNeed(L));
-  const hd = el('div', 'lvhead'); hd.innerHTML = `<b>⭐ Lv.${L}</b><div class="lvbar"><i style="width:${(k * 100).toFixed(1)}%"></i></div><span>${L >= 99 ? '已經滿級了！' : `經驗 ${xp.toLocaleString()} / ${nx.toLocaleString()}`}</span>`; body.appendChild(hd);
-  body.appendChild(el('p', 'sub', '經驗值：釣到常見魚 +10、稀有魚 +40、傳說魚 +250，放流 +5，水下照片每種 +30。每升一級都有金幣獎勵（Lv × 50），連上雲端時自動發。'));
-  /* v283 改名字放在這裡（跟稱號在一起，點左上角等級就找得到） */
-  body.appendChild(el('div', 'dexhead', '✏️ 名字（顯示在頭上，大家都看得到）'));
+/* v1119 右上的「成就」：打開自己的名片、直接在「稱號成就」那一頁（沒連上雲端就用原本的成就頁） */
+function openMyAch(){ const uid = Cloud.on && Cloud.sb && Cloud.userId; if (!uid){ phoneGo('ach'); return; } openCard.tab = 'ach'; openCard(uid, (typeof myName === 'function' ? myName() : '') || '我'); }
+/* v1120 作者：「把改名放到原本的頭像旁邊」→ 改名那一列抽出來，名片名字旁邊的 ✏️ 打開它 */
+function nameEditRow(onDone){ const out = el('div', 'pc-rename');
   if (Kid.on){ const row = el('div', 'titles'), sa = el('select', 'txt'), sb = el('select', 'txt'); for (const a of KID_ADJ) sa.appendChild(new Option(a, a)); for (const b of KID_ANI) sb.appendChild(new Option(b, b));
     const cur = KID_ADJ.find(a => (nickname || '').startsWith(a)); if (cur){ sa.value = cur; sb.value = nickname.slice(cur.length); }
     const ok = el('button', 'tbtn', '改名'); ok.addEventListener('click', () => { if (nameLocked()) return; const v = sa.value + sb.value; nickname = v; LS.set('tide.nick', v); refreshMyName(); pushPresence(true); cloudProfile(); toast(`名字改成「${v}」了`); });
-    row.append(sa, sb, ok); body.appendChild(row); body.appendChild(el('p', 'sub', '兒童安全模式：名字從「形容詞＋動物」選。')); }
+    row.append(sa, sb, ok); out.appendChild(row); out.appendChild(el('p', 'sub', '兒童安全模式：名字從「形容詞＋動物」選。')); }
   else { const row = el('div', 'titles'), inp = el('input', 'txt'); inp.maxLength = 16; inp.value = nickname; inp.placeholder = (myId && profileNames[myId]) || '例如：小陳'; inp.style.cssText = 'flex:1 1 12em;min-width:0';
     const ok = el('button', 'tbtn', '改名'); const save = () => { if (nameLocked()){ inp.value = nickname; return; } const v = clean(inp.value.trim().slice(0, 16)); if (!v){ toast('名字不能是空的'); inp.value = nickname; return; } if (v === nickname){ toast('名字沒有改'); return; } nickname = v; inp.value = v; LS.set('tide.nick', v); refreshMyName(); pushPresence(true); cloudProfile(); toast(`名字改成「${v}」了`); };
-    ok.addEventListener('click', save); inp.addEventListener('keydown', e => { if (e.key === 'Enter') save(); }); row.appendChild(inp); row.appendChild(ok); body.appendChild(row); }
+    ok.addEventListener('click', save); inp.addEventListener('keydown', e => { if (e.key === 'Enter') save(); }); row.appendChild(inp); row.appendChild(ok); out.appendChild(row); }
+  out.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.textContent === '改名' && onDone) setTimeout(onDone, 30); });
+  return out; }
+function renderAch(body, opt){ opt = opt || {};
+  const xp = calcXP(), L = lvOf(xp), nx = lvNeed(L + 1), k = L >= 99 ? 1 : (xp - lvNeed(L)) / (nx - lvNeed(L));
+  const hd = el('div', 'lvhead'); if (opt.noName) hd.hidden = true; hd.innerHTML = `<b>⭐ Lv.${L}</b><div class="lvbar"><i style="width:${(k * 100).toFixed(1)}%"></i></div><span>${L >= 99 ? '已經滿級了！' : `經驗 ${xp.toLocaleString()} / ${nx.toLocaleString()}`}</span>`; body.appendChild(hd);
+  body.appendChild(el('p', 'sub', '經驗值：釣到常見魚 +10、稀有魚 +40、傳說魚 +250，放流 +5，水下照片每種 +30。每升一級都有金幣獎勵（Lv × 50），連上雲端時自動發。'));
+  /* v283 改名字放在這裡（跟稱號在一起，點左上角等級就找得到） */
+  if (!opt.noName){ body.appendChild(el('div', 'dexhead', '✏️ 名字（顯示在頭上，大家都看得到）')); body.appendChild(nameEditRow()); }
   body.appendChild(el('div', 'dexhead', '🏷️ 稱號（顯示在名字上面，大家都看得到）'));
   const tl = el('div', 'titles'), cur = curTitle();
   const none = el('button', 'tbtn' + (cur ? ' ghost' : ''), '不顯示'); none.addEventListener('click', () => { Lv.title = ''; Lv.cur = ''; LS.set('tide.title', ''); refreshMyName(); renderLvChip(); pushPresence(true); renderTab(); }); tl.appendChild(none);
@@ -13617,9 +13625,6 @@ function renderAch(body){
     if (!myFishPlates().length) fl.appendChild(el('span', 'sub2', '每一種傳說魚釣到，都會多一個那條魚顏色的名牌。'));
     for (const a of NFA) if (!nfaHas(a[0])){ const b = el('button', 'tbtn ghost lockd', `🔒 ${a[1].slice(2)}`); b.addEventListener('click', () => toast(`${a[1]}：${a[2]}就拿得到`)); fl.appendChild(b); }
     body.appendChild(fl); }
-  { const fl = el('div', 'titles'); body.appendChild(el('div', 'dexhead', '✨ 甩竿特效（浮標後面拖一道光，大家都看得到）')); { const cur = myCastFx(), setc = v => { LS.set('tide.cfx', v); refreshMyName(); pushPresence(true); renderTab(); };
-      const nb2 = el('button', 'tbtn' + (cur ? ' ghost' : ''), '不用'); nb2.addEventListener('click', () => setc('')); fl.appendChild(nb2);
-      for (const [k, C] of Object.entries(CFX)){ const has = cfxHas(k), b = el('button', 'tbtn' + (cur === k ? '' : ' ghost') + (has ? '' : ' lockd'), has ? C[0] : '🔒 ' + C[0].replace(/^\S+ /, '')); b.addEventListener('click', () => { if (!has){ toast(`${C[0]}：${C[1]}就拿得到`); return; } setc(k); toast(`${C[0]}換上了，甩竿看看`); }); fl.appendChild(b); } } body.appendChild(fl); }
   const done = ACH.filter(achDone).length; body.appendChild(el('div', 'dexhead', `🏅 成就（${done} / ${ACH.length}）`));
   const ul = el('ul', 'shoplist cols ach');
   for (const a of ACH.slice().sort((x, y) => achDone(y) - achDone(x))){ const ok = achDone(a), g = goalOf(a), c = Math.min(a.cur(), g), li = el('li', ok ? 'on' : 'lock'); li.appendChild(el('span', 'dishic', ok ? a.icon : '🔒'));
@@ -14957,7 +14962,7 @@ function duelWantBar(r){ let b = Duel.wb; if (!r){ if (b && !b.hidden) b.hidden 
 /* ===== v534 🪪 個人名片（作者 11/17：「我們是不是該加入像傳說對決，玩家個人展示系統」）=====
    在「朋友」分頁按玩家旁邊的「名片」（最上面有「我的名片」）。內容都是自己玩出來的：釣了幾條、圖鑑幾種、最大的魚、最重的三種魚、對決段位和戰績、釣友隊、一句自己寫的話。
    名片上可以直接邀對決、加好友、參觀小島。 */
-async function openCard(uid, name, peerId){ if (!Cloud.on || !Cloud.sb){ toast('要連上雲端才能看名片'); return; } if (!uid) return; closeSheet(); const c = duelCardOpen('pcard'); c.classList.add('pcard'); c.appendChild(el('h3', '', `🪪 ${name || '玩家'}`)); c.appendChild(el('p', 'sub', '載入中…'));
+async function openCard(uid, name, peerId){ if (!Cloud.on || !Cloud.sb){ toast('要連上雲端才能看名片'); return; } if (!uid) return; closeSheet(); const c = duelCardOpen('pcard'); if (openCard.tab){ c._tab = openCard.tab; openCard.tab = null; } c.classList.add('pcard'); c.appendChild(el('h3', '', `🪪 ${name || '玩家'}`)); c.appendChild(el('p', 'sub', '載入中…'));
   const r = await festRpc('player_card', { p_uid: uid }); if (!Duel.card || Duel.card !== c) return; if (!r || r.err){ c.innerHTML = ''; c.appendChild(el('p', '', (r && r.err) || '讀不到這張名片')); const x = el('button', 'tbtn ghost', '關閉'); x.addEventListener('click', () => duelCardClose('pcard')); c.appendChild(x); return; }
   cardDraw(c, r, peerId); }
 /* v537 作者：「點好友看得到嗎，然後應該在頭像那裡」→ 名單裡的頭像、名字點下去就是名片 */
@@ -15256,7 +15261,7 @@ function cardDraw(c, r, peerId){ c.innerHTML = ''; c.classList.add('pcard', 'pca
   /* 右上：頭像＋名字＋等級＋一句話｜段位徽章 */
   const head = el('div', 'pc-head'), hb = el('div', 'pc-hb'), info = el('div', 'pc-info'); right.appendChild(head); head.appendChild(hb);
   try { const av = isMe ? myAvatar() : r.avatar, src = avatarSrc(av, 192, gr, k3r) || avatarSrc('c:b0f1x0p0a4z0', 192, gr, k3r); if (src){ const im = el('img', 'pc-av'); im.src = src; im.alt = ''; if (isMe){ im.style.cursor = 'pointer'; im.title = '換大頭照'; im.addEventListener('click', () => cardStudio(c, r, peerId)); } hb.appendChild(im); if (isMe){ const cam = el('button', 'pc-cam', '📸'); cam.title = '換大頭照'; cam.addEventListener('click', () => cardStudio(c, r, peerId)); hb.appendChild(cam); } } } catch(e){}
-  hb.appendChild(info); info.appendChild(el('h3', '', nm)); if (title) info.appendChild(el('div', 'pc-title', title));
+  hb.appendChild(info); { const h3 = el('h3', '', nm); info.appendChild(h3); if (isMe){ const pb = el('button', 'pc-pen', '✏️'); pb.title = '改名'; pb.setAttribute('aria-label', '改名'); pb.addEventListener('click', () => { const ex = info.querySelector('.pc-rename'); if (ex){ ex.remove(); return; } const row = nameEditRow(() => { if (h3.firstChild) h3.firstChild.textContent = nickname; row.remove(); }); h3.after(row); const ip = row.querySelector('input'); if (ip){ ip.focus(); ip.select(); } }); h3.appendChild(pb); } } if (title) info.appendChild(el('div', 'pc-title', title));
   { const lv = el('div', 'pc-lv'); lv.appendChild(el('b', '', `Lv.${L || 1}`)); if (isMe){ const bar = el('span', 'pc-xp'), fill = el('i', ''); fill.style.width = Math.round(clamp(xk, 0, 1) * 100) + '%'; bar.appendChild(fill); lv.appendChild(bar); lv.appendChild(el('small', '', xpTx)); } info.appendChild(lv); }
   { let mt = String(r.motto || '').slice(0, 30); try { mt = clean(mt); } catch(e){} const q = el('p', 'pc-motto', mt ? `「${mt}」` : isMe ? '（還沒寫一句話）' : ''); if (isMe){ const eb = el('button', 'pc-pen', '✏️'); eb.title = '改一句話'; eb.addEventListener('click', async () => { const v = prompt('寫一句話放在名片上（最多 30 個字，留空就是不寫）', r.motto || ''); if (v == null) return; const o = await festRpc('player_set_motto', { p_text: v }); if (o && o.ok){ r.motto = o.motto; cardDraw(c, r, peerId); } }); q.appendChild(eb); } if (mt || isMe) info.appendChild(q); }
   { const rk = el('div', 'pc-rank'); const D = r.duel, tt = duelTierOf(D ? D.stars : 0); rk.appendChild(el('div', 'pc-rk-ic', tt[2])); rk.appendChild(el('b', '', D ? tt[1] : '還沒打排位賽')); rk.appendChild(el('span', '', D ? `${D.stars}⭐・${D.wins} 勝 ${D.losses} 敗` : '背包 → 排位賽')); if (D && D.prev) rk.appendChild(el('small', '', `上一季最高：${D.prev.tier}`)); else if (D && D.best >= 2) rk.appendChild(el('small', '', `最多 ${D.best} 連勝`)); head.appendChild(rk); }
@@ -15288,10 +15293,9 @@ function cardDraw(c, r, peerId){ c.innerHTML = ''; c.classList.add('pcard', 'pca
     if (!ul.children.length) ul.appendChild(el('p', 'sub', '還沒有釣到魚')); sec.appendChild(ul); P1.appendChild(sec); }
   { const sp = r.sports || {}, sec = el('div', 'pc-sec'); sec.appendChild(el('div', 'pc-st', '🎱 撞球戰績')); const g = el('div', 'pc-stats pc-sport'); for (const [k, ic, lab] of [['pool', '🎱', '撞球']]){   /* v1023 體育場拿掉了，足球、籃球、羽球的戰績不再顯示 */ const x = k === 'pool' && (sp.pool || sp.zhe) ? { w: ((sp.pool || {}).w || 0) + ((sp.zhe || {}).w || 0), l: ((sp.pool || {}).l || 0) + ((sp.zhe || {}).l || 0) } : sp[k], d = el('div', 'pc-stat'); d.appendChild(el('i', '', ic)); d.appendChild(el('span', '', lab)); d.appendChild(el('b', '', x ? `${x.w} 勝 ${x.l} 敗` : '—')); if (x && x.d) d.appendChild(el('span', '', `${x.d} 平`)); g.appendChild(d); } sec.appendChild(g); P2.appendChild(sec); }   /* v544 */
   /* 稱號、成就（自己的看得到全部；別人的只看得到他現在掛的稱號） */
-  if (isMe){ try { const ts = myTitles(), sec = el('div', 'pc-sec'); const st = el('div', 'pc-st', `🎖 稱號　${ts.length} 個`); sec.appendChild(st); const box = el('div', 'pc-chips');
-      /* v1119 維護室：作者截圖「這裡換稱號三個字不要，改成點一下就可以換」→ 拿掉「換稱號 ›」，稱號直接點就換；以前只列最近 8 個，現在全部列出來才都選得到 */
-      for (const t of ts.slice().reverse()){ const ch = el('button', 'pc-chip' + (t.name === title ? ' on' : ''), t.name); ch.type = 'button'; ch.title = t.how || ''; ch.addEventListener('click', e => { e.stopPropagation(); if (ch.classList.contains('on')) return; Lv.title = t.name; Lv.cur = t.name; LS.set('tide.title', t.name); refreshMyName(); renderLvChip(); pushPresence(true); for (const o of box.querySelectorAll('.pc-chip')) o.classList.toggle('on', o === ch); let tt = c.querySelector('.pc-title'); if (!tt){ const h = c.querySelector('h3'); if (h){ tt = el('div', 'pc-title', ''); h.after(tt); } } if (tt) tt.textContent = t.name; try { SFX.click(); } catch(e2){} toast(`稱號「${t.name}」顯示在你的名字上面了`); }); box.appendChild(ch); } if (!ts.length) box.appendChild(el('span', 'sub', '還沒有稱號')); sec.appendChild(box); P3.appendChild(sec); } catch(e){}
-    try { const done = ACH.filter(a => { try { return a.cur() >= a.goal; } catch(e){ return false; } }), sec = el('div', 'pc-sec'); const st = el('div', 'pc-st', `🏅 成就　${done.length}／${ACH.length}`); const mb = el('button', 'pc-more', '看全部 ›'); mb.addEventListener('click', () => { duelCardClose('pcard'); openSheet('ach'); }); st.appendChild(mb); sec.appendChild(st); const box = el('div', 'pc-ach'); for (const a of done.slice(-8).reverse()){ const b = el('span', 'pc-medal', a.icon || '🏅'); b.title = a.name; box.appendChild(b); } if (!done.length) box.appendChild(el('span', 'sub', '還沒有完成的成就')); sec.appendChild(box); P3.appendChild(sec); } catch(e){} }
+  /* v1119 作者：「把（成就）這裡的東西全部移到（名片的稱號成就）這裡，然後換稱號不要，變成點一下就可以直接換」→ 名片的「稱號成就」頁直接放整個成就頁：等級、名字、稱號（點一下就換）、名牌框、全部成就 */
+  if (isMe && !P3.hidden){ const host = el('div', 'pc-achfull'); host.style.cssText = 'max-height:calc(100dvh - 120px);overflow-y:auto;padding-right:4px'; const draw = () => { const y = host.scrollTop; host.innerHTML = ''; try { renderAch(host, { noName: true }); } catch(e){ console.warn('ach', e); } host.scrollTop = y; };
+    draw(); host.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(draw, 30); }); P3.appendChild(host); }
   const row = el('div', 'dc-btns pc-btns');
   if (!isMe){ if (peerId && peers.get(peerId)){ const dz = el('button', 'tbtn', '⚔️ 邀對決'); dz.addEventListener('click', () => { duelCardClose('pcard'); duelInvite(r.id, nm); }); row.appendChild(dz); }
     if (!Kid.on && !isFriend(r.id)){ const af = el('button', 'tbtn ghost', '加好友'); af.addEventListener('click', () => { af.disabled = true; addFriend(r.id, nm); }); row.appendChild(af); }
@@ -21382,7 +21386,10 @@ function renderBag(body){ const SECS = [];
   { const ds = rec.dishes || []; if (ds.length){ const ul = sec('🍱 料理', '吃了以後接下來幾次拋竿有加成'); const by = new Map(); for (const d of ds){ const k = d.r + ':' + d.q; if (!by.has(k)) by.set(k, []); by.get(k).push(d); }
       for (const [, list] of by){ const d = list[0], rc = RECIPES[d.r]; if (!rc) continue; row(ul, rc.icon, `${rc.name} ${'★'.repeat(d.q || 1)} ×${list.length}`, rc.desc, '吃', () => { eatDish(d.t); renderTab(); }); } } }
   // 潛水用品、蝦竿
-  { const dv = DIVE_GEAR.filter(g => hasDive(g.id)); if (dv.length){ const ul = sec('🤿 潛水用品'); for (const g of dv) row(ul, g.icon, g.name, g.desc); } }
+  /* v1120 作者：「氧氣瓶升級了，原本的就不要了，反正也沒辦法切換」→ 包包裡氧氣瓶只留最大的那支；裝備組不再寫「60 秒」 */
+  { const own = DIVE_GEAR.filter(g => hasDive(g.id)), tanks = own.filter(g => /^dive_tank/.test(g.id)), best = tanks[tanks.length - 1];
+    const dv = own.filter(g => !/^dive_tank/.test(g.id) || g === best);
+    if (dv.length){ const ul = sec('🤿 潛水用品'); for (const g of dv) row(ul, g.icon, g.name, g.id === 'dive_suit' && best ? '潛水衣、面鏡、蛙鞋。有了這套，阿海才肯帶你下水。' : g.desc); } }
   const wrap = el('div', 'bagwrap'), cats = el('div', 'bagcats'), pane = el('div', 'bagpane'); wrap.append(cats, pane); body.appendChild(wrap);
   let cur = SECS.find(S => S.title === renderBag.sel) || SECS[0];
   for (const S of SECS){ const m = /^(\S+)\s+(.*)$/.exec(S.title) || [0, '🎒', S.title], b = el('button', 'bagcat' + (S === cur ? ' sel' : '')); b.appendChild(el('span', 'bcic', m[1])); b.appendChild(el('span', 'bct', m[2])); if (S.items.length > 1) b.appendChild(el('span', 'bcn', String(S.items.length))); if (S.items.some(it => it.on)) b.classList.add('using');
@@ -21876,7 +21883,7 @@ $$('#emotes [data-emote]').forEach(b => b.addEventListener('click', () => emote(
   mk('bqSet', '⚙️ 設定', () => openSheet('settings'));
   mk('bqFest', '🎪 活動', () => { curTab = 'events'; openSheet('events'); });   /* v1018 節慶收進活動 */
   mk('bqPet', '🐾 寵物', () => { Pets.atShop = false; Pets.turtle = false; openSheet('pets'); loadPets(true); });
-  mk('bqQuest', '📜 任務', () => openSheet('quest')); mk('bqAch', '🏅 成就', () => openSheet('ach')); mk('bqHelp', '❓ 玩法', () => openSheet('help'));
+  mk('bqQuest', '📜 任務', () => openSheet('quest')); mk('bqAch', '🏅 成就', () => openMyAch()); mk('bqHelp', '❓ 玩法', () => openSheet('help'));
   mk('bqLogin', '🔑 登入', () => { if (Cloud.isAnon && Cloud.ui){ Cloud.ui.step = 'idle'; } openSheet('style'); setTimeout(() => { const cb = document.querySelector('#sheet .cloudbox'); if (cb) cb.scrollIntoView({ block:'center' }); }, 150); }, '登入、綁定 Email、換裝置');
   const upd = () => { const c = friendCode(), id = $('#bqId'), lg = $('#bqLogin'); if (id){ id.textContent = c ? '🆔 ' + c : '🆔 ———'; id.classList.toggle('off', !c); }
     if (lg){ const anon = !Cloud.on || Cloud.isAnon; lg.textContent = anon ? '🔑 登入' : '👤 帳號'; lg.classList.toggle('hot', !!(Cloud.on && Cloud.isAnon)); } };
@@ -26676,7 +26683,7 @@ const UI_GROUPS = [
   { k:'map',   ic:'🗺️', lab:'地圖',  tabs:[['map', '地圖']] },
   { k:'today', ic:'🎁', lab:'今天',  tabs:[['quest', '📅 今天'], ['events', '🎪 活動']] },   /* v1090 作者：「今天、活動合在一起」 */
   { k:'bag',   ic:'🎒', lab:'背包',  tabs:[['bag', '包包'], ['rig2', '🎣 釣組'], ['look', '🎨 外觀'], ['tank', '🧺 魚簍'], ['pets', '寵物'], ['wild', '🏝️ 荒島']] },
-  { k:'dex',   ic:'📖', lab:'圖鑑',  tabs:[['dex', '圖鑑'], ['gyotaku', '魚拓'], ['rank', '排行榜'], ['ach', '成就']] },
+  { k:'dex',   ic:'📖', lab:'圖鑑',  tabs:[['dex', '圖鑑'], ['gyotaku', '魚拓'], ['rank', '排行榜']] },
   { k:'fr',    ic:'👥', lab:'朋友',  tabs:[['people', '好友'], ['dm', '💬 訊息']] },
   { k:'style', ic:'👕', lab:'造型',  tabs:[['closet', '衣櫃'], ['style', '頭像・帳號']] },
   { k:'set',   ic:'⚙️', lab:'設定',  tabs:[['settings', '設定'], ['help', '玩法']] } ];
@@ -26690,12 +26697,12 @@ function ui3Tabs(){ if (!UI3.on) return; const T = $('#tabs'); if (!T) return; c
 /* v1087 作者：「整體太亂了」（貼了一張排得很清楚的設計圖）→ 照那張的規則重排，底部不加按鈕：
    右上一排：活動、任務、成就、好友、≡ 選單（手機裡的全部東西）；左邊一直排：地圖、背包、商店、圖鑑；上面中間：金幣、愛海點數、魚收集了幾種。
    所有按鈕同一種樣子（圓的、立體、白邊）；「今天」那塊大面板拿掉，改成「任務」按鈕上的數字。 */
-const UI3_TOP = [['quest', '📋', '今天', '#4fb07a'], ['build', '🔨', '建造', '#e0713f'], ['ach', '🏆', '成就', '#f2b532'], ['people', '👫', '好友', '#e86a8a'], ['ph', '📱', '手機', '#3f6fd0']];   /* v1118 作者：「選單改成原本的手機」 */
+const UI3_TOP = [['quest', '📋', '今天', '#4fb07a'], ['build', '🔨', '建造', '#e0713f'], ['people', '👫', '好友', '#e86a8a'], ['ph', '📱', '手機', '#3f6fd0']];   /* v1118 作者：「選單改成原本的手機」 */
 const UI3_SIDE = [['map', '🗺️', '地圖', '#3fa0d0'], ['bag', '🎒', '背包', '#e0713f'], ['island', '🛒', '商店', '#8e6bd0'], ['dex', '📖', '圖鑑', '#2fb0a8']];
 function ui3Btn(k, ic, lab, col, fn){ const b = document.createElement('button'); b.className = 'mbtn panel g3'; b.dataset.group = k; b.setAttribute('aria-label', lab); b.style.setProperty('--ic', col);
   b.innerHTML = `<span class="g3i">${ic}</span><span class="g3l">${i18nT(lab)}</span>`; b.addEventListener('click', () => { SFX.click(); fn(); }); return b; }
 function ui3Menu(){ const M = $('#menu'); if (!M) return; M.innerHTML = '';
-  for (const [k, ic, lab, col] of UI3_TOP) M.appendChild(ui3Btn(k, ic, lab, col, () => k === 'ph' ? phoneOpen() : k === 'build' ? ui3Build() : phoneGo(k)));
+  for (const [k, ic, lab, col] of UI3_TOP) M.appendChild(ui3Btn(k, ic, lab, col, () => k === 'ph' ? phoneOpen() : k === 'build' ? ui3Build() : k === 'ach' ? openMyAch() : phoneGo(k)));
   let S = $('#side3'); if (!S){ S = document.createElement('div'); S.id = 'side3'; document.body.appendChild(S); } S.innerHTML = '';
   for (const [k, ic, lab, col] of UI3_SIDE) S.appendChild(ui3Btn(k, ic, lab, col, () => k === 'island' ? phoneGo('island') : ui3OpenGroup(k)));
   let C = $('#cur3'); if (!C){ C = document.createElement('div'); C.id = 'cur3'; document.body.appendChild(C); }
@@ -26846,6 +26853,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1120', d:'12/3', items:[['🎖','成就不再是單獨一頁：點左上角自己的頭像 → 名片的「稱號成就」，稱號、名牌框、全部成就都在那裡，稱號點一下就換'], ['✏️','改名搬到名片上名字旁邊的 ✏️'], ['✨','拿掉甩竿特效'], ['🫧','包包裡氧氣瓶升級後只留最大的那支'], ['🗣️','村民吵完架三天內不會再吵，會慢慢和好；村報八卦同一對只寫一次']] },
   { id:'u1119', d:'12/3', items:[['🎖','名片的「稱號成就」：稱號直接點一下就換，不用再跳到別頁'], ['💬','聊天框展開以後不會一碰就收：點遊戲畫面或最下面那一行才收，打字的時候不會收']] },
   { id:'u1118', d:'12/3', items:[['👥','好友頁「周圍」：點「⋯」跳出來的選單不會再馬上收回去'], ['💬','聊天框展開以後，點那幾句話或點框框外面就會收起來'], ['🙂','「周圍」名單：沒選頭像的人會顯示他現在的造型，不再只有笑臉']] },
   { id:'u1110', d:'12/2', items:[['🐟','魚市場桌上的魚原本直直立著，改成側躺在冰上。']] },
@@ -27354,7 +27362,7 @@ const PH_COL = { tidego: ['#ffd84a', '#f2a200'], map: ['#5fd0ff', '#1f7fd8'], ph
   photo: ['#6a7480', '#2b313a'], dex: ['#c79a6b', '#8a5a2b'], gyotaku: ['#f2efe6', '#bfb6a0'], tank: ['#7ad0f0', '#1f6fb8'], pets: ['#ffb88a', '#e07a3a'], island: ['#9ee07a', '#3fa83a'], isleapp: ['#7ac8f0', '#2f8fd0'], closet: ['#d8a8ff', '#8a4fe0'], ach: ['#ffd84a', '#c88a00'], seachart: ['#5a8ac8', '#1f3f78'], help: ['#a8b8c8', '#5a6a7a'], settings: ['#c8ced6', '#6a7480'] };
 /* v1118 作者：「重複的東西不要放」「最下面這三個按鈕不要，會擋到」→ 畫面上已經有按鈕的（今天、成就、好友、地圖、商店、圖鑑）手機裡不再放一次；最下面那排底座拿掉 */
 const PH_DOCK = [];
-function phDup(tab){ if (!UI3.on) return false; return [...UI3_TOP, ...UI3_SIDE].some(x => x[0] === tab) || tab === 'island'; }   /* v1089 作者：「把訊息跟好友那個合在一起」→ 好友頁上面多一個「訊息」分頁 */
+function phDup(tab){ if (!UI3.on) return false; return [...UI3_TOP, ...UI3_SIDE].some(x => x[0] === tab) || tab === 'island' || tab === 'ach'; }   /* v1120 成就頁不單獨放了：點左上角自己的頭像 → 名片「稱號成就」 */   /* v1089 作者：「把訊息跟好友那個合在一起」→ 好友頁上面多一個「訊息」分頁 */
 function renderPhone(body){ const scr = el('div', 'ph-home ph2');
   { const top = el('div', 'ph-top'), ck = $('#clock'), wx = $('#wxChip'); top.appendChild(el('span', '', ((ck && ck.textContent) || '').trim())); top.appendChild(el('span', '', ((wx && wx.textContent) || '').trim())); scr.appendChild(top); }
   const un = phoneUnread(), fr = phoneFrN(), all = [].concat(...PHONE_APPS.map(x => x[1])), by = Object.fromEntries(all.map(a => [a[0], a]));

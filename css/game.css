@@ -1619,6 +1619,7 @@ html.vvfix #c{width:100%!important;height:100%!important}
 #duelCard .pc-lv small{font-size:10.5px;color:#5a6b7a}
 #duelCard.pcard2 .pc-motto{margin:3px 0 0;font-size:13px;text-align:left}
 #duelCard .pc-pen{border:0;background:none;font-size:13px;padding:0 4px}
+#duelCard .pc-rename{margin:4px 0 2px}#duelCard .pc-rename .titles{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#duelCard .pc-rename input{height:34px;font-size:15px}#duelCard h3 .pc-pen{font-size:15px;vertical-align:middle}
 #duelCard .pc-rank{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:linear-gradient(#27356b,#18334a);color:#fff;border-radius:14px;padding:6px 14px;min-width:104px;text-align:center}
 #duelCard .pc-rk-ic{font-size:30px;line-height:1.1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
 #duelCard .pc-rank b{color:#ffd86a;font-size:14px}
