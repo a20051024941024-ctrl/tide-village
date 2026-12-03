@@ -1146,6 +1146,12 @@ body.photo #ticker, body.photo #sailComp, body.photo #evChip, body.photo #owPhot
 body.kid #chatIn, body.kid #chatSend, body.kid .sh-qf{display:none!important}
 #kidQ{display:flex;flex-wrap:wrap;gap:6px;padding:6px;margin-top:6px;max-width:min(92vw,520px)}
 #kidQ[hidden]{display:none}
+/* v1111 兒童模式快速聊天：平常只有一顆按鈕，點了才打開 */
+body.kid #kidQ{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--gb) + 64px);z-index:16;pointer-events:auto;max-height:46vh;overflow:auto;justify-content:center}
+body.kid.kidq #kidQ:not([hidden]){display:flex}
+#kidQBtn{display:none}
+body.kid #kidQBtn:not([hidden]){display:block;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--gb) + 10px);z-index:16;border:0;border-radius:999px;padding:10px 18px;background:#ffffffee;color:#18334a;font-weight:800;font-size:15px;box-shadow:0 2px 8px #0003;pointer-events:auto}
+body.kid.kidq #kidQBtn{background:#18334a;color:#fff}
 #kidQ button{border:0;border-radius:14px;padding:8px 12px;background:#eaf5fb;color:#18334a;font-size:15px;min-height:40px}
 #ageGate{position:fixed;inset:0;z-index:300;background:rgba(14,34,52,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 #ageGate .ag{background:#fff;border-radius:18px;padding:20px 22px;max-width:420px;width:100%;color:#18334a;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}

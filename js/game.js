@@ -1167,6 +1167,7 @@ const Quality = {
   setting: LS.get('tide.quality', 'auto'),   // 'auto' | 'low' | 'mid' | 'high'
   tier: 'mid',
   detect(){
+    if (LS.get('tide.autoLow', false)) return 'low';   /* v1111 上次玩的時候降到最低解析度還是卡 */
     if (!isTouch) return 'high';
     const mem = navigator.deviceMemory || 4, cores = navigator.hardwareConcurrency || 4;
     if (mem <= 3 || cores <= 4) return 'low';
@@ -14494,7 +14495,9 @@ function poolTrace(T, dx, dy){ const c = T.b[0], R = PB.R; let best = 1e9, hit =
 /* ---- 畫面：球桌、球、球桿 ---- */
 /* v608 🎱 魚花色球組＋🐠 水族撞球桌（作者選的 2、5）：在撞球畫面按「🐠 魚花色」切換，只改你自己看到的樣子。
    球：原本的顏色和號碼不變（才分得出全色、花色），兩個號碼中間各畫一條你圖鑑裡釣過的魚；桌面：變成水面，你魚缸裡的魚的影子在下面慢慢游 */
-function poolSkinOn(){ try { return LS.get('tide.poolSkin', '') === 'fish'; } catch(e){ return false; } }
+/* v1111 作者：「撞球改成原本的樣子，魚花色那些先不要」→ POOL_CLASSIC：不用魚花色球、桌上不做水光／漣漪／泡泡、球袋和庫邊點換回一般的黑袋、白點（要恢復就改成 false） */
+const POOL_CLASSIC = true;
+function poolSkinOn(){ if (POOL_CLASSIC) return false; try { return LS.get('tide.poolSkin', '') === 'fish'; } catch(e){ return false; } }
 function poolFishIds(){ const L = Object.keys(rec.count || {}).filter(k => FISH_BY_ID[k] && !FISH_BY_ID[k].of && !FISH_BY_ID[k].fest).sort((a, b) => (rec.count[b] || 0) - (rec.count[a] || 0)); return L.length ? L : ['tilapia', 'carp', 'ayu']; }
 /* v611 作者：「魚花色的球看不清楚，水族桌面也完全不行」→ 重做：
    球：解析度加倍，球身就是那條魚的顏色（全色球整顆、花色球是中間那一圈），正面和背面各畫一條大大的魚（白色描邊），號碼改到兩側的小白圓
@@ -14593,8 +14596,8 @@ function buildPoolHall(){ const S = POOLH, g = new THREE.Group(); scene.add(g); 
     const cu = '#155a73', rl = '#7a5434', ch = 0.045, cw = 0.05;
     for (const sx of [-1, 1]){ for (const sz of [-1, 1]){ const z0 = 0.085, z1 = HL - 0.09, L = z1 - z0; P(cw, ch, L, cu, sx * (HW + cw / 2), ty + ch / 2 - 0.004, sz * (z0 + L / 2), false); } P(0.13, 0.06, 2 * HL + 0.34, rl, sx * (HW + cw + 0.065), ty + 0.03, 0); }
     for (const sz of [-1, 1]){ const L = 2 * (HW - 0.09); P(L, ch, cw, cu, 0, ty + ch / 2 - 0.004, sz * (HL + cw / 2), false); P(2 * HW + 0.36, 0.06, 0.13, rl, 0, ty + 0.03, sz * (HL + cw + 0.065)); }
-    for (const [px, pz, r] of [[-HW, -HL, 0.07], [HW, -HL, 0.07], [-HW, HL, 0.07], [HW, HL, 0.07], [-HW - 0.025, 0, 0.06], [HW + 0.025, 0, 0.06]]){ const pk = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.012, 16), poolSwirlMat()); pk.position.set(px, ty + 0.002, pz); tg.add(pk); }
-    for (const sx of [-1, 1]) for (let i = 1; i < 8; i++){ if (i === 4) continue; { const st = new THREE.Mesh(poolStarGeo(), poolStarMat()); st.position.set(sx * (HW + cw + 0.065), ty + 0.061, -HL + i * HL / 4); st.rotation.set(-Math.PI / 2, 0, i * 0.7); tg.add(st); } }
+    for (const [px, pz, r] of [[-HW, -HL, 0.07], [HW, -HL, 0.07], [-HW, HL, 0.07], [HW, HL, 0.07], [-HW - 0.025, 0, 0.06], [HW + 0.025, 0, 0.06]]){ const pk = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.012, 16), POOL_CLASSIC ? (Pool.pkM || (Pool.pkM = new THREE.MeshBasicMaterial({ color: '#0a0a0c' }))) : poolSwirlMat()); pk.position.set(px, ty + 0.002, pz); tg.add(pk); }
+    for (const sx of [-1, 1]) for (let i = 1; i < 8; i++){ if (i === 4) continue; { const st = POOL_CLASSIC ? new THREE.Mesh(Pool.dotG || (Pool.dotG = new THREE.CircleGeometry(0.011, 12)), Pool.dotM || (Pool.dotM = new THREE.MeshBasicMaterial({ color: '#f3ead2', side: THREE.DoubleSide }))) : new THREE.Mesh(poolStarGeo(), poolStarMat()); st.position.set(sx * (HW + cw + 0.065), ty + 0.061, -HL + i * HL / 4); st.rotation.set(-Math.PI / 2, 0, i * 0.7); tg.add(st); } }
     { const ln = P(2 * HW, 0.002, 0.006, '#5fb4cf', 0, ty + 0.0015, -HL / 2, false); ln.receiveShadow = false; }
     addBoxCol(T.ox - 0.06, T.oz, 2 * HW + 0.52, 2 * HL + 0.4);
     const balls = []; for (let n = 0; n < 16; n++){ const m = new THREE.Mesh(ballGeo, new THREE.MeshStandardMaterial({ map: texs[n], roughness: 0.25, metalness: 0.05 })); m.castShadow = true; m.rotation.set(n * 1.7, n * 2.3, n * 0.9); m.userData.dyn = true; tg.add(m); balls.push(m); }
@@ -14680,13 +14683,13 @@ function poolCausMat(){ if (Pool.causMat) return Pool.causMat; const tx = new TH
 function poolFxGet(kind){ Pool.fxL = Pool.fxL || []; let o = Pool.fxL.find(f => !f.on && f.kind === kind); if (!o){ const n = Pool.fxL.filter(f => f.kind === kind).length; if (n >= (kind === 'bub' ? 60 : 18)){ o = Pool.fxL.filter(f => f.kind === kind).sort((a, b) => b.t - a.t)[0]; } else {
     const m = new THREE.MeshBasicMaterial({ color: kind === 'ring' ? '#dff6ff' : '#eafaff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }), me2 = new THREE.Mesh(kind === 'ring' ? (Pool.fxRG || (Pool.fxRG = new THREE.RingGeometry(0.82, 1, 24))) : (Pool.fxBG || (Pool.fxBG = new THREE.SphereGeometry(1, 6, 5))), m); me2.userData.dyn = true; me2.renderOrder = 2; if (kind === 'ring') me2.rotation.x = -Math.PI / 2; o = { kind, m: me2 }; Pool.fxL.push(o); } }
   o.on = true; o.t = 0; return o; }
-function poolFx(T, k, x, y, v){ const M = T.m; if (!M || !inPoolHall()) return; const put = (o, X, Y, H) => { if (o.m.parent !== M.tg) M.tg.add(o.m); o.m.visible = true; o.m.position.set(Y, M.ty + H, X); o.x = X; o.y = Y; o.h = H; };
+function poolFx(T, k, x, y, v){ const M = T.m; if (POOL_CLASSIC || !M || !inPoolHall()) return; const put = (o, X, Y, H) => { if (o.m.parent !== M.tg) M.tg.add(o.m); o.m.visible = true; o.m.position.set(Y, M.ty + H, X); o.x = X; o.y = Y; o.h = H; };
   if (k === 'ring'){ const o = poolFxGet('ring'); o.life = 0.55; o.r0 = PB.R * 1.1; o.r1 = PB.R * (2.2 + v * 2.5); o.a = 0.35 + v * 0.4; put(o, x, y, 0.003); return; }
   if (k === 'bub'){ const o = poolFxGet('bub'); o.life = 0.55 + Math.random() * 0.3; o.sz = 0.006 + Math.random() * 0.006; o.a = 0.75; o.vx = (Math.random() - 0.5) * 0.02; o.vy = (Math.random() - 0.5) * 0.02; o.vz = 0.05 + Math.random() * 0.04; put(o, x, y, PB.R * 0.4); return; }
   if (k === 'pot'){ const sx = x < 0 ? -1 : 1, sy = y < 0 ? -1 : 1, side = Math.abs(x) < 0.3, px = side ? 0 : sx * PB.HL, py = sy * PB.HW;
     for (let n = 0; n < 2; n++){ const o = poolFxGet('ring'); o.life = 0.7 + n * 0.25; o.r0 = 0.03; o.r1 = 0.16 + n * 0.08; o.a = 0.8; put(o, px, py, 0.004); }
     for (let n = 0; n < 12; n++){ const o = poolFxGet('bub'); o.life = 0.7 + Math.random() * 0.6; o.sz = 0.007 + Math.random() * 0.012; o.a = 0.9; o.vx = (Math.random() - 0.5) * 0.12; o.vy = (Math.random() - 0.5) * 0.12; o.vz = 0.12 + Math.random() * 0.18; put(o, px, py, 0.01); } } }
-function poolFxTick(dt, t){ if (Pool.swirlTx) Pool.swirlTx.rotation = -t * 2.2; if (Pool.causTx){ Pool.causTx.offset.set(Math.sin(t * 0.21) * 0.25, t * 0.025); } { const sk = poolSkinOn(); for (const T of Pool.tables) if (T.causM) T.causM.visible = !sk; }
+function poolFxTick(dt, t){ if (Pool.swirlTx) Pool.swirlTx.rotation = -t * 2.2; if (Pool.causTx){ Pool.causTx.offset.set(Math.sin(t * 0.21) * 0.25, t * 0.025); } { const sk = poolSkinOn(); for (const T of Pool.tables) if (T.causM) T.causM.visible = !sk && !POOL_CLASSIC; }
   if (!Pool.fxL) return; for (const o of Pool.fxL){ if (!o.on) continue; o.t += dt; const u = o.t / o.life; if (u >= 1){ o.on = false; o.m.visible = false; continue; }
     if (o.kind === 'ring'){ const r = o.r0 + (o.r1 - o.r0) * (1 - (1 - u) * (1 - u)); o.m.scale.setScalar(r); o.m.material.opacity = o.a * (1 - u); }
     else { o.x += o.vx * dt; o.y += o.vy * dt; o.h += o.vz * dt; o.m.position.set(o.y, o.m.position.y + o.vz * dt, o.x); o.m.scale.setScalar(o.sz * (1 + u * 0.6)); o.m.material.opacity = o.a * (1 - u * u); } } }
@@ -14761,7 +14764,7 @@ function poolHudBuild(){ if (Pool.hud) return; const h = el('div'); h.id = 'pool
   document.body.appendChild(h); Pool.hud = h; const pad = $('.pl-pad', h), pow = $('.pl-pow', h);
   { const V = { cue: '🎯 球桿視角', top: '🔭 看全桌', zoom: '🔍 近看' }, NX = { cue: 'top', top: 'zoom', zoom: 'cue' }; let v0 = 'cue'; try { v0 = LS.get('tide.poolView') || 'cue'; } catch(e){} if (!V[v0]) v0 = 'cue'; Pool.view = v0; Pool.zoom = v0 === 'zoom';
     const zb = el('button', 'pl-zoom panel', V[v0]); h.appendChild(zb); zb.title = '換視角'; zb.addEventListener('click', () => { Pool.view = NX[Pool.view || 'cue']; Pool.zoom = Pool.view === 'zoom'; zb.textContent = V[Pool.view]; try { LS.set('tide.poolView', Pool.view); } catch(e){} }); }   /* v668 按一下換視角：球桿視角 → 看全桌 → 近看 */
-  { const sk = el('button', 'pl-skin panel', poolSkinOn() ? '🎱 經典球' : '🐠 魚花色'); h.appendChild(sk); sk.addEventListener('click', () => { const on = !poolSkinOn(); try { LS.set('tide.poolSkin', on ? 'fish' : ''); } catch(e){} sk.textContent = on ? '🎱 經典球' : '🐠 魚花色'; poolApplySkin(); toast(on ? '🐠 換成魚花色球組，桌面變成水族箱（只有你看得到）' : '🎱 換回經典球組'); }); }
+  if (!POOL_CLASSIC){ const sk = el('button', 'pl-skin panel', poolSkinOn() ? '🎱 經典球' : '🐠 魚花色'); h.appendChild(sk); sk.addEventListener('click', () => { const on = !poolSkinOn(); try { LS.set('tide.poolSkin', on ? 'fish' : ''); } catch(e){} sk.textContent = on ? '🎱 經典球' : '🐠 魚花色'; poolApplySkin(); toast(on ? '🐠 換成魚花色球組，桌面變成水族箱（只有你看得到）' : '🎱 換回經典球組'); }); }
   { const sp = el('div', 'pl-sp panel'); h.appendChild(sp); sp.addEventListener('click', e => { const b = e.target.closest('button[data-sp]'); if (!b) return; const k = b.dataset.sp; Pool.sp = Pool.sp === k ? null : k; poolSpRender(); }); }
   $('.pl-leave', h).addEventListener('click', () => { poolLeave(); }); $('.pl-again', h).addEventListener('click', () => { poolAgain(); }); $('.pl-inv', h).addEventListener('click', () => { poolInvite(); }); $('.pl-zhe', h).addEventListener('click', () => { poolVsZhe(); });
   pad.addEventListener('pointerdown', e => { const T = Pool.tables[Pool.ti]; if (!T || Pool.spec || !poolMyTurn(T)) return; const p = poolPick(e); if (!p) return; try { pad.setPointerCapture(e.pointerId); } catch(_){} const c = T.b[0], near = T.ph === 'hand' && (p.x - c.x) * (p.x - c.x) + (p.y - c.y) * (p.y - c.y) < 0.14 * 0.14; Pool.drag = { id: e.pointerId, ball: near, sx: e.clientX, sy: e.clientY, moved: false, ang: Math.atan2(p.y - c.y, p.x - c.x) }; e.preventDefault(); });
@@ -23517,8 +23520,11 @@ const KID_Q = ['你好！', '一起釣魚吧！', '好厲害！', '謝謝你～'
 const KID_ADJ = ['開心的','勇敢的','害羞的','愛睡的','好奇的','溫柔的','活潑的','安靜的','聰明的','愛笑的','迷糊的','閃亮的'], KID_ANI = ['水獺','海豚','企鵝','海龜','小貓','柴犬','海鷗','河豚','章魚','螃蟹','鯨魚','兔子','松鼠','貓頭鷹','刺蝟','熊貓'];
 var Kid = { on: LS.get('tide.kid', false), teen: LS.get('tide.teen', false), asked: LS.get('tide.ageAsked', false), loaded:false };
 function kidApply(){ document.body.classList.toggle('kid', !!Kid.on); let qb = $('#kidQ');
-  if (Kid.on && !qb){ qb = document.createElement('div'); qb.id = 'kidQ'; qb.className = 'panel'; KID_Q.forEach((q, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = q; b.addEventListener('click', () => kidSay(i)); qb.appendChild(b); }); const f = $('#chatForm'); f.parentNode.insertBefore(qb, f.nextSibling); }
-  if (qb) qb.hidden = !Kid.on; }
+  if (Kid.on && !qb){ qb = document.createElement('div'); qb.id = 'kidQ'; qb.className = 'panel'; KID_Q.forEach((q, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = q; b.addEventListener('click', () => { kidSay(i); document.body.classList.remove('kidq'); }); qb.appendChild(b); }); document.body.appendChild(qb); }
+  /* v1111 朋友回報：兒童模式的快速聊天 12 句一直攤在畫面正中間（手機橫的時候蓋住任務卡），關不掉、重開也一樣 → 收成一顆「💬 說話」按鈕，點了才打開，說完或再點一次就收起來 */
+  let kb = $('#kidQBtn'); if (Kid.on && !kb){ kb = document.createElement('button'); kb.id = 'kidQBtn'; kb.type = 'button'; kb.textContent = '💬 說話'; kb.addEventListener('click', e => { e.stopPropagation(); document.body.classList.toggle('kidq'); }); document.body.appendChild(kb); }
+  if (!Kid.on) document.body.classList.remove('kidq');
+  if (qb) qb.hidden = !Kid.on; if (kb) kb.hidden = !Kid.on; }
 async function kidSay(i){ const text = KID_Q[i], nowT = performance.now(); myChatAt = myChatAt.filter(x => nowT - x < 6000); if (myChatAt.length >= 4){ toast('說太快了，休息一下再說'); return; } myChatAt.push(nowT);
   if (room && room.connected() && chatAllowed){ try { await room.emit('chat', chatNear ? { t: text, q: i, nr: 1, x: +me.pos.x.toFixed(1), z: +me.pos.z.toFixed(1), pk: myPlaceKey() } : { t: text, q: i, a: chatArea() }); } catch(e){ me.say(text); logMsg('你', text); } }
   else { me.say(text); logMsg('你', text); } npcHear(text); }
@@ -26536,13 +26542,22 @@ try { buildSubDock(); } catch(e){ console.warn('subdock', e); }
 camera.position.set(4, 5, 18);
 /* v998 作者：「我換 ROG 就是有點卡」→ ①畫質「自動」時邊玩邊量：每 2 秒算一次平均一張畫多久，太慢就把解析度往下降一點（最低 1 倍），很順又慢慢加回去；
    ②設定裡可以打開「畫面順不順」小視窗：每秒幾張、最慢那張幾毫秒、卡一下的次數、畫幾個物件，截圖給作者看就知道卡在哪 */
-const Perf = { on: LS.get('tide.perfHud', false), last: 0, n: 0, acc: 0, worst: 0, hitch: 0, t0: 0, slow: 0, fast: 0, el: null };
+const Perf = { on: LS.get('tide.perfHud', false), last: 0, n: 0, acc: 0, worst: 0, hitch: 0, t0: 0, slow: 0, fast: 0, vslow: 0, vslow2: 0, asked: false, el: null };
+function qualityAsk(){ if ($('#qAsk')) return; const d = document.createElement('div'); d.id = 'qAsk'; d.className = 'panel';
+  d.innerHTML = `<b>📱 手機有點跑不動</b><div style="font-size:13px;margin:4px 0 8px">現在是「${TIERS[Quality.tier].label || Quality.tier}」畫質，換成「低」會順很多（之後在設定可以改回來）</div><div style="display:flex;gap:8px"><button type="button" data-k="no">先不要</button><button type="button" data-k="ok" style="background:#2f7fd8;color:#fff">換低畫質</button></div>`;
+  d.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:60;max-width:min(360px,90vw);padding:12px 14px;pointer-events:auto';
+  d.querySelectorAll('button').forEach(b => { b.style.cssText += ';flex:1;border:0;border-radius:12px;padding:10px;font-weight:800;font-size:15px'; b.addEventListener('click', () => { d.remove(); if (b.dataset.k === 'ok'){ LS.set('tide.quality', 'low'); location.reload(); } }); });
+  document.body.appendChild(d); }
 function perfTick(){ const ms = performance.now(), g = Perf.last ? ms - Perf.last : 0; Perf.last = ms; if (!Perf.t0) Perf.t0 = ms; if (!g || g > 1000){ Perf.t0 = ms; Perf.n = Perf.acc = Perf.worst = 0; return; }
   Perf.n++; Perf.acc += g; if (g > Perf.worst) Perf.worst = g; if (g > 120) Perf.hitch++; if (ms - Perf.t0 < 2000) return;
   const avg = Perf.acc / Perf.n, cap = Power.want() || 60, tgt = 1000 / Math.min(cap, 60);
   if (Quality.setting === 'auto' && !document.hidden){ const base = Math.min(TIERS[Quality.tier].dpr, devicePixelRatio || 1), cur = renderer.getPixelRatio();
     if (avg > tgt * 1.35){ Perf.fast = 0; if (++Perf.slow >= 2 && cur > 1.01){ renderer.setPixelRatio(Math.max(1, cur - 0.15)); try { resize(); } catch(e){} Perf.slow = 0; } }
     else if (avg < tgt * 1.12){ Perf.slow = 0; if (++Perf.fast >= 8 && cur < base - 0.01){ renderer.setPixelRatio(Math.min(base, cur + 0.1)); try { resize(); } catch(e){} Perf.fast = 0; } } else Perf.slow = Perf.fast = 0; }
+    /* v1111 朋友：「手機超卡」→ 解析度已經降到最低還是很慢（平均比目標慢 1.6 倍、連續 4 次＝約 8 秒），就記下來，下次打開自動用低畫質 */
+  /* v1111 朋友的手機手動選了「高」畫質，每秒只有 20 張 → 手動設定也會問：連續約 20 秒每秒不到 24 張，就跳一次「換低畫質？」（按一下就換、重新載入），一次遊戲只問一次 */
+  if (Quality.setting !== 'auto' && Quality.tier !== 'low' && !document.hidden && !Perf.asked && 1000 / avg < 24){ if (++Perf.vslow2 >= 10){ Perf.asked = true; qualityAsk(); } } else if (Quality.setting !== 'auto') Perf.vslow2 = 0;
+  if (Quality.setting === 'auto' && !document.hidden && renderer.getPixelRatio() <= 1.01 && avg > tgt * 1.6 && Quality.tier !== 'low'){ if (++Perf.vslow >= 4 && !LS.get('tide.autoLow', false)){ LS.set('tide.autoLow', true); try { toast('📱 手機有點跑不動，下次打開會自動換成「低畫質」，會順很多'); } catch(e){} } } else Perf.vslow = 0;
   if (Perf.on){ let e = Perf.el; if (!e){ e = Perf.el = el('div', 'perfhud'); document.body.appendChild(e); } const I = renderer.info.render; e.textContent = `${(1000 / avg).toFixed(0)} 張/秒・最慢 ${Perf.worst.toFixed(0)}ms・卡 ${Perf.hitch} 次\n物件 ${I.calls}・三角形 ${(I.triangles / 1000).toFixed(0)}k・解析度 ${renderer.getPixelRatio().toFixed(2)}・${TIERS[Quality.tier].label}`; }
   else if (Perf.el){ Perf.el.remove(); Perf.el = null; }
   Perf.t0 = ms; Perf.n = Perf.acc = Perf.worst = 0; }
@@ -26794,6 +26809,7 @@ const PHONE_APPS = [
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
   { id:'u1110', d:'12/2', items:[['🐟','魚市場桌上的魚原本直直立著，改成側躺在冰上。']] },
+  { id:'u1111', d:'12/3', items:[['💬','兒童模式的快速聊天收成一顆「💬 說話」按鈕，不會再一直蓋在畫面中間'], ['🎱','撞球換回原本的樣子：一般的黑球袋、白點，打的時候不冒泡泡、不起漣漪，先不用魚花色球'], ['📱','手機太卡會自己處理：畫質「自動」時下次打開自動換低畫質；自己選了中／高畫質的話，會跳出「換低畫質？」按一下就換']] },
   { id:'u1108', d:'12/2', items:[['🐟','魚市場縮小了（原本的七成），不會再大到擋住半個畫面'], ['🔧','魚市場的模型重做，近看不再破破的、有洞']] },
   { id:'u1107', d:'12/2', items:[['🧭','出海儀表每一格都寫清楚了：🌊 浪幾級、🚤 船撐得住幾級、✅ 安全／⚠️ 危險、⛽ 油還能用多久、🧊 冰艙放了幾條。第一次出海阿海會一格一格教你，之後點一下儀表可以再聽一次。']] },
   { id:'u1106', d:'12/2', items:[['🚤','出海變得跟潛水艇一樣：每艘船有「船身」撐得住幾級浪、「油」能在海上待幾分鐘、「冰艙」一趟能帶幾條魚。出海時上面會一直顯示。'],['🌊','每片海有浪的等級，下雨颱風會變大。浪比你的船大，有 40 秒倒數，不回港就翻船：這趟釣的魚全部沉下去，阿海拖你回港收 200。油用完也會被拖回來（收 100，魚留著）。錢、裝備、圖鑑都不會掉。'],['📜','新劇情「阿嬤的航海日誌」四章：阿嬤的老伴四十年前去追「月鱗王」再也沒回來，你要一片海一片海找回他的日誌。每章完成有獎勵，最後一章 🪙10,000。'],['🛥️','第一艘船改成「小舢舨」🪙500；最大的「探險船」🪙30,000 才撐得住深海浮台的浪。']] },
