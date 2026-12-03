@@ -16817,7 +16817,8 @@ function paxEnd(off){ const was = Pax.st; Pax.st = null; Pax.host = null; if (wa
 /* ===== v994 好友語音（阿穎：「可以語音聊天」）=====
    只有互相加好友、又在同一個村子連線的人才打得通；兒童模式不能用，未滿 18 歲預設關（好友分頁可以打開）。
    按著「🎤 按著說話」才會送聲音，放開就停；對方隨時可以掛斷、靜音、檢舉。聲音是兩支手機直接連（WebRTC），不經過我們的伺服器、也不錄音。 */
-var Ppl = { tab: 'fr' };
+var Ppl = { tab: 'fr', sig: '', more: null };
+function pplSig(){ let s = Ppl.tab + '|' + (room ? (room.connected() ? 1 : 0) + (room.isLobby ? 'L' : '') + (pjMode ? 'P' : '') : 'x') + '|' + (me.fishing ? 1 : 0); try { for (const [k, p] of peers){ const pr = p.pres || {}; s += '|' + k + ',' + peerName(p) + ',' + (pr.f ? 1 : 0) + ',' + (typeof pr.av === 'string' ? pr.av : '') + ',' + (typeof pr.u === 'string' && isFriend(pr.u) ? 1 : 0) + ',' + (p.fisher && p.fisher.k3c ? 1 : 0); } } catch(e){} return s; }
 const VC = { st: null, peer: null, name: '', pc: null, mic: null, au: null, el: null, at: 0, muted: false, talk: false, q: [] };
 function vcAllowed(){ if (Kid.on) return false; const v = LS.get('tide.voice', null); return v == null ? !Kid.teen : !!v; }
 function vcFriendPeer(peer){ const u = peerUid.get(peer); return !!(u && Array.isArray(Fr.list) && Fr.list.some(f => f.id === u && f.mutual)); }
@@ -19593,7 +19594,7 @@ const W2_FIX = [
 ];
 /* 會搬的村民：新主島的位置名字 → 是哪一個村民 */
 const W2_NPC = { craft: n => n.shopNpc === 'craft', gang: n => n.wid === 'gang', news: n => n.shopNpc === 'news', salon: n => n.shopNpc === 'salon', sci: n => n.shopNpc === 'sci',
-  chao: n => n.npcName.startsWith('阿潮'), xi: n => n.npcName.startsWith('小溪'), lan: n => n.npcName.startsWith('阿蘭'), gui: n => n.npcName.startsWith('龜博士'), bo: n => n.npcName.startsWith('阿伯'), amo: n => n.amo, yin: n => n.yin, fu: n => n.shopNpc === 'fu' };   /* v1114 魚市場拆了，阿福去棧橋釣魚 */
+  chao: n => n.npcName.startsWith('阿潮'), xi: n => n.npcName.startsWith('小溪'), lan: n => n.npcName.startsWith('阿蘭'), gui: n => n.npcName.startsWith('龜博士'), bo: n => n.npcName.startsWith('阿伯'), amo: n => n.amo, yin: n => n.yin, fu: n => n.shopNpc === 'fu' };   /* v1118 魚市場拆了，阿福去棧橋釣魚 */
 /* v969 搬到新主島後講的話（原本的話在講舊島的地方） */
 const W2_LINES = { bo: ['學校的池子搬不過來，我就換到這個池子邊釣了', '這個池子比較新，魚還不太怕人', '琵琶鼠魚現在跑到河裡去了，一樣到處都是', '下雨天去紅樹林看看，會有攀鱸爬上岸喔', '大肚魚現在住在紅樹林那邊的水裡', '看到垃圾就順手撿一下啦'] };
 const W2_QNPC = ['chief', 'wang'];   /* 發任務的村長、老王也搬（美雲姨在食堂裡面，從新主島的食堂門進去就看得到）*/
@@ -20903,7 +20904,7 @@ function renderShop(body){
   if (shopName === '釣具店') LS.set('tide.guideTackle', true);
   const isMkt = shopName === '魚市場・賣魚', isTackle = shopName === '釣具店', isDive = shopName === '潛水用品', isLove = shopName === '愛海點數';
   if (isMkt){ shopMode = 'sell'; mktBoard(body); }
-  /* v1114 作者：「魚市場不要了，跟釣具店合併」→ 釣具店第一個分頁就是賣魚（上面有今日行情板） */
+  /* v1118 作者：「魚市場不要了，跟釣具店合併」→ 釣具店第一個分頁就是賣魚（上面有今日行情板） */
   if (isTackle && !['sell', 'rod', 'bait', 'rig', 'tool', 'dive'].includes(shopMode)) shopMode = 'sell';
   if (isTackle && shopMode === 'sell') mktBoard(body);
   if (isDive){ renderDiveShop(body); return; } if (isLove) shopMode = 'love';
@@ -22058,7 +22059,9 @@ function setOnline(){
   const n = 1 + Array.from(peers.values()).length; const el = $('#online');
   el.classList.toggle('live', !!(room && room.connected()));
   $('#onlineTxt').textContent = room ? (room.connected() ? (pjMode && room.code ? `房間 ${room.code}・` : '') + `${n} 人在村裡` : '連線中…') : '單人模式';
-  if (!$('#sheet').hidden && curTab === 'people') renderTab();
+  /* v1118 維護室：作者截圖「我點那個三個點，跳出來的東西會馬上收回去」→ 旁邊有人在走路時，這裡一秒被叫好幾次，每次都把整頁重畫，剛打開的「⋯」選單就被洗掉。
+     改成名單上看得到的東西（誰在、名字、在不在釣魚、頭像、是不是好友）有變才重畫 */
+  if (!$('#sheet').hidden && curTab === 'people'){ const g = pplSig(); if (g !== Ppl.sig) renderTab(); }
 }
 function isHex(s){ return typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s); }
 function applyPeer(pp){
@@ -23244,7 +23247,7 @@ function zcuTick(){ if (ZCU.off || !me || !me.pos) return; const t = performance
   const dive = (typeof Sub !== 'undefined' && Sub.on) || Dive.on, R = ZCR[Quality.tier] || ZCR.mid, px = me.pos.x, pz = me.pos.z; let n = 0, keep = 0;
   for (const u of ZCU.units){ const o = u.o; if (!o.parent){ u.dead = true; continue; }
     if (u.hid && o.visible){ u.dead = true; o.userData.noCull = true; continue; }   /* 別的程式自己打開了：交給它 */
-    const e = o.matrixWorld.elements; if (Math.abs(e[12] - u.x0) + Math.abs(e[14] - u.z0) > 0.3){ if (u.hid){ o.visible = true; } u.dead = true; o.userData.noCull = true; continue; }   /* v1114 作者：「他們走路都在瞬移」→ 會動的東西（走路的人、車、動物）不歸區塊管：被藏起來時它的走路可能停了，再出現就像瞬移 */
+    const e = o.matrixWorld.elements; if (Math.abs(e[12] - u.x0) + Math.abs(e[14] - u.z0) > 0.3){ if (u.hid){ o.visible = true; } u.dead = true; o.userData.noCull = true; continue; }   /* v1118 作者：「他們走路都在瞬移」→ 會動的東西（走路的人、車、動物）不歸區塊管：被藏起來時它的走路可能停了，再出現就像瞬移 */
     const d = Math.hypot(e[12] + u.ox - px, e[14] + u.oz - pz) - u.r, far = !dive && d > (u.sm ? R[0] : R[1]);
     if (far && !u.hid){ if (!o.visible){ u.dead = true; continue; } o.visible = false; u.hid = true; } else if (!far && u.hid){ o.visible = true; u.hid = false; }
     if (u.hid) n++; keep++; }
@@ -23437,7 +23440,7 @@ const EV_WEAR_HOW = { mig: n => `魚群洄游完成 ${n} 次`, bounty: n => `懸
 function evWearBlock(sel){ const w = evWearOf(sel.id); if (!w) return null; const box = el('div', 'evwear'), S = EvWear.st && EvWear.st[sel.id], need = S ? S.need : ({ mig: 3, bounty: 3, boss: 3, fest: 5 }[sel.id] || 1);
   box.appendChild(k3ShotImg(evWearCfg(w), w.part === 'hat' ? 'hat' : 'top', w.name));
   const d = el('div', 'evwt'); d.appendChild(el('div', 'evwn', '🎪 ' + w.name)); d.appendChild(el('div', 'evwh', '限定：' + EV_WEAR_HOW[sel.id](need)));
-  if (sel.id === 'meteor' || EvWear.na || !Cloud.on){ const tx = !Cloud.on ? '連上線才看得到進度' : '即將推出'; if (EV_WEAR_HOW[sel.id](need) !== tx) d.appendChild(el('div', 'evwp', tx)); }   /* v1114 作者截圖：流星夜連帽衣「即將推出」寫了兩次 */
+  if (sel.id === 'meteor' || EvWear.na || !Cloud.on){ const tx = !Cloud.on ? '連上線才看得到進度' : '即將推出'; if (EV_WEAR_HOW[sel.id](need) !== tx) d.appendChild(el('div', 'evwp', tx)); }   /* v1118 作者截圖：流星夜連帽衣「即將推出」寫了兩次 */
   else if (!S){ d.appendChild(el('div', 'evwp', '讀取中…')); evWearLoad(); }
   else if (S.got){ d.appendChild(el('div', 'evwp got', '已經拿到了，去「造型」穿上')); }
   else { const n = Math.min(S.n, S.need), bar = el('div', 'evwbar'), f = el('i'); f.style.width = (n / S.need * 100) + '%'; bar.appendChild(f); d.appendChild(bar); d.appendChild(el('div', 'evwp', `${n} / ${S.need}`));
@@ -24767,7 +24770,7 @@ function hideOrphanBits(){ const L = [...npcs, ...customers.map(c => c.f), ...qu
 /* ================= SHEET ================= */
 let curTab = 'dex', tankSort = 'new';
 function openSheet(tab){ if (tab === 'map' && w2MapOn()){ w2MapOpen(); return; }   /* v954 人在新主島：開新地圖 */ SFX.click(); sheetOpenedAt = performance.now(); FishCard.t = 0; FishCard.edit = false; if ($('#sheet').hidden) renderTab.last = null; curTab = tab; $('#sheet').hidden = false; uiBlocked = true; for (const k in keys) keys[k] = false; renderTab(); }
-function closeSheet(){ try { questWho = null; } catch(e){} try { if (Isle2.boxOnly){ Isle2.boxOnly = false; Isle2.cat = 'house'; } } catch(e){} closeModelView(); { const wp = $('#wsPick'), wo = $('#wsPop'); if (wp) wp.remove(); if (wo) wo.remove(); } try { if (K3.real){ K3.tryEnd(); toast('沒買的造型換回原本的了'); } } catch(e){} if ($('#sheet').hidden) return; $('#sheet').hidden = true; Phone.via = false; uiBlocked = !$('#catchCard').hidden; canvas.focus(); }
+function closeSheet(){ try { questWho = null; } catch(e){} try { if (Isle2.boxOnly){ Isle2.boxOnly = false; Isle2.cat = 'house'; } } catch(e){} closeModelView(); { const wp = $('#wsPick'), wo = $('#wsPop'); if (wp) wp.remove(); if (wo) wo.remove(); } try { if (K3.real){ K3.tryEnd(); toast('沒買的造型換回原本的了'); } } catch(e){} if ($('#sheet').hidden) return; $('#sheet').hidden = true; Phone.via = false; try { Ppl.more = null; } catch(e){} uiBlocked = !$('#catchCard').hidden; canvas.focus(); }
 $$('#menu [data-tab]').forEach(b => b.addEventListener('click', () => openSheet(b.dataset.tab === 'style' ? 'closet' : b.dataset.tab)));   /* 選單的「造型」直接打開衣櫃 */
 $$('#tabs [data-tab]').forEach(b => b.addEventListener('click', () => { curTab = b.dataset.tab; renderTab(); }));
 $('#closeSheet').addEventListener('click', closeSheet);
@@ -25070,21 +25073,22 @@ function renderTab0(){
     if (Cloud.on){ const ds = Duel.stats; body.appendChild(el('p', 'sub', '⚔️ 釣魚對決：按玩家旁邊的「對決」是友誼賽（不算星星）；按下面的「排位賽・找對手」（背包和廣場大看板的「對決排行」也有）是排位賽（贏輸會動星星和段位）。都是比 3 分鐘內誰釣到的魚加起來比較重。' + (ds ? `你的戰績 ${ds.wins || 0} 勝 ${ds.losses || 0} 敗・${duelTierTxt(ds)}${(ds.streak || 0) >= 2 ? `・${ds.streak} 連勝中 🔥` : ''}` : '')));
       { const qb = el('button', 'tbtn', duelLive() ? '正在對決中' : Duel.q ? '取消排隊' : '⚔️ 排位賽・找對手'); qb.disabled = duelLive(); qb.style.marginBottom = '8px'; qb.addEventListener('click', () => { if (Duel.q){ duelQueueStop('已經取消排隊'); renderTab(); } else { closeSheet(); duelQueueAsk(); } }); body.appendChild(qb); }
       if (!duelLive() && !Duel.q){ const tb = el('button', 'tbtn ghost', '👥 小組對決（2 對 2）'); tb.style.margin = '0 0 8px 6px'; tb.addEventListener('click', () => { closeSheet(); const P = lobbyPeople(); if (P.length >= 3) { const c = duelCardOpen('ask'); const X = el('button', 'pc-x', '✕'); X.addEventListener('click', () => duelCardClose('ask')); c.appendChild(X); c.appendChild(el('h3', '', '👥 小組對決（2 對 2）')); for (const [t, sb, fn] of [['📨 邀大廳裡的人', '選 1 個隊友、2 個對手', () => duelTeamPick(null)], ['🔍 小組找對手', '自己排，或跟朋友一起排，湊滿 4 人就開', () => duelTeamQueueAsk()]]){ const b = el('button', 'tbtn dq-pick'); b.appendChild(el('b', '', t)); b.appendChild(el('small', '', sb)); b.addEventListener('click', () => { duelCardClose('ask'); fn(); }); c.appendChild(b); } } else duelTeamQueueAsk(); }); body.appendChild(tb); } }   /* v522 作者：「只能在背包開排位賽嗎」→ 朋友分頁也放一顆；v668 加小組對決 */
-    const ul = el('ul', 'frlist');
+    const ul = el('ul', 'frlist'); try { Ppl.sig = pplSig(); } catch(e){}
     /* v996 周圍：照好友頁的樣子，一人一列：頭像、名字、在做什麼、「加好友」，其他（資料、對決、小島、檢舉、封鎖）收在「⋯」 */
-    const add = (name, color, st, isMe, uid, peerId, av) => { const li = el('li', 'frrow on'); { let gr = null, k3r = null; try { const pp = peerId && peers.get(peerId); gr = isMe ? cleanGear(rec.gear) : pp && pp.fisher.gearKey ? JSON.parse(pp.fisher.gearKey) : null; k3r = isMe ? (K3.on ? K3.cfg : null) : pp ? pp.fisher.k3c || null : null; } catch(e){} const a = el('div', 'fr-av'), im = avatarImg(av, '', gr, k3r); if (im) a.appendChild(im); else a.textContent = '🙂'; li.appendChild(a); }
+    const add = (name, color, st, isMe, uid, peerId, av) => { const li = el('li', 'frrow on'); { let gr = null, k3r = null; try { const pp = peerId && peers.get(peerId); gr = isMe ? cleanGear(rec.gear) : pp && pp.fisher.gearKey ? JSON.parse(pp.fisher.gearKey) : null; k3r = isMe ? (K3.on ? K3.cfg : null) : pp ? pp.fisher.k3c || null : null; } catch(e){} const a = el('div', 'fr-av'), im = avatarImg(av, '', gr, k3r) || avatarImg('c:b0f1x0p0a4z0', '', gr, k3r); if (im) a.appendChild(im); else a.textContent = '🙂'; li.appendChild(a); }   /* v1118 作者截圖「這裡沒有跳頭像」：沒另外選頭像的人原本只給 🙂 → 跟名片一樣，用他現在的造型拍一張 */
       const mid = el('div', 'fr-mid'); mid.appendChild(el('div', 'fr-n', name)); mid.appendChild(el('div', 'fr-st', '● ' + st)); li.appendChild(mid); const act = el('div', 'fr-act');
       if (uid && Cloud.on && !Kid.on && !isMe && !isFriend(uid)){ const af = el('button', 'frb call', '加好友'); af.style.background = '#4a9ae8'; af.addEventListener('click', e => { e.stopPropagation(); af.disabled = true; af.textContent = '已送出'; addFriend(uid, name); }); act.appendChild(af); }
       else if (uid && !isMe && isFriend(uid)) act.appendChild(el('span', 'fr-st', '⭐ 好友'));
-      if (!isMe && (uid || peerId)){ const mo = el('button', 'frb ic', '⋯'); mo.setAttribute('aria-label', '更多'); mo.addEventListener('click', e => { e.stopPropagation(); const nx = li.nextSibling; if (nx && nx.classList && nx.classList.contains('frmore')){ nx.remove(); return; } const m = el('li', 'frmore');
+      if (!isMe && (uid || peerId)){ const mo = el('button', 'frb ic', '⋯'); mo.setAttribute('aria-label', '更多'); const mk = peerId || uid; const openM = () => { const m = el('li', 'frmore');
           if (uid && Cloud.on){ const cb = el('button', 'tbtn vbtn', '🪪 資料'); cb.addEventListener('click', () => openCard(uid, name, peerId)); m.appendChild(cb); }
           if (uid && Cloud.on && peerId){ const dz = el('button', 'tbtn vbtn', '⚔️ 對決'); dz.addEventListener('click', () => { closeSheet(); duelInvite(uid, name); }); m.appendChild(dz); }
           if (uid && Cloud.on){ const vq = el('button', 'tbtn ghost vbtn', '🐠 水族箱'); vq.addEventListener('click', () => visitAquarium(uid, name)); const vi = el('button', 'tbtn ghost vbtn', '🏝️ 小島'); vi.addEventListener('click', () => visitIsle(uid, name)); m.append(vq, vi); }
           if (peerId && slapCan(peerId)){ const sl = el('button', 'tbtn ghost vbtn', '🐟 用魚拍一下'); sl.addEventListener('click', () => { closeSheet(); slapGo(peerId, name); }); m.appendChild(sl); }
           if (peerId && Cloud.on){ const rp = el('button', 'tbtn vbtn rpbtn', '🚩 檢舉'); rp.addEventListener('click', () => { const box = el('li', 'frmore rpbox'); box.appendChild(el('span', '', '檢舉原因：')); for (const r of ['罵人／不禮貌', '洗版', '取不雅的名字', '其他']){ const b = el('button', 'tbtn ghost vbtn', r); b.addEventListener('click', () => { reportPeer(peerId, name, r); box.remove(); }); box.appendChild(b); } m.after(box); rp.disabled = true; }); m.appendChild(rp); }
           if (peerId){ const bk = el('button', 'tbtn ghost vbtn bk', '🚫 封鎖'); bk.addEventListener('click', () => { if (bk.dataset.sure !== '1'){ bk.dataset.sure = '1'; bk.textContent = '確定封鎖？'; bk.classList.add('warn'); return; } blockPeer(peerId, name); renderTab(); }); m.appendChild(bk); }
-          li.after(m); }); act.appendChild(mo); }
-      li.appendChild(act); ul.appendChild(li); };
+          li.after(m); }; li._more = () => { if (Ppl.more === mk) openM(); };
+          mo.addEventListener('click', e => { e.stopPropagation(); let nx = li.nextSibling; if (nx && nx.classList && nx.classList.contains('frmore')){ while (nx && nx.classList && nx.classList.contains('frmore')){ const q = nx.nextSibling; nx.remove(); nx = q; } Ppl.more = null; return; } for (const o of ul.querySelectorAll('.frmore')) o.remove(); Ppl.more = mk; openM(); }); act.appendChild(mo); }
+      li.appendChild(act); ul.appendChild(li); if (li._more) li._more(); };   /* v1118 「⋯」開著的時候，名單重畫也把它留著 */
     const stOf = (ph, x, z) => { if (ph){ const s = SPOTS.reduce((a, b) => Math.hypot(x-a.pos.x, z-a.pos.z) < Math.hypot(x-b.pos.x, z-b.pos.z) ? a : b); return `在${s.short}釣魚中`; } return '散步中'; };
     add(myDisplayName() === '你' ? '你' : myDisplayName(), look.shirt, stOf(me.fishing, me.pos.x, me.pos.z), true, null, null, myAvatar());
     for (const p of peers.values()) add(peerName(p) + (p.guest ? '・訪客' : ''), isHex(p.pres.sh) ? p.pres.sh : '#9fb3bf', stOf(!!p.pres.f, p.target.x, p.target.z), false, typeof p.pres.u === 'string' ? p.pres.u : null, [...peers.entries()].find(([k, v]) => v === p)[0], typeof p.pres.av === 'string' ? p.pres.av : '');
@@ -26684,7 +26688,7 @@ function ui3Tabs(){ if (!UI3.on) return; const T = $('#tabs'); if (!T) return; c
 /* v1087 作者：「整體太亂了」（貼了一張排得很清楚的設計圖）→ 照那張的規則重排，底部不加按鈕：
    右上一排：活動、任務、成就、好友、≡ 選單（手機裡的全部東西）；左邊一直排：地圖、背包、商店、圖鑑；上面中間：金幣、愛海點數、魚收集了幾種。
    所有按鈕同一種樣子（圓的、立體、白邊）；「今天」那塊大面板拿掉，改成「任務」按鈕上的數字。 */
-const UI3_TOP = [['quest', '📋', '今天', '#4fb07a'], ['build', '🔨', '建造', '#e0713f'], ['ach', '🏆', '成就', '#f2b532'], ['people', '👫', '好友', '#e86a8a'], ['ph', '📱', '手機', '#3f6fd0']];   /* v1114 作者：「選單改成原本的手機」 */
+const UI3_TOP = [['quest', '📋', '今天', '#4fb07a'], ['build', '🔨', '建造', '#e0713f'], ['ach', '🏆', '成就', '#f2b532'], ['people', '👫', '好友', '#e86a8a'], ['ph', '📱', '手機', '#3f6fd0']];   /* v1118 作者：「選單改成原本的手機」 */
 const UI3_SIDE = [['map', '🗺️', '地圖', '#3fa0d0'], ['bag', '🎒', '背包', '#e0713f'], ['island', '🛒', '商店', '#8e6bd0'], ['dex', '📖', '圖鑑', '#2fb0a8']];
 function ui3Btn(k, ic, lab, col, fn){ const b = document.createElement('button'); b.className = 'mbtn panel g3'; b.dataset.group = k; b.setAttribute('aria-label', lab); b.style.setProperty('--ic', col);
   b.innerHTML = `<span class="g3i">${ic}</span><span class="g3l">${i18nT(lab)}</span>`; b.addEventListener('click', () => { SFX.click(); fn(); }); return b; }
@@ -26840,6 +26844,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1118', d:'12/3', items:[['👥','好友頁「周圍」：點「⋯」跳出來的選單不會再馬上收回去'], ['💬','聊天框展開以後，點那幾句話或點框框外面就會收起來'], ['🙂','「周圍」名單：沒選頭像的人會顯示他現在的造型，不再只有笑臉']] },
   { id:'u1110', d:'12/2', items:[['🐟','魚市場桌上的魚原本直直立著，改成側躺在冰上。']] },
   { id:'u1118', d:'12/3', items:[['🪧','商店街每一間店門口的直式招牌都轉成正面對著路，走在路上就看得到字'], ['🤿','潛水裝備在釣具店也買得到了（最後一個分頁「潛水」）'], ['💙','上面的愛海點數拿掉了，之後會換成新的東西'], ['🎉','升級的恭喜每一級只跳一次']] },
   { id:'u1116', d:'12/3', items:[['💙','手機裡的「愛海點數」換東西拿掉了']] },
@@ -27344,7 +27349,7 @@ function phoneHdr(){ const hd = $('#sheet header'); if (!hd) return; let b = $('
 const PH_COL = { tidego: ['#ffd84a', '#f2a200'], map: ['#5fd0ff', '#1f7fd8'], phfeed: ['#ff8a6a', '#e2503a'], upd: ['#7ee0c0', '#17a07a'], quest: ['#ffffff', '#dfe6ee'], events: ['#ff9ad0', '#e04f9a'], news: ['#f3e9d2', '#c9b48a'], story: ['#ffc58a', '#e07a2a'], fest: ['#ff7a6a', '#c8262c'],
   dm: ['#6ee07a', '#1fae3a'], scope: ['#9ad0ff', '#2f5f9a'], chumhot: ['#ffe0a0', '#e8a83a'], people: ['#8ac8ff', '#3f7fe0'], duelhub: ['#ff7a7a', '#b8262c'], tboard: ['#7ad8ff', '#1f8fb8'], board: ['#ffd27a', '#e09a2a'], rank: ['#ffe066', '#e0a800'],
   photo: ['#6a7480', '#2b313a'], dex: ['#c79a6b', '#8a5a2b'], gyotaku: ['#f2efe6', '#bfb6a0'], tank: ['#7ad0f0', '#1f6fb8'], pets: ['#ffb88a', '#e07a3a'], island: ['#9ee07a', '#3fa83a'], isleapp: ['#7ac8f0', '#2f8fd0'], closet: ['#d8a8ff', '#8a4fe0'], ach: ['#ffd84a', '#c88a00'], seachart: ['#5a8ac8', '#1f3f78'], help: ['#a8b8c8', '#5a6a7a'], settings: ['#c8ced6', '#6a7480'] };
-/* v1114 作者：「重複的東西不要放」「最下面這三個按鈕不要，會擋到」→ 畫面上已經有按鈕的（今天、成就、好友、地圖、商店、圖鑑）手機裡不再放一次；最下面那排底座拿掉 */
+/* v1118 作者：「重複的東西不要放」「最下面這三個按鈕不要，會擋到」→ 畫面上已經有按鈕的（今天、成就、好友、地圖、商店、圖鑑）手機裡不再放一次；最下面那排底座拿掉 */
 const PH_DOCK = [];
 function phDup(tab){ if (!UI3.on) return false; return [...UI3_TOP, ...UI3_SIDE].some(x => x[0] === tab) || tab === 'island'; }   /* v1089 作者：「把訊息跟好友那個合在一起」→ 好友頁上面多一個「訊息」分頁 */
 function renderPhone(body){ const scr = el('div', 'ph-home ph2');
@@ -27443,6 +27448,9 @@ function c2Build(){ if (C2.el) return; const b = C2.el = document.createElement(
   b.innerHTML = '<div class="c2lines" hidden></div><div class="c2row"><button class="c2seg" aria-label="要看誰的聊天"></button><div class="c2last"></div><button class="c2gear" aria-label="聊天設定">⚙️</button></div>';
   document.body.appendChild(b);
   b.querySelector('.c2last').addEventListener('click', e => { e.stopPropagation(); C2.open = !C2.open; c2Render(); });
+  /* v1118 維護室：作者截圖「這個畫面聊天框收不回去」→ 原本只有點最下面那一行才會收；現在點展開的那幾句、或點框框外面任何地方都會收 */
+  b.querySelector('.c2lines').addEventListener('click', e => { if (e.target.closest('.c2hist')) return; e.stopPropagation(); C2.open = false; c2Render(); });
+  document.addEventListener('pointerdown', e => { if (!C2.open || b.contains(e.target) || (C2.menu && C2.menu.contains(e.target)) || e.target.closest('#chat3, #chatHist, #c2menu')) return; C2.open = false; c2Render(); }, true);
   b.querySelector('.c2seg').addEventListener('click', e => { e.stopPropagation(); C2.view = C2.view === 'all' ? 'near' : C2.view === 'near' ? 'off' : 'all'; LS.set('tide.c2view', C2.view); c2Render(); toast(C2.view === 'near' ? '📍 只看附近 28 公尺內的人說的話' : C2.view === 'off' ? '🙈 聊天先藏起來（頭上的對話泡泡還在）' : '🌐 看全村的聊天'); });
   b.querySelector('.c2gear').addEventListener('click', e => { e.stopPropagation(); c2Menu(); });
   C2.mode = () => c2Render(); c2Render(); setInterval(() => { try { c2Fit(); } catch(e){} }, 400); addEventListener('resize', () => setTimeout(c2Fit, 50)); }
