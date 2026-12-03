@@ -73,7 +73,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 </style>
 </head>
 <body>
-<div id="turn">📱 請把手機轉直的</div>
+<div id="turn"><div style="text-align:center;padding:20px">📱 這個 App 用直的<br><button class="btn" id="lockBtn" style="margin-top:14px;font-size:18px">點我自動轉直的</button><div class="small" style="margin-top:10px">iPhone 不能自動轉，請關掉「螢幕方向鎖定」再把手機轉直</div></div></div>
 <div id="app">
   <header><h1>👜 關公袋設計</h1><div class="sp"></div><button class="btn sm ghost" id="newBtn">重新開始</button></header>
   <div class="stage" id="stage"><div class="card" id="card"><div class="face front"><canvas id="cF" width="600" height="760"></canvas></div><div class="face back"><canvas id="cB" width="600" height="760"></canvas></div></div></div>
@@ -388,6 +388,11 @@ history.pushState({ bag: 1 }, '');
 let backAt = 0;
 addEventListener('popstate', () => { if (sel) { sel = null; draw(); history.pushState({ bag: 1 }, ''); return; } if (Date.now() - backAt < 2000) { history.back(); return; } backAt = Date.now(); toast('再按一次返回鍵離開'); history.pushState({ bag: 1 }, ''); });
 
+/* 自動轉直：Android 要先全螢幕才能鎖方向；加到主畫面的話打開就會是直的 */
+async function lockPortrait() { try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('portrait'); return true; } catch (e) { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); return false; } }
+$('#lockBtn').onclick = async () => { if (!(await lockPortrait())) toast('這支手機不能自動轉，請自己把手機轉直'); };
+const isLand = () => matchMedia('(orientation: landscape) and (max-height: 500px)').matches;
+addEventListener('pointerdown', () => { if (isLand()) lockPortrait(); }, { once: true });
 setRot(0, false); renderPanel(); draw();
 </script>
 </body>
