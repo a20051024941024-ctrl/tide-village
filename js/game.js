@@ -10904,6 +10904,7 @@ function fzTex(pat, col, base){ const k = pat + col + base; let t = FZ.tex.get(k
     c.globalAlpha = 0.3; c.fillStyle = dk; for (let x = 0; x < 64; x += 16) c.fillRect(x, 0, 1, 64); c.globalAlpha = 1; }   /* v572 阿木的新花樣：人字紋（一排一排斜線左右交錯，198_weekly_designs.sql） */
   else if (pat === 'diamond'){ c.fillStyle = lt; for (let y = 0; y < 64; y += 16) for (let x = 0; x < 64; x += 16) if ((x + y) / 16 % 2 === 0){ c.beginPath(); c.moveTo(x + 8, y); c.lineTo(x + 16, y + 8); c.lineTo(x + 8, y + 16); c.lineTo(x, y + 8); c.closePath(); c.fill(); }
     c.strokeStyle = dk; c.globalAlpha = 0.4; c.lineWidth = 1; for (let k = -64; k < 128; k += 16){ c.beginPath(); c.moveTo(k, 0); c.lineTo(k + 64, 64); c.moveTo(k, 64); c.lineTo(k + 64, 0); c.stroke(); } c.globalAlpha = 1; }   /* v891 阿木的新花樣：菱格紋（一格一格斜斜的菱形、細細的斜線，250_weekly_designs.sql） */
+  else if (pat === 'scallop'){ for (let y = -8, r = 0; y <= 72; y += 8, r++) for (let x = (r % 2) * 8 - 16; x <= 80; x += 16){ for (const [rr, cc] of [[8, lt], [6, col], [4, lt], [2, col]]){ c.fillStyle = cc; c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill(); } c.strokeStyle = dk; c.globalAlpha = 0.35; c.lineWidth = 1; c.beginPath(); c.arc(x, y, 7.6, Math.PI, Math.PI * 2); c.stroke(); c.globalAlpha = 1; } }   /* 阿木的新花樣：扇浪紋（一圈一圈的小扇形像海浪一層一層疊上去，302_weekly_designs.sql） */
   t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); FZ.tex.set(k, t); return t; }
 // ---- 阿彩的畫（058_cai.sql）：畫架上一幅畫；背景照畫的風格用筆觸畫出來，魚是遊戲裡同一隻魚的模型，扁扁的貼在畫布上 ----
 function paintTex(d){ const k = d.pat + d.main; let t = Cai.tex.get(k); if (t) return t; const cv = document.createElement('canvas'); cv.width = 128; cv.height = 96; const c = cv.getContext('2d');
@@ -26933,6 +26934,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1129', d:'12/3', items:[['🪑','阿木做家具多了一種新花樣「扇浪紋」：一圈一圈的小扇形像海浪一層一層疊上去，之後做的家具有機會用上']] },
   { id:'u1128', d:'12/3', items:[['🛠️','修好畫面一直上下跳動、走路變慢：游泳的開關跟「腳下是沙地還是草地」用到同一個名字，每隔一下就以為你在游泳'], ['✋','手先改回原本的樣子']] },
   { id:'u1127', d:'12/3', items:[['✋','手改得比較自然：拇指貼回手掌、手指併起來，近看不會再像爪子']] },
   { id:'u1126', d:'12/3', items:[['🏊','新主島的水邊可以直接走下水游泳：身體泡在水裡划水，走回岸上就站起來；別人也看得到你在游泳']] },
