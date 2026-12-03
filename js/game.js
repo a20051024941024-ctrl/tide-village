@@ -21593,8 +21593,8 @@ const GUIDE = [   /* v1012 作者 11/28：「新手教學」→ 換新主島後�
   { t:'釣一條魚', h:() => { const n = nearestSpot(), can = n && (n.d < 1.7 || shoreSpot()); return can ? '到了！按住右下的「拋竿」，放開就甩出去。' : (isTouch ? '用左下的搖桿，走到地上發光的地方。' : '用 WASD 走到地上發光的地方。'); }, at:() => { const n = nearestSpot(); return n && n.spot && n.d > 1.5 ? n.spot.pos : null; }, ok:() => rec.total >= 1 },
   { t:'把魚賣掉', h:() => W2S.on ? '卡片上有寫在哪裡釣到的，像「在水草邊」，記著。魚放久了不新鮮，拿去中央市場旁邊的魚市場賣掉，捨不得的先養在魚缸。' : '魚放久了不新鮮。拿去港邊的魚市場賣掉，捨不得的先養在魚缸。', at:() => { const d = W2S.on && W2 && (W2.doors || []).find(q => q.k === 'market'); return d ? new THREE.Vector3(d.x, 0, d.z) : LANDMARKS.find(l => l.id === 'shop').pos; },   /* v935 新主島：帶去新主島的魚市場門口 */ ok:() => !!LS.get('tide.guideSold', false) },
   { t:'去釣具店看看', h:'賣魚的錢存起來，可以到釣具店買更好的竿子和魚餌。走進釣具店，看看下一支竿子要多少錢。', at:() => { const d = W2S.on && W2 && (W2.doors || []).find(q => q.k === 'tackle'); return d ? new THREE.Vector3(d.x, 0, d.z) : LANDMARKS.find(l => l.id === 'tackle').pos; }, ok:() => !!LS.get('tide.guideTackle', false) },   /* v1096 作者：「釣魚 → 魚市場 → 釣具店」 */
-  { t:'存錢買第一艘船', h:() => `釣魚、賣魚存錢，到港口的「潮汐船行」買${BOAT_KINDS.sampan.name}（🪙 ${Math.min(rec.coins, BOAT_KINDS.sampan.price).toLocaleString()} / ${BOAT_KINDS.sampan.price.toLocaleString()}）。有了船就能出海，去更遠的地方釣。`, at:() => { const q = W2S.on && W2 && W2.posts && W2.posts.boatshop; return q && rec.coins >= BOAT_KINDS.sampan.price ? new THREE.Vector3(q.x, 0, q.z) : null; }, ok:() => ((rec && rec.boats) || []).length > 0 },   /* v1099 設計文件：新手主線改成 釣魚 → 賣魚 → 存錢買船 → 划船出港 */
-  { t:'划船出港', h:'走到港口西邊棧橋旁你自己的船，按「上船」，用搖桿划出去。出港後上面會出現「出海儀表」（浪、油、冰艙），阿海會教你怎麼看，然後在海上拋竿試試看。', at:() => { const K = W2S.on && W2 && W2.posts && W2.posts.kayak, d = K && K[0]; return d ? new THREE.Vector3(d.x, 0, d.z) : null; }, ok:() => !!LS.get('tide.guideRow', false) },
+  { t:'存錢買第一艘船', h:() => `釣魚、賣魚存錢，到港口的「潮汐船行」買${BOAT_KINDS.sampan.name}（🪙 ${Math.min(rec.coins, BOAT_KINDS.sampan.price).toLocaleString()} / ${BOAT_KINDS.sampan.price.toLocaleString()}）。有了船就能出海，去更遠的地方釣。`, at:() => { const q = W2S.on && W2 && W2.posts && W2.posts.boatshop; return q && rec.coins >= BOAT_KINDS.sampan.price ? new THREE.Vector3(q.x, 0, q.z) : null; }, ok:() => NO_START_BOAT || ((rec && rec.boats) || []).length > 0 },   /* v1099 設計文件：新手主線改成 釣魚 → 賣魚 → 存錢買船 → 划船出港 */
+  { t:'划船出港', h:'走到港口西邊棧橋旁你自己的船，按「上船」，用搖桿划出去。出港後上面會出現「出海儀表」（浪、油、冰艙），阿海會教你怎麼看，然後在海上拋竿試試看。', at:() => { const K = W2S.on && W2 && W2.posts && W2.posts.kayak, d = K && K[0]; return d ? new THREE.Vector3(d.x, 0, d.z) : null; }, ok:() => NO_START_BOAT || !!LS.get('tide.guideRow', false) },
   { t:'釣到 4 種不同的魚', h:() => `水裡的水草、礁石、棧橋的柱子底下，躲的魚都不一樣，換地方試試看。（${Math.min(4, guideKinds())}/4 種）`, at:() => { const n = nearestSpot(); return n && n.spot && n.d > 1.5 ? n.spot.pos : null; }, ok:() => guideKinds() >= 4 },
 ];
 function guideKinds(){ return Object.keys(rec.count || {}).filter(k => (rec.count[k] || 0) > 0).length; }
@@ -21612,7 +21612,7 @@ function navList(){ if (W2S.on && W2 && W2.near(me.pos.x, me.pos.z)) return w2Na
   return L; }
 function guideMark(k){ if (k === 'row') LS.set('tide.guideRow', true); if (k === 'sell') LS.set('tide.guideSold', true); if (k === 'taxi') LS.set('tide.guideTaxi', true); if (k === 'hi') LS.set('tide.guideHi', true); if (k === 'voy') LS.set('tide.guideVoy', true); if (k === 'isle') LS.set('tide.guideIsle', true); if (k === 'dive') LS.set('tide.guideDive', true); }
 function guideInit(){ guideInit0();   /* v1101 作者：「帶所有玩家走一遍」→ 已經走完新手任務的老玩家，也從「存錢買第一艘船」接著走一次（已經有船就自動跳過）；老玩家的按鈕不收起來 */
-  if (Guide.i === 'done' && !LS.get('tide.guide4', false)){ LS.set('tide.guide4', true); LS.set('tide.guideOld', true); const k = GUIDE.findIndex(g => g.t === '存錢買第一艘船'); if (k >= 0){ Guide.i = k; LS.set('tide.guide3', k); Guide.hide = false; LS.set('tide.guideHide', false); Guide.pop = now(); } } }
+  if (!NO_START_BOAT && Guide.i === 'done' && !LS.get('tide.guide4', false)){ LS.set('tide.guide4', true); LS.set('tide.guideOld', true); const k = GUIDE.findIndex(g => g.t === '存錢買第一艘船'); if (k >= 0){ Guide.i = k; LS.set('tide.guide3', k); Guide.hide = false; LS.set('tide.guideHide', false); Guide.pop = now(); } } }
 function guideInit0(){ let v = LS.get('tide.guide3', null); if (v == null){ const g2 = LS.get('tide.guide2', null); v = g2 === 'done' || rec.total >= 20 ? 'done' : 0; LS.set('tide.guide3', v); Guide.i = v; Guide.hide = !!LS.get('tide.guideHide', false); return; }   /* v1012 新的五步：走完舊版的人不用重來 */
   if (v == null){ const old = LS.get('tide.guide', null);   /* 舊的五步（v304）走完的人不用重來；走到一半的人，做過的步驟會自動算完成 */
     if (old === 'done' || rec.total >= 20) v = 'done'; else { v = 0; if (old != null && old >= 1) LS.set('tide.guideDex', true); }
@@ -21643,7 +21643,7 @@ function guideFree(){ if (LS.get('tide.guideFree', false)) return; LS.set('tide.
   c.appendChild(L); c.appendChild(el('div', 'gf-s', '背包裡有一台腳踏車，騎車比走路快。'));
   const x = el('button', 'gf-x', '我自己逛'); x.addEventListener('click', () => { SFX.click(); shut(); }); c.appendChild(x);
   document.body.appendChild(w); try { SFX.catch(); } catch(e){} }
-async function guideReward(){ if (!Cloud.on || !Cloud.sb || LS.get('tide.guideRw', false)) return; try { const { data, error } = await Cloud.sb.rpc('guide_reward'); if (error) throw error; LS.set('tide.guideRw', true); adoptRow(data); setTimeout(() => flash('老港塞給你 🪙300，當買船的基金', 2.4), 1200); } catch(e){ if (!/再多釣/.test(String((e && e.message) || e))) LS.set('tide.guideRw', true); } }
+async function guideReward(){ if (!Cloud.on || !Cloud.sb || LS.get('tide.guideRw', false)) return; try { const { data, error } = await Cloud.sb.rpc('guide_reward'); if (error) throw error; LS.set('tide.guideRw', true); adoptRow(data); setTimeout(() => flash(NO_START_BOAT ? '老港塞給你 🪙300，買好一點的釣具吧' : '老港塞給你 🪙300，當買船的基金', 2.4), 1200); } catch(e){ if (!/再多釣/.test(String((e && e.message) || e))) LS.set('tide.guideRw', true); } }
 function guideShow(G){ let c = Guide.el; if (!c){ c = Guide.el = document.createElement('div'); c.id = 'guideCard'; document.body.appendChild(c); c.addEventListener('click', e => { if (e.target.closest('.gnav')){ Nav.t = null; c._k = ''; guideTick(); return; } if (e.target.closest('.gx') && c.classList.contains('gauto')){ Guide.seenT = now(); c._k = ''; guideTick(); return; } if (e.target.closest('.gx')){ Guide.hide = !Guide.hide; LS.set('tide.guideHide', Guide.hide); c._k = ''; guideTick(); } }); }
   const busy = !G || !!onIsle || Dive.on || House.on || inIndoor() || F.phase === 'reeling' || F.phase === 'bite' || Photo.on || (typeof Sub !== 'undefined' && Sub.on) || (!G.nav && !G.bye && Guide.fin && !Guide.fin.hidden);   /* v850 手指提示出來的時候，新手卡片先收起來（同時只出現一個提示） */
   c.hidden = busy; let tgt = null;
@@ -26781,15 +26781,17 @@ function goalNow(){ const t = boatTier(), boatGo = () => { const q = W2S.on && W
   if (best) return { ic:'📖', t:`圖鑑：${best.Z.n}還有 ${best.left} 種沒釣過`, s:'沒釣過的魚在圖鑑裡是黑影，看提示換時間、天氣、魚餌', c:zoneGot(best.Z), m:zoneFish(best.Z).length, go: () => ui3OpenGroup('dex') };
   return null; }
 function zoneDone(){}
-function nbGate(){ return !((rec && rec.boats) || []).length && Guide.i != null && Guide.i !== 'done' && !LS.get('tide.guideOld', false); }
+/* v1111 作者：「船可以不要了，一開始那個」「阿嬤那個也關不掉」→ 開頭不用先買船：按鈕一開始就全開、上面的目標條（存錢買船／阿嬤第一章）不顯示、新手主線跳過買船和划船兩步（要恢復把 NO_START_BOAT 改成 false） */
+var NO_START_BOAT = true;
+function nbGate(){ if (NO_START_BOAT) return false; return !((rec && rec.boats) || []).length && Guide.i != null && Guide.i !== 'done' && !LS.get('tide.guideOld', false); }
 function goalBar(){ let g = $('#goal3'); document.body.classList.toggle('nb', nbGate());
-  const G = UI3.on ? goalNow() : null; if (!G){ if (g) g.hidden = true; return; }
+  const G = UI3.on && !NO_START_BOAT ? goalNow() : null; if (!G){ if (g) g.hidden = true; return; }
   if (!g){ g = document.createElement('button'); g.id = 'goal3'; g.className = 'panel'; g.innerHTML = '<span class="gi"></span><span class="gw"><span class="gt"></span><span class="gs"></span></span><span class="gb"><i></i><em></em></span>'; g.addEventListener('click', () => { SFX.click(); try { (goalBar.go || (() => {}))(); } catch(e){} }); document.body.appendChild(g); }
   goalBar.go = G.go; g.hidden = false; const set = (q, v) => { const e = g.querySelector(q); if (e.textContent !== v) e.textContent = v; };
   set('.gi', G.ic); set('.gt', G.t); set('.gs', G.s || ''); const c = Math.min(G.c, G.m); set('.gb em', G.m >= 100 ? `🪙 ${c.toLocaleString()} / ${G.m.toLocaleString()}` : `${c} / ${G.m}`);
   g.querySelector('.gb i').style.width = (G.m ? c / G.m * 100 : 0).toFixed(1) + '%'; g.classList.toggle('ready', G.c >= G.m);
   if (!LS.get('tide.goalTold', false) && !nbGate()){ LS.set('tide.goalTold', true); setTimeout(() => { try { toast('上面那條是「現在的目標」：照著做就會一直有新的海、新的魚。點它會帶你去。'); } catch(e){} }, 4000); } }
-setInterval(() => { try { goalBar(); } catch(e){} try { sagaTick(); } catch(e){} try { const g = Guide.i !== 'done' && Guide.i != null && GUIDE[Guide.i]; if (g && g.t === '存錢買第一艘船' && rec.total >= 5 && !LS.get('tide.guideRw', false) && now() > (goalBar.rt || 0)){ goalBar.rt = now() + 30; guideReward(); } } catch(e){} }, 700);   /* v1099 買船基金提早到「存錢買船」這一步就給（伺服器只要釣過 5 條） */
+setInterval(() => { try { goalBar(); } catch(e){} try { sagaTick(); } catch(e){} try { const g = Guide.i !== 'done' && Guide.i != null && GUIDE[Guide.i]; if ((NO_START_BOAT || (g && g.t === '存錢買第一艘船')) && rec.total >= 5 && !LS.get('tide.guideRw', false) && now() > (goalBar.rt || 0)){ goalBar.rt = now() + 30; guideReward(); } } catch(e){} }, 700);   /* v1099 買船基金提早到「存錢買船」這一步就給（伺服器只要釣過 5 條） */
 /* v1095 作者：「多一個建造按鈕在那個今天的旁邊」→ 在自己（或一起住）的小島上，「今天」旁邊多一顆 🔨 建造，再按一次就完成 */
 function ui3Build(){ if (!onIsle || !canEditIsle()) return; if (Build.on){ stopBuild(); } else { if (House.on){ toast('在屋子裡擺家具，用左上的「擺家具」'); return; } if (onIsle.owner !== myIdOrMe()) loadIsleP(); Build.on = true; isleUnbatch(isleGroup); renderBuildBar(); isleRefresh(); } ui3Cur(); }
 function ui3Cur(){ { const bb = $('#menu .mbtn[data-group="build"]'); if (bb){ const on = !!onIsle && canEditIsle() && !House.on; if (bb.hidden === on) bb.hidden = !on; const lab = Build.on ? '完成' : '建造', l = bb.querySelector('.g3l'); if (l && l.textContent !== i18nT(lab)) l.textContent = i18nT(lab); } } const C = $('#cur3'); if (!C) return; for (const id of ['coins', 'love3']){ const e = document.getElementById(id); if (e && e.parentNode !== C) C.appendChild(e); }
@@ -26809,7 +26811,7 @@ const PHONE_APPS = [
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
   { id:'u1110', d:'12/2', items:[['🐟','魚市場桌上的魚原本直直立著，改成側躺在冰上。']] },
-  { id:'u1111', d:'12/3', items:[['💬','兒童模式的快速聊天收成一顆「💬 說話」按鈕，不會再一直蓋在畫面中間'], ['🎱','撞球換回原本的樣子：一般的黑球袋、白點，打的時候不冒泡泡、不起漣漪，先不用魚花色球'], ['📱','手機太卡會自己處理：畫質「自動」時下次打開自動換低畫質；自己選了中／高畫質的話，會跳出「換低畫質？」按一下就換']] },
+  { id:'u1112', d:'12/3', items:[['💬','兒童模式的快速聊天收成一顆「💬 說話」按鈕，不會再一直蓋在畫面中間'], ['🚤','一開始不用先存錢買船了：按鈕一開始就全部打開，上面那條「存錢買船／阿嬤第一章」的目標條拿掉'], ['🎱','撞球換回原本的樣子：一般的黑球袋、白點，打的時候不冒泡泡、不起漣漪，先不用魚花色球'], ['📱','手機太卡會自己處理：畫質「自動」時下次打開自動換低畫質；自己選了中／高畫質的話，會跳出「換低畫質？」按一下就換']] },
   { id:'u1108', d:'12/2', items:[['🐟','魚市場縮小了（原本的七成），不會再大到擋住半個畫面'], ['🔧','魚市場的模型重做，近看不再破破的、有洞']] },
   { id:'u1107', d:'12/2', items:[['🧭','出海儀表每一格都寫清楚了：🌊 浪幾級、🚤 船撐得住幾級、✅ 安全／⚠️ 危險、⛽ 油還能用多久、🧊 冰艙放了幾條。第一次出海阿海會一格一格教你，之後點一下儀表可以再聽一次。']] },
   { id:'u1106', d:'12/2', items:[['🚤','出海變得跟潛水艇一樣：每艘船有「船身」撐得住幾級浪、「油」能在海上待幾分鐘、「冰艙」一趟能帶幾條魚。出海時上面會一直顯示。'],['🌊','每片海有浪的等級，下雨颱風會變大。浪比你的船大，有 40 秒倒數，不回港就翻船：這趟釣的魚全部沉下去，阿海拖你回港收 200。油用完也會被拖回來（收 100，魚留著）。錢、裝備、圖鑑都不會掉。'],['📜','新劇情「阿嬤的航海日誌」四章：阿嬤的老伴四十年前去追「月鱗王」再也沒回來，你要一片海一片海找回他的日誌。每章完成有獎勵，最後一章 🪙10,000。'],['🛥️','第一艘船改成「小舢舨」🪙500；最大的「探險船」🪙30,000 才撐得住深海浮台的浪。']] },
