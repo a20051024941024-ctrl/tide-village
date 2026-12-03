@@ -400,7 +400,10 @@ addEventListener('popstate', () => { if (sel) { sel = null; draw(); history.push
 async function lockPortrait() { try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('portrait'); return true; } catch (e) { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); return false; } }
 $('#lockBtn').onclick = async () => { if (!(await lockPortrait())) toast('這支手機不能自動轉，請自己把手機轉直'); };
 const isLand = () => matchMedia('(orientation: landscape) and (max-height: 500px)').matches;
-addEventListener('pointerdown', () => { if (isLand()) lockPortrait(); }, { once: true });
+/* Android 瀏覽器裡：第一次點畫面就全螢幕＋鎖直的，手機歪了也不會變橫（退出全螢幕後，下次點畫面再鎖回來） */
+const ANDROID = /Android/i.test(navigator.userAgent), STANDALONE = matchMedia('(display-mode: standalone)').matches;
+let locking = false;
+addEventListener('pointerdown', async () => { if (locking || document.fullscreenElement) return; if (!(ANDROID && !STANDALONE) && !isLand()) return; locking = true; await lockPortrait(); locking = false; }, true);
 setRot(0, false); renderPanel(); draw();
 </script>
 </body>

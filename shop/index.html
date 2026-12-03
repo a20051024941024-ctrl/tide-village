@@ -659,6 +659,9 @@ addEventListener('popstate', () => {
 function fitPhone() { try { const coarse = matchMedia('(pointer:coarse)').matches, w = document.documentElement.clientWidth, sw = Math.min(screen.width || w, screen.height || w); const z = coarse && w > sw * 1.4 && w > 600 ? w / Math.max(360, Math.min(sw, 480)) : 1; document.body.style.zoom = z === 1 ? '' : z.toFixed(3); $('#app').style.minHeight = (innerHeight / z) + 'px'; } catch (e) {} }   /* 放大後高度也要跟著縮，不然下面會多一大片空白可以滑 */
 fitPhone(); addEventListener('resize', fitPhone);
 try { screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait').catch(() => {}); } catch (e) {}
+/* Android 瀏覽器裡：第一次點畫面就全螢幕＋鎖直的，手機歪了也不會變橫 */
+(() => { const AND = /Android/i.test(navigator.userAgent), SA = matchMedia('(display-mode: standalone)').matches; if (!AND || SA) return; let busyL = false;
+  addEventListener('pointerdown', async () => { if (busyL || document.fullscreenElement || !document.documentElement.requestFullscreen) return; busyL = true; try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('portrait'); } catch (e) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } busyL = false; }, true); })();
 (async () => {
   /* 只有「資料庫還沒設定」才用試玩模式；網路斷掉就叫你重試（不然會以為店和訂單都不見了） */
   let ok = false;
