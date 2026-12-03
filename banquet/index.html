@@ -101,7 +101,8 @@ const W = 360, H = 640;
 let SC = 1, OX = 0, OY = 0, DPR = 1;
 function fit(){ const r = cv.getBoundingClientRect(); DPR = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(r.width * DPR); cv.height = Math.round(r.height * DPR); SC = Math.min(r.width / W, r.height / H); OX = (r.width - W * SC) / 2; OY = (r.height - H * SC) / 2; }
 addEventListener('resize', () => { fit(); });
-let toastT = 0; function toast(t){ const e = $('#toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => e.style.opacity = 0, 1600); }
+let toastT = 0; function showToast(t){ toast(t); }
+function toast(t){ const e = $('#toast'); e.textContent = t; e.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => e.style.opacity = 0, 1600); }
 
 /* ---------- 聲音（簡單的嗶聲，不用檔案） ---------- */
 let AC = null; function beep(f, d, type, v){ try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.type = type || 'sine'; o.frequency.value = f; g.gain.value = v || 0.08; o.connect(g); g.connect(AC.destination); const t = AC.currentTime; g.gain.setValueAtTime(v || 0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.start(t); o.stop(t + d); } catch(e){} }
@@ -111,29 +112,30 @@ const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch(e
 /* ---------- 關卡 ---------- */
 const COURSES = [['🥗', '冷盤'], ['🍲', '海鮮羹', 1], ['🐟', '清蒸魚'], ['🥘', '佛跳牆'], ['🍗', '烤雞'], ['🍚', '油飯'], ['🍮', '甜湯', 1], ['🍉', '水果']];   /* 第三格 1：湯，要先送湯碗 */
 const LEVELS = [
-  { id: 'l1', ic: '💒', name: '小廳喜宴', sub: '4 桌・6 道菜・剛來上班', tables: 4, menu: [0, 1, 2, 4, 6, 7], dur: 200, gap: 28, req: [16, 26], pat: 22, toast: 0.55 },
-  { id: 'l2', ic: '🏮', name: '公司尾牙', sub: '6 桌・8 道菜・客人比較急', tables: 6, menu: [0, 1, 2, 3, 4, 5, 6, 7], dur: 280, gap: 31, req: [13, 21], pat: 20, toast: 0.5 },
-  { id: 'l3', ic: '👑', name: '大廳婚宴', sub: '6 桌含主桌・8 道菜・主桌要求多', tables: 6, menu: [0, 1, 2, 3, 4, 5, 6, 7], dur: 260, gap: 28, req: [11, 18], pat: 18, toast: 0.5, vip: true } ];
+  /* v2 作者：「我們都是兩人三桌」→ 每一場都是你跟一個同事顧 3 桌；同事是電腦，會自己上菜、收空盤、倒酒。作者：「太難了」→ 客人等比較久、要求比較少 */
+  { id: 'l1', ic: '💒', name: '小廳喜宴', sub: '3 桌・6 道菜・同事是老手', tables: 3, menu: [0, 1, 2, 4, 6, 7], dur: 190, gap: 26, req: [14, 24], pat: 30, toast: 0.55, pal: { name: '阿芳', sp: 150, think: 0.5 } },
+  { id: 'l2', ic: '🏮', name: '公司尾牙', sub: '3 桌・8 道菜・同事是新來的', tables: 3, menu: [0, 1, 2, 3, 4, 5, 6, 7], dur: 250, gap: 26, req: [12, 20], pat: 26, toast: 0.5, pal: { name: '小宇（新來的）', sp: 110, think: 1.4 } },
+  { id: 'l3', ic: '👑', name: '大廳婚宴', sub: '3 桌含主桌・8 道菜・同事會被叫走', tables: 3, menu: [0, 1, 2, 3, 4, 5, 6, 7], dur: 250, gap: 24, req: [10, 17], pat: 24, toast: 0.5, vip: true, pal: { name: '阿芳', sp: 150, think: 0.6, away: [0.3, 40] } } ];
 const SUP = { plate: ['🍽️', '骨盤'], bowl: ['🥣', '湯碗'], tray: ['🟤', '托盤'], tissue: ['🧻', '紙巾'], box: ['🥡', '打包盒'] };
 const LS = { get(k, d){ try { const v = localStorage.getItem('bq.' + k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } }, set(k, v){ try { localStorage.setItem('bq.' + k, JSON.stringify(v)); } catch(e){} } };
 
 /* ---------- 場地 ---------- */
 const PASS = { x: 14, y: 52, w: 196, h: 54 }, BAR = { x: 232, y: 52, w: 114, h: 54 }, RET = { x: 14, y: 566, w: 104, h: 56 };
 const BINS = ['plate', 'bowl', 'tray', 'tissue', 'box'].map((k, i) => ({ k, x: 130 + i * 44, y: 566, w: 41, h: 56 }));   /* 工作桌：骨盤、湯碗、托盤、紙巾、打包盒（照作者拍的工作桌） */
-function tablePos(n){ if (n === 4) return [[96, 220], [264, 220], [96, 430], [264, 430]]; return [[96, 186], [264, 186], [96, 332], [264, 332], [96, 478], [264, 478]]; }
+function tablePos(n){ if (n === 3) return [[94, 220], [266, 220], [180, 420]]; if (n === 4) return [[96, 220], [264, 220], [96, 430], [264, 430]]; return [[96, 186], [264, 186], [96, 332], [264, 332], [96, 478], [264, 478]]; }
 
 let G = null;
 function newGame(L){
   const pos = tablePos(L.tables);
   G = { L, t: 0, run: true, paused: false, tip: 0, served: 0, onTime: 0, cold: 0, reqOk: 0, reqBad: 0, course: -1, nextCourse: 3, pending: [],
-    tables: pos.map(([x, y], i) => ({ i, x, y, mood: 80, susan: [], req: null, nextReq: 6 + Math.random() * 8 + i * 1.5, vip: !!L.vip && i === 0, toastOk: false, float: [] })),
-    pass: [], me: { x: 180, y: 300, hands: [], q: [], act: 0, face: 1 }, toast: { at: L.dur * L.toast, warned: false, done: false }, fx: [], dishId: 0, end: false };
+    tables: pos.map(([x, y], i) => ({ i, x, y, mood: 80, guests: Array.from({ length: 10 }, (_, g) => ({ hair: ['#2a1d18', '#3b2a20', '#6b4a2e', '#1a1a1a', '#8a8a8a', '#b07a4a'][(i * 7 + g * 3) % 6], top: ['#d9534f', '#5b7fc2', '#7fbf8f', '#e8c547', '#f2a7c0', '#6b6b6b', '#ffffff', '#8e6bd0'][(i * 5 + g * 7) % 8] })), susan: [], req: null, nextReq: 6 + Math.random() * 8 + i * 1.5, vip: !!L.vip && i === 0, toastOk: false, float: [] })),
+    pass: [], me: { x: 180, y: 320, hands: [], q: [], act: 0, face: 1, sp: 175 }, pal: L.pal ? { x: 210, y: 150, hands: [], q: [], act: 0, face: 1, sp: L.pal.sp, think: 1, name: L.pal.name, away: false, tray: false, msgT: 0 } : null, toast: { at: L.dur * L.toast, warned: false, done: false }, fx: [], dishId: 0, end: false };
   $('#hint').textContent = '點出菜口的菜，再點那一桌就會走過去上菜'; $('#hint').style.display = ''; clearTimeout(newGame.ht); newGame.ht = setTimeout(() => { $('#hint').style.display = 'none'; }, 7000);
 }
 
 /* ---------- 遊戲邏輯 ---------- */
-function cap(){ return G.me.tray ? 4 : 2; }
-function freeHands(){ return cap() - G.me.hands.length; }
+function cap(W){ W = W || G.me; return W.tray ? 4 : 2; }
+function freeHands(W){ W = W || G.me; return cap(W) - W.hands.length; }
 function addFx(x, y, txt, col){ G.fx.push({ x, y, txt, col: col || '#fff', t: 0 }); }
 function mood(T, d){ T.mood = Math.max(0, Math.min(100, T.mood + d)); }
 function newReq(T){ const r = Math.random(), late = G.course >= 5;
@@ -163,20 +165,46 @@ function step(dt){
   if (!tw.done && G.t >= tw.at){ tw.done = true; let ok = 0; for (const T of G.tables){ if (T.toastOk){ ok++; mood(T, 8); } else { mood(T, -18); } if (T.req && T.req.toast){ T.req = null; T.nextReq = G.t + 5; } }
     banner(ok === G.tables.length ? '🥂 敬酒順利！每桌都倒好了' : `🥂 敬酒了…有 ${G.tables.length - ok} 桌酒沒倒好`); G.tip += ok * 25; }
   /* 走路 */
-  const M = G.me; if (M.act > 0) M.act -= dt; else if (M.q.length){ const tg = M.q[0], dx = tg.x - M.x, dy = tg.y - M.y, d = Math.hypot(dx, dy), sp = 175;
-    if (d < 4){ M.q.shift(); arrive(tg); M.act = 0.25; } else { const s = Math.min(d, sp * dt); M.x += dx / d * s; M.y += dy / d * s; if (Math.abs(dx) > 2) M.face = dx > 0 ? 1 : -1; } }
+  walk(G.me, dt); if (G.pal) palTick(dt);
   for (const f of G.fx) f.t += dt; G.fx = G.fx.filter(f => f.t < 1.2);
   if (G.t >= L.dur) finish();
 }
 
-function arrive(tg){ const M = G.me, h = M.hands;
-  if (tg.k === 'pass'){ let d = G.pass.find(q => q.id === tg.id) || G.pass[0]; if (!d){ toast('出菜口現在沒有菜'); return; } if (!freeHands()){ toast('手上滿了'); SND.bad(); return; }
+/* v2 作者：「然後不會繞路」→ 走路會繞過桌子：直線會撞到哪一桌，就先往那一桌旁邊走（從離得近的那一側繞） */
+const CLR = 60;
+function steer(M, tg){ let best = null, bt = 1e9; const dx = tg.x - M.x, dy = tg.y - M.y, L2 = dx * dx + dy * dy; if (L2 < 1) return tg;
+  for (const T of G.tables){ const u = ((T.x - M.x) * dx + (T.y - M.y) * dy) / L2; if (u <= 0 || u >= 1) continue; const px = M.x + dx * u - T.x, py = M.y + dy * u - T.y, d = Math.hypot(px, py); if (d >= CLR - 1) continue;
+    if (Math.hypot(tg.x - T.x, tg.y - T.y) < CLR - 4 || Math.hypot(M.x - T.x, M.y - T.y) < CLR - 4) continue; if (u < bt){ bt = u; best = { T, px, py, d }; } }
+  if (!best) return tg; const T = best.T; let nx = best.px, ny = best.py; if (best.d < 1){ nx = -dy; ny = dx; } const n = Math.hypot(nx, ny) || 1; return { x: T.x + nx / n * (CLR + 10), y: T.y + ny / n * (CLR + 10) }; }
+function walk(M, dt){ if (M.act > 0){ M.act -= dt; return; } if (!M.q.length) return; const tg = M.q[0], dg = Math.hypot(tg.x - M.x, tg.y - M.y);
+  if (dg < 4){ M.q.shift(); arrive(tg, M); M.act = 0.25; return; } const st = steer(M, tg), dx = st.x - M.x, dy = st.y - M.y, d = Math.hypot(dx, dy) || 1, s = Math.min(dg, M.sp * dt); M.x += dx / d * s; M.y += dy / d * s; if (Math.abs(dx) > 2) M.face = dx > 0 ? 1 : -1;
+  for (const T of G.tables){ const ex = M.x - T.x, ey = M.y - T.y, e = Math.hypot(ex, ey); if (e < CLR - 6 && e > 0.1){ M.x = T.x + ex / e * (CLR - 6); M.y = T.y + ey / e * (CLR - 6); } } }
+/* 同事：自己會上菜、收空盤、倒酒（換骨盤、湯碗、紙巾打包盒留給你） */
+function palSay(t){ if (G.pal){ G.pal.msg = t; G.pal.msgT = 2.2; } }
+function tgOf(k, a){ if (k === 'pass') return { k: 'pass', id: null, x: PASS.x + 30 + Math.random() * 120, y: PASS.y + PASS.h + 16 }; if (k === 'bar') return { k: 'bar', x: BAR.x + BAR.w / 2, y: BAR.y + BAR.h + 16 }; if (k === 'ret') return { k: 'ret', x: RET.x + RET.w / 2, y: RET.y - 16 };
+  const T = G.tables[a], P = G.pal, an = Math.atan2(P.y - T.y, P.x - T.x); return { k: 'table', i: a, x: T.x + Math.cos(an) * 62, y: T.y + Math.sin(an) * 62 }; }
+function walkPlain(P, dt, x, y){ const dx = x - P.x, dy = y - P.y, d = Math.hypot(dx, dy); if (d > 2){ const s = Math.min(d, P.sp * dt); P.x += dx / d * s; P.y += dy / d * s; } }
+function palTick(dt){ const P = G.pal, Lp = G.L.pal; if (P.msgT > 0) P.msgT -= dt;
+  if (Lp.away){ const a0 = G.L.dur * Lp.away[0], a1 = a0 + Lp.away[1]; if (!P.away && !P.awayDone && G.t >= a0){ P.away = true; P.q = []; banner(`📢 ${P.name}被叫去支援別區 ${Lp.away[1]} 秒<br>這段時間三桌都靠你了`); }
+    if (P.away){ if (G.t < a1){ walkPlain(P, dt, -40, 330); return; } P.away = false; P.awayDone = true; P.x = 0; P.y = 330; P.q = []; palSay('我回來了！'); } }
+  walk(P, dt); if (P.q.length || P.act > 0) return; P.think -= dt; if (P.think > 0) return; P.think = Lp.think;
+  const h = P.hands, free = freeHands(P), dish = h.find(x => x.k === 'dish'), dirty = h.filter(x => x.k === 'dirty').length;
+  const soupBlock = d => d.soup && G.tables[d.t].needBowl;
+  if (dish && !soupBlock(dish)){ const T = G.tables[dish.t]; if (T.susan.length < 2 || T.susan.some(x => x.empty)){ P.q.push(tgOf('table', dish.t)); return; } }
+  if (dirty && (free === 0 || !G.pass.length)){ P.q.push(tgOf('ret')); return; }
+  const wine = G.tables.find(T => T.req && T.req.k === 'wine'); if (wine){ if (h.some(x => x.k === 'pitch')){ P.q.push(tgOf('table', wine.i)); return; } if (free){ P.q.push(tgOf('bar')); return; } }
+  if (G.pass.some(d => !soupBlock(d)) && free){ P.q.push(tgOf('pass')); return; }
+  const full = G.tables.find(T => T.susan.length >= 2 && T.susan.some(x => x.empty)) || G.tables.find(T => T.susan.some(x => x.empty)); if (full && free){ P.q.push(tgOf('table', full.i)); return; }
+  if (dish && soupBlock(dish) && P.msgT <= 0) palSay(dish.t + 1 + '桌還沒湯碗！'); }
+function arrive(tg, M){ M = M || G.me; const h = M.hands, mine = M === G.me; const toast = t => { if (mine) showToast(t); };
+
+  if (tg.k === 'pass'){ let d = G.pass.find(q => q.id === tg.id) || G.pass[0]; if (!d){ toast('出菜口現在沒有菜'); return; } if (!freeHands(M)){ toast('手上滿了'); SND.bad(); return; }
     const take = q => { G.pass.splice(G.pass.indexOf(q), 1); h.push({ k: 'dish', t: q.t, e: q.e, n: q.n, soup: q.soup, born: q.born, cold: q.cold }); };
-    take(d); while (freeHands() && G.pass.length) take(G.pass.slice().sort((a, b) => a.born - b.born)[0]);   /* 手上還有空就順手多拿幾盤 */ SND.pick(); return; }
-  if (tg.k === 'bar'){ const pi = h.findIndex(x => x.k === 'pitch'); if (pi >= 0){ h.splice(pi, 1); toast('酒放回去了'); return; } if (!freeHands()){ toast('手上滿了'); SND.bad(); return; } h.push({ k: 'pitch', n: 4 }); SND.pick(); return; }
+    take(d); while (freeHands(M) && G.pass.length) take(G.pass.slice().sort((a, b) => a.born - b.born)[0]);   /* 手上還有空就順手多拿幾盤 */ SND.pick(); return; }
+  if (tg.k === 'bar'){ const pi = h.findIndex(x => x.k === 'pitch'); if (pi >= 0){ h.splice(pi, 1); toast('酒放回去了'); return; } if (!freeHands(M)){ toast('手上滿了'); SND.bad(); return; } h.push({ k: 'pitch', n: 4 }); SND.pick(); return; }
   if (tg.k === 'ret'){ const n = h.filter(x => x.k === 'dirty').length; if (!n){ toast('手上沒有髒的碗盤'); return; } M.hands = h.filter(x => x.k !== 'dirty'); G.tip += n * 3; addFx(RET.x + 52, RET.y - 8, '收好了', '#bfffcf'); SND.pick(); return; }
   if (tg.k === 'bin' && tg.s === 'tray'){ if (M.tray){ if (h.length > 2){ toast('托盤上還有東西'); return; } M.tray = false; toast('托盤放回去了'); } else { M.tray = true; toast('拿了托盤，可以拿四樣東西'); SND.pick(); } return; }
-  if (tg.k === 'bin'){ const si = h.findIndex(x => x.k === 'sup' && x.s === tg.s); if (si >= 0){ h.splice(si, 1); toast(SUP[tg.s][1] + '放回去了'); return; } if (!freeHands()){ toast('手上滿了'); SND.bad(); return; } h.push({ k: 'sup', s: tg.s }); SND.pick(); return; }
+  if (tg.k === 'bin'){ const si = h.findIndex(x => x.k === 'sup' && x.s === tg.s); if (si >= 0){ h.splice(si, 1); toast(SUP[tg.s][1] + '放回去了'); return; } if (!freeHands(M)){ toast('手上滿了'); SND.bad(); return; } h.push({ k: 'sup', s: tg.s }); SND.pick(); return; }
   if (tg.k === 'table'){ const T = G.tables[tg.i]; let did = false;
     for (let guard = 0; guard < 6; guard++){ let act = false;
       /* 上菜 */
@@ -193,7 +221,7 @@ function arrive(tg){ const M = G.me, h = M.hands;
       /* 換骨盤：拿乾淨的骨盤來換，髒的收回去 */
       if (!act && T.req && T.req.k === 'plates'){ const pi = h.findIndex(x => x.k === 'sup' && x.s === 'plate'); if (pi >= 0){ h[pi] = { k: 'dirty' }; reqDone(T); act = true; } }
       /* 收空盤 */
-      if (!act && freeHands()){ const ei = T.susan.findIndex(s => s.empty); if (ei >= 0){ T.susan.splice(ei, 1); h.push({ k: 'dirty' }); addFx(T.x, T.y - 30, '收空盤', '#ddd'); SND.pick(); act = true; } }
+      if (!act && freeHands(M)){ const ei = T.susan.findIndex(s => s.empty); if (ei >= 0){ T.susan.splice(ei, 1); h.push({ k: 'dirty' }); addFx(T.x, T.y - 30, '收空盤', '#ddd'); SND.pick(); act = true; } }
       if (!act) break; did = true; }
     if (!did){ const need = T.needBowl && !T.req ? '這桌要湯碗' : T.req ? (T.req.k === 'wine' ? '這桌要倒酒，先去拿酒' : T.req.k === 'sup' ? '這桌要' + SUP[T.req.s][1] : '要先去工作桌拿乾淨的骨盤') : (h.some(x => x.k === 'dish') ? '手上的菜不是這桌的' : '這桌現在沒事'); toast(need); } } }
 
@@ -243,6 +271,9 @@ function draw(){
   for (const T of G.tables){ const R = 44;
     cx.fillStyle = 'rgba(0,0,0,.25)'; cx.beginPath(); cx.ellipse(T.x + 3, T.y + 6, R + 12, R + 10, 0, 0, 7); cx.fill();
     for (let c = 0; c < 10; c++){ const a = c / 10 * Math.PI * 2; cx.fillStyle = T.vip ? '#e7b9c0' : '#8c7a7c'; cx.beginPath(); cx.arc(T.x + Math.cos(a) * (R + 10), T.y + Math.sin(a) * (R + 10), 7, 0, 7); cx.fill(); }   /* 椅套 */
+    /* v2 作者：「然後沒有客人」→ 每張椅子坐一個客人（頭、肩膀） */
+    for (let c = 0; c < 10; c++){ const a = c / 10 * Math.PI * 2, gx = T.x + Math.cos(a) * (R + 12), gy = T.y + Math.sin(a) * (R + 12), g = T.guests[c], bob = Math.sin(G.t * 2 + c + T.i) * 0.6;
+      cx.fillStyle = g.top; cx.beginPath(); cx.ellipse(gx + Math.cos(a) * 2, gy + Math.sin(a) * 2, 8, 6.5, a, 0, 7); cx.fill(); cx.fillStyle = '#f1c9a5'; cx.beginPath(); cx.arc(gx - Math.cos(a) * 1.5, gy - Math.sin(a) * 1.5 + bob, 5, 0, 7); cx.fill(); cx.fillStyle = g.hair; cx.beginPath(); cx.arc(gx + Math.cos(a) * 0.5, gy + Math.sin(a) * 0.5 + bob, 4.6, a - 1.7, a + 1.7); cx.fill(); }
     cx.fillStyle = T.vip ? '#b8323f' : '#ecd9bd'; cx.beginPath(); cx.arc(T.x, T.y, R, 0, 7); cx.fill(); cx.strokeStyle = T.vip ? '#e8b44a' : '#d8bf9e'; cx.lineWidth = 3; cx.stroke();
     for (let c = 0; c < 10; c++){ const a = c / 10 * Math.PI * 2 + 0.31, px = T.x + Math.cos(a) * (R - 9), py = T.y + Math.sin(a) * (R - 9);   /* 每個位子：骨盤＋口布、杯子 */
       cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(px, py, 4.2, 0, 7); cx.fill(); cx.fillStyle = 'rgba(200,225,235,.9)'; cx.beginPath(); cx.arc(T.x + Math.cos(a + 0.22) * (R - 5), T.y + Math.sin(a + 0.22) * (R - 5), 1.8, 0, 7); cx.fill(); }
@@ -259,14 +290,8 @@ function draw(){
       cx.strokeStyle = k > .7 ? '#ef5b5b' : k > .45 ? '#f2c14e' : '#5fd07a'; cx.lineWidth = 4; cx.beginPath(); cx.arc(bx, by, 17, -Math.PI / 2, -Math.PI / 2 + (1 - k) * Math.PI * 2); cx.stroke(); emo(reqIcon(q), bx, by, 17); if (k > .7 && Math.floor(G.t * 5) % 2) emo('🙋', T.x - 30, T.y - 38, 14); } }
   /* 排隊的路線 */
   const M = G.me; if (M.q.length){ cx.strokeStyle = 'rgba(255,240,200,.55)'; cx.lineWidth = 2; cx.setLineDash([5, 5]); cx.beginPath(); cx.moveTo(M.x, M.y); for (const q of M.q) cx.lineTo(q.x, q.y); cx.stroke(); cx.setLineDash([]); M.q.forEach((q, k) => { cx.fillStyle = '#ffd66b'; cx.beginPath(); cx.arc(q.x, q.y, 8, 0, 7); cx.fill(); txt(String(k + 1), q.x, q.y + .5, 10, '#3a2326'); }); }
-  /* 服務生 */
-  cx.fillStyle = 'rgba(0,0,0,.3)'; cx.beginPath(); cx.ellipse(M.x, M.y + 13, 12, 5, 0, 0, 7); cx.fill();
-  cx.fillStyle = '#1f1f24'; cx.beginPath(); cx.arc(M.x, M.y, 13, 0, 7); cx.fill(); cx.fillStyle = '#fff'; cx.beginPath(); cx.moveTo(M.x - 5, M.y - 10); cx.lineTo(M.x + 5, M.y - 10); cx.lineTo(M.x, M.y + 4); cx.fill(); cx.fillStyle = '#b3283a'; cx.beginPath(); cx.moveTo(M.x - 6, M.y - 9); cx.lineTo(M.x, M.y - 6); cx.lineTo(M.x - 6, M.y - 3); cx.fill(); cx.beginPath(); cx.moveTo(M.x + 6, M.y - 9); cx.lineTo(M.x, M.y - 6); cx.lineTo(M.x + 6, M.y - 3); cx.fill();
-  cx.fillStyle = '#f1c9a5'; cx.beginPath(); cx.arc(M.x, M.y - 19, 9, 0, 7); cx.fill(); cx.fillStyle = '#2a1d18'; cx.beginPath(); cx.arc(M.x, M.y - 22, 9, Math.PI, 0); cx.fill();
-  if (M.tray){ cx.fillStyle = '#8f8a6f'; cx.beginPath(); cx.ellipse(M.x, M.y - 36, 26, 9, 0, 0, 7); cx.fill(); }
-  M.hands.forEach((h, k) => { const P4 = M.tray ? [[-15, -40], [15, -40], [-5, -46], [8, -34]] : [[-17, -6], [17, -6]], x = M.x + P4[k][0], y = M.y + P4[k][1]; cx.fillStyle = 'rgba(255,255,255,.92)'; cx.beginPath(); cx.arc(x, y, 10, 0, 7); cx.fill();
-    if (h.k === 'dish'){ emo(h.e, x, y, 13); cx.fillStyle = '#b3283a'; rr(x - 7, y + 7, 14, 10, 3); cx.fill(); txt(String(h.t + 1), x, y + 12.5, 8, '#fff'); }
-    else if (h.k === 'pitch'){ emo('🍾', x, y, 13); txt('×' + h.n, x + 9, y + 10, 9, '#ffe1b0'); } else if (h.k === 'sup') emo(SUP[h.s][0], x, y, 13); else { emo('🍽️', x, y, 12); emo('💧', x + 7, y - 7, 8); } });
+  if (G.pal && !G.pal.away) drawWaiter(G.pal, true);
+  drawWaiter(M, false);
   /* 飄字 */
   for (const f of G.fx){ cx.globalAlpha = Math.max(0, 1 - f.t / 1.2); txt(f.txt, f.x, f.y - f.t * 26, 13, f.col, 900); } cx.globalAlpha = 1;
   /* HUD */
@@ -274,6 +299,16 @@ function draw(){
   $('#hC').textContent = G.course < 0 ? '客人入座中…' : `第 ${G.course + 1} 道・${COURSES[G.L.menu[G.course]][1]}`;
 }
 
+function drawWaiter(M, pal){
+  cx.fillStyle = 'rgba(0,0,0,.3)'; cx.beginPath(); cx.ellipse(M.x, M.y + 13, 12, 5, 0, 0, 7); cx.fill();
+  cx.fillStyle = pal ? '#3b3f5c' : '#1f1f24'; cx.beginPath(); cx.arc(M.x, M.y, 13, 0, 7); cx.fill(); cx.fillStyle = '#fff'; cx.beginPath(); cx.moveTo(M.x - 5, M.y - 10); cx.lineTo(M.x + 5, M.y - 10); cx.lineTo(M.x, M.y + 4); cx.fill(); cx.fillStyle = '#b3283a'; cx.beginPath(); cx.moveTo(M.x - 6, M.y - 9); cx.lineTo(M.x, M.y - 6); cx.lineTo(M.x - 6, M.y - 3); cx.fill(); cx.beginPath(); cx.moveTo(M.x + 6, M.y - 9); cx.lineTo(M.x, M.y - 6); cx.lineTo(M.x + 6, M.y - 3); cx.fill();
+  cx.fillStyle = '#f1c9a5'; cx.beginPath(); cx.arc(M.x, M.y - 19, 9, 0, 7); cx.fill(); cx.fillStyle = pal ? '#5a3a2a' : '#2a1d18'; cx.beginPath(); cx.arc(M.x, M.y - 22, 9, Math.PI, 0); cx.fill(); if (pal){ cx.fillRect(M.x + 5, M.y - 24, 5, 14); }
+  if (M.tray){ cx.fillStyle = '#8f8a6f'; cx.beginPath(); cx.ellipse(M.x, M.y - 36, 26, 9, 0, 0, 7); cx.fill(); }
+  M.hands.forEach((h, k) => { const P4 = M.tray ? [[-15, -40], [15, -40], [-5, -46], [8, -34]] : [[-17, -6], [17, -6]], x = M.x + P4[k][0], y = M.y + P4[k][1]; cx.fillStyle = 'rgba(255,255,255,.92)'; cx.beginPath(); cx.arc(x, y, 10, 0, 7); cx.fill();
+    if (h.k === 'dish'){ emo(h.e, x, y, 13); cx.fillStyle = '#b3283a'; rr(x - 7, y + 7, 14, 10, 3); cx.fill(); txt(String(h.t + 1), x, y + 12.5, 8, '#fff'); }
+    else if (h.k === 'pitch'){ emo('🍾', x, y, 13); txt('×' + h.n, x + 9, y + 10, 9, '#ffe1b0'); } else if (h.k === 'sup') emo(SUP[h.s][0], x, y, 13); else { emo('🍽️', x, y, 12); emo('💧', x + 7, y - 7, 8); } });
+  if (pal){ txt(G.pal.name, M.x, M.y + 24, 9, '#fff'); if (M.msgT > 0){ cx.font = '800 11px "Noto Sans TC",sans-serif'; const w = cx.measureText(M.msg).width + 14; cx.fillStyle = '#fff'; rr(M.x - w / 2, M.y - 66, w, 20, 8); cx.fill(); txt(M.msg, M.x, M.y - 56, 11, '#3a2326'); } } else txt('你', M.x, M.y + 24, 10, '#ffd66b');
+}
 /* ---------- 結束 ---------- */
 function stars(m){ return m >= 85 ? 5 : m >= 68 ? 4 : m >= 50 ? 3 : m >= 30 ? 2 : 1; }
 function finish(){ if (G.end) return; G.end = true; G.run = false; SND.bell();
