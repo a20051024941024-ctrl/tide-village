@@ -3737,7 +3737,7 @@ function owMark(e, txt){ if (e.mk) return; const cv = document.createElement('ca
 function owMarkStep(e, h){ if (!e.mk) return; const a = now() - e.mkT; if (a > 8 || !e.m || !e.m.parent){ scene.remove(e.mk); e.mk.material.map.dispose(); e.mk.material.dispose(); e.mk = null; return; }
   e.mk.position.set(e.m.position.x, e.m.position.y + h + 2 + Math.sin(a * 3) * 0.2, e.m.position.z); e.mk.material.opacity = a > 7 ? 8 - a : 1; }
 function owSight(k){ if (OW.seen.has(k)) return; OW.seen.add(k); const S = OW_SP[k]; toast(`${S.ic} 你遇到了${S.n}！`); shareChip(S); const seen = LS.get('tide.seaSeen', []); if (!seen.includes(k)) LS.set('tide.seaSeen', [...seen, k]);
-  if (Cloud.on && Cloud.sb) festRpc('sea_sighting', { p_kind: k }).then(r => { if (r && r.player) adoptRow(r.player); if (r && r.first) setTimeout(() => toast(`海上目擊：${S.ic} ${S.n}（💙 +30）`), 1600); }); }
+  if (Cloud.on && Cloud.sb) festRpc('sea_sighting', { p_kind: k }).then(r => { if (r && r.player) adoptRow(r.player); if (r && r.first) setTimeout(() => toast(`海上目擊：${S.ic} ${S.n}`), 1600); }); }
 /* v304 遇到鯨魚、海豚時，畫面上出現「📤 分享這一刻」小按鈕（10 秒），按了用現在的畫面做分享卡片 */
 function shareChip(S){ let c = $('#shareChip'); if (!c){ c = document.createElement('button'); c.id = 'shareChip'; document.body.appendChild(c); }
   c.textContent = `📤 分享這一刻（${S.n}）`; c.hidden = false; clearTimeout(shareChip.t); shareChip.t = setTimeout(() => { c.hidden = true; }, 10000);
@@ -8521,7 +8521,7 @@ function updateFishing(dt, t){
     else if (wfN && wildRawFood()){ const k = wildRawFood(); label = '烤'; sub = `🔥 ${WILD_ITEMS[k].n} ×${wildSt().bag[k]}`; cls = 'shop'; }
     else if (wfN){ const lt = Math.max(0, (wfN.fuel || 0) - Date.now()); label = '加木頭'; sub = lt > 0 ? `🔥 還能燒 ${Math.ceil(lt / 60000)} 分鐘・🪵 ${wildSt().bag.wood | 0}` : `🔥 火熄了・🪵 ${wildSt().bag.wood | 0}`; cls = 'shop'; }
     else if (wnN){ const I = WILD_ITEMS[wnN.n.k]; label = I.verb; sub = `${I.ic} ${I.n}・荒島背包 ${wildSlots(wildSt().bag)}/${WILD_BAG}`; cls = 'shop'; }
-    else if (ltN){ label = '撿起來'; sub = `${ltN.T.icon} ${ltN.T.name}・💙+1`; cls = 'shop'; }
+    else if (ltN){ label = '撿起來'; sub = `${ltN.T.icon} ${ltN.T.name}`; cls = 'shop'; }
     else if (blGateNear()){ label = '選街'; sub = `🏘️ 現在是${blStName(BLS.street)}`; cls = 'shop'; }
     else if (blHere()){ const h = blHere(), L = h.L; label = blCanBuild(L) ? '建地' : L.owner ? '看看' : '空地'; sub = L.owner ? `🏘️ ${L.sign || (L.name || '有人') + '的建地'}` : '🏘️ 可以申請'; cls = 'shop'; }
     else if (nearSnorkel()){ label = '浮潛'; sub = hasDive('dive_suit') ? '🤿 下水看珊瑚礁' : '🤿 要先買潛水裝備'; cls = 'shop'; }
@@ -12295,18 +12295,18 @@ function divePickSpawn(){ DPICK.list = []; if (!Dive.group || Dive.site === 'isl
   const q = dvQuest(); setTimeout(() => { if (Dive.on) toast(q.done ? '📋 今天的潛水委託已經完成了' : `📋 今天的潛水委託：${q.txt}（${q.have}／${q.need}），完成有 🪙300、💙2`); }, 2600); }
 function divePickTick(){ if (!DPICK.list.length || Dive.site === 'isle') return; const cs = []; for (const p of DPICK.list) if (p.c && !p.gone) cs.push(p.c); if (cs.length) critTick(cs); for (const p of DPICK.list) if (p.c){ p.x = p.c.g.position.x; p.z = p.c.g.position.z; } }
 function nearPick(){ if (!Dive.on || Dive.site === 'isle' || !DPICK.list.length) return null; let best = null, bd = 1.5; for (const p of DPICK.list){ if (p.gone) continue; const d = Math.hypot(me.pos.x - p.x, me.pos.z - p.z); if (d < bd && me.baseY - diveBed(p.x, p.z) < 2.8){ bd = d; best = p; } } return best; }
-function pickLabel(p){ if (p.kind === 'crit' && !hasDive('dive_net')) return ['要手抄網', `${DECO_BY[p.item].icon} ${DECO_BY[p.item].name}・商店有賣 🪙800`]; return p.kind === 'trash' ? ['撿起來', '🗑️ 海底垃圾・💙+1'] : p.kind === 'mat' ? ['撿起來', `${DECO_BY[p.item].icon} ${DECO_BY[p.item].name}・帶回去擺`] : ['抓！', `${DECO_BY[p.item].icon} ${DECO_BY[p.item].name}・用手抄網`]; }
+function pickLabel(p){ if (p.kind === 'crit' && !hasDive('dive_net')) return ['要手抄網', `${DECO_BY[p.item].icon} ${DECO_BY[p.item].name}・商店有賣 🪙800`]; return p.kind === 'trash' ? ['撿起來', '🗑️ 海底垃圾'] : p.kind === 'mat' ? ['撿起來', `${DECO_BY[p.item].icon} ${DECO_BY[p.item].name}・帶回去擺`] : ['抓！', `${DECO_BY[p.item].icon} ${DECO_BY[p.item].name}・用手抄網`]; }
 async function pickDo(p){ if (DPICK.busy || p.gone) return; if (p.kind === 'crit' && !hasDive('dive_net')){ toast('要有手抄網才抓得到小生物。商店的「🤿潛水」分頁有賣（🪙800）'); return; } const d = dvState(); if ((d[p.kind] || 0) >= DPICK.cap[p.kind]){ toast(p.kind === 'crit' ? '今天抓夠多了，明天再來（一天最多 10 隻）' : p.kind === 'mat' ? '今天撿夠多了，明天再來（一天最多 15 個）' : '今天撿夠多了，明天再來（一天最多 20 個）'); return; }
   if (p.kind === 'crit' && Math.random() < 0.35){ p.c.hx += (Math.random() - 0.5) * 6; p.c.hz += (Math.random() - 0.5) * 6; p.c.ph += 2; try { SFX.fail(); } catch(e){} flash('溜走了。再靠近一次', 1.1); buzz(30); return; }
   DPICK.busy = true; let ok = true;
   if (Cloud.on && Cloud.sb){ try { const { data, error } = await Cloud.sb.rpc('dive_pick', { p_kind: p.kind, p_item: p.item || null }); if (error) throw error; if (data && typeof data === 'object') delete data.island; adoptRow(data); if (p.kind === 'trash') matBonus('dive'); } catch(e){ ok = false; toast(cloudErrMsg(e)); } }
   else { if (p.kind === 'trash'){ rec.love = (rec.love || 0) + 1; } else rec.bait['deco_' + p.item] = decoN(p.item) + 1; }
   DPICK.busy = false; if (!ok) return; const d2 = dvState(); d2[p.kind] = (d2[p.kind] || 0) + 1; saveRecLocal(); p.gone = true; if (p.o.parent) p.o.parent.remove(p.o);
-  try { p.kind === 'trash' ? SFX.click() : SFX.catch(); } catch(e){} buzz(25); flash(p.kind === 'trash' ? '🗑️ 撿起來了　💙+1' : `${DECO_BY[p.item].icon} ${p.kind === 'crit' ? '抓到' : '撿到'}${DECO_BY[p.item].name}！`, 1.2);
+  try { p.kind === 'trash' ? SFX.click() : SFX.catch(); } catch(e){} buzz(25); flash(p.kind === 'trash' ? '🗑️ 撿起來了' : `${DECO_BY[p.item].icon} ${p.kind === 'crit' ? '抓到' : '撿到'}${DECO_BY[p.item].name}！`, 1.2);
   if (p.kind !== 'trash' && d2[p.kind] === 1) toast(p.kind === 'crit' ? '小生物放在背包裡。回自己小島的海底，拿出來放下，牠會在那裡游來游去' : '造景材料放在背包裡。回自己小島的海底就可以拿出來擺');
   const q = dvQuest(); if (!q.done && q.kind === p.kind){ if (q.have >= q.need) dvClaim(); else toast(`潛水委託 ${q.have}／${q.need}`); } }
 async function dvClaim(){ const d = dvState(); if (d.q === dvDay()) return; if (Cloud.on && Cloud.sb){ try { const { data, error } = await Cloud.sb.rpc('dive_quest_claim'); if (error) throw error; if (data && typeof data === 'object') delete data.island; adoptRow(data); } catch(e){ if (/領過/.test(String(e && e.message))) { dvState().q = dvDay(); saveRecLocal(); } return; } } else { addCoins(300); rec.love = (rec.love || 0) + 2; }
-  dvState().q = dvDay(); saveRecLocal(); try { SFX.catch(); } catch(e){} setTimeout(() => { flash('潛水委託完成。🪙+300　💙+2', 2.2); }, 1300); }
+  dvState().q = dvDay(); saveRecLocal(); try { SFX.catch(); } catch(e){} setTimeout(() => { flash('潛水委託完成。🪙+300', 2.2); }, 1300); }
 /* v389 籠子：潛水時在公共潛水點的海底放籠子（🪙50），4 小時後回同一個潛水點收，裡面有螃蟹、蝦、小卷、章魚…（伺服器 150；沒連線時手機自己算） */
 const TRAP_LOOT = [['crab', 30], ['shrimp', 20], ['squid', 12], ['eel', 8], ['mudcrab', 8], ['cuttle', 6], ['lobster', 6], ['octopus', 5], ['kingcrab', 5]], TRAP_MS = 4 * 3600000;
 const Trap = { list:[], off:0, g:null, busy:false, sure:0, loaded:false };
@@ -12341,8 +12341,8 @@ async function trapTake(t){ if (Trap.busy) return; Trap.busy = true; let got = [
 function tagNoteShow(n){ if (!n || !n.id || !n.k) return; const key = n.k + n.id; if (LS.get('tide.tagSeen', '') === key) return; LS.set('tide.tagSeen', key); const f = FISH_BY_ID[n.f], fn = f ? f.name : '魚';
   setTimeout(() => { try { SFX.catch(); } catch(e){} if (n.k === 'catch'){ flash('這條魚身上有標籤', 2.2);
       { const cc = $('#catchCard'), bb = $('#ccBadges'); if (cc && !cc.hidden && bb){ const x = document.createElement('span'); x.className = 'badge new'; x.textContent = `這條魚的故事：${n.name || '釣客'} ${n.days ? n.days + ' 天前' : '今天'}放流牠時只有 ${fmtKg(n.w)}`; bb.appendChild(x); } }   /* v586 漁獲卡片上直接寫出這條魚的故事 */ toast(`是 ${esc(n.name || '釣客')} ${n.days ? n.days + ' 天前' : '今天'}標記放流的${esc(fn)}（當時 ${fmtKg(n.w)}）。謝謝你找到牠　🪙+50`); }
-    else { flash('你標記的魚被釣到了！', 2.2); toast(`${esc(n.name || '釣客')} 釣到了你標記放流的${esc(fn)}（現在 ${fmtKg(n.w)}）　💙+5`); } logMsg('', n.k === 'catch' ? `你釣到 ${n.name || '釣客'} 標記放流的${fn}` : `${n.name || '釣客'} 釣到了你標記放流的${fn}`, true); }, 2800); }
-async function tagRelease(x, f){ const p = releaseLocal(x) + 1; rec.love = (rec.love || 0) + 1; saveRecLocal(); renderTab(); toast(`${esc(f.name)} 掛上標籤游回大海了 💙 愛海點數 +${p}。以後有人釣到牠，會通知你`);
+    else { flash('你標記的魚被釣到了！', 2.2); toast(`${esc(n.name || '釣客')} 釣到了你標記放流的${esc(fn)}（現在 ${fmtKg(n.w)}）`); } logMsg('', n.k === 'catch' ? `你釣到 ${n.name || '釣客'} 標記放流的${fn}` : `${n.name || '釣客'} 釣到了你標記放流的${fn}`, true); }, 2800); }
+async function tagRelease(x, f){ const p = releaseLocal(x) + 1; rec.love = (rec.love || 0) + 1; saveRecLocal(); renderTab(); toast(`${esc(f.name)} 掛上標籤游回大海了 🌊`);
   if (Cloud.on && Cloud.sb){ try { const { data, error } = await Cloud.sb.rpc('tag_release', { p_ts: x.t }); if (error) throw error; if (data && typeof data === 'object') delete data.island; adoptRow(data); } catch(e){ toast(cloudErrMsg(e)); } } }
 /* v386 海底花園按讚、本週最美海底：去別人的島潛下去可以按讚（一週一次），排行每週一重算（伺服器 148） */
 const SeaLike = { n:0, liked:false, pieces:0, owner:null, top:null, last:null, at:0, busy:false };
@@ -12508,7 +12508,7 @@ async function pickLitter(l){
   let ok = true; if (Cloud.on && Cloud.sb){ try { const { data, error } = await Cloud.sb.rpc('pick_litter'); if (error){ ok = false; toast(String(error.message || '').includes('今天') ? '今天已經撿很多了，謝謝你！明天再來 💙' : '等一下再撿'); } else if (data){ adoptRow(data); matBonus('litter'); } } catch(e){ ok = false; } }
   else { const day = new Date().toDateString(); if (rec.litterDay !== day){ rec.litterDay = day; rec.litterN = 0; } if (rec.litterN >= 20){ ok = false; toast('今天已經撿很多了，謝謝你。明天再來 💙'); } else { rec.litterN++; rec.love = (rec.love || 0) + 1; deedCount('lit'); } }
   Canal.busy = false; if (!ok) return;
-  Canal.g.remove(l.m); Canal.litter.splice(Canal.litter.indexOf(l), 1); saveRecLocal(); SFX.chat(); flash(`${l.T.icon} 撿起${l.T.name}，丟進垃圾桶 💙 愛海 +1`, 1.4); seaMemAdd(seaMemHere(), 2, 'litter');
+  Canal.g.remove(l.m); Canal.litter.splice(Canal.litter.indexOf(l), 1); saveRecLocal(); SFX.chat(); flash(`${l.T.icon} 撿起${l.T.name}，丟進垃圾桶`, 1.4); seaMemAdd(seaMemHere(), 2, 'litter');
 }
 function updateCanal(dt, t){
   if (!Canal.g) return; const near = Math.hypot(me.pos.x - POND.x, me.pos.z - POND.z) < 80 && !onIsle && !House.on && !Dive.on; Canal.g.visible = near; if (!near) return;
@@ -13237,7 +13237,7 @@ function tyNearItem(){ if (!Env.ty || Env.ty.phase !== 'post' || !TY.items) retu
 async function tyPick(){ const it = tyNearItem(), gb = $('#gatherBtn'); if (!it || gb.disabled) return; gb.disabled = true; me.bend = 0.6; try { SFX.tick(); } catch(e){} const done = () => setTimeout(() => { gb.disabled = false; }, 600), N = TY_ITEM[it.k];
   const take = () => { TY.picked.add(it.i); if (it.m){ it.m.visible = false; } try { FX.emit(it.x, groundHeight(it.x, it.z) + 0.4, it.z, 14, '#ffe9a0', 0.4, 1.2, 0.9); } catch(e){} };
   if (!Cloud.on || !Cloud.sb){ take(); flash(`${N[0]} 撿到${N[1]}！`, 1.4); done(); return; }
-  try { const { data, error } = await Cloud.sb.rpc('typhoon_pick', { p_i: it.i }); if (error) throw error; adoptRow(data.player); take(); SFX.catch(); flash(`${N[0]} 撿到${N[1]}！${data.coins ? '🪙+' + data.coins : ''}${data.love ? '💙+' + data.love : ''}`, 1.8); const left = TY.items.filter(o => !TY.picked.has(o.i)).length; if (!left) setTimeout(() => toast('這次颱風沖上來的東西你都撿完了'), 1900); }
+  try { const { data, error } = await Cloud.sb.rpc('typhoon_pick', { p_i: it.i }); if (error) throw error; adoptRow(data.player); take(); SFX.catch(); flash(`${N[0]} 撿到${N[1]}！${data.coins ? '🪙+' + data.coins : ''}`, 1.8); const left = TY.items.filter(o => !TY.picked.has(o.i)).length; if (!left) setTimeout(() => toast('這次颱風沖上來的東西你都撿完了'), 1900); }
   catch(e){ const em = cloudErrMsg(e); toast(em); if (/撿過/.test(em)) take(); } done(); }
 /* ================= v569 🏘️ 居民區是村民的家（作者 11/18：「居民區是專門給 NPC 住的」） =================
    以前那八棟只是佈景，村民的家還設在地圖改版前的舊位置（走到空地上「回家」）。伺服器 197 把五個家搬到居民區的門口。
@@ -13581,7 +13581,9 @@ function bindMilestone(L){ if (!Cloud.on || !Cloud.isAnon) return; const done = 
                               : { t:'🌊 第 3 天來釣魚了！', s:'謝謝你常常來！你現在是訪客帳號，換手機或清掉瀏覽器資料，角色就找不回來了。綁定 Email 就能永久保存。' }); }
 function lvTick(){
   if (!rec) return; const L = lvOf(calcXP()); if (Lv.L != null) try { bindMilestone(L); } catch(e){} renderLvChip(); { const t = curTitle(); if (t !== Lv.cur){ Lv.cur = t; refreshMyName(); pushPresence(true); } }
-  if (Lv.L != null && L > Lv.L){ flash(`升級了！Lv.${L}`, 2); SFX.catch(); ticker(`🎉 <b>你</b>升到 Lv.${L} 了！${LV_TITLES.some(([l]) => l === L) ? `得到稱號「${LV_TITLES.find(([l]) => l === L)[1]}」` : ''}`); if (room && room.connected()) room.emit('lvup', { L }).catch(() => {}); setTimeout(claimLevels, 1500); }
+  /* v1118 作者：「恭喜你升到 39 這個只要顯示一次」→ 每一級只恭喜一次（記在 tide.lvShown；重開遊戲、資料晚一點載進來都不會再跳） */
+  { const sh = LS.get('tide.lvShown', null); if (sh == null || L > sh){ if (sh == null && Lv.L == null) LS.set('tide.lvShown', L); } }
+  if (Lv.L != null && L > Lv.L && L > (LS.get('tide.lvShown', 0) || 0)){ LS.set('tide.lvShown', L); flash(`升級了！Lv.${L}`, 2); SFX.catch(); ticker(`🎉 <b>你</b>升到 Lv.${L} 了！${LV_TITLES.some(([l]) => l === L) ? `得到稱號「${LV_TITLES.find(([l]) => l === L)[1]}」` : ''}`); if (room && room.connected()) room.emit('lvup', { L }).catch(() => {}); setTimeout(claimLevels, 1500); }
   Lv.L = L;
   // 成就
   const done = ACH.filter(achDone).map(a => a.id);
@@ -16962,7 +16964,7 @@ function renderSettings(body){
   vol('🔊 音效', soundOn, sfxVol, on => { soundOn = on; LS.set('tide.sound', on); if (on) ensureAudio(); renderSoundIcon(); }, v => { sfxVol = v; LS.set('tide.sfxVol', v); clearTimeout(renderSettings.t); renderSettings.t = setTimeout(() => SFX.coin(), 120); });
   vol('🎵 背景音樂', musicOn, musicVol, on => { musicOn = on; LS.set('tide.music', on); if (on){ ensureAudio(); MUSIC.start(); } else MUSIC.stop(); renderMusicIcon(); }, v => { musicVol = v; LS.set('tide.musicVol', v); MUSIC.vol(); });
   { const f = field('🎨 設計我的環保袋'), b = el('button', 'tbtn', '打開設計畫面'); b.addEventListener('click', () => openSheet('tote')); f.appendChild(b); f.appendChild(el('p', 'sub', '用遊戲裡的魚和自己的名字，排出一個環保袋的圖案，可以下載成圖片，帶到實體的版畫體驗照著印。')); }
-  { const f = field('🎁 兌換碼'), inp = el('input'); inp.type = 'text'; inp.maxLength = 16; inp.placeholder = '輸入小卡上的兌換碼'; inp.autocapitalize = 'characters'; inp.autocomplete = 'off'; inp.style.cssText = 'width:60%;max-width:220px;padding:8px 10px;border-radius:10px;border:1px solid #c9c2b4;font:inherit;text-transform:uppercase'; const b = el('button', 'tbtn', '兌換'); b.style.marginLeft = '8px'; b.addEventListener('click', () => redeemCode(inp, b)); inp.addEventListener('keydown', e => { if (e.key === 'Enter') redeemCode(inp, b); }); f.appendChild(inp); f.appendChild(b); f.appendChild(el('p', 'sub', '參加實體活動拿到的小卡上有兌換碼（例如環保袋版畫體驗）。輸入後可以拿到 🪙300、💙5 和一面只有這裡拿得到的「版畫小旗」，可以插在自己小島的海底。')); }
+  { const f = field('🎁 兌換碼'), inp = el('input'); inp.type = 'text'; inp.maxLength = 16; inp.placeholder = '輸入小卡上的兌換碼'; inp.autocapitalize = 'characters'; inp.autocomplete = 'off'; inp.style.cssText = 'width:60%;max-width:220px;padding:8px 10px;border-radius:10px;border:1px solid #c9c2b4;font:inherit;text-transform:uppercase'; const b = el('button', 'tbtn', '兌換'); b.style.marginLeft = '8px'; b.addEventListener('click', () => redeemCode(inp, b)); inp.addEventListener('keydown', e => { if (e.key === 'Enter') redeemCode(inp, b); }); f.appendChild(inp); f.appendChild(b); f.appendChild(el('p', 'sub', '參加實體活動拿到的小卡上有兌換碼（例如環保袋版畫體驗）。輸入後可以拿到 🪙300 和一面只有這裡拿得到的「版畫小旗」，可以插在自己小島的海底。')); }
   { const f = field('📳 震動'), on = LS.get('tide.vib', true) !== false, tg = tgl(on, () => { LS.set('tide.vib', !on); if (!on) buzz(60); renderTab(); }); f.appendChild(tg); f.appendChild(el('p', 'sub', '魚咬餌、魚往外衝、魚跳起來、線斷掉、釣到魚的時候手機會震一下。電腦和 iPhone 的瀏覽器不支援震動。')); }
   /* v311 上架（34）：字體大小。標準／大／特大，選單、聊天、提示、釣到魚的卡片一起放大 */
   { const f = field('🔠 字體大小'), seg = el('div', 'seg'), cur = LS.get('tide.fs', 0); [[0, '標準'], [1, '大'], [2, '特大']].forEach(([k, l]) => { const b = el('button', '', l); b.style.fontSize = [14, 16, 18][k] + 'px'; b.setAttribute('aria-pressed', String(cur === k)); b.addEventListener('click', () => { LS.set('tide.fs', k); applyFontSize(); renderTab(); }); seg.appendChild(b); });
@@ -18589,7 +18591,7 @@ function renderTote(body){ const st = toteState();
 /* v391 兌換碼：實體活動的小卡 → 遊戲裡的小禮物（單向贈送，伺服器 152） */
 async function redeemCode(inp, btn){ const code = String(inp.value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length < 6){ toast('請輸入小卡上的兌換碼'); return; } if (!(Cloud.on && Cloud.sb)){ toast('要連上雲端才能兌換'); return; } if (btn.disabled) return; btn.disabled = true;
   try { const { data, error } = await Cloud.sb.rpc('redeem', { p_code: code }); if (error) throw error; if (!data || !data.ok){ toast((data && data.msg) || '兌換碼不對，請再檢查一次'); }
-    else { if (data.pl){ delete data.pl.island; adoptRow(data.pl); } inp.value = ''; try { SFX.catch(); } catch(e){} closeSheet(); flash('兌換成功！', 2.0); toast('拿到 🪙300、💙5 和「🚩 版畫小旗」。小旗在背包裡，潛到自己小島的海底就可以插上去'); } }
+    else { if (data.pl){ delete data.pl.island; adoptRow(data.pl); } inp.value = ''; try { SFX.catch(); } catch(e){} closeSheet(); flash('兌換成功！', 2.0); toast('拿到 🪙300 和「🚩 版畫小旗」。小旗在背包裡，潛到自己小島的海底就可以插上去'); } }
   catch(e){ toast(cloudErrMsg(e)); } btn.disabled = false; }
 /* v380 保養釣竿：釣竿不會壞；在釣具店花金幣保養，接下來 30 次拋竿收線快一點、線比較不容易斷。沒保養照常釣（次數存在這台裝置，跟料理的加成分開算、可以疊） */
 const CARE = { casts:30, price:200, reel:1.1, tension:0.9 };
@@ -19212,7 +19214,7 @@ function renderFishCard(body, x, inCage){
     if (x.ev) R('進化', '牠是你從魚王一路養出來的變種 ✨');
     else if (x.cr) R('進化', evo.length ? `魚王在箱網裡每次餵都有小小的機會變成「${evo.join('、')}」，最晚餵到第 ${EVO.sure} 次一定變（現在餵過 ${x.fd || 0} 次）` : '這種魚沒有變種，魚王就是最高的階段了');
     else R('變成魚王', `要在箱網裡餵滿 ${EVO.need} 次（現在 ${x.fd || 0} 次），而且體型到九成以上（現在 ${Math.round(fishPct(x) * 100)}%）${evo.length ? `。魚王之後還有機會變成「${evo.join('、')}」` : ''}`); }
-  R('現在價值', `🪙${itemPrice(x).toLocaleString()}・放流 💙${lovePts(f, x.w)}`);
+  R('現在價值', `🪙${itemPrice(x).toLocaleString()}`);
   card.appendChild(rows);
   const nm = el('div', 'fc-nm'); card.appendChild(nm);
   if (!FishCard.edit){ const b = el('button', 'tbtn', x.n ? '🏷️ 改名字' : '🏷️ 幫牠取名字'); b.addEventListener('click', () => { FishCard.edit = true; renderTab(); }); nm.appendChild(b); }
@@ -19265,8 +19267,8 @@ function renderTank2(body){ const T = Tank2;
     const acts = el('div', 'tk2-acts'), act = (ic, lab, on, fn, dis, sub) => { const b = el('button', 'tk2-act' + (on ? ' on' : '')); b.append(el('i', '', ic), el('span', '', lab)); if (sub) b.appendChild(el('small', '', sub)); if (dis) b.disabled = true; b.addEventListener('click', () => fn(b)); acts.appendChild(b); return b; };
     act(cur.k ? '⭐' : '☆', cur.k ? '收藏中' : '收藏', cur.k, () => { if (setFav(cur, !cur.k)){ toast(cur.k ? `⭐ 收藏了${esc(f.name)}，不會被賣掉` : `取消收藏${esc(f.name)}`); renderTab(); } }, false, cur.k ? '點一下取消' : '不會被賣');
     /* v1094 我的海改到小島處理（手機 → 我的島 → 🌊 我的海） */
-    act('💙', `放流 +${lovePts(f, cur.w)}`, false, b => { if (b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.classList.add('sure'); b.querySelector('span').textContent = '確定？'; setTimeout(() => { if (b.isConnected){ b.dataset.sure = ''; b.classList.remove('sure'); b.querySelector('span').textContent = `放流 +${lovePts(f, cur.w)}`; } }, 2500); return; }
-      seaMemAdd(seaMemHere(), 3, 'release'); const p = releaseLocal(cur); T.pos.delete(cur.t); renderTab(); toast(`${esc(f.name)} 游回大海了 💙 愛海點數 +${p}`); cloudCall('release_fish', { p_ts: cur.t }); }, !!cur.k, cur.k ? '收藏的不能放' : '放回大海');
+    act('🌊', '放流', false, b => { if (b.dataset.sure !== '1'){ b.dataset.sure = '1'; b.classList.add('sure'); b.querySelector('span').textContent = '確定？'; setTimeout(() => { if (b.isConnected){ b.dataset.sure = ''; b.classList.remove('sure'); b.querySelector('span').textContent = `放流 +${lovePts(f, cur.w)}`; } }, 2500); return; }
+      seaMemAdd(seaMemHere(), 3, 'release'); const p = releaseLocal(cur); T.pos.delete(cur.t); renderTab(); toast(`${esc(f.name)} 游回大海了 🌊`); cloudCall('release_fish', { p_ts: cur.t }); }, !!cur.k, cur.k ? '收藏的不能放' : '放回大海');
     act('📖', '卡片', false, () => { FishCard.t = cur.t; FishCard.edit = false; renderTab(); }, false, '取名・看資料'); side.appendChild(acts); }
   /* 一排圓圓的魚 */
   { const shS2 = new Set(rec.show || []), list0n = () => rec.tank.filter(x => !shS2.has(x.t)).length, grp = el('div', 'tk2-grp'), nFav = rec.tank.filter(x => x.k && !shS2.has(x.t)).length; [['all', '全部', list0n()], ['fav', '⭐ 收藏', nFav]].forEach(([k, l, n]) => { const b = el('button', T.grp === k ? 'on' : ''); b.append(el('span', '', l), el('b', '', String(n))); b.addEventListener('click', () => { T.grp = k; renderTab(); }); grp.appendChild(b); });
@@ -20619,7 +20621,7 @@ function renderCloset(body){
     buy.addEventListener('click', () => { const keep = cleanGear(Wardrobe.preview || rec.gear); for (const it of tries){ if (it.love) redeemLove(it.id); else buyGear(it.id); } rec.gear = Object.assign(cleanGear(rec.gear), Object.fromEntries(GEAR_SLOTS.map(([k]) => [k, keep[k]]).filter(([k, v]) => v && ownsGear(v)))); saveRecLocal(); me.setGear(rec.gear); pushPresence(true); cloudCall('set_gear', { p_gear: rec.gear }); endTryOn(); renderTab(); });
     bar.append(bk, buy); info.appendChild(bar); }
   else info.appendChild(el('div', 'cl-t sub', '點右邊的衣服就會馬上換上；還沒買的會先試穿，喜歡再買。'));
-  info.appendChild(el('div', 'cl-coin', `🪙 ${rec.coins.toLocaleString()}　💙 ${(rec.love || 0).toLocaleString()}`)); L.appendChild(info);
+  info.appendChild(el('div', 'cl-coin', `🪙 ${rec.coins.toLocaleString()}`)); L.appendChild(info);
   // 右邊：分類和衣服格子
   const tabs = el('div', 'cl-tabs'); const ICON = { look:'💇', hat:'👒', top:'👕', pants:'👖', shoes:'👟', socks:'🧦', acc:'🕶️', back:'🎒', face:'😊' };
   for (const [k, l] of [['mine', '我的設計']].concat(GEAR_SLOTS)){ const b = el('button', 'cl-tab' + (Closet.slot === k ? ' on' : '')); b.append(el('span', 'i', ICON[k] || '🎨'), el('span', 'n', l)); b.addEventListener('click', () => { Closet.slot = k; renderTab(); }); tabs.appendChild(b); }
@@ -20892,7 +20894,7 @@ function mktBoard(body){ if (Cloud.on && Date.now() - ECON.at > 60000) loadEcon(
 function renderShop(body){
   if (shopMode === 'sell' && shopName === '魚市場・賣魚') fishHallSeg(body, 'shop');
   if (shopName === '魚市場・賣魚' && !inShopHall() && !onIsle && !House.on){ const D = shDoor('market'); if (Math.hypot(me.pos.x - D.x, me.pos.z - D.z) < 8){ const b = el('button', 'tbtn ghost', '🚪 走進去逛（冰台上今天的魚）'); b.style.cssText = 'width:100%;margin:4px 0 8px'; b.addEventListener('click', () => { closeSheet(); enterShopHall('market'); }); body.appendChild(b); } }   /* v899 門口照樣直接賣，想看再進去 */
-  const head = el('div', 'shophead'); head.innerHTML = `<b>${shopName}</b><span><span class="lovepill">💙 ${(rec.love || 0).toLocaleString()}</span> <span class="coinpill">🪙 ${rec.coins.toLocaleString()}</span></span>`; body.appendChild(head);
+  const head = el('div', 'shophead'); head.innerHTML = `<b>${shopName}</b><span><span class="coinpill">🪙 ${rec.coins.toLocaleString()}</span></span>`; body.appendChild(head);
   if (shopName === '釣具店'){ const W = WEATHERS[Env.wx], tip = el('div', 'tipbox'), T = dailyTip(), sp = SPOT_BY_ID[T.spot], tf = FISH_BY_ID[T.fish], sf = SEASONS[SEASON].fish.map(id => FISH_BY_ID[id] && FISH_BY_ID[id].name).filter(Boolean).slice(0, 3);   /* v645 文字口氣：老闆用講的，不是天氣預報 */
     const wx = WX_SAY[Env.wx] || esc(W.desc);
     const td = /乾|退/.test(Env.tide.name) ? '水在退，海邊不太好釣，河邊湖邊比較穩。' : '正在漲潮，海邊、外海最好釣。';
@@ -20902,13 +20904,13 @@ function renderShop(body){
   const isMkt = shopName === '魚市場・賣魚', isTackle = shopName === '釣具店', isDive = shopName === '潛水用品', isLove = shopName === '愛海點數';
   if (isMkt){ shopMode = 'sell'; mktBoard(body); }
   /* v1114 作者：「魚市場不要了，跟釣具店合併」→ 釣具店第一個分頁就是賣魚（上面有今日行情板） */
-  if (isTackle && !['sell', 'rod', 'bait', 'rig', 'tool'].includes(shopMode)) shopMode = 'sell';
+  if (isTackle && !['sell', 'rod', 'bait', 'rig', 'tool', 'dive'].includes(shopMode)) shopMode = 'sell';
   if (isTackle && shopMode === 'sell') mktBoard(body);
   if (isDive){ renderDiveShop(body); return; } if (isLove) shopMode = 'love';
   const seg = el('div', 'seg'), tailor = shopName === '阿綾服裝店';
   /* 衣服都搬到阿綾服裝店：店裡有原本的服飾，也有阿綾自己設計的 */
   if (tailor && !['wear', 'ling'].includes(shopMode)) shopMode = 'wear'; if (!tailor && ['wear', 'ling'].includes(shopMode)) shopMode = 'sell';
-  (tailor ? [['wear', '👕 服飾'], ['ling', '👗 阿綾設計']] : isTackle ? [['sell', '🐟 賣魚'], ['rod', '🎣 釣竿'], ['bait', '🪱 魚餌'], ['rig', '🪢 釣法'], ['tool', '🧰 工具']] : (isMkt || isLove) ? [] : [['sell','賣魚'],['rod','釣竿'],['tool','🧰工具'],['rig','釣法'],['bait','魚餌'],['dive','🤿潛水'],['love','💙愛海']]).forEach(([k, l]) => { const b = el('button', '', l); b.setAttribute('aria-pressed', String(shopMode === k)); b.addEventListener('click', () => { shopMode = k; sellConfirm = 0; renderTab(); }); seg.appendChild(b); });
+  (tailor ? [['wear', '👕 服飾'], ['ling', '👗 阿綾設計']] : isTackle ? [['sell', '🐟 賣魚'], ['rod', '🎣 釣竿'], ['bait', '🪱 魚餌'], ['rig', '🪢 釣法'], ['tool', '🧰 工具'], ['dive', '🤿 潛水']] : (isMkt || isLove) ? [] : [['sell','賣魚'],['rod','釣竿'],['tool','🧰工具'],['rig','釣法'],['bait','魚餌'],['dive','🤿潛水'],['love','💙愛海']]).forEach(([k, l]) => { const b = el('button', '', l); b.setAttribute('aria-pressed', String(shopMode === k)); b.addEventListener('click', () => { shopMode = k; sellConfirm = 0; renderTab(); }); seg.appendChild(b); });
   body.appendChild(seg);
   if (shopMode === 'wear'){ renderWardrobe(body); return; }
   if (shopMode === 'ling'){ if (Market.mode !== 'ling'){ Market.mode = 'ling'; Market.list = null; } renderMarket(body, true); return; }
@@ -21482,7 +21484,7 @@ function showCatch(f, w, res){
   const b = $('#ccBadges'); b.textContent = '';
   const chip = document.createElement('span'); chip.className = 'chip r-' + f.rarity; chip.textContent = f.rarity + '・' + SPOT_BY_ID[f.spot].label; b.appendChild(chip);
   if (F.sex){ const x = document.createElement('span'); x.className = 'badge'; x.textContent = F.sex === 'M' ? '♂ 公' : '♀ 母'; b.appendChild(x); }
-  if (F.brood){ const x = document.createElement('span'); x.className = 'badge var'; x.textContent = '🐣 嘴裡含著小魚・放流多 💙5'; b.appendChild(x); }
+  if (F.brood){ const x = document.createElement('span'); x.className = 'badge var'; x.textContent = '🐣 嘴裡含著小魚'; b.appendChild(x); }
   if (f.rs && F.rsTag){ const x = document.createElement('span'); x.className = 'badge var'; x.textContent = `🦈 ${rsLabel(F.rsTag)}・身上 ${rsInfo(F.rsTag).scars} 道叉叉・整片海只有一小群`; b.appendChild(x); }
   if (f.of){ const x = document.createElement('span'); x.className = 'badge var'; x.textContent = `✨ 罕見變種（${FISH_BY_ID[f.of].name}）`; b.appendChild(x); if (res.isNew){ SFX.catch(); flash(`發現新的變種：${f.name}`, 2.4); } }
   if (res.isNew){ const x = document.createElement('span'); x.className = 'badge new'; x.textContent = '第一次釣到'; b.appendChild(x); }
@@ -21507,8 +21509,8 @@ function showCatch(f, w, res){
   const small = undersized(f, w), lp = lovePts(f, w);
   if (small){ const x = document.createElement('span'); x.className = 'badge small'; x.textContent = `📏 未達尺寸（${sizeMin(f).toFixed(2)}kg 以上）`; b.appendChild(x); }
   $('#ccW').innerHTML = w.toFixed(2) + '<small>kg</small>' + (f.rs ? `<small class="ccp">・不能賣</small>` : `<small class="ccp">・可賣 🪙${fishPrice(f, w)}${small ? '（半價）' : ''}</small>`);
-  $('#ccDesc').textContent = small ? '還是小不點，放牠回去長大吧。放流拿的愛海點數比較多，帶走只能賣半價。' : f.desc;
-  ccFish = f; const rb = $('#ccRel'); rb.innerHTML = f.norel ? '🚫 外來種不能放流' : `放流 💙+${lp}`; rb.disabled = !!f.norel; rb.classList.toggle('hot', small && !f.norel);
+  $('#ccDesc').textContent = small ? '還是小不點，放牠回去長大吧。帶走只能賣半價。' : f.desc;
+  ccFish = f; const rb = $('#ccRel'); rb.innerHTML = f.norel ? '🚫 外來種不能放流' : `放流`; rb.disabled = !!f.norel; rb.classList.toggle('hot', small && !f.norel);
   $('#ccOk').textContent = small ? '還是帶走' : '放進魚缸';
   { const sb = $('#ccShare'), big = f.rarity !== '常見' || !!f.of || res.isNew || res.isBest; sb.hidden = !big; sb.onclick = () => shareCard({ kind: 'fish', fish: gx || f, title: gx ? gx.name : f.name, sub: `${w.toFixed(2)} kg・${f.rarity}`, place: SPOT_BY_ID[f.spot].label, img: $('#ccCanvas'), badges: [res.isNew ? '📖 圖鑑新登錄' : '', res.isBest ? '🏆 個人新紀錄' : '', f.of ? '✨ 罕見變種' : ''].filter(Boolean) }); }
   /* v553 魚拓早就有（132），但入口藏在「背包 → 魚缸 → 🖋️」，釣到的當下沒人知道 → 釣到個人新紀錄、傳說魚、變種時，卡片上直接多一顆「🖋️ 魚拓」。
@@ -21584,7 +21586,7 @@ function releaseCaught(){
   const f = ccFish, x = f && rec.tank.find(y => y.f === f.id); if (!x) { closeCatch(); return; }
   seaMemAdd(seaMemHere(), 3, 'release');
   const p = releaseLocal(x); if (me.held) me.held.until = 0;
-  SFX.chat(); ticker(`💙 <b>${esc(f.name)}</b> 游回大海了！愛海點數 +${p}`); cloudCall('release_catch', { p_fish: f.id }); closeCatch();
+  SFX.chat(); ticker(`🌊 <b>${esc(f.name)}</b> 游回大海了！`); cloudCall('release_catch', { p_fish: f.id }); closeCatch();
 }
 function closeCatch(){ if ($('#catchCard').hidden) return; $('#catchCard').hidden = true; uiBlocked = !$('#sheet').hidden; if (F.phase === 'result') F.phase = 'idle'; }
 $('#ccOk').addEventListener('click', () => { if (!ccEarly()) closeCatch(); });
@@ -23890,8 +23892,6 @@ const NPC_TIPS = [
   '按住拋竿可以蓄力，放開就拋出去',
   '拉線的時候張力條快滿了就先鬆手，不然線會斷',
   '手竿適合河、湖、溪、池塘；海邊用遠投竿；外海用磯釣竿',
-  '太小的魚放流，愛海點數比較多',
-  '愛海點數可以去商店換限定的衣服',
   '我的海裡同一種魚一公一母，每天有機會生小魚',
   '在高高的岸上釣大魚要有撈網，釣具店「🧰工具」那裡有賣',
   '窩料丟下去，附近的魚會聚過來',
@@ -24877,7 +24877,7 @@ function renderTab0(){
         const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', `${known ? f.name : '還沒釣過的魚'}・${SPOT_BY_ID[f.spot].label}`)); d.appendChild(el('div', 'sub2', known ? `再釣 ${Math.max(0, 10 - (rec.count[f.id] || 0))} 條或釣到 ${fmtKg(f.min + (f.max - f.min) * 0.8)} 以上就 ★★` : `${f.rarity}・${[f.time ? PERIOD_FISH[f.time] : '', TIDE_FISH[f.id] ? (TIDE_FISH[f.id] === 'in' ? '漲潮' : '退潮') : '', COND_FISH[f.id] ? COND_TXT[COND_FISH[f.id]] : '', SEASON_FISH.has(f.id) ? '當季' : ''].filter(Boolean).join('・')}`)); li.appendChild(d);
         const a = el('div', 'tacts'), b = el('button', 'tbtn ghost', '去釣點'); b.addEventListener('click', () => { const t = TRAVEL.find(x => x.id === f.spot); if (t){ closeSheet(); travelTo(t); } else toast('這個釣點要自己走過去'); }); a.appendChild(b); li.appendChild(a); ul.appendChild(li); }
       body.appendChild(ul); } }
-    { let seen = []; try { seen = LS.get('tide.seaSeen', []); if (!Array.isArray(seen)) seen = []; } catch(e){} const h = el('div', 'dexhead', '🐋 海上目擊'); h.appendChild(el('span', 'dexcnt' + (seen.length === 4 ? ' all' : ''), `${seen.length} / 4`)); h.appendChild(el('small', '', '划船到外海碰運氣，每一種第一次遇到送 💙30 愛海點數')); body.appendChild(h);
+    { let seen = []; try { seen = LS.get('tide.seaSeen', []); if (!Array.isArray(seen)) seen = []; } catch(e){} const h = el('div', 'dexhead', '🐋 海上目擊'); h.appendChild(el('span', 'dexcnt' + (seen.length === 4 ? ' all' : ''), `${seen.length} / 4`)); h.appendChild(el('small', '', '划船到外海碰運氣，每一種第一次遇到都會記在這裡')); body.appendChild(h);
       const ul = el('ul', 'shoplist'), DS = { dolphin:'5～12 隻一群，快速游、輪流跳出水面。', humpback:'會躍身、拍尾、用長長的白色胸鰭拍水；深潛時把整片尾鰭舉出水面。', bluewhale:'噴又直又高的水柱，背像一條長長的島慢慢滑過。', sperm:'在水面像木頭一樣漂著休息，水柱斜斜往左前方噴。' };
       for (const [k, S] of Object.entries(OW_SP)){ const ok = seen.includes(k), li = el('li', ok ? '' : 'lock'); li.appendChild(el('span', 'dishic', ok ? S.ic : '❔')); const d = el('div', 'tinfo'); d.appendChild(el('div', 'n', ok ? S.n : '？？？')); d.appendChild(el('div', 'sub2', ok ? DS[k] : '還沒遇到')); li.appendChild(d); ul.appendChild(li); } body.appendChild(ul); }
     if (typeof Sub !== 'undefined' && Sub.st && Sub.st.unlocked || subSeen().length){ const seen = subSeen(), h = el('div', 'dexhead', '🔭 深海目擊'); h.appendChild(el('span', 'dexcnt' + (seen.length === 5 ? ' all' : ''), `${seen.length} / 5`)); h.appendChild(el('small', '', '開潛水艇在深海遇到的事，每一種第一次看到送 💙30 愛海點數')); body.appendChild(h);
@@ -25015,7 +25015,7 @@ function renderTab0(){
       const rel = el('button', 'tbtn ghost', `放流 💙${lovePts(f, x.w)}`);
       rel.addEventListener('click', () => {
         if (rel.dataset.sure !== '1'){ rel.dataset.sure = '1'; rel.textContent = '確定放流？'; setTimeout(() => { if (rel.isConnected){ rel.dataset.sure = ''; rel.textContent = `放流 💙${lovePts(f, x.w)}`; } }, 2500); return; }
-        seaMemAdd(seaMemHere(), 3, 'release'); const p = releaseLocal(x); renderTab(); toast(`${esc(f.name)} 游回大海了 💙 愛海點數 +${p}`); cloudCall('release_fish', { p_ts: x.t });
+        seaMemAdd(seaMemHere(), 3, 'release'); const p = releaseLocal(x); renderTab(); toast(`${esc(f.name)} 游回大海了 🌊`); cloudCall('release_fish', { p_ts: x.t });
       });
       const star = el('button', 'tbtn' + (x.k ? '' : ' ghost'), x.k ? '⭐' : '☆'); star.title = x.k ? '取消收藏' : '收藏（不能賣）'; star.setAttribute('aria-pressed', String(!!x.k)); star.style.minWidth = '42px';
       star.addEventListener('click', () => { if (setFav(x, !x.k)){ toast(x.k ? `⭐ 收藏了${esc(f.name)}，不會被賣掉` : `取消收藏${esc(f.name)}`); renderTab(); } });
@@ -26841,6 +26841,7 @@ const PHONE_APPS = [
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
   { id:'u1110', d:'12/2', items:[['🐟','魚市場桌上的魚原本直直立著，改成側躺在冰上。']] },
+  { id:'u1118', d:'12/3', items:[['🪧','商店街每一間店門口的直式招牌都轉成正面對著路，走在路上就看得到字'], ['🤿','潛水裝備在釣具店也買得到了（最後一個分頁「潛水」）'], ['💙','上面的愛海點數拿掉了，之後會換成新的東西'], ['🎉','升級的恭喜每一級只跳一次']] },
   { id:'u1116', d:'12/3', items:[['💙','手機裡的「愛海點數」換東西拿掉了']] },
   { id:'u1115', d:'12/3', items:[['⭕','椅子、板子、船行頭上那些圓圓的小圖示拿掉了；要坐下或看板子，走過去按右下的大按鈕']] },
   { id:'u1114', d:'12/3', items:[['🎣','魚市場拆掉了，賣魚改到港口的釣具店（第一頁就是賣魚和今日行情）；阿福改去棧橋釣魚'], ['📋','訂單板從路中間搬到廣場的留言板旁邊'], ['📱','右上角換回「手機」；手機裡不再放畫面上已經有的按鈕，最下面那排拿掉'], ['🚶','遠處的人走路不會再一跳一跳']] },
@@ -27415,7 +27416,7 @@ function ui3Today(){ let P = $('#today3'); if (!P){ P = document.createElement('
 /* 左上：經驗條、愛海點數 */
 function ui3Brand(){ const B = $('#brand'); if (!B) return; let xb = $('#xp3'); if (!xb){ xb = document.createElement('div'); xb.id = 'xp3'; xb.innerHTML = '<i></i><span></span>'; const h = $('#brand h1'); if (h) h.after(xb); }
   try { const xp = calcXP(), L = lvOf(xp), a = lvNeed(L), b = lvNeed(L + 1), k = L >= 99 ? 1 : clamp((xp - a) / Math.max(1, b - a), 0, 1); xb.firstChild.style.width = Math.round(k * 100) + '%'; const t = `Lv.${L}`; if (xb.lastChild.textContent !== t) xb.lastChild.textContent = t; } catch(e){}
-  let lv = $('#love3'); if (!lv){ lv = document.createElement('span'); lv.id = 'love3'; lv.title = '愛海點數（放流得到）'; const co = $('#coins'); if (co) co.after(lv); } const t2 = `💙 ${(rec.love || 0).toLocaleString()}`; if (lv.textContent !== t2) lv.textContent = t2; }
+  /* v1118 作者：「愛海點數拿掉吧，我們以後想新的貨幣」→ 上面那格 💙 不顯示了（放流、撿垃圾照樣可以做，只是不再跳點數） */ { const lv = $('#love3'); if (lv) lv.remove(); } }
 /* 下面：一條聊天列＋😀（原本 💬 👋 🐟 😮 😀 五顆合併） */
 /* v440 下面一排按鈕（寵物、騎車、跳、撿魚餌、打窩…）變多的時候會蓋到聊天列：聊天列自己縮短，永遠停在最左邊那顆按鈕的左邊 */
 function ui3ChatFit(){ const c = $('#chat3'), row = $('#actRow'); if (!c || !row) return; c.style.width = ''; c.style.transform = ''; const a = c.getBoundingClientRect(); if (!a.width) return;
