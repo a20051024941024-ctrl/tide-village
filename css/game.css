@@ -3069,3 +3069,11 @@ body.photo #seaHud{display:none!important}
 #duelCard.pcard2 .pc-left{max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none;padding-bottom:6px}
 #duelCard.pcard2 .pc-left::-webkit-scrollbar{display:none}
 #duelCard.pcard2 .pc-left > *{flex-shrink:0}
+/* v1123 我的釣竿：最上面的大卡片 */
+.myrod{display:flex;gap:12px;align-items:center;background:linear-gradient(135deg,#eaf5ff,#fff7e6);border:2px solid rgba(47,137,199,.25);border-radius:16px;padding:10px 14px;margin:2px 0 8px}
+.myrod .mr-ic{font-size:44px;line-height:1;flex:0 0 auto;width:62px;height:62px;display:grid;place-items:center;background:#fff;border-radius:14px;box-shadow:0 2px 6px rgba(24,51,74,.12)}
+.myrod .mr-i{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.myrod b{font-size:18px;color:#18334a}.myrod small{color:#b37a12;font-weight:800}
+.myrod .mr-bar{height:8px;border-radius:6px;background:rgba(24,51,74,.12);overflow:hidden;max-width:320px}.myrod .mr-bar i{display:block;height:100%;border-radius:6px}
+.myrod .mr-d{font-size:12px;color:#4a6378}
+.myrod .mr-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}.myrod .mr-tags span{font-size:12px;font-weight:700;background:#fff;border-radius:999px;padding:2px 9px;color:#18334a;box-shadow:0 1px 3px rgba(24,51,74,.1)}
