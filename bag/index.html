@@ -36,7 +36,7 @@ header .sp{flex:1}
 .hint{text-align:center;color:var(--muted);font-size:12px;margin:-2px 0 6px}
 /* 下方面板 */
 .tabs{display:flex;gap:4px;padding:0 12px;position:sticky;top:0;background:var(--bg);z-index:2}
-.tabs button{flex:1;border:0;background:transparent;font:inherit;font-weight:800;padding:10px 0;color:var(--muted);border-bottom:3px solid transparent}
+.tabs button{flex:1;border:0;background:transparent;font:inherit;font-weight:800;font-size:14px;padding:10px 0;white-space:nowrap;color:var(--muted);border-bottom:3px solid transparent}
 .tabs button.on{color:var(--acc);border-color:var(--acc)}
 .panel{background:var(--card);border-top:1px solid var(--line);padding:14px 16px 30px;flex:1}
 label.f{display:block;font-weight:800;font-size:14px;margin:12px 0 6px}
@@ -58,6 +58,10 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .chips button{border:2px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-weight:700;font-size:14px;color:var(--muted)}
 .chips button.on{border-color:var(--acc);color:var(--acc);background:#eef5ee}
 .small{font-size:12px;color:var(--muted)}
+.how{border:2px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;background:#fff}
+.how h3{margin:0 0 4px;font-size:16px}.how .tag{display:inline-block;font-size:12px;font-weight:800;background:#eef5ee;color:var(--acc);border-radius:999px;padding:2px 8px;margin-left:4px}
+.how ol{margin:6px 0 0;padding-left:20px}.how li{margin:4px 0;line-height:1.5}.how .m{font-size:13px;color:var(--muted);margin:4px 0}
+.warn{background:#fff6dd;border:2px solid #ecd28a;border-radius:12px;padding:10px;font-size:13px;margin-top:10px;line-height:1.5}
 .saved{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 .saved .it{position:relative;border:2px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
 .saved .it img{width:100%;display:block}
@@ -75,7 +79,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <div class="stage" id="stage"><div class="card" id="card"><div class="face front"><canvas id="cF" width="600" height="760"></canvas></div><div class="face back"><canvas id="cB" width="600" height="760"></canvas></div></div></div>
   <div class="hint" id="hint">在袋子上拖圖案或字可以移動；左右滑空白處可以轉袋子</div>
   <div class="sidebar"><div class="seg" id="sideSeg"><button data-side="front" class="on">正面</button><button data-side="back">背面</button></div><button class="btn sm ghost" id="spinBtn">🔄 轉一圈</button></div>
-  <div class="tabs" id="tabs"><button data-t="art" class="on">🖼️ 圖案</button><button data-t="text">🔤 文字</button><button data-t="bag">👜 袋子</button><button data-t="save">💾 存檔</button></div>
+  <div class="tabs" id="tabs"><button data-t="art" class="on">🖼️ 圖案</button><button data-t="text">🔤 文字</button><button data-t="bag">👜 袋子</button><button data-t="make">🏭 製作</button><button data-t="save">💾 存檔</button></div>
   <div class="panel" id="panel"></div>
 </div>
 <input type="file" id="file" accept="image/*" hidden>
@@ -293,6 +297,26 @@ function renderPanel() {
     P.querySelectorAll('[data-col]').forEach(b => b.onclick = () => { S.color = b.dataset.col; const dark = lum(COLORS.find(c => c.id === S.color).c) < .4; ['front', 'back'].forEach(k => { if (dark && S[k].ink === '#1d1b19') S[k].ink = '#ffffff'; if (!dark && S[k].ink === '#ffffff') S[k].ink = '#1d1b19'; }); keep(); renderPanel(); draw(); });
     P.querySelectorAll('[data-size]').forEach(b => b.onclick = () => { S.size = b.dataset.size; keep(); renderPanel(); draw(); });
     P.querySelectorAll('[data-hd]').forEach(b => b.onclick = () => { S.handle = b.dataset.hd; keep(); renderPanel(); draw(); });
+  } else if (tab === 'make') {
+    const cm = printCm();
+    P.innerHTML = `<label class="f">🖨️ 印刷用檔案</label>
+      <p class="small" style="margin:0 0 8px">每一面一張圖：透明背景、只有圖案和字（沒有袋子）、照實際大小（印刷區 ${cm.w}×${cm.h} 公分，300 dpi）。</p>
+      <div class="row"><button class="btn" id="pf">⬇️ 下載印刷檔</button><button class="btn ghost" id="pm">⬇️ 鏡像版</button></div>
+      <p class="small">「鏡像版」是左右相反的，只有用「淺色熱轉印紙」自己燙的時候才要用。</p>
+      <div class="how"><h3>① 燙畫（DTF）<span class="tag">推薦・少量</span></h3>
+        <p class="m">機器：DTF 印表機（印刷店有，不用自己買）＋ 燙畫機（平板熱壓機）</p>
+        <ol><li>按上面「下載印刷檔」，拿到正面、背面兩張 PNG。</li><li>把檔案傳給 DTF 代印店，他們印在膜上、撒好熱熔膠粉寄回來。</li><li>袋子先用燙畫機壓 5 秒，把皺摺和水氣壓掉。</li><li>膜放好位置，燙畫機大約 150～160°C 壓 10～15 秒。</li><li>等涼了把膜撕掉，再蓋一張烘焙紙壓 5 秒，比較耐洗。</li></ol>
+        <p class="m">適合：棉帆布、彩色武將圖、做 1～50 個。溫度和秒數照代印店給的說明為準。</p></div>
+      <div class="how"><h3>② 自己在家做<span class="tag">最便宜</span></h3>
+        <p class="m">機器：一般噴墨印表機 ＋ 熱轉印紙 ＋ 熨斗或燙畫機</p>
+        <ol><li>米白袋子用「淺色轉印紙」：下載「鏡像版」印出來。</li><li>深色袋子用「深色轉印紙」：下載一般版就好，不用鏡像。</li><li>沿著圖剪下來，照轉印紙包裝上的溫度和時間燙。</li></ol>
+        <p class="m">適合：先做一兩個樣品給大家看。缺點是洗幾次會比較快退色。</p></div>
+      <div class="how"><h3>③ 網版印刷（絹印）<span class="tag">大量</span></h3>
+        <p class="m">機器：網版、刮刀、烘乾機（交給網印廠做）</p>
+        <ol><li>一種顏色要做一張網版，所以適合「字」或「單色圖」。</li><li>把印刷檔給網印廠，請他們分色、出網版。</li><li>做 100 個以上單價最便宜。</li></ol>
+        <p class="m">彩色的武將圖用絹印顏色太多，建議用 ①。</p></div>
+      <div class="warn">⚠️ 現在的武將圖是遊戲裡用的小圖（大約 300 像素），印到 20 公分以上會有點糊。正式做之前要換成高解析的版本，字的部分不會糊。</div>`;
+    $('#pf').onclick = () => printFiles(false); $('#pm').onclick = () => printFiles(true);
   } else {
     const L = LS.get('bag.saved', []);
     P.innerHTML = `<label class="f">設計名稱</label><input type="text" id="nm" maxlength="20" value="${esc(S.name)}">
@@ -326,6 +350,24 @@ function sheetCanvas(scale = 1) {
   g.font = "500 26px 'Noto Sans TC'"; g.fillStyle = '#7a6f62'; g.fillText('正面', 330, 920); g.fillText('背面', 950, 920);
   g.fillText(`${COLORS.find(x => x.id === S.color).n}・${SIZES[S.size].n.replace(/[（）]/g, ' ').trim()} 公分・${HANDLES[S.handle].n.replace(/（.*）/, '')}`, 640, 108);
   return c;
+}
+function printCm() { const g = geom(), pb = printBox(g), z = SIZES[S.size].n.match(/(\d+)×(\d+)/); const cmPerPx = (+z[1]) / g.bw; return { w: Math.round(pb.w * cmPerPx * 10) / 10, h: Math.round(pb.h * cmPerPx * 10) / 10, cmPerPx }; }
+async function printFiles(mirror) {
+  const g = geom(), pb = printBox(g), cm = printCm(), k = (cm.cmPerPx / 2.54) * 300;   // 每個畫面像素要放大幾倍才是 300 dpi
+  const files = [];
+  for (const sd of ['front', 'back']) {
+    const d = S[sd]; if (d.art === 'none' && !(d.text || '').trim() && !d.frame) continue;
+    const c = document.createElement('canvas'); c.width = Math.round(pb.w * k); c.height = Math.round(pb.h * k); const x = c.getContext('2d');
+    if (mirror) { x.translate(c.width, 0); x.scale(-1, 1); }
+    x.scale(k, k); x.translate(-pb.x, -pb.y); drawPrint(x, d, pb, sd, '#000000');
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    files.push(new File([blob], `${S.name}-${sd === 'front' ? '正面' : '背面'}${mirror ? '-鏡像' : ''}-${cm.w}x${cm.h}cm-300dpi.png`, { type: 'image/png' }));
+  }
+  draw();
+  if (!files.length) return toast('兩面都是空的，先加圖或字');
+  try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title: S.name + ' 印刷檔' }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); await new Promise(r => setTimeout(r, 400)); }
+  toast(`下載了 ${files.length} 張印刷檔（在下載資料夾）`, 3000);
 }
 function thumbURL() { const c = sheetCanvas(), t = document.createElement('canvas'); t.width = 320; t.height = 240; t.getContext('2d').drawImage(c, 0, 0, 320, 240); return t.toDataURL('image/jpeg', .75); }
 async function exportPNG() {
