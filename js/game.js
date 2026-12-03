@@ -17773,11 +17773,13 @@ function diveO2(){ let o = 0; for (const g of DIVE_GEAR) if (g.o2 && hasDive(g.i
    ① 水的顏色改成亮的藍綠色、看得更遠，遠的東西融進霧裡 ② 海底和岩石上有會流動的光紋（幾組正弦波疊起來，取「過零」的地方當亮線，兩層交錯）
    ③ 一整片高高的海帶森林，跟著水流擺動（兩道斜向的水流波，越高彎越多）④ 外圈一圈高大的岩壁、石柱和一座石拱門，當遠景的剪影
    ⑤ 更多更寬的光柱 ⑥ 水裡漂著金色的小亮點。低畫質：沒有光紋、海帶和亮點減半。岩壁在外圈，只是遠景，游得過去。 */
-function diveCausMat(m){ m.onBeforeCompile = sh => { sh.uniforms.uT = fishTime;
-    sh.vertexShader = 'varying vec3 vWP2;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP2 = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'uniform float uT;\nvarying vec3 vWP2;\nfloat dvRidge(vec2 p, float t){ vec2 q = p + 0.38 * vec2(sin(p.y * 1.7 + t * 0.6), cos(p.x * 1.3 - t * 0.5)); float v = sin(q.x * 2.1 + t * 0.7) + sin(q.y * 2.4 - t * 0.6) + sin((q.x + q.y) * 1.5 + t * 0.4) + sin((q.x - q.y) * 1.9 - t * 0.5); return pow(clamp(1.0 - abs(v) * 0.5, 0.0, 1.0), 3.2); }\nfloat dvCaus(vec2 p, float t){ return max(dvRidge(p, t), 0.7 * dvRidge(p.yx * 1.9 + 4.3, -t * 1.3)); }\n'
-      + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(0.5, 0.8, 0.9) * dvCaus(vWP2.xz * 0.8, uT * 1.1) * 0.5;'); };
-  m.customProgramCacheKey = () => 'dvcaus2'; m.needsUpdate = true; return m; }
+/* v1124 作者：「潛水畫面也要全面優化」（晚上截圖整片像保鮮膜）→ 水底光紋只照在朝上的面（石頭側面不再拉成一條條）、離鏡頭遠的淡掉、晚上幾乎沒有（沒有太陽就沒有光紋），亮度也降一點 */
+const DCAUS = { value: 1 };
+function diveCausMat(m){ m.onBeforeCompile = sh => { sh.uniforms.uT = fishTime; sh.uniforms.uCs = DCAUS;
+    sh.vertexShader = 'varying vec3 vWP2;\nvarying float vUp2;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP2 = (modelMatrix * vec4(transformed, 1.0)).xyz; vUp2 = normalize(mat3(modelMatrix) * objectNormal).y;');
+    sh.fragmentShader = 'uniform float uT;\nuniform float uCs;\nvarying vec3 vWP2;\nvarying float vUp2;\nfloat dvRidge(vec2 p, float t){ vec2 q = p + 0.38 * vec2(sin(p.y * 1.7 + t * 0.6), cos(p.x * 1.3 - t * 0.5)); float v = sin(q.x * 2.1 + t * 0.7) + sin(q.y * 2.4 - t * 0.6) + sin((q.x + q.y) * 1.5 + t * 0.4) + sin((q.x - q.y) * 1.9 - t * 0.5); return pow(clamp(1.0 - abs(v) * 0.5, 0.0, 1.0), 3.2); }\nfloat dvCaus(vec2 p, float t){ return max(dvRidge(p, t), 0.7 * dvRidge(p.yx * 1.9 + 4.3, -t * 1.3)); }\n'
+      + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(0.55, 0.85, 0.95) * dvCaus(vWP2.xz * 0.9, uT * 1.1) * 0.32 * uCs * smoothstep(0.25, 0.8, abs(vUp2)) * (1.0 - smoothstep(10.0, 30.0, distance(vWP2, cameraPosition)));'); };
+  m.customProgramCacheKey = () => 'dvcaus3'; m.needsUpdate = true; return m; }
 function diveLook2(g, S, X, Y, Z, R, rnd){ const low = Quality.tier === 'low', top = DIVE.top;
   /* 高海帶：一根長帶子兩邊長葉子，照高度擺動 */
   { const parts = [], st = new THREE.PlaneGeometry(0.2, 10, 1, 12); st.translate(0, 5, 0); parts.push(st); { const s2 = st.clone(); s2.rotateY(Math.PI / 2); parts.push(s2); }
@@ -17904,7 +17906,7 @@ const CMOD_T = { value: 0 };
 function cmodLoad(){ for (const id in CMOD){ const R = CMOD[id]; if (R.loading) continue; R.loading = true;
   new GLTFLoader().loadAsync('models/coral/' + id + '.glb').then(g => { let mesh = null; g.scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; }); if (!mesh) return;
     const geo = mesh.geometry; geo.computeBoundingBox(); const bb = geo.boundingBox, h = Math.max(0.01, bb.max.y - bb.min.y);
-    geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); geo.scale(1 / h, 1 / h, 1 / h); geo.computeBoundingSphere(); geo.userData.shared = true;
+    geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); geo.scale(1 / h, 1 / h, 1 / h); if (!geo.attributes.normal) geo.computeVertexNormals(); geo.computeBoundingSphere();   /* v1124 珊瑚模型減肥（扇狀珊瑚 3 萬多個三角形 → 2 千多）：檔案裡不帶法線，這裡自己算 */ geo.userData.shared = true;
     const map = mesh.material.map; if (map){ map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; }
     R.geo = geo; R.mat = new THREE.MeshStandardMaterial({ map, roughness:0.85, metalness:0, side:THREE.DoubleSide });
     if (R.sway){ R.mat.onBeforeCompile = sh => { sh.uniforms.uT = CMOD_T; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float hh = clamp(transformed.y, 0.0, 1.0); hh = hh * hh; vec4 ip = vec4(0.0); \n#ifdef USE_INSTANCING\n ip = instanceMatrix[3];\n#endif\n float ph = ip.x * 0.7 + ip.z * 0.9; transformed.x += sin(uT * 1.6 + ph + transformed.y * 3.0) * 0.12 * hh; transformed.z += cos(uT * 1.3 + ph * 1.3 + transformed.y * 2.5) * 0.09 * hh; }'); }; R.mat.customProgramCacheKey = () => 'anemsway'; } }).catch(e => console.warn('coral glb ' + id, e)); } }
@@ -18095,7 +18097,7 @@ function causticTex(){ if (CAUSTIC) return CAUSTIC; const N = 128, cv = document
     const e = Math.sqrt(d2) - Math.sqrt(d1), v = Math.max(0, 1 - e / 2.2), b = Math.round(255 * Math.pow(v, 2.2)), k = (y * N + x) * 4; im.data[k] = b * 0.85; im.data[k + 1] = b; im.data[k + 2] = b; im.data[k + 3] = 255; }
   c.putImageData(im, 0, 0); CAUSTIC = new THREE.CanvasTexture(cv); CAUSTIC.wrapS = CAUSTIC.wrapT = THREE.RepeatWrapping; return CAUSTIC; }
 function mulberry(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function startDive(site, back){ try { cmodLoad(); } catch(e){}
+function startDive(site, back){ try { cmodLoad(); } catch(e){} setTimeout(() => document.body.classList.toggle('diving', !!Dive.on), 800);
   site = DIVE_SITES[site] ? site : 'reef'; Dive.back = back || null;   /* back：從岸邊下水的話，浮上來回到這裡 */
   if (Dive.on) return; { const g = lvGate('dive'); if (g){ toast(`潛水要到 Lv.${g} 才開放，先多釣幾條魚吧`); return; } } if (tyBlock('潛水')) return; if (!hasDive('dive_suit')){ toast('要先買潛水裝備才能潛水（商店的「🤿潛水」分頁）'); return; }
   if (!diveSiteOk(site)){ toast(`${DIVE_SITES[site].name}要先買：${DIVE_SITES[site].need.filter(id => !hasDive(id)).map(id => DIVE_BY_ID[id].name).join('、')}`); return; }
@@ -18113,7 +18115,7 @@ function startDive(site, back){ try { cmodLoad(); } catch(e){}
     flash(`${DIVE_SITES[site].icon} ${DIVE_SITES[site].name}・氧氣 ${Dive.o2max} 秒`, 1.6);
   }, 380);
 }
-function endDive(reason, instant){ try { mySeaOff(); } catch(e){}
+function endDive(reason, instant){ try { mySeaOff(); } catch(e){} document.body.classList.remove('diving');
   if (!Dive.on || Dive.ending) return; Dive.ending = true; const fx = $('#fadeFx');
   const done = () => {
     Dive.ending = false;
@@ -18220,6 +18222,7 @@ function updateDive(dt, t){ CMOD_T.value = t || now();
   if (Dive.bubbles){ const p = Dive.bubbles.geometry.attributes.position, a = p.array; for (let i = 0; i < a.length; i += 3){ a[i + 1] += dt * (0.6 + (i % 7) * 0.08); a[i] += Math.sin(t * 2 + i) * dt * 0.05; if (a[i + 1] > DIVE.y + DIVE.top) a[i + 1] = diveBed(a[i], a[i + 2]); } p.needsUpdate = true; }
   if (Math.random() < dt * 3) { const a = Dive.bubbles.geometry.attributes.position.array, k = Math.floor(Math.random() * a.length / 3) * 3; a[k] = me.pos.x + (Math.random() - 0.5) * 0.3; a[k + 1] = me.baseY + 1.2; a[k + 2] = me.pos.z + (Math.random() - 0.5) * 0.3; }
   { const DS = DIVE_SITES[Dive.site] || {}, lush = DS.lush || DS.look2; Dive.shafts.forEach((m, i) => { m.material.opacity = ((lush ? 0.05 : 0.022) + (lush ? 0.03 : 0.016) * Math.sin(t * 0.6 + i * 1.7)) * (1 - 0.94 * clamp(DayNight.lamp || 0, 0, 1)); if (lush) m.rotation.z = 0.18 + Math.sin(t * 0.25 + i) * 0.05; }); }
+  DCAUS.value = 1 - 0.9 * clamp(DayNight.lamp || 0, 0, 1);
   if (Dive.caustic){ const o = Dive.caustic.material.map.offset; o.x = (o.x + dt * 0.013) % 1; o.y = (o.y + dt * 0.008) % 1; Dive.caustic.material.opacity = (0.2 + Math.sin(t * 0.8) * 0.05) * (1 - 0.85 * clamp(DayNight.lamp || 0, 0, 1)); }
   if (Dive.surface) Dive.surface.material.opacity = 0.42 + Math.sin(t * 1.3) * 0.08;
   if (Dive.surface && Dive.surface.material.color){ const dk = clamp(DayNight.lamp || 0, 0, 1), sc = Dive._sc0 || (Dive._sc0 = Dive.surface.material.color.clone()); Dive.surface.material.color.copy(sc).multiplyScalar(1 - dk * 0.75); }   /* 從水底往上看的水面：晚上也變暗 */
@@ -26904,6 +26907,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1124', d:'12/3', items:[['🤿','潛水畫面整理：水底光紋只照在朝上的地方、晚上幾乎沒有，不再整片像保鮮膜；用不到的按鈕和聊天框先收起來，氧氣列移到左上'], ['🪸','珊瑚模型減肥：海底要畫的三角形從 550 萬降到 200 萬左右，潛水比較不卡']] },
   { id:'u1123', d:'12/3', items:[['🎣','左上多一個「釣竿」按鈕：最上面一張卡片看現在拿的竿子、耐久度、鉤子、魚餌；換竿、鉤子、浮標、魚餌都在這裡。背包裡的「釣組」拿掉了']] },
   { id:'u1122', d:'12/3', items:[['🎣','甩竿出去以後鏡頭自動轉到背後看海；中途自己拖畫面就不轉'], ['🏖️','陽光沙灘會被浪打上垃圾，撿起來有機會撿到貝殼、舊漁網、漂流木；在釣魚的村民也會聊到材料去哪裡找'], ['🚪','走出店門會自己往外走幾步，鏡頭轉向街上；不會再被送到舊村子'], ['⚓','老港移到棧橋外面一點，退潮也釣得到'], ['🎱','走到阿喆旁邊比較容易直接按「跟阿喆打一局」'], ['🆕','最近更新只留三天內的'], ['📇','名片左邊放不下可以上下滑']] },
   { id:'u1121', d:'12/3', items:[['📖','修好有些人一開圖鑑就跳「遊戲出錯了」的問題']] },

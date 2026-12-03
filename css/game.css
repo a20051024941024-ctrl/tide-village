@@ -3077,3 +3077,7 @@ body.photo #seaHud{display:none!important}
 .myrod .mr-bar{height:8px;border-radius:6px;background:rgba(24,51,74,.12);overflow:hidden;max-width:320px}.myrod .mr-bar i{display:block;height:100%;border-radius:6px}
 .myrod .mr-d{font-size:12px;color:#4a6378}
 .myrod .mr-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}.myrod .mr-tags span{font-size:12px;font-weight:700;background:#fff;border-radius:999px;padding:2px 9px;color:#18334a;box-shadow:0 1px 3px rgba(24,51,74,.1)}
+/* v1124 潛水畫面整理（作者：「潛水畫面也要全面優化」）：水裡用不到的左上一排按鈕、右上天氣、中間聊天框先收起來；
+   氧氣列放到左上（原本按鈕的位置），不再壓在搖桿上 */
+body.diving #side3, body.diving #mini3, body.diving #chat3, body.diving #ticker{display:none !important}
+body.diving #diveHud{top:calc(var(--gt) + 64px) !important;bottom:auto !important;left:16px !important;transform:none !important;max-width:calc(100vw - 32px)}
