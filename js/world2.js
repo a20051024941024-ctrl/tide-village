@@ -792,7 +792,7 @@ export function init(A){
     { const pr = piers[1]; if (pr) post('fu', pr.x + 1.05, pr.z0 + pr.L - 6, Math.PI / 2, { fishing: true }); }   /* v1114 魚市場拆了，阿福去棧橋釣魚 */
     { const pr = piers[3]; if (pr){ post('amo', pr.x + 1.05, pr.z0 + pr.L - 4, Math.PI / 2, { fishing: true }); post('yin', pr.x - 1.05, pr.z0 + pr.L - 5.5, -Math.PI / 2, { fishing: true }); } }
     /* ⚓ 老港：港口中間那條棧橋上，面朝東邊的海釣魚（走棧橋的人從他左邊過）。腳邊一個保冷箱、一個水桶 */
-    { const pr = piers[2]; if (pr){ const x = pr.x + 1.05, z = pr.z0 + 7.5; post('gang', x, z, Math.PI / 2, { fishing: true });
+    { const pr = piers[2]; if (pr){ const x = pr.x + 1.05, z = pr.z0 + Math.min(pr.L - 10, 18);   /* v1121 作者：「老港一直釣陸地，一直重複拋竿」→ 原本站在棧橋靠岸那頭，乾潮時前面變沙地；往外移到水比較深的地方，退潮也釣得到 */ post('gang', x, z, Math.PI / 2, { fishing: true });
         B(parts, '#2f7fa8', 0.52, 0.3, 0.36, x + 0.2, 0.8, z - 1.0); B(parts, '#f4f6f8', 0.54, 0.07, 0.38, x + 0.2, 0.985, z - 1.0); B(parts, '#c8ced6', 0.2, 0.03, 0.04, x + 0.2, 1.035, z - 1.0);
         G(parts, '#8a6038', new THREE.CylinderGeometry(0.17, 0.14, 0.3, 10), x + 0.25, 0.8, z + 0.9); G(parts, '#5fb3d9', new THREE.CylinderGeometry(0.15, 0.15, 0.02, 10), x + 0.25, 0.93, z + 0.9);
         colliders.push({ t: 'c', x: OX + x + 0.2, z: OZ + z - 1.0, r: 0.3 }, { t: 'c', x: OX + x + 0.25, z: OZ + z + 0.9, r: 0.2 }); } }
@@ -1148,6 +1148,9 @@ export function init(A){
        spot：這片水算哪一個釣點——山上的湖、森林裡的溪（橋的上游）、平地的河、紅樹林、岸邊的海、離岸 6 公尺以上的外海（碼頭走到底）
        tinfo：跟舊島的 terrainInfo 一樣的格式（高度、是不是水、哪一種水 1 河 2 溪 3 湖），水裡的魚影、魚跳出水面要用 */
     water: (x, z) => wetAt(x - OX, z - OZ),
+    /* v1121 陽光沙灘的乾沙地（海邊撿垃圾用）：在沙灘範圍裡、不是水、不是棧橋 */
+    sand: (x, z) => { const lx = x - OX, lz = z - OZ; return inBox(lx, lz) && samp(sdSand, lx, lz) > 0.6 && !wetAt(lx, lz) && !deck(lx, lz) && samp(HG, lx, lz) > WL; },
+    sandC: (() => { const [x, z] = P(1490, 730); return [OX + x, OZ + z]; })(),
     spot: (x, z) => { const lx = x - OX, lz = z - OZ; if (!inBox(lx, lz)) return 'harbor'; { const [px, pz] = P(POOLC[0], POOLC[1]); if (Math.hypot(lx - px, lz - pz) < POOLR * S + 1.2) return 'pool'; } if (samp(sdLake, lx, lz) > -1.5) return 'lake';   /* v929 瀑布下的深潭＝清溪潭 */ if (samp(sdMang, lx, lz) > -2.5) return 'mangrove'; if (samp(sdReef, lx, lz) > -1.5) return 'reef';   /* v950 */
       if (samp(sdMain, lx, lz) > 0 && samp(sdWat, lx, lz) > -2) return samp(sdFor, lx, lz) > 3 ? 'creek' : 'river'; return samp(sdLand, lx, lz) < -6 ? 'harbor' : 'sea'; },
     /* 最近可以站著釣魚的水邊（「找釣點」按鈕帶路用）：從腳邊一圈一圈往外找，站的地方要在主島或棧橋上、ok() 說沒被東西擋住，而且往某一邊 1.6 和 3.1 公尺都是水 */

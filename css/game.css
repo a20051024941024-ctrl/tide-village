@@ -3064,3 +3064,8 @@ body.photo #seaHud{display:none!important}
 #sagaCard{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;width:min(560px,92vw);padding:14px 16px;border-radius:16px;color:#223}
 #sagaCard .sg-top{display:flex;align-items:center;gap:8px;margin-bottom:6px}#sagaCard .sg-ic{font-size:28px}#sagaCard .sg-who{font-size:15px}
 #sagaCard .sg-tx{margin:0 0 10px;font-size:15px;line-height:1.55}#sagaCard .tbtn{float:right;min-width:88px;min-height:44px}
+/* v1121 作者：「左邊這一排是可以滑的嗎，我滑不動」→ 名片左邊（全身照、分頁、造型、圖鑑）在矮螢幕放不下時可以上下滑 */
+#duelCard.pcard2 .pc-wrap{max-height:calc(100dvh - 40px);min-height:0}
+#duelCard.pcard2 .pc-left{max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none;padding-bottom:6px}
+#duelCard.pcard2 .pc-left::-webkit-scrollbar{display:none}
+#duelCard.pcard2 .pc-left > *{flex-shrink:0}

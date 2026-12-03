@@ -7819,6 +7819,14 @@ function camClear(target, want, dt){
   const x = target.x + dx * k, z = target.z + dz * k; let y = Math.max(target.y + dy * k, groundHeight(x, z) + 0.6);
   want.set(x, y, z); }
 const ShowCam = { on: false, until: 0, y0: 0, d0: 0, p0: 0, back: 0 };
+/* v1121 作者：「釣魚要自動轉這種視角」（截圖：人在畫面中間偏左，鏡頭在背後稍微高一點，看得到竿子、線跟海）
+   → 甩竿出去以後，鏡頭慢慢轉到人的背後、稍微偏一邊；這一竿中途自己拖畫面就不再轉，收竿後下一竿再轉 */
+const FishCam = { on: false, off: false };
+function fishCamTick(dt){ const act = F.phase === 'waiting' || F.phase === 'bite' || F.phase === 'reeling';
+  if (!act){ FishCam.on = false; FishCam.off = false; return; }
+  if (drag){ FishCam.off = true; return; } if (FishCam.off || ShowCam.on || myBoat || Dive.on || Photo.on || (typeof FP !== 'undefined' && FP.act) || (F.spot && F.spot.id === 'shrimp') || mySeat) return;
+  FishCam.on = true; const bp = me.bobPos, bd = bp ? Math.hypot(bp.x - me.pos.x, bp.z - me.pos.z) : 0, face = bd > 1 ? Math.atan2(bp.x - me.pos.x, bp.z - me.pos.z) : me.rot, k = 1 - Math.exp(-dt * 1.6), want = face + Math.PI + 0.32;   /* 對著浮標看（人站的方向跟甩出去的方向不一定一樣） */
+  cam.yaw = lerpAngle(cam.yaw, want, k); cam.pitch += (0.3 - cam.pitch) * k; cam.dist += (Math.min(Math.max(cam.dist, 4.5), 6.5) - cam.dist) * k; }
 /* v678 作者：「炫耀這個動作，玩家本人看不到只能看到背影」→ 炫耀時鏡頭慢慢繞到前面看你舉魚，6 秒後再繞回原本的位置；中途自己拖畫面就停 */
 function showCamStart(){ if (FP.act || Dive.on || Photo.on) return; ShowCam.on = true; ShowCam.until = now() + 6; ShowCam.back = 0; ShowCam.y0 = cam.yaw; ShowCam.d0 = cam.dist; ShowCam.p0 = cam.pitch; }
 function showCamTick(dt){ if (!ShowCam.on) return; const t = now(), k = 1 - Math.exp(-dt * 2.2);
@@ -7826,7 +7834,7 @@ function showCamTick(dt){ if (!ShowCam.on) return; const t = now(), k = 1 - Math
   else { cam.yaw = lerpAngle(cam.yaw, ShowCam.y0, k); cam.dist += (ShowCam.d0 - cam.dist) * k; cam.pitch += (ShowCam.p0 - cam.pitch) * k; if (Math.abs(Math.atan2(Math.sin(cam.yaw - ShowCam.y0), Math.cos(cam.yaw - ShowCam.y0))) < 0.02){ cam.yaw = ShowCam.y0; cam.dist = ShowCam.d0; cam.pitch = ShowCam.p0; ShowCam.on = false; } } }
 canvas.addEventListener('pointerdown', () => { ShowCam.on = false; });
 function updateCamera2(dt){
-  try { showCamTick(dt); } catch(e){}
+  try { showCamTick(dt); } catch(e){} try { fishCamTick(dt); } catch(e){}
   /* v323 玩家回報：快速點、釣完魚鏡頭就變了。拉魚連打的時候另一隻手指碰到畫面，會被當成拖動或縮放鏡頭。
      開始釣魚時記住鏡頭的角度和距離，釣完就慢慢回到原本的樣子（釣完以後自己再拖、再縮放就照你的意思） */
   { const fishing = ['charging', 'waiting', 'bite', 'reeling', 'landing', 'land'].includes(F.phase);
@@ -7913,7 +7921,7 @@ function tapCands(){ const L = [], px = me.pos.x, pz = me.pos.z, R = 7;
     const PO = W2.posts || {}; for (const [k, ic] of [['orders', '📋'], ['board', '📌'], ['tboard', '🏆'], ['zc', '🏰'], ['boatshop', '⛵']]){ const p = PO[k]; if (!p) continue; const d = Math.hypot(p.x - px, p.z - pz); if (d < R && d > 2.2){ const fx = Math.sin(p.face), fz = Math.cos(p.face); L.push({ k: 'p' + k, d, x: p.x, z: p.z, y: groundHeight(p.x, p.z) + 2.6, ax: p.x + fx * 1.6, az: p.z + fz * 1.6, ic, face: p.face + Math.PI }); } } }
   return L.sort((a, b) => a.d - b.d).slice(0, 4); }
 function tapHideAll(){ for (const e of TapI.map.values()) e.hidden = true; }
-function tapTick(dt){ try { w2DoorWalk(); } catch(e){ if (!DoorW.err){ DoorW.err = 1; console.warn('doorwalk', e); } } if (!TapI.el){ TapI.el = document.createElement('div'); TapI.el.id = 'tapIcons'; document.body.appendChild(TapI.el); }
+function tapTick(dt){ try { woTick(); } catch(e){ WO.on = false; } try { w2DoorWalk(); } catch(e){ if (!DoorW.err){ DoorW.err = 1; console.warn('doorwalk', e); } } if (!TapI.el){ TapI.el = document.createElement('div'); TapI.el.id = 'tapIcons'; document.body.appendChild(TapI.el); }
   const busy = uiBlocked || !$('#sheet').hidden || F.phase !== 'idle' || mySeat || myBoat || (typeof Dive !== 'undefined' && Dive.on) || taxiRiding() || bpxRiding() || (typeof Ride !== 'undefined' && Ride.on) || House.on || inIndoor();
   if (TapI.go) tapGoTick(dt);
   if (busy || TAP_OFF){ tapHideAll(); TapI.list = []; return; }   /* v1115 作者：「我可以不要這些圓圈圈嗎，其他類似的我也不要」→ 椅子、板子、船行頭上的圓圖示都不顯示（要坐、要看板子就走過去按右下的大按鈕） */
@@ -11907,19 +11915,29 @@ function buildCanal(){
 }
 // ---- 撿垃圾：池邊偶爾有寶特瓶、塑膠袋、鋁罐，撿起來換愛海點數（伺服器 pick_litter 一天最多 20 個）----
 const LITTER = [{ k:'bottle', name:'寶特瓶', icon:'🧴' }, { k:'bag', name:'塑膠袋', icon:'🛍️' }, { k:'can', name:'鋁罐', icon:'🥫' }];
+function litterMesh(T){ const m = new THREE.Group();
+    if (T.k === 'bottle'){ const b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 8), new THREE.MeshStandardMaterial({ color:'#bfe4f0', transparent:true, opacity:0.75, roughness:0.2 })); b.rotation.z = Math.PI / 2; b.position.y = 0.07; m.add(b); m.add(box([0.06, 0.06, 0.06], '#2a7ad8', [0.18, 0.07, 0])); }
+    else if (T.k === 'bag'){ const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 0), mat('#f4f2ec', 0.6, { flatShading:true, transparent:true, opacity:0.9 })); b.scale.set(1.2, 0.45, 0.9); b.position.y = 0.06; m.add(b); }
+    else { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 10), mat('#c83a2a', 0.4, { metalness:0.6 })); b.rotation.z = Math.PI / 2; b.position.y = 0.05; m.add(b); }
+  return m; }
+/* v1121 作者問「有說可以去哪裡搞貝殼那些的嗎」→ 查了才發現：海邊撿垃圾（會順便撿到貝殼、舊漁網、漂流木）只在舊村子的水圳，換到新主島以後根本撿不到。
+   新主島的「陽光沙灘」也會被海浪打上垃圾：一次最多 8 個，慢慢補；撿法、一天上限、會不會多撿到材料都跟以前一樣（伺服器 pick_litter） */
+const BeachL = { g: null, next: 0 };
+function beachLitterTick(t){ if (!MAP2 || !W2 || !W2.sand || !W2.sandC) return; const [cx, cz] = W2.sandC, near = Math.hypot(me.pos.x - cx, me.pos.z - cz) < 130 && !Dive.on && !House.on && !onIsle;
+  if (!BeachL.g){ BeachL.g = new THREE.Group(); scene.add(BeachL.g); } BeachL.g.visible = near; if (!near || t < BeachL.next) return;
+  const mine = Canal.litter.filter(l => l.w2).length; BeachL.next = t + (mine < 3 ? 15 : 75); if (mine >= 8) return;
+  for (let i = 0, tries = 0; i < 2 && tries < 60; tries++){ const a = Math.random() * 6.2832, r = 6 + Math.random() * 55, x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r; if (!W2.sand(x, z) || blocked(x, z, 0.3)) continue;
+    if (Canal.litter.some(l => Math.hypot(l.x - x, l.z - z) < 4)) continue; i++; const T = LITTER[Math.floor(Math.random() * 3)], m = litterMesh(T); m.position.set(x, groundHeight(x, z), z); m.rotation.y = Math.random() * 6.28; BeachL.g.add(m); Canal.litter.push({ m, x, z, T, w2: true }); } }
 function spawnLitter(n){
   if (!Canal.g) return; const P = POND;
   for (let i = 0, tries = 0; i < n && Canal.litter.length < 8 && tries < 40; tries++){
     const T = LITTER[Math.floor(Math.random() * 3)], L = P.lobes[Math.floor(Math.random() * P.lobes.length)], a = Math.random() * Math.PI * 2, rad = L[2] + 0.9 + Math.random() * 2.2, x = L[0] + Math.cos(a) * rad, z = L[1] + Math.sin(a) * rad;
     if (pondIn(x, z) > -0.5 || !isLand(x, z) || blocked(x, z, 0.25) || deckAt(x, z)) continue; i++;
-    const m = new THREE.Group(), y = groundHeight(x, z);
-    if (T.k === 'bottle'){ const b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 8), new THREE.MeshStandardMaterial({ color:'#bfe4f0', transparent:true, opacity:0.75, roughness:0.2 })); b.rotation.z = Math.PI / 2; b.position.y = 0.07; m.add(b); m.add(box([0.06, 0.06, 0.06], '#2a7ad8', [0.18, 0.07, 0])); }
-    else if (T.k === 'bag'){ const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 0), mat('#f4f2ec', 0.6, { flatShading:true, transparent:true, opacity:0.9 })); b.scale.set(1.2, 0.45, 0.9); b.position.y = 0.06; m.add(b); }
-    else { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 10), mat('#c83a2a', 0.4, { metalness:0.6 })); b.rotation.z = Math.PI / 2; b.position.y = 0.05; m.add(b); }
+    const m = litterMesh(T), y = groundHeight(x, z);
     m.position.set(x, y, z); m.rotation.y = Math.random() * 6.28; Canal.g.add(m); Canal.litter.push({ m, x, z, T });
   }
 }
-function nearLitter(){ if (!Canal.g || myBoat || mySeat || F.phase !== 'idle' || Dive.on) return null; let best = null, bd = 1.2; for (const l of Canal.litter){ const d = Math.hypot(me.pos.x - l.x, me.pos.z - l.z); if (d < bd && Math.abs(groundHeight(l.x, l.z) - me.pos.y) < 0.8){ bd = d; best = l; } } return best; }
+function nearLitter(){ if (myBoat || mySeat || F.phase !== 'idle' || Dive.on) return null; let best = null, bd = 1.2; for (const l of Canal.litter){ if (!l.m.parent || !l.m.parent.visible) continue; const d = Math.hypot(me.pos.x - l.x, me.pos.z - l.z); if (d < bd && Math.abs(groundHeight(l.x, l.z) - me.pos.y) < 0.8){ bd = d; best = l; } } return best; }
 /* v370 小島菜園：每座小島西邊有一塊菜園。買種子種下去，照「現實時間」長大（關掉遊戲也在長），澆水長比較快，成熟後收成換金幣。
    時間和金幣都是伺服器算的（137_farm.sql），這裡的數字只是顯示用；沒連線時用手機自己算（存在手機裡）。 */
 const CROPS = [
@@ -12510,9 +12528,10 @@ async function pickLitter(l){
   let ok = true; if (Cloud.on && Cloud.sb){ try { const { data, error } = await Cloud.sb.rpc('pick_litter'); if (error){ ok = false; toast(String(error.message || '').includes('今天') ? '今天已經撿很多了，謝謝你！明天再來 💙' : '等一下再撿'); } else if (data){ adoptRow(data); matBonus('litter'); } } catch(e){ ok = false; } }
   else { const day = new Date().toDateString(); if (rec.litterDay !== day){ rec.litterDay = day; rec.litterN = 0; } if (rec.litterN >= 20){ ok = false; toast('今天已經撿很多了，謝謝你。明天再來 💙'); } else { rec.litterN++; rec.love = (rec.love || 0) + 1; deedCount('lit'); } }
   Canal.busy = false; if (!ok) return;
-  Canal.g.remove(l.m); Canal.litter.splice(Canal.litter.indexOf(l), 1); saveRecLocal(); SFX.chat(); flash(`${l.T.icon} 撿起${l.T.name}，丟進垃圾桶`, 1.4); seaMemAdd(seaMemHere(), 2, 'litter');
+  (l.m.parent || Canal.g).remove(l.m); Canal.litter.splice(Canal.litter.indexOf(l), 1); saveRecLocal(); SFX.chat(); flash(`${l.T.icon} 撿起${l.T.name}，丟進垃圾桶`, 1.4); seaMemAdd(seaMemHere(), 2, 'litter');
 }
 function updateCanal(dt, t){
+  try { beachLitterTick(t); } catch(e){ if (!BeachL.err){ BeachL.err = 1; console.warn('beachL', e); } }
   if (!Canal.g) return; const near = Math.hypot(me.pos.x - POND.x, me.pos.z - POND.z) < 80 && !onIsle && !House.on && !Dive.on; Canal.g.visible = near; if (!near) return;
   if (t > Canal.next){ Canal.next = t + 90; spawnLitter(2); }
   { const head = new THREE.Vector3(me.pos.x, me.pos.y + 1.2, me.pos.z), dir = head.clone().sub(camera.position), L = dir.length(), ray = new THREE.Ray(camera.position, dir.normalize()), hit = new THREE.Vector3();   /* 擋在鏡頭和自己中間的大樹變透明 */
@@ -15525,7 +15544,7 @@ function enterPoolHall(){ try { if (Pool.texF){ Pool.texF.forEach((t, n) => { if
 function exitPoolHall(){ const fx = $('#fadeFx'); fx.classList.add('on'); SFX.door(); if (Pool.on) poolLeave();
   setTimeout(() => { const f = POOL_DOOR.face || 0; me.pos.x = POOL_DOOR.x + Math.sin(f) * 0.6; me.pos.z = POOL_DOOR.z + Math.cos(f) * 0.6; me.baseY = groundHeight(me.pos.x, me.pos.z); Jump.gy = me.baseY; me.rot = f; cam.yaw = f + Math.PI; if (Venue.poolDist) cam.dist = Venue.poolDist; pushPresence(true); setTimeout(() => fx.classList.remove('on'), 80); }, 260); }
 function poolNear(){ if (Venue.poolExit && Math.hypot(me.pos.x - Venue.poolExit.x, me.pos.z - Venue.poolExit.z) < 1.3) return { id: 'poolexit', label: '出去', mode: 'poolexit' };
-  { const z = Venue.zhe; if (z && !Pool.on && !poolZheBusy() && Math.hypot(me.pos.x - z.pos.x, me.pos.z - z.pos.z) < 2.2 && Math.hypot(z.pos.x - z.home.x, z.pos.z - z.home.z) < 0.6) return { id: 'poolzhe', label: '跟阿喆打一局', mode: 'poolzhe', sub: '🎱 8 號球，你先開球' }; }
+  { const z = Venue.zhe; if (z && !Pool.on && !poolZheBusy() && Math.hypot(me.pos.x - z.pos.x, me.pos.z - z.pos.z) < 3.6 && Math.hypot(z.pos.x - z.home.x, z.pos.z - z.home.z) < 0.6) return { id: 'poolzhe', label: '跟阿喆打一局', mode: 'poolzhe', sub: '🎱 8 號球，你先開球' }; }
   let best = null, bd = 2.7; for (const T of Pool.tables){ const d = Math.max(Math.abs(me.pos.x - T.ox) - PB.HW, 0) + Math.max(Math.abs(me.pos.z - T.oz) - PB.HL, 0); if (d < bd && d < 1.5){ bd = d; best = T; } } if (!best) return null; const T = best, mi = poolMyIdx(T);
   if (mi >= 0) return { id: 'pool' + T.i, label: '回到球桌', mode: 'pooltable', ti: T.i, sub: '🎱 繼續打' };
   if (T.mode === 'vs') return { id: 'pool' + T.i, label: '觀戰', mode: 'pooltable', ti: T.i, sub: `🎱 ${T.nm[0] || '玩家'} vs ${T.nm[1] || '玩家'}` };
@@ -19977,7 +19996,17 @@ function w2FarCull(){ const want = !!(MAP2 && W2 && W2.near(me.pos.x, me.pos.z) 
   } else { for (const o of W2CULL.list) o.visible = true; W2CULL.list = []; }
   W2CULL.on = want; }
 function w2SiteTick(){ try { w2FarCull(); } catch(e){ if (!W2CULL.err){ W2CULL.err = 1; console.warn('w2cull', e); } } if (!W2 || !W2.posts || frameNo % 10) return; if (W2.near(me.pos.x, me.pos.z)) W2S.home = true; else if (!MAP2 && Math.hypot(me.pos.x, me.pos.z) < 75 && !inIndoor() && !inHall() && !inStad() && !Dive.on && !Voy.on) W2S.home = false;   /* 回到舊村子本島：之後就照舊回舊港口 */ const want = w2SiteWant(); if (want === W2S.on) return; try { w2SiteApply(want); } catch(e){ if (!W2S.err){ W2S.err = 1; console.warn('w2site', e); } } }
-function w2Back(){ if (inIndoor() || inHall() || inStad()) return;   /* 還在裡面（例如正在煮菜不能走）：先不動，下次真的出去再回新主島 */ const b = Venue.back; Venue.back = null; if (!b || !W2) return; const fx = Math.sin(b.face), fz = Math.cos(b.face); me.pos.x = b.x + fx * 0.5; me.pos.z = b.z + fz * 0.5; try { W2.warm(me.pos.x, me.pos.z); } catch(e){} me.baseY = groundHeight(me.pos.x, me.pos.z); Jump.gy = me.baseY; me.rot = b.face; cam.yaw = b.face + Math.PI; pushPresence(true); }
+/* v1121 作者：「重進會跑到舊地圖」「（出釣蝦場）每次都這樣…加讓角色走出去的動畫，然後自動調視角」
+   → 1) 在店裡重新整理過（不知道從哪個門進來的）出去時，以前會被放到舊村子的門口；現在找新主島上同一間的門，找不到就回新主島出生點
+   → 2) 出門後自己往外走三步，鏡頭轉到背後朝街上看 */
+const W2_EXIT_DOOR = { poolexit: 'pool', cafeexit: 'cafe', museumexit: 'museum', petexit: 'pet', shrimpexit: 'shrimp', stadexit: 'stad' };
+function w2BackFor(mode){ if (!W2 || !MAP2) return null; const k = W2_EXIT_DOOR[mode], d = k && (W2.doors || []).find(q => q.k === k); if (d) return d; const [x, z] = W2.spawn; return { x, z, face: Math.PI }; }
+const WO = { on: false, x: 0, z: 0, t0: 0 };
+function woStart(f){ WO.on = true; WO.x = me.pos.x + Math.sin(f) * 2.8; WO.z = me.pos.z + Math.cos(f) * 2.8; WO.t0 = now(); }
+function woTick(){ if (!WO.on) return; const dx = WO.x - me.pos.x, dz = WO.z - me.pos.z, d = Math.hypot(dx, dz);
+  if (Object.values(keys).some(Boolean) || uiBlocked || F.phase !== 'idle' || mySeat || d < 0.3 || now() - WO.t0 > 2.4){ WO.on = false; joy.x = joy.z = 0; return; }
+  const ang = Math.atan2(dx, dz) - cam.yaw - Math.PI; joy.x = -Math.sin(ang) * 0.6; joy.z = -Math.cos(ang) * 0.6; }
+function w2Back(){ if (inIndoor() || inHall() || inStad()) return;   /* 還在裡面（例如正在煮菜不能走）：先不動，下次真的出去再回新主島 */ const b = Venue.back; Venue.back = null; if (!b || !W2) return; const fx = Math.sin(b.face), fz = Math.cos(b.face); me.pos.x = b.x + fx * 0.5; me.pos.z = b.z + fz * 0.5; try { W2.warm(me.pos.x, me.pos.z); } catch(e){} me.baseY = groundHeight(me.pos.x, me.pos.z); Jump.gy = me.baseY; me.rot = b.face; cam.yaw = b.face + Math.PI; cam.pitch = Math.min(Math.max(cam.pitch || 0.35, 0.25), 0.45); pushPresence(true); setTimeout(() => { try { woStart(b.face); } catch(e){} }, 120); }
 function nearShop(){
   if (myBoat) return null;
   { const tq = tsuNearShop(); if (tq) return tq; }   /* v1046 淡水漁人碼頭的店 */
@@ -20036,7 +20065,7 @@ function nearShop(){
   return null;
 }
 let shopMode = 'sell', sellConfirm = 0, shopName = '魚市場・賣魚';
-function openShop(sh){ ensureAudio(); if (sh.mode === 'tsufood' || sh.mode === 'tsugift' || sh.mode === 'tsuq'){ openSheet(sh.mode); return; } if (sh.mode === 'boatshop'){ openSheet('boatshop'); return; } if (sh.mode === 'w2closed'){ toast(`「${sh.label}」晚上休息，老闆回家了。早上 6 點開門`); return; } if (sh.mode === 'turtleshop'){ Pets.lampHome = false; Pets.atShop = false; Pets.turtle = true; Pets.turtleNow = true; Pets.tab = 'mine'; openSheet('pets'); loadPets(true); return; } if (sh.mode === 'w2train'){ w2TrainBoard(sh); return; } if (/door$/.test(sh.mode)) Venue.back = sh.w2 || null; else if (/exit$/.test(sh.mode) && Venue.back) setTimeout(w2Back, 300);   /* v921 各場館的「出去」都是 260 毫秒後把人放回村子的門口；從新主島進來的再晚一點點改放回新主島的門（畫面還是黑的，看不到中間那一下） */ if (K3.on && (sh.mode === 'tailor' || sh.mode === 'salon')){ toast(sh.mode === 'tailor' ? '🚧 阿綾服裝店整修中：阿綾正在幫新人物做新衣服，做好就重新開張。現在換衣服請到「造型」' : '🚧 阿萍美髮沙龍整修中：阿萍正在幫新人物設計新髮型，做好就重新開張。現在換髮型請到「造型」'); return; }   /* v743 作者：「這兩個應該沒用了吧」「先掛整修中」→ 兩間店賣的是舊人物的東西，新人物用不到；買過的東西都還留著 */
+function openShop(sh){ ensureAudio(); if (sh.mode === 'tsufood' || sh.mode === 'tsugift' || sh.mode === 'tsuq'){ openSheet(sh.mode); return; } if (sh.mode === 'boatshop'){ openSheet('boatshop'); return; } if (sh.mode === 'w2closed'){ toast(`「${sh.label}」晚上休息，老闆回家了。早上 6 點開門`); return; } if (sh.mode === 'turtleshop'){ Pets.lampHome = false; Pets.atShop = false; Pets.turtle = true; Pets.turtleNow = true; Pets.tab = 'mine'; openSheet('pets'); loadPets(true); return; } if (sh.mode === 'w2train'){ w2TrainBoard(sh); return; } if (/door$/.test(sh.mode)) Venue.back = sh.w2 || null; else if (/exit$/.test(sh.mode) && (Venue.back || (Venue.back = w2BackFor(sh.mode)))) setTimeout(w2Back, 300);   /* v921 各場館的「出去」都是 260 毫秒後把人放回村子的門口；從新主島進來的再晚一點點改放回新主島的門（畫面還是黑的，看不到中間那一下） */ if (K3.on && (sh.mode === 'tailor' || sh.mode === 'salon')){ toast(sh.mode === 'tailor' ? '🚧 阿綾服裝店整修中：阿綾正在幫新人物做新衣服，做好就重新開張。現在換衣服請到「造型」' : '🚧 阿萍美髮沙龍整修中：阿萍正在幫新人物設計新髮型，做好就重新開張。現在換髮型請到「造型」'); return; }   /* v743 作者：「這兩個應該沒用了吧」「先掛整修中」→ 兩間店賣的是舊人物的東西，新人物用不到；買過的東西都還留著 */
 if (sh.mode === 'bbev'){ Evt.sel = sh.evc ? 'collab' : null; openSheet('events'); return; } if (sh.mode === 'bb'){ bbOpen(); return; } if (sh.mode === 'orders'){ Ord.sure = -1; openSheet('orders'); ordLoad(); return; } if (sh.mode === 'racego'){ raceCall(sh.kind); return; } if (sh.mode === 'skicoach'){ raceCard('ski'); return; } if (sh.mode === 'skilift'){ skiLiftGo(); return; } if (sh.mode === 'bdswing'){ bdSwing(); return; } if (sh.mode === 'bdinv'){ bdInvite(); return; } if (sh.mode === 'bkshoot'){ bkPress(); return; } if (sh.mode === 'bkinv'){ bkInvite(); return; } if (sh.mode === 'fbkick'){ fbShoot(); return; } if (sh.mode === 'fbstart'){ fbStart(); return; } if (sh.mode === 'salon'){ openSheet('salon'); return; } if (sh.mode === 'board'){ openSheet('board'); loadBoard(); return; } if (sh.mode === 'tboard'){ openSheet('tboard'); loadTeamBoard(); loadTeam(); return; } if (sh.mode === 'cargo'){ openSheet('cargo'); loadCargo(); return; } if (sh.mode === 'sub'){ openSubPanel(); return; } if (sh.mode === 'craft'){ openSheet('craft'); return; } if (sh.mode === 'land'){ landBuy(sh.t); return; } if (sh.mode === 'market'){ Mkt.sell = null; openSheet('market'); loadMarket(); return; } if (sh.mode === 'cai'){ openSheet('cai'); loadCai(); return; } if (sh.mode === 'news'){ News.pick = 0; openSheet('news'); loadNews(); return; } if (sh.mode === 'sci'){ openSheet('sci'); loadSci(); return; } if (sh.mode === 'gang'){ openSheet('gang'); loadGang(); return; } if (sh.mode === 'fu'){ Fu.pick = null; openSheet('fu'); loadFu(); return; } if (sh.mode === 'mu'){ openSheet('mu'); if (!FZ.list || Date.now() - FZ.at > 5 * 60000) loadMu(); return; } if (sh.mode === 'tailor'){ shopName = '阿綾服裝店'; shopMode = 'wear'; openSheet('shop'); return; } if (sh.mode === 'shrimpdoor'){ enterShrimp(); return; } if (sh.mode === 'cafedoor'){ enterCafe(); return; } if (sh.mode === 'staddoor'){ enterStadium(); return; } if (sh.mode === 'zc'){ zcOpen(); return; } if (sh.mode === 'petdoor'){ enterPetHall(); return; } if (sh.mode === 'shdoor'){ enterShopHall(sh.hall); return; } if (sh.mode === 'shexit'){ exitShopHall(sh.hall); return; } if (sh.mode === 'petexit'){ exitPetHall(); return; } if (sh.mode === 'pooldoor'){ enterPoolHall(); return; } if (sh.mode === 'poolexit'){ exitPoolHall(); return; } if (sh.mode === 'pooltable'){ poolSit(sh.ti); return; } if (sh.mode === 'poolzhe'){ poolZheGo(); return; } if (sh.mode === 'stadexit'){ exitStadium(); return; } if (sh.mode === 'museumdoor'){ enterMuseum(); return; } if (sh.mode === 'museumexit'){ exitMuseum(); return; } if (sh.mode === 'museum'){ openMuseum(sh.region); return; } if (sh.mode === 'petshop'){ Pets.atShop = true; openSheet('pets'); loadPets(true); return; } if (sh.mode === 'cafeexit'){ exitCafe(); return; } if (sh.mode === 'shrimpexit'){ exitShrimp(); return; } if (sh.mode === 'shrimpdesk'){ openSheet('shrimp'); return; } if (sh.mode === 'ferry'){ openSheet('ferry'); return; } if (sh.mode === 'quest'){ questWho = sh.who; openSheet('quest'); loadQuests(); sideLoad(true); return; } if (sh.mode === 'cook'){ cookMode = 'make'; openSheet('cook'); return; } shopMode = sh.mode; shopName = sh.label; sellConfirm = 0; openSheet('shop'); }
 // ---- 服飾預覽：用另一個小場景把角色畫成圖片（商品小圖、試穿預覽）----
 const AvShot = { kit:null, cache:new Map() };
@@ -22173,7 +22202,7 @@ function useRoom(r){
         if (Date.now() - roomJoinAt < 6000) return;                  // 我剛進來：他們本來就在了
         if (last && Date.now() - last < 3 * 60e3) return;             // 斷線一下又回來的，不重複報
         logMsg('', `${peerName(p)} 來到了村子`, true); tickerQuiet(`👋 <b>${esc(peerName(p))}</b> 來到了村子`); }, 600); }
-      if (!roomGreeted && Date.now() - roomJoinAt < 6000){ roomGreeted = true; setTimeout(() => { const n = [...peers.values()].length; if (n > 0) ticker(`👋 村子裡已經有 <b>${n}</b> 個人在了，去打個招呼吧！`); }, 2500); }
+      if (!roomGreeted && Date.now() - roomJoinAt < 6000){ roomGreeted = true; setTimeout(() => { const n = [...peers.values()].length; if (n > 0 && false) ticker(`👋 村子裡已經有 <b>${n}</b> 個人在了，去打個招呼吧！`);   /* v1121 作者：「村子有一個人在了，這個不要」 */ }, 2500); }
       setOnline(); }, () => { room = null; setOnline(); });
     room.on('chat', msg => {
       let text = msg && msg.data && typeof msg.data.t === 'string' ? msg.data.t.slice(0, 120) : ''; if (!text) return;
@@ -23769,9 +23798,10 @@ function renderOrders(body){
 }
 function w2SetWaterMask(tex, cx, cz, w, h){ const U = waterSurface.material.uniforms; if (tex){ U.uMask.value = tex; U.uMC.value.set(cx, cz); U.uMS.value.set(w, h); } else { U.uMask.value = waterSurface.userData.mask0; U.uMC.value.set(0, 0); U.uMS.value.set(150, 150); waterSurface.position.x = 0; waterSurface.position.z = 0; } }
 function w2Boot(){ if (W2 || W2ing) return; W2ing = true; if (Math.hypot(me.pos.x, me.pos.z) < 260) w2Fade(true);
-  import('./world2.js').then(m => { W2 = m.init({ THREE, scene, camera, me, colliders, mat, Quality, DayNight, waterSurface, mergeGeometries, setWaterMask: w2SetWaterMask,
+  /* v1121 作者：「有時候重進會跑到舊地圖」→ 新主島的檔案第一次沒載到（網路斷一下），瀏覽器會記住失敗、之後每次重試都直接失敗，人就一直留在舊村子。失敗過就在網址後面加一個數字重新抓 */
+  import(w2Boot.fail ? './world2.js?r=' + w2Boot.fail + '_' + Date.now() : './world2.js').then(m => { W2 = m.init({ THREE, scene, camera, me, colliders, mat, Quality, DayNight, waterSurface, mergeGeometries, setWaterMask: w2SetWaterMask,
       tw: ART2 ? { house: twHouse, cottage: twCottage, office: twOffice, museum: twMuseum, canteen: twCanteen, market: twMarket, merge: twMerge, boat: () => twBoatGeo().clone() } : null, art2Add: ART2 ? art2Add : null, sign: art2Sign, loadGLB: url => new GLTFLoader().loadAsync(url) });   /* v919 村子現有的街屋做法和模型也給新主島用 */
-    W2S.home = true; if (Math.hypot(me.pos.x, me.pos.z) < 260 || W2.near(me.pos.x, me.pos.z)){ const [x, z] = W2.spawn; W2.warm(x, z); me.pos.set(x, groundHeight(x, z), z); me.baseY = me.pos.y; me.rot = Math.PI; Jump.gy = me.baseY; pushPresence(true); }   /* v960 在舊村子（或剛進遊戲）的人都到新主島；在外島的人留在外島，回來時回新主島 */ try { if (!W2S.on && w2SiteWant()) w2SiteApply(true); } catch(e){ console.warn('w2site0', e); }   /* v984 檢查報告：淡出拿掉的時候村民還在舊村子，要再等幾秒才搬過來 → 島一蓋好就先搬 */ w2Fade(false); for (const st of W2.seats || []) CHAIRS.push(Object.assign({}, st));   /* v936 作者：「坐在這裡看螢幕頭不要抬起來，而且看的也很奇怪歪歪的」→ 看板前的長椅不再用抬頭看的鏡頭，坐下跟一般長椅一樣 */ for (const st of W2.benches || []) CHAIRS.push(Object.assign({}, st));   /* v929 森林裡的長椅（護林員小屋的走廊） */   /* 大看板前面的長椅：可以坐，坐下抬頭看 */ }).catch(e => { console.warn('world2', e); W2ing = false; w2Fade(false); }); }
+    W2S.home = true; if (Math.hypot(me.pos.x, me.pos.z) < 260 || W2.near(me.pos.x, me.pos.z)){ const [x, z] = W2.spawn; W2.warm(x, z); me.pos.set(x, groundHeight(x, z), z); me.baseY = me.pos.y; me.rot = Math.PI; Jump.gy = me.baseY; pushPresence(true); }   /* v960 在舊村子（或剛進遊戲）的人都到新主島；在外島的人留在外島，回來時回新主島 */ try { if (!W2S.on && w2SiteWant()) w2SiteApply(true); } catch(e){ console.warn('w2site0', e); }   /* v984 檢查報告：淡出拿掉的時候村民還在舊村子，要再等幾秒才搬過來 → 島一蓋好就先搬 */ w2Fade(false); for (const st of W2.seats || []) CHAIRS.push(Object.assign({}, st));   /* v936 作者：「坐在這裡看螢幕頭不要抬起來，而且看的也很奇怪歪歪的」→ 看板前的長椅不再用抬頭看的鏡頭，坐下跟一般長椅一樣 */ for (const st of W2.benches || []) CHAIRS.push(Object.assign({}, st));   /* v929 森林裡的長椅（護林員小屋的走廊） */   /* 大看板前面的長椅：可以坐，坐下抬頭看 */ }).catch(e => { console.warn('world2', e); w2Boot.fail = (w2Boot.fail || 0) + 1; W2ing = false; w2Fade(false); }); }
 /* v960 新主島載入前先蓋一層淡出，不會先看到舊村子再跳過去 */
 function w2Fade(on){ const fx = $('#fadeFx'); if (!fx) return; if (on){ fx.classList.add('on'); w2Fade.t = setTimeout(() => fx.classList.remove('on'), 20000); } else { clearTimeout(w2Fade.t); setTimeout(() => fx.classList.remove('on'), 300); } }
 /* 預覽用：上面一排「直接過去」的按鈕。島很大，用走的要好幾分鐘，作者要能一區一區點過去看（只有 #map2 才有，正式換島時拿掉） */
@@ -23981,7 +24011,19 @@ function npcHear(text){
 }
 /* v426 住在海邊的村民偶爾會提到現在的潮汐和浪 */
 const TIDE_TALK = { high: ['滿潮了，海水都淹到沙灘上來了', '現在滿潮，踩進去小心鞋子濕掉'], rising: ['開始漲潮了，沙灘上的螃蟹都躲起來囉', '漲潮了，潮池等一下就會被蓋住'], low: ['現在乾潮，去沙灘看看，小螃蟹都跑出來了', '乾潮的時候，岸邊的礁石會露出來，上面有潮池'], falling: ['在退潮了，等一下沙灘就露出來', '退潮了，再等一下就能看到潮池'] };
-function npcLine(n){ const r = Math.random(), pick = a => a[Math.floor(Math.random() * a.length)]; if (n.yin){ const t = now(); if (!(n.yinG > t - 90)){ n.yinG = t; return yinHi(); } return pick(n.lines); } if (n.rainWear && Math.random() < 0.3) return pick(['下雨了，還好有帶雨衣', '下雨天魚比較好咬，淋一點雨沒關係', '雨衣穿著有點悶，不過總比淋濕好', '你沒穿雨衣啊？小心別感冒了']); if (r > 0.86 && n.pos && islandEdge(n.pos.x, n.pos.z) < 16 && Math.hypot(n.pos.x, n.pos.z) < 70){ if (Env.wx === 'storm') return '今天浪好大，外海都是白頭浪'; if (Env.tide && TIDE_TALK[Env.tide.st]) return pick(TIDE_TALK[Env.tide.st]); } if (n.wid && r < 0.3){ const m = worldMemLines(n); if (m.length) return pick(m); } if (n.shopNpc === 'cai'){ const a = caiLines(); if (a.length && r < 0.55) return pick(a); return r < 0.9 ? pick(n.lines) : pick(npcEventLines(n)); } if (n.shopNpc === 'sci'){ const a = sciLines(); if (a.length && r < 0.65) return pick(a); return pick(n.lines); } if (n.shopNpc === 'news'){ const a = newsLines(); if (a.length && r < 0.6) return pick(a); return r < 0.9 ? pick(n.lines) : pick(npcEventLines(n)); } if (n.wid === 'gang'){ const a = gangLines(); if (a.length && r < 0.45) return pick(a); } if (n.shopNpc === 'fu'){ const a = fuLines(); if (a.length && r < 0.6) return pick(a); return r < 0.9 ? pick(n.lines) : pick(npcEventLines(n)); } if (n.shopNpc === 'mu'){ const a = muLines(); if (a.length && r < 0.5) return pick(a); return r < 0.85 ? pick(n.lines) : pick(npcEventLines(n)); } if (n.tailor){ const a = lingLines(); if (a.length && r < 0.45) return pick(a); return r < 0.8 ? pick(n.lines) : pick(npcEventLines(n)); } if (n.amo){ const a = amoLines(); if (a.length && r < 0.5) return pick(a); return pick(n.lines); } if (r < 0.4) return pick(npcEventLines(n)); if (r < 0.7) return pick(NPC_TIPS); return pick(n.lines); }
+/* v1121 作者：「有說可以去哪裡搞貝殼那些的嗎」→「放到村民的對話裡而且要自然，這種對話應該是要放到會一直釣魚的 NPC 上面，然後要對應他們現在的地點」
+   新主島上在釣魚的村民偶爾聊到材料去哪裡找：站在港口棧橋的講「往東走到陽光沙灘」「找阿海帶你潛水」；站在沙灘的講「這片沙灘」；其他地方的講「港口」「沙灘」怎麼走 */
+function matHint(n){ if (!MAP2 || !W2 || !W2.near(n.pos.x, n.pos.z) || !n.fishing) return null; const pick = a => a[Math.floor(Math.random() * a.length)];
+  const [cx, cz] = W2.sandC || [0, 0], onBeach = Math.hypot(n.pos.x - cx, n.pos.z - cz) < 70, who = n.wid === 'gang' ? 'gang' : n.shopNpc === 'fu' ? 'fu' : n.amo ? 'amo' : n.yin ? 'yin' : '', onPier = !onBeach && (!!who || !!deckAt(n.pos.x, n.pos.z));   /* 老港、阿福、阿默、阿穎在新主島都站港口的棧橋 */
+  if (onBeach) return pick(['這片沙灘每天都會被浪打上來一些垃圾，撿一撿常常會夾著貝殼', '漂流木都卡在沙灘上面，撿垃圾的時候順手帶走就好', '舊漁網喔？沙灘上撿垃圾的時候偶爾會撿到，你找找看', '要珊瑚碎片的話，這裡撿不到，要去港口找阿海帶你潛水']);
+  if (onPier){ const L = ['昨晚浪比較大，陽光沙灘那邊應該又打上來一堆垃圾，撿一撿會順便撿到貝殼跟漂流木', '珊瑚碎片要下水才撿得到，港口找阿海，他會帶你去潛水', '想要魚鱗的話，拿用不到的魚去釣具店找阿鐵換就有了', '舊漁網都是從陽光沙灘那邊撿的，從這裡往東走就到了'];
+    if (who === 'gang') L.push('年輕人，貝殼不用花錢買，去陽光沙灘撿垃圾，撿著撿著就有了', '我年輕的時候常潛下去，粉紅貝很少見，碰到算你運氣好');
+    if (who === 'fu') L.push('以前收魚的時候，客人都拿魚來換魚鱗，現在去釣具店找阿鐵就可以換', '我魚攤收起來以後才發現，沙灘撿垃圾還滿好玩的，常常撿到貝殼');
+    if (who === 'amo') L.push('潛水的時候我都在找紅鯊……結果只撿到一堆珊瑚碎片', '要粉紅貝？阿穎一定會叫你去潛水，他說海底才有');
+    if (who === 'yin') L.push('粉紅貝超可愛的！潛水的時候撿得到，可是很少', '阿默說沙灘撿垃圾很無聊，可是我上次撿到好多貝殼欸');
+    return pick(L); }
+  return pick(['要貝殼跟漂流木的話，去陽光沙灘撿垃圾，常常會順便撿到', '珊瑚碎片要潛水才撿得到，港口的阿海會帶你下去', '魚鱗用魚換就有了，釣具店的阿鐵在收']); }
+function npcLine(n){ const r = Math.random(), pick = a => a[Math.floor(Math.random() * a.length)]; if (Math.random() < 0.3 && !(n.yin && !(n.yinG > now() - 90))){ const h = matHint(n); if (h) return h; } if (n.yin){ const t = now(); if (!(n.yinG > t - 90)){ n.yinG = t; return yinHi(); } return pick(n.lines); } if (n.rainWear && Math.random() < 0.3) return pick(['下雨了，還好有帶雨衣', '下雨天魚比較好咬，淋一點雨沒關係', '雨衣穿著有點悶，不過總比淋濕好', '你沒穿雨衣啊？小心別感冒了']); if (r > 0.86 && n.pos && islandEdge(n.pos.x, n.pos.z) < 16 && Math.hypot(n.pos.x, n.pos.z) < 70){ if (Env.wx === 'storm') return '今天浪好大，外海都是白頭浪'; if (Env.tide && TIDE_TALK[Env.tide.st]) return pick(TIDE_TALK[Env.tide.st]); } if (n.wid && r < 0.3){ const m = worldMemLines(n); if (m.length) return pick(m); } if (n.shopNpc === 'cai'){ const a = caiLines(); if (a.length && r < 0.55) return pick(a); return r < 0.9 ? pick(n.lines) : pick(npcEventLines(n)); } if (n.shopNpc === 'sci'){ const a = sciLines(); if (a.length && r < 0.65) return pick(a); return pick(n.lines); } if (n.shopNpc === 'news'){ const a = newsLines(); if (a.length && r < 0.6) return pick(a); return r < 0.9 ? pick(n.lines) : pick(npcEventLines(n)); } if (n.wid === 'gang'){ const a = gangLines(); if (a.length && r < 0.45) return pick(a); } if (n.shopNpc === 'fu'){ const a = fuLines(); if (a.length && r < 0.6) return pick(a); return r < 0.9 ? pick(n.lines) : pick(npcEventLines(n)); } if (n.shopNpc === 'mu'){ const a = muLines(); if (a.length && r < 0.5) return pick(a); return r < 0.85 ? pick(n.lines) : pick(npcEventLines(n)); } if (n.tailor){ const a = lingLines(); if (a.length && r < 0.45) return pick(a); return r < 0.8 ? pick(n.lines) : pick(npcEventLines(n)); } if (n.amo){ const a = amoLines(); if (a.length && r < 0.5) return pick(a); return pick(n.lines); } if (r < 0.4) return pick(npcEventLines(n)); if (r < 0.7) return pick(NPC_TIPS); return pick(n.lines); }
 // 阿默：港口裡不會有紅鯊，所以他每一趟都開自己的紅色小船，繞著島到外海隨便一個地方釣（每一趟去哪裡大家看到的都一樣）
 // 每 7 分鐘一趟：從碼頭開到外海的環線 → 沿著環線繞到這次的釣點 → 釣魚 → 原路開回來 → 在碼頭休息一下。環線離岸邊 22 公尺，不會撞到紅樹林；不會經過往珊瑚礁群島的跨海大橋那一側
 const AMO = { dock:[35.6, -27.2], cycle:420, pier:120, speed:4.2, off:22 };   /* v825 上岸時間拉長：走去長椅、坐著打遊戲機、再走回來 */
@@ -26853,6 +26895,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1122', d:'12/3', items:[['🎣','甩竿出去以後鏡頭自動轉到背後看海；中途自己拖畫面就不轉'], ['🏖️','陽光沙灘會被浪打上垃圾，撿起來有機會撿到貝殼、舊漁網、漂流木；在釣魚的村民也會聊到材料去哪裡找'], ['🚪','走出店門會自己往外走幾步，鏡頭轉向街上；不會再被送到舊村子'], ['⚓','老港移到棧橋外面一點，退潮也釣得到'], ['🎱','走到阿喆旁邊比較容易直接按「跟阿喆打一局」'], ['🆕','最近更新只留三天內的'], ['📇','名片左邊放不下可以上下滑']] },
   { id:'u1121', d:'12/3', items:[['📖','修好有些人一開圖鑑就跳「遊戲出錯了」的問題']] },
   { id:'u1120', d:'12/3', items:[['🎖','成就不再是單獨一頁：點左上角自己的頭像 → 名片的「稱號成就」，稱號、名牌框、全部成就都在那裡，稱號點一下就換'], ['✏️','改名搬到名片上名字旁邊的 ✏️'], ['✨','拿掉甩竿特效'], ['🫧','包包裡氧氣瓶升級後只留最大的那支'], ['🗣️','村民吵完架三天內不會再吵，會慢慢和好；村報八卦同一對只寫一次']] },
   { id:'u1119', d:'12/3', items:[['🎖','名片的「稱號成就」：稱號直接點一下就換，不用再跳到別頁'], ['💬','聊天框展開以後不會一碰就收：點遊戲畫面或最下面那一行才收，打字的時候不會收']] },
@@ -27236,7 +27279,10 @@ SHEET_TITLE.upd = '🆕 最近更新'; SHEET_TITLE.isleapp = '⛵ 我的島';
 function updItem(it, close){ const [ic, t, tab] = it, row = el('div', 'upd-it'); row.appendChild(el('span', 'upd-ic', ic)); row.appendChild(el('span', 'upd-t', t));
   if (tab){ const b = el('button', 'tbtn ghost', '去看看'); b.addEventListener('click', () => { if (close) close(); phoneGo(tab); }); row.appendChild(b); } return row; }
 function renderUpd(body){ body.appendChild(el('p', 'sub', '最近加進村子的東西，新的在上面。'));
-  for (const u of UPD){ const box = el('div', 'upd-box'); box.appendChild(el('div', 'upd-d', u.d)); for (const it of u.items) box.appendChild(updItem(it, null)); body.appendChild(box); } }
+  /* v1121 作者：「這個超過三天就直接移除掉」→ 只列最近三天的更新 */
+  const updAge = d => { const m = /^(\d+)\/(\d+)/.exec(d || ''); if (!m) return 99; const n = new Date(), t = new Date(n.getFullYear(), +m[1] - 1, +m[2]); if (t - n > 864e5) t.setFullYear(t.getFullYear() - 1); return (new Date(n.getFullYear(), n.getMonth(), n.getDate()) - t) / 864e5; };
+  const list = UPD.filter(u => updAge(u.d) <= 3); if (!list.length) body.appendChild(el('p', 'sub', '最近三天沒有新的更新。'));
+  for (const u of list){ const box = el('div', 'upd-box'); box.appendChild(el('div', 'upd-d', u.d)); for (const it of u.items) box.appendChild(updItem(it, null)); body.appendChild(box); } }
 function updCanPop(){ return LS.get('tide.welcomed') && $('#sheet').hidden && !$('#welcome') && !$('#ageGate') && !$('#stampPop') && !$('#flTip') && !$('#updPop') && !(typeof F !== 'undefined' && F.phase && F.phase !== 'idle') && !Photo.on; }
 function updPop(){ const u = UPD[0]; if (!u || LS.get('tide.updSeen') === u.id) return; LS.set('tide.updSeen', u.id);
   const d = el('div'); d.id = 'updPop'; const close = () => d.remove();
