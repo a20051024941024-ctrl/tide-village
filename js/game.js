@@ -24903,7 +24903,7 @@ function renderTab0(){
         const known = !!rec.count[f.id]; const it = el('div', 'it' + (known ? '' : ' lock'));
         it.appendChild(fishCanvas(f, known, 96, 60)); it.appendChild(el('div', 'n', known ? f.name : '？？？'));
         it.appendChild(el('span', 'chip r-' + f.rarity, f.rarity)); if (f.of){ it.classList.add('var'); it.appendChild(el('span', 'chip var', known ? `✨ ${FISH_BY_ID[f.of].name}的變種` : `✨ ${rec.count[f.of] ? FISH_BY_ID[f.of].name : '某種魚'}的變種`)); } if (SEASON_FISH.has(f.id)) it.appendChild(el('span', 'chip season', SEASONS[SEASON].icon + '當季')); if (f.sci && !f.of) it.appendChild(el('span', 'chip sci', f.sci.giant ? '🐋 深海巨魚' : '🔬 新品種'));
-        it.appendChild(el('div', 'meta', known ? `最大 ${rec.best[f.id].toFixed(2)}kg・${rec.count[f.id]} 條` : '尚未釣到'));
+        it.appendChild(el('div', 'meta', known ? (Number.isFinite(+rec.best[f.id]) && +rec.best[f.id] > 0 ? `最大 ${(+rec.best[f.id]).toFixed(2)}kg・` : '') + `${rec.count[f.id]} 條` : '尚未釣到'));   /* v1121 維護室：朋友手機截圖「遊戲出錯了…toFixed」→ 有的存檔記了釣過幾條、卻沒有最大重量，一開圖鑑就整個出錯；沒有重量就只寫幾條 */
         { const fb = FRB.map[f.id]; if (fb) it.appendChild(el('div', 'meta fr', `👥 朋友最大：${fb.n} ${fmtKg(fb.w)}${known && rec.best[f.id] >= fb.w ? '・你最大 👑' : ''}`)); }
         if (fishSpecial(f) && fishNowGood(f)) it.appendChild(el('span', 'chip now', '⏰ 現在正好'));
         if (known){ const st = starsOf(f), sd = el('div', 'stars s' + st, starStr(st)); sd.title = st >= 3 ? '已經三顆星了' : st === 2 ? `三顆星：完美搏鬥一次＋釣到 ${fmtKg(f.min + (f.max - f.min) * 0.95)} 以上（${Mast.set.has(f.id) ? '完美搏鬥 ✓' : '還沒完美搏鬥'}）` : `兩顆星：釣到 10 條（現在 ${rec.count[f.id]}）或 ${fmtKg(f.min + (f.max - f.min) * 0.8)} 以上`; it.appendChild(sd); it.addEventListener('click', () => toast(`${f.name} ${starStr(st)}：${sd.title}`)); if (st >= 3) it.classList.add('gold'); }
@@ -26853,6 +26853,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1121', d:'12/3', items:[['📖','修好有些人一開圖鑑就跳「遊戲出錯了」的問題']] },
   { id:'u1120', d:'12/3', items:[['🎖','成就不再是單獨一頁：點左上角自己的頭像 → 名片的「稱號成就」，稱號、名牌框、全部成就都在那裡，稱號點一下就換'], ['✏️','改名搬到名片上名字旁邊的 ✏️'], ['✨','拿掉甩竿特效'], ['🫧','包包裡氧氣瓶升級後只留最大的那支'], ['🗣️','村民吵完架三天內不會再吵，會慢慢和好；村報八卦同一對只寫一次']] },
   { id:'u1119', d:'12/3', items:[['🎖','名片的「稱號成就」：稱號直接點一下就換，不用再跳到別頁'], ['💬','聊天框展開以後不會一碰就收：點遊戲畫面或最下面那一行才收，打字的時候不會收']] },
   { id:'u1118', d:'12/3', items:[['👥','好友頁「周圍」：點「⋯」跳出來的選單不會再馬上收回去'], ['💬','聊天框展開以後，點那幾句話或點框框外面就會收起來'], ['🙂','「周圍」名單：沒選頭像的人會顯示他現在的造型，不再只有笑臉']] },

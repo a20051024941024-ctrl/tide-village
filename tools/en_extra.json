@@ -10546,5 +10546,6 @@
  "聊天框展開以後，點那幾句話或點框框外面就會收起來": "After the chat box is expanded, tap the lines or anywhere outside to fold it back",
  "「周圍」名單：沒選頭像的人會顯示他現在的造型，不再只有笑臉": "Nearby list: players without a chosen avatar now show their current look instead of a smiley",
  "名片的「稱號成就」：稱號直接點一下就換，不用再跳到別頁": "Profile card, Titles: tap a title to switch to it right there, no more jumping to another page",
- "聊天框展開以後不會一碰就收：點遊戲畫面或最下面那一行才收，打字的時候不會收": "The expanded chat box no longer folds at the slightest touch: it folds when you tap the game view or the bottom line, and never while you are typing"
+ "聊天框展開以後不會一碰就收：點遊戲畫面或最下面那一行才收，打字的時候不會收": "The expanded chat box no longer folds at the slightest touch: it folds when you tap the game view or the bottom line, and never while you are typing",
+ "修好有些人一開圖鑑就跳「遊戲出錯了」的問題": "Fixed the \"Game error\" box some players got as soon as they opened the Fishdex"
 }
