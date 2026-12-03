@@ -137,8 +137,9 @@ begin
   return t;
 end $$;
 
--- 用加入碼加入團隊（一開始是員工）
-create or replace function public.pb_join(p_code text, p_me text) returns public.pb_teams
+-- 用加入碼加入團隊（一開始是員工）；可以順便填團編（例如 C16）
+drop function if exists public.pb_join(text, text);
+create or replace function public.pb_join(p_code text, p_me text, p_no text default '') returns public.pb_teams
 language plpgsql security definer set search_path = public as $$
 declare t public.pb_teams;
 begin
@@ -146,8 +147,8 @@ begin
   select * into t from public.pb_teams where code = upper(btrim(p_code));
   if t.id is null then raise exception '找不到這個加入碼'; end if;
   if (select count(*) from public.pb_members where team_id = t.id) >= 80 then raise exception '這個團隊人數滿了'; end if;
-  insert into public.pb_members (team_id, user_id, name) values (t.id, auth.uid(), btrim(p_me))
-    on conflict (team_id, user_id) do update set name = excluded.name;
+  insert into public.pb_members (team_id, user_id, name, no) values (t.id, auth.uid(), btrim(p_me), upper(left(btrim(coalesce(p_no, '')), 10)))
+    on conflict (team_id, user_id) do update set name = excluded.name, no = case when excluded.no <> '' then excluded.no else pb_members.no end;
   return t;
 end $$;
 
@@ -158,7 +159,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if public.pb_role(p_team) is distinct from 'admin' then raise exception '只有排班的人可以改'; end if;
   if p_user = auth.uid() and p_role <> 'admin' and (select count(*) from public.pb_members where team_id = p_team and role = 'admin') <= 1 then raise exception '至少要留一個排班的人'; end if;
-  update public.pb_members set role = p_role, wage = greatest(0, least(100000, p_wage)), works = p_works, no = left(btrim(coalesce(p_no, '')), 10) where team_id = p_team and user_id = p_user;
+  update public.pb_members set role = p_role, wage = greatest(0, least(100000, p_wage)), works = p_works, no = upper(left(btrim(coalesce(p_no, '')), 10)) where team_id = p_team and user_id = p_user;
 end $$;
 
 -- 排班的人改團隊：名字、每週回報截止時間
@@ -181,12 +182,13 @@ begin
   delete from public.pb_members where team_id = p_team and user_id = p_user;
 end $$;
 
--- 改自己在團隊裡的名字
-create or replace function public.pb_rename(p_team uuid, p_name text) returns void
+-- 改自己在團隊裡的名字、團編
+drop function if exists public.pb_rename(uuid, text);
+create or replace function public.pb_rename(p_team uuid, p_name text, p_no text default null) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if char_length(btrim(coalesce(p_name, ''))) not between 1 and 20 then raise exception '名字要 1～20 個字'; end if;
-  update public.pb_members set name = btrim(p_name) where team_id = p_team and user_id = auth.uid();
+  update public.pb_members set name = btrim(p_name), no = coalesce(upper(left(btrim(p_no), 10)), no) where team_id = p_team and user_id = auth.uid();
 end $$;
 
 -- 換班：同事按「我接」
@@ -219,8 +221,8 @@ begin
   update public.pb_swaps set status = 'done' where id = p_swap;
 end $$;
 
-revoke all on function public.pb_create(text, text), public.pb_join(text, text), public.pb_set_member(uuid, uuid, text, int, boolean, text), public.pb_set_team(uuid, text, int, time), public.pb_remove(uuid, uuid), public.pb_rename(uuid, text), public.pb_swap_take(uuid), public.pb_swap_decide(uuid, boolean) from public, anon;
-grant execute on function public.pb_create(text, text), public.pb_join(text, text), public.pb_set_member(uuid, uuid, text, int, boolean, text), public.pb_set_team(uuid, text, int, time), public.pb_remove(uuid, uuid), public.pb_rename(uuid, text), public.pb_swap_take(uuid), public.pb_swap_decide(uuid, boolean) to authenticated;
+revoke all on function public.pb_create(text, text), public.pb_join(text, text, text), public.pb_set_member(uuid, uuid, text, int, boolean, text), public.pb_set_team(uuid, text, int, time), public.pb_remove(uuid, uuid), public.pb_rename(uuid, text, text), public.pb_swap_take(uuid), public.pb_swap_decide(uuid, boolean) from public, anon;
+grant execute on function public.pb_create(text, text), public.pb_join(text, text, text), public.pb_set_member(uuid, uuid, text, int, boolean, text), public.pb_set_team(uuid, text, int, time), public.pb_remove(uuid, uuid), public.pb_rename(uuid, text, text), public.pb_swap_take(uuid), public.pb_swap_decide(uuid, boolean) to authenticated;
 
 do $$ declare t text; begin
   foreach t in array array['pb_members', 'pb_needs', 'pb_assigns', 'pb_offs', 'pb_swaps'] loop
