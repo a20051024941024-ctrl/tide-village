@@ -1163,6 +1163,8 @@ const TIERS = {
 };
 /* v906 作者：「iPhone 手機，用最高畫質的時候會卡一下一下」→ iPhone 螢幕本來就很細（3 倍），最高畫質畫 2 倍＋2048 影子太重：iPhone 改成 1.6 倍、影子 1536，看起來差不多但順很多 */
 if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)){ TIERS.high.dpr = 1.6; TIERS.high.shadow = 1536; TIERS.mid.dpr = 1.35; }
+/* v1113 朋友的驍龍 870 用高畫質每秒 20 張 → 所有手機的高畫質都改成 1.6 倍、影子 1536（看起來差不多） */
+if (('ontouchstart' in window || navigator.maxTouchPoints > 0) && TIERS.high.dpr > 1.6){ TIERS.high.dpr = 1.6; TIERS.high.shadow = 1536; }
 const Quality = {
   setting: LS.get('tide.quality', 'auto'),   // 'auto' | 'low' | 'mid' | 'high'
   tier: 'mid',
@@ -17536,6 +17538,7 @@ function updateFerry(dt, t){
   try { seaMemTick(dt, t); } catch(e){}
   try { farmTick(); } catch(e){}
   if (frameNo % 20 === 11) try { farcTick(); } catch(e){}
+  if (frameNo % 15 === 7) try { zcuTick(); } catch(e){}
   try { meteorTick(dt, t); } catch(e){}
   if (Ferry.on && !myBoat){ Ferry.on = false; renderFerryBar(); }
   if (Ferry.on && frameNo % 60 === 0){ const n = crewNear(); if (n !== Ferry.crewN){ Ferry.crewN = n; renderFerryBar(); } }
@@ -23218,6 +23221,28 @@ function farcTick(){ const lim = ((typeof Sub !== 'undefined' && Sub.on) || Dive
     const walk = o => { if (skip.has(o)) return; if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.userData.sb && !o.userData.keep && o.geometry){ const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const sc = o.getWorldScale(v); if (g.boundingSphere && g.boundingSphere.radius * Math.max(sc.x, sc.y, sc.z) < rMax) L.push(o); } for (const c of o.children) walk(c); };
     for (const c of scene.children) walk(c); FARC.list = L; }
   const cp = camera.position, l2 = lim * lim; for (const o of FARC.list){ const e = o.matrixWorld.elements, dx = e[12] - cp.x, dz = e[14] - cp.z; o.layers.set(dx * dx + dz * dz > l2 ? FARC.L : 0); } }
+/* v1113 作者：「麥塊建城市是分區塊，進到新區塊才載入」→ 區塊式遠景：手機上（低／中／高都算）把島上一整組的東西（一棟房子、一個攤位、一排欄杆）
+   當成一塊，離你超過一段距離就整塊不畫，走近才出現；大地形、海、很高的地標（水族館塔、大看板）一直都畫，才知道要往哪走。
+   人物不在這裡管（clodTick 本來就會處理）。用 visible 開關，如果別的程式自己又把它打開，就不再管那一塊，免得一閃一閃。網址加 #nozc 可以關掉比較。 */
+const ZCU = { units: [], seen: new WeakSet(), at: -1e9, scanAt: -1e9, off: !isTouch || /nozc/.test(location.hash), box: null, v: null, n: 0 };
+const ZCR = { low: [40, 60], mid: [50, 80], high: [60, 95] };   /* [小東西, 一般] 公尺（再加上那一塊自己的半徑） */
+function zcuScan(){ ZCU.box = ZCU.box || new THREE.Box3(); ZCU.v = ZCU.v || new THREE.Vector3(); const skip = new Set(); for (const f of CLOD.all) if (f.av && f.av.g) skip.add(f.av.g); if (me && me.av && me.av.g) skip.add(me.av.g);
+  const walk = (o, dep) => { if (ZCU.seen.has(o) || skip.has(o) || o === camera || o.isCamera || o.isLight || o.isSprite || (o.userData && (o.userData.noCull || o.userData.imp))) return;
+    if (dep > 6) return; ZCU.box.setFromObject(o); if (ZCU.box.isEmpty()){ if (!o.children.length) ZCU.seen.add(o); return; }
+    const sx = ZCU.box.max.x - ZCU.box.min.x, sz = ZCU.box.max.z - ZCU.box.min.z, size = Math.max(sx, sz), h = ZCU.box.max.y - ZCU.box.min.y;
+    if (size > 40 && o.children.length){ for (const c of o.children) walk(c, dep + 1); return; }   /* 太大的一組（整座島、整條街）往下拆 */
+    ZCU.seen.add(o); if (size > 80 || h > 18 || o.isInstancedMesh) return;   /* 地形、海、高地標：一直畫 */
+    const e = o.matrixWorld.elements; ZCU.units.push({ o, ox: (ZCU.box.min.x + ZCU.box.max.x) / 2 - e[12], oz: (ZCU.box.min.z + ZCU.box.max.z) / 2 - e[14], r: size / 2, sm: size < 6 && h < 4, hid: false }); };
+  for (const c of scene.children) walk(c, 0); }
+function zcuTick(){ if (ZCU.off || !me || !me.pos) return; const t = performance.now();
+  if (t - ZCU.scanAt > 6000){ ZCU.scanAt = t; try { zcuScan(); } catch(e){} }
+  const dive = (typeof Sub !== 'undefined' && Sub.on) || Dive.on, R = ZCR[Quality.tier] || ZCR.mid, px = me.pos.x, pz = me.pos.z; let n = 0, keep = 0;
+  for (const u of ZCU.units){ const o = u.o; if (!o.parent){ u.dead = true; continue; }
+    if (u.hid && o.visible){ u.dead = true; o.userData.noCull = true; continue; }   /* 別的程式自己打開了：交給它 */
+    const e = o.matrixWorld.elements, d = Math.hypot(e[12] + u.ox - px, e[14] + u.oz - pz) - u.r, far = !dive && d > (u.sm ? R[0] : R[1]);
+    if (far && !u.hid){ if (!o.visible){ u.dead = true; continue; } o.visible = false; u.hid = true; } else if (!far && u.hid){ o.visible = true; u.hid = false; }
+    if (u.hid) n++; keep++; }
+  if (ZCU.units.some(u => u.dead)) ZCU.units = ZCU.units.filter(u => !u.dead); ZCU.n = n; }
 const CLOD_K = { low:0.7, mid:0.85, high:1 };
 function clodTick(){ const cp = camera.position;
   for (const f of CLOD.all){ const g = f.av && f.av.g; if (!g || !g.parent){ if (g && !g.parent && f !== me) CLOD.all.delete(f); continue; }
@@ -26561,6 +26586,7 @@ function perfTick(){ const ms = performance.now(), g = Perf.last ? ms - Perf.las
   if (Perf.on){ let e = Perf.el; if (!e){ e = Perf.el = el('div', 'perfhud'); document.body.appendChild(e); } const I = renderer.info.render; e.textContent = `${(1000 / avg).toFixed(0)} 張/秒・最慢 ${Perf.worst.toFixed(0)}ms・卡 ${Perf.hitch} 次\n物件 ${I.calls}・三角形 ${(I.triangles / 1000).toFixed(0)}k・解析度 ${renderer.getPixelRatio().toFixed(2)}・${TIERS[Quality.tier].label}`; }
   else if (Perf.el){ Perf.el.remove(); Perf.el = null; }
   Perf.t0 = ms; Perf.n = Perf.acc = Perf.worst = 0; }
+if (/[?&]dbg\b/.test(location.search)) window.__tdbg = { scene, camera, renderer, get me(){ return me; }, get W2(){ return W2; } };   /* 測效能用（網址加 ?dbg 才有） */
 function frame(){
   { const ms = performance.now(), d0 = ms - (Power.raw || ms); Power.raw = ms; if (d0 > 4 && d0 < 50) Power.iv = Power.iv ? Power.iv + (d0 - Power.iv) * 0.05 : d0;
     const cap = Power.want(); if (cap){ const n = Math.max(1, Math.floor(1000 / (Power.iv || 16.7) / cap + 0.15));   /* v1010 用無條件捨去：120Hz 限 60 → 每 2 格畫 1 格（60 張）；90Hz → 每格都畫 */ Power.k = (Power.k || 0) + 1; if (Power.k < n){ requestAnimationFrame(frame); return; } Power.k = 0; Power.last = ms; } }   /* v245 省電：限制每秒畫幾張（手機發燙的主要原因）。v939 作者：「完全不會卡超順的」→ 以前 60Hz 螢幕限 45 張是「畫一張、跳一張」不平均，看起來一頓一頓；現在照螢幕的更新率每 n 格畫一格，間隔一樣（60Hz：平常 60 張、閒置 30 張） */   /* v245 省電：限制每秒畫幾張（手機發燙的主要原因） */
@@ -26811,6 +26837,7 @@ const PHONE_APPS = [
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
   { id:'u1110', d:'12/2', items:[['🐟','魚市場桌上的魚原本直直立著，改成側躺在冰上。']] },
+  { id:'u1113', d:'12/3', items:[['🧱','手機變順：像麥塊一樣分區塊，遠處一整棟房子、攤位先不畫，走近才出現（廣場上要畫的東西少一半）；手機的高畫質改成 1.6 倍、影子小一號']] },
   { id:'u1112', d:'12/3', items:[['💬','兒童模式的快速聊天收成一顆「💬 說話」按鈕，不會再一直蓋在畫面中間'], ['🚤','一開始不用先存錢買船了：按鈕一開始就全部打開，上面那條「存錢買船／阿嬤第一章」的目標條拿掉'], ['🎱','撞球換回原本的樣子：一般的黑球袋、白點，打的時候不冒泡泡、不起漣漪，先不用魚花色球'], ['📱','手機太卡會自己處理：畫質「自動」時下次打開自動換低畫質；自己選了中／高畫質的話，會跳出「換低畫質？」按一下就換']] },
   { id:'u1108', d:'12/2', items:[['🐟','魚市場縮小了（原本的七成），不會再大到擋住半個畫面'], ['🔧','魚市場的模型重做，近看不再破破的、有洞']] },
   { id:'u1107', d:'12/2', items:[['🧭','出海儀表每一格都寫清楚了：🌊 浪幾級、🚤 船撐得住幾級、✅ 安全／⚠️ 危險、⛽ 油還能用多久、🧊 冰艙放了幾條。第一次出海阿海會一格一格教你，之後點一下儀表可以再聽一次。']] },
