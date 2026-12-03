@@ -943,16 +943,33 @@ export function init(A){
         b.g.position.set(p0[0] + (p1[0] - p0[0]) * k, WL - 0.1 + Math.sin(t * 1.3) * 0.05, p0[1] + (p1[1] - p0[1]) * k); const a = Math.atan2(p1[0] - p0[0], p1[1] - p0[1]); let d = a - b.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); b.g.rotation.y += d * Math.min(1, dt * 1.5); b.g.rotation.z = Math.sin(t * 1.1) * 0.03; } }); }
   /* v950 珊瑚礁的樣子：水底的珊瑚（樹枝、腦紋、扇子、管子）、礁岩上的石頭、一群熱帶小魚繞著游 */
   { const parts = {}, rg = new THREE.Group(); root.add(rg); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const CC = ['#ff6f6a', '#ff9a2e', '#b27cff', '#2fd6b0', '#ffd84a', '#ff5fa8'], cparts = {};
-    for (let k = 0; k < 420; k++){ const px = 1505 + rnd() * 255, py = 806 + rnd() * 160, [x, z] = P(px, py); if (samp(sdReef, x, z) < 0.3 || samp(sdRock, x, z) > -0.6 || samp(sdLand, x, z) > -0.3) continue;
-      const y = hAt(x, z), c = CC[Math.floor(rnd() * CC.length)], t = rnd(), room = WL - 0.12 - y; if (room < 0.15) continue;
-      if (t < 0.35){ for (let b = 0; b < 4; b++){ const a = rnd() * 6.28, tilt = 0.25 + rnd() * 0.45, L = Math.min(room, 0.35 + rnd() * 0.3), g = new THREE.CylinderGeometry(0.05, 0.08, L, 5); g.translate(0, L / 2, 0); g.rotateZ(tilt); g.rotateY(a); G(cparts, c, g, x, y, z); } }   /* 樹枝珊瑚 */
-      else if (t < 0.6){ const r = 0.3 + rnd() * 0.3; G(cparts, c, new THREE.SphereGeometry(r, 9, 6, 0, 6.2832, 0, Math.PI / 2).scale(1, Math.min(0.7, room * 0.9 / r), 1), x, y, z); }   /* 腦紋珊瑚 */
-      else if (t < 0.8){ const r = Math.min(room, 0.32 + rnd() * 0.2), g = new THREE.CircleGeometry(r, 9, 0, Math.PI); g.rotateY(rnd() * 6.28); G(cparts, c, g, x, y, z); }   /* 扇子 */
-      else { for (let b = 0; b < 5; b++){ const L = Math.min(room, 0.12 + rnd() * 0.22), g = new THREE.CylinderGeometry(0.035, 0.035, L, 6, 1, true); g.translate((rnd() - 0.5) * 0.18, L / 2, (rnd() - 0.5) * 0.18); G(cparts, c, g, x, y, z); } } }   /* 管子 */
+    /* v1125 作者：「有人說我們珊瑚礁這塊，他以為這裡是撿垃圾的」（420 片小小的彩色碎片撒滿水面，晚上還自己發亮，看起來像垃圾）
+       → 改成 30 叢左右的珊瑚叢：每一叢擠在一起、一兩種顏色，用潛水用的真珊瑚模型（下載好才換上，先用簡單形狀頂著）；不再自己發亮 */
+    const CC = [['#ff7a6e', '#ffb36b'], ['#b48cff', '#ff8fc4'], ['#ffd84a', '#ff9a2e'], ['#45d1b4', '#7fe0ff'], ['#ff6fa8', '#ffd0e0']], cparts = {}, CL = [];
+    for (let k = 0, tries = 0; CL.length < 30 && tries < 900; tries++){ const px = 1505 + rnd() * 255, py = 806 + rnd() * 160, [x, z] = P(px, py); if (samp(sdReef, x, z) < 1.2 || samp(sdRock, x, z) > -1.2 || samp(sdLand, x, z) > -0.8) continue; if (CL.some(c => Math.hypot(c.x - x, c.z - z) < 4.2)) continue; CL.push({ x, z, pal: CC[Math.floor(rnd() * CC.length)] }); }
+    const PCS = [];   /* 每一株：[種類, x, y, z, 高度, 轉角, 顏色] */
+    for (const c of CL){ const n = 8 + Math.floor(rnd() * 5);
+      for (let i = 0; i < n; i++){ const a = rnd() * 6.28, r = i === 0 ? 0 : 0.35 + rnd() * 1.25, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; if (samp(sdReef, x, z) < 0.3 || samp(sdRock, x, z) > -0.6) continue;
+        const y = hAt(x, z), room = WL - 0.1 - y; if (room < 0.2) continue; const kind = ['brain', 'stag', 'fan', 'table', 'sponge', 'anem'][Math.floor(rnd() * 6)], hgt = Math.min(room, (i === 0 ? 0.95 : 0.55) + rnd() * 0.5);
+        PCS.push([kind, x, y, z, hgt, rnd() * 6.28, c.pal[i % 2]]); } }
+    for (const q of PCS){ const [kind, x, y, z, hgt, rot, col] = q;   /* 先用簡單形狀 */
+      if (kind === 'brain' || kind === 'table'){ const r = hgt * 0.9; G(cparts, col, new THREE.SphereGeometry(r, 10, 6, 0, 6.2832, 0, Math.PI / 2).scale(1, hgt / r, 1), x, y, z); }
+      else { for (let b = 0; b < 4; b++){ const a = rot + b * 1.57, tilt = 0.2 + b * 0.12, L = hgt, g = new THREE.CylinderGeometry(0.05, 0.09, L, 5); g.translate(0, L / 2, 0); g.rotateZ(tilt); g.rotateY(a); G(cparts, col, g, x, y, z); } } }
     for (const B of BOULDERS){ const g = new THREE.DodecahedronGeometry(B.r, 0); g.scale(1, 0.45, 1); G(parts, B.dark ? '#7d776a' : '#8f8878', g, B.x, B.y, B.z); }   /* v951 跟地面高度同一份 */
     flush(parts, rg);
-    for (const hex in cparts){ const m = new THREE.Mesh(mergeGeometries(cparts[hex], false), new THREE.MeshLambertMaterial({ color: hex, emissive: new THREE.Color(hex).multiplyScalar(0.35), side: THREE.DoubleSide })); m.receiveShadow = true; rg.add(m); }   /* 珊瑚自己帶一點亮，隔著水也看得出粉紅、橘、紫 */
+    const simple = new THREE.Group(); rg.add(simple);
+    for (const hex in cparts){ const m = new THREE.Mesh(mergeGeometries(cparts[hex], false), new THREE.MeshLambertMaterial({ color: hex, emissive: new THREE.Color(hex).multiplyScalar(0.08), side: THREE.DoubleSide })); m.receiveShadow = true; simple.add(m); }
+    /* 真的珊瑚模型下載好：一種模型一個 InstancedMesh，換掉簡單形狀 */
+    if (A.loadGLB && PCS.length){ const ids = [...new Set(PCS.map(q => q[0]))], got = {}; let left = ids.length;
+      const done = () => { const by = {}; for (const q of PCS) if (got[q[0]]) (by[q[0]] = by[q[0]] || []).push(q); if (!Object.keys(by).length) return;
+        const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), W = new THREE.Color('#ffffff');
+        for (const id in by){ const L = by[id], im = new THREE.InstancedMesh(got[id].geo, got[id].mat, L.length);
+          L.forEach((q, i) => { e.set(0, q[5], 0); qt.setFromEuler(e); v.set(q[1], q[2] - 0.03, q[3]); sc.setScalar(q[4]); m4.compose(v, qt, sc); im.setMatrixAt(i, m4); col.copy(W).lerp(new THREE.Color(q[6]), 0.7); im.setColorAt(i, col); });
+          im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.computeBoundingSphere(); im.receiveShadow = true; rg.add(im); }
+        simple.visible = false; };
+      for (const id of ids) A.loadGLB('models/coral/' + id + '.glb').then(gl => { let mesh = null; gl.scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; }); if (mesh){ const geo = mesh.geometry.clone(); geo.computeBoundingBox(); const bb = geo.boundingBox, h = Math.max(0.01, bb.max.y - bb.min.y);
+          geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); geo.scale(1 / h, 1 / h, 1 / h); if (!geo.attributes.normal) geo.computeVertexNormals(); const map = mesh.material.map; if (map) map.colorSpace = THREE.SRGBColorSpace;
+          got[id] = { geo, mat: new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }) }; } }).catch(() => {}).finally(() => { if (--left === 0) done(); }); }
     const fishG = new THREE.Group(); rg.add(fishG); const FC = ['#ffd23f', '#3fb8ff', '#ff7a4a', '#ffffff', '#7fe08a'], school = [];
     for (let k = 0; k < 18; k++){ const f = new THREE.Group(), c = FC[k % FC.length], m = new THREE.MeshLambertMaterial({ color: c }); const body = new THREE.Mesh(new THREE.SphereGeometry(0.07, 7, 5).scale(1, 0.75, 1.9), m), tail = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.08, 4).rotateX(-Math.PI / 2), m); tail.position.z = -0.15; f.add(body, tail); fishG.add(f);
       const [cx, cz] = P(1560 + rnd() * 160, 840 + rnd() * 100); school.push({ f, tail, cx, cz, r: 0.6 + rnd() * 1.4, sp: (0.5 + rnd() * 0.6) * (rnd() < 0.5 ? 1 : -1), ph: rnd() * 6.28, y: Math.min(WL - 0.18, hAt(cx, cz) + 0.3) }); }
