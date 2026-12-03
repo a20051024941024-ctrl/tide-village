@@ -7900,6 +7900,7 @@ function goFishing(){ if (W2 && W2.near(me.pos.x, me.pos.z)){ const s = W2.shore
    附近 7 公尺內可以坐的位子、店門、板子，頭上各自浮一個圓圓的圖示。點哪個，人就自己走過去（最多走 7 公尺，碰到搖桿就停），到了直接坐下／進門／打開。
    右下的大按鈕照舊（站在旁邊時還是可以直接按）。 */
 const TapI = { el: null, map: new Map(), go: null, list: [], tick: 0 };
+var TAP_OFF = true;
 function tapCands(){ const L = [], px = me.pos.x, pz = me.pos.z, R = 7;
   /* v986 作者：「就不能參考天天嗎」（畫了一張長椅上面只浮一個圖示）→ 同一張長椅的位子併成一個圖示，浮在長椅中間；點了走到離你最近的那個位子坐下 */
   const near = allChairs().filter(c => { const d = Math.hypot(c.x - px, c.z - pz); return d < R && d > 0.5 && !c.bed; }), groups = [];
@@ -7913,7 +7914,7 @@ function tapHideAll(){ for (const e of TapI.map.values()) e.hidden = true; }
 function tapTick(dt){ try { w2DoorWalk(); } catch(e){ if (!DoorW.err){ DoorW.err = 1; console.warn('doorwalk', e); } } if (!TapI.el){ TapI.el = document.createElement('div'); TapI.el.id = 'tapIcons'; document.body.appendChild(TapI.el); }
   const busy = uiBlocked || !$('#sheet').hidden || F.phase !== 'idle' || mySeat || myBoat || (typeof Dive !== 'undefined' && Dive.on) || taxiRiding() || bpxRiding() || (typeof Ride !== 'undefined' && Ride.on) || House.on || inIndoor();
   if (TapI.go) tapGoTick(dt);
-  if (busy){ tapHideAll(); TapI.list = []; return; }
+  if (busy || TAP_OFF){ tapHideAll(); TapI.list = []; return; }   /* v1115 作者：「我可以不要這些圓圈圈嗎，其他類似的我也不要」→ 椅子、板子、船行頭上的圓圖示都不顯示（要坐、要看板子就走過去按右下的大按鈕） */
   if (++TapI.tick % 10 === 0) TapI.list = tapCands();
   const W = innerWidth, H = innerHeight, v = new THREE.Vector3(), seen = new Set(), placed = [];
   for (const o of TapI.list){ v.set(o.x, o.y, o.z).project(camera); if (v.z > 1 || v.x < -1.1 || v.x > 1.1 || v.y < -1.1 || v.y > 1.1) continue; let sx = (v.x + 1) / 2 * W, sy = (1 - v.y) / 2 * H;
@@ -26840,6 +26841,7 @@ const PHONE_APPS = [
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
   { id:'u1110', d:'12/2', items:[['🐟','魚市場桌上的魚原本直直立著，改成側躺在冰上。']] },
+  { id:'u1115', d:'12/3', items:[['⭕','椅子、板子、船行頭上那些圓圓的小圖示拿掉了；要坐下或看板子，走過去按右下的大按鈕']] },
   { id:'u1114', d:'12/3', items:[['🎣','魚市場拆掉了，賣魚改到港口的釣具店（第一頁就是賣魚和今日行情）；阿福改去棧橋釣魚'], ['📋','訂單板從路中間搬到廣場的留言板旁邊'], ['📱','右上角換回「手機」；手機裡不再放畫面上已經有的按鈕，最下面那排拿掉'], ['🚶','遠處的人走路不會再一跳一跳']] },
   { id:'u1113', d:'12/3', items:[['🧱','手機變順：像麥塊一樣分區塊，遠處一整棟房子、攤位先不畫，走近才出現（廣場上要畫的東西少一半）；手機的高畫質改成 1.6 倍、影子小一號']] },
   { id:'u1112', d:'12/3', items:[['💬','兒童模式的快速聊天收成一顆「💬 說話」按鈕，不會再一直蓋在畫面中間'], ['🚤','一開始不用先存錢買船了：按鈕一開始就全部打開，上面那條「存錢買船／阿嬤第一章」的目標條拿掉'], ['🎱','撞球換回原本的樣子：一般的黑球袋、白點，打的時候不冒泡泡、不起漣漪，先不用魚花色球'], ['📱','手機太卡會自己處理：畫質「自動」時下次打開自動換低畫質；自己選了中／高畫質的話，會跳出「換低畫質？」按一下就換']] },
