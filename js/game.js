@@ -5636,7 +5636,7 @@ K3.neckTrim = body => { body.scene.traverse(o => { if (!o.isMesh) return; const 
       fg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); fg.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); fg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); fg.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); fg.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); K3.asset.fillGeo = fg; } }); };
 /* v1127 作者：「我的手長這樣」（近看手指張開像爪子、拇指翹在旁邊）→ 人物沒有手指骨頭，手是「手臂皮膚」網格的一部分（每一種上衣各有一份：Ttee_skin、Thoodie_skin…）。
    載入時把手的點往「手腕 → 指尖」那條線收攏：拇指貼回手掌、手指併起來，看起來像自然微握 */
-K3.handSoft = (body, rg) => { if (/[#&]nohs\b/.test(location.hash) || !rg || !rg.order || !rg.pos) return; let n = 0;
+K3.handSoft = (body, rg) => { return;   /* v1128 作者：「更糟了」（連帽衣的手多出一根根尖刺）→ 先關掉，手回到原本的樣子 */ if (/[#&]nohs\b/.test(location.hash) || !rg || !rg.order || !rg.pos) return; let n = 0;
   body.scene.traverse(o => { if (!o.isMesh || !/(^skin$|_skin$|^mjskin$|^msskin$)/.test(o.material.name || '')) return; const P = o.geometry.attributes.position, SI = o.geometry.attributes.skinIndex, SW = o.geometry.attributes.skinWeight; if (!SI || !SW) return; let m0 = 0;
     for (const s of ['l', 'r']){ const ix = nm => rg.order.indexOf(nm), iw = ix('wrist' + s), il = ix('lowerarm' + s), ih = ix('hand' + s), p0 = rg.pos['lowerarm' + s], pe = rg.pos['handend' + s]; if (il < 0 || !p0 || !pe) continue;
       const d = new THREE.Vector3(...pe).sub(new THREE.Vector3(...p0)).normalize(), v = new THREE.Vector3(), perp = new THREE.Vector3(), idx = [];
@@ -5654,7 +5654,7 @@ K3.handSoft = (body, rg) => { if (/[#&]nohs\b/.test(location.hash) || !rg || !rg
 K3.fetch = () => { if (K3.asset || K3.loading || K3.err) return; K3.loading = true; const P = 'models/kid3/', TL = new THREE.TextureLoader(), GL = new GLTFLoader();
   const V = '?v=' + K3.V + (K3.tries ? '&r=' + K3.tries : '');   /* v915 重試的時候網址加一個數字，不會又拿到暫存裡壞掉的那份 */ /* v716 模型檔加版本號：手機或網路中間的暫存會留住舊的 body.glb（作者：「釣魚背心沒東西」——程式是新的、模型是舊的）。改了模型就把 K3.V 加一 */
   Promise.all([fetch(P + 'rig.json' + V).then(r => r.json()), GL.loadAsync(P + 'body.glb' + V), GL.loadAsync(P + 'hair_long.glb' + V), GL.loadAsync(P + 'hair_short.glb' + V), TL.loadAsync(P + 'mask_b.png'), TL.loadAsync(P + 'mask_g.png'), TL.loadAsync(P + 'face_base.jpg' + V), TL.loadAsync(P + 'eyes.jpg' + V)])
-    .then(([rg, body, hl, hs, mb, mg, fbase, feyes]) => { mb.flipY = mg.flipY = false; K3.asset = { rg, body, hair: { long: hl, short: hs }, mask: { b: mb, g: mg }, faces: {}, clipsJ: null, fbase: fbase.image, feyes: feyes.image }; try { K3.neckTrim(body); K3.asset.neckTrim = true; } catch(e){ console.warn('neckTrim', e); } try { K3.rimSmooth(body); } catch(e){ console.warn('rimSmooth', e); } try { K3.handSoft(body, rg); } catch(e){ console.warn('handSoft', e); } try { body.scene.traverse(o => { if (!o.isMesh || o.material.name !== 'face') return; const P = o.geometry.attributes.position, N = o.geometry.attributes.normal, v = new THREE.Vector3();   /* v749 臉的模型在原本眉毛的位置有一點凸起，換成別種眉毛（或生氣、哭）時會看到淡淡的舊眉毛形狀 → 那一帶的光影改用平滑的蛋形 */
+    .then(([rg, body, hl, hs, mb, mg, fbase, feyes]) => { mb.flipY = mg.flipY = false; K3.asset = { rg, body, hair: { long: hl, short: hs }, mask: { b: mb, g: mg }, faces: {}, clipsJ: null, fbase: fbase.image, feyes: feyes.image }; try { K3.neckTrim(body); K3.asset.neckTrim = true; } catch(e){ console.warn('neckTrim', e); } try { K3.rimSmooth(body); } catch(e){ console.warn('rimSmooth', e); } try { body.scene.traverse(o => { if (!o.isMesh || o.material.name !== 'face') return; const P = o.geometry.attributes.position, N = o.geometry.attributes.normal, v = new THREE.Vector3();   /* v749 臉的模型在原本眉毛的位置有一點凸起，換成別種眉毛（或生氣、哭）時會看到淡淡的舊眉毛形狀 → 那一帶的光影改用平滑的蛋形 */
         for (let i = 0; i < P.count; i++){ const x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (z < 0.1 || y < 0.55 || y > 0.7 || Math.abs(x) > 0.3) continue; const w = Math.min(1, (y - 0.55) / 0.02, (0.7 - y) / 0.02, (0.3 - Math.abs(x)) / 0.03); v.set(x / (0.39 * 0.39), (y - 0.6) / (0.38 * 0.38), z / (0.35 * 0.35)).normalize(); N.setXYZ(i, N.getX(i) + (v.x - N.getX(i)) * w, N.getY(i) + (v.y - N.getY(i)) * w, N.getZ(i) + (v.z - N.getZ(i)) * w); } N.needsUpdate = true; }); } catch(e){ console.warn('browflat', e); } K3.loading = false;
       fetch(P + 'clips.json' + V).then(r => r.json()).then(j => { K3.asset.clipsJ = j; }).catch(e => console.warn('新人物動作載入失敗', e)); })
     .catch(e => { K3.loading = false; console.warn('新人物載入失敗', e); K3.tries = (K3.tries || 0) + 1; try { errReport('k3', 'load fail #' + K3.tries + ' ' + String(e).slice(0, 200)); } catch(_){}
@@ -6295,7 +6295,7 @@ function rodExt(a, e){ const H = a.hd; if (!H || !H.segs || H.ext === e) return;
 /* 背上那一點換到人物自己的座標（a.g 裡）：位置、轉向 */
 function rodBackPose(a, P, Q){ const b = rodBackAnchor(a); a.g.updateMatrixWorld(true); b.updateWorldMatrix(true, false); b.matrixWorld.decompose(P, Q, _rcS); a.g.worldToLocal(P); a.g.getWorldQuaternion(_rcQg); Q.premultiply(_rcQg.invert()); }
 function rodCarry(f, a, dt){ const K = a.kid; if (!K || !a.rod) return;
-  const want = !!(f.fishing || f.restRod || f.esc), sitNo = f.sitting && !f.restRod && !f.fishing, can = (!f.isNpc || f.rodBack) && !f.swim && !f.surf && !f.swimMesh && !f.ski && !f.bike && !(f === me && typeof Bike !== 'undefined' && Bike.on) && !sitNo && !f.noRodBack;
+  const want = !!(f.fishing || f.restRod || f.esc), sitNo = f.sitting && !f.restRod && !f.fishing, can = (!f.isNpc || f.rodBack) && !f.swim && !f.swimS && !f.swimMesh && !f.ski && !f.bike && !(f === me && typeof Bike !== 'undefined' && Bike.on) && !sitNo && !f.noRodBack;
   if (f.rodK == null) f.rodK = want ? 1 : 0;
   if (!want && (f.heldTip || (f === me && typeof F !== 'undefined' && F.held))){ f.rodK = 1; a.rod.visible = false; return; }   /* 竿子插在竿架上：背上是空的，回來坐下直接拿起來 */
   if (!can){ f.rodK = want ? 1 : 0; if (!want){ a.rod.visible = false; rodExt(a, 1); } return; }
@@ -6339,7 +6339,7 @@ function sportPose(f, K){ const B = K.B; if (!B || !B.upperlegr) return; const t
 function kidAnimate(f, dt, t){
   const a = f.av, K = a.kid, v = f.aspd || 0, W = {};
   if (K.kjOn){ for (let i = 0; i < K.kjB.length; i++) K.kjB[i].quaternion.copy(K.kjQ[i]); K.kjOn = false; }   /* v452 上一格疊上去的彈性先還原（見 kidJuice 的說明） */
-  if (f.swim || f.surf) W.dive = 1;
+  if (f.swim || f.swimS) W.dive = 1;
   else if (f.floorSit && K.acts.sit_floor) W.sit_floor = 1;   /* 直接坐在地上（阿默在碼頭打遊戲機） */
   else if (f.sitting || (f === me ? !!myBoat : !!f.boatMesh)) W.sit = 1;
   else if (f.skiFall && K.acts.playdead) W.playdead = 1;
@@ -7483,7 +7483,7 @@ function updatePlayer(dt){
     const mx = fx * -iz + rx * ix, mz = fz * -iz + rz * ix;
     const run = keys.ShiftLeft || keys.ShiftRight || L > 0.95;
     speed = (run ? 5.0 : 3.8) * Math.min(1, L)   /* v356 走太慢的真正原因是搖桿推到底只算八成多、跑不起來（已修）；數字改回原本的 3.8／5.0，推到底實際是 3.3 → 5.0 */
-       * (Jump.air > 0 ? 1.1 : 1) * (Mang.onMud ? 0.75 : 1) * (iAmGhost() ? 1.08 : 1) * (me.surf ? 0.55 : 1);   // 鬼跑快一點點
+       * (Jump.air > 0 ? 1.1 : 1) * (Mang.onMud ? 0.75 : 1) * (iAmGhost() ? 1.08 : 1) * (me.swimS ? 0.55 : 1);   // 鬼跑快一點點
     const nx = me.pos.x + mx / Math.max(1e-6, Math.hypot(mx, mz)) * speed * dt;
     const nz = me.pos.z + mz / Math.max(1e-6, Math.hypot(mx, mz)) * speed * dt;
     // 可以走上山坡，但太陡的崖爬不上去
@@ -7505,7 +7505,7 @@ function updatePlayer(dt){
   }
   me.speed += (speed - me.speed) * Math.min(1, dt * 12);
   if (!myBoat && frameNo % 30 === 0) sailCompass();
-  if (!myBoat && !mySeat && !Dive.on && !House.on && !inIndoor() && frameNo % 30 === 0 && !walkable(me.pos.x, me.pos.z) && !me.surf){   /* v197：不管怎麼進到水裡（下船、傳送、舊版本留下的位置），都推回最近的岸上 */
+  if (!myBoat && !mySeat && !Dive.on && !House.on && !inIndoor() && frameNo % 30 === 0 && !walkable(me.pos.x, me.pos.z) && !me.swimS){   /* v197：不管怎麼進到水裡（下船、傳送、舊版本留下的位置），都推回最近的岸上 */
     let best = null, bd = 1e9; for (let r = 0.8; r <= 14 && !best; r += 0.8) for (let k = 0; k < 24; k++){ const a = k / 24 * Math.PI * 2, x = me.pos.x + Math.cos(a) * r, z = me.pos.z + Math.sin(a) * r; if (walkable(x, z) && !blocked(x, z, 0.35)){ const d = r; if (d < bd){ bd = d; best = [x, z]; } } }
     if (best){ me.pos.x = best[0]; me.pos.z = best[1]; me.baseY = groundHeight(best[0], best[1]); Jump.gy = me.baseY; } }
   if (!myBoat && !mySeat && !Dive.on && !House.on && !Pool.on && frameNo % 30 === 15 && Jump.air <= 0 && walkable(me.pos.x, me.pos.z)){   /* v617 被卡在櫃台、牆裡面（撞球館「人都卡進去了」）→ 自動推到旁邊最近的空地 */
@@ -7513,8 +7513,8 @@ function updatePlayer(dt){
     if (inside){ let best = null; for (let r = 0.3; r <= 4 && !best; r += 0.3) for (let k = 0; k < 24; k++){ const a = k / 24 * Math.PI * 2, x = me.pos.x + Math.cos(a) * r, z = me.pos.z + Math.sin(a) * r; if (walkable(x, z) && !blocked(x, z, 0.4) && Math.abs(groundHeight(x, z) - groundHeight(me.pos.x, me.pos.z)) < 0.4){ best = [x, z]; break; } }
       if (best){ me.pos.x = best[0]; me.pos.z = best[1]; pushPresence(true); } } }
   try { if (frameNo % 30 === 7){ let L = colliders; try { if (House.on && House.cols) L = House.cols; } catch(e){} for (const c of L) if (c.top === undefined && !c.tree && Math.abs(c.x - me.pos.x) < 12 && Math.abs(c.z - me.pos.z) < 12) _colQ.add(c); } colWork(2); } catch(e){}
-  { const SL = me._swL || (me._swL = { x: me.pos.x, z: me.pos.z, land: walkable(me.pos.x, me.pos.z) }), stepIn = SL.land && Math.hypot(me.pos.x - SL.x, me.pos.z - SL.z) < 1.0, inW = !mySeat && !myBoat && !Dive.on && !walkable(me.pos.x, me.pos.z) && swimOk(me.pos.x, me.pos.z) && (me.surf || stepIn); SL.x = me.pos.x; SL.z = me.pos.z; SL.land = walkable(me.pos.x, me.pos.z); if (inW !== !!me.surf){   /* 要從岸上一步一步走下水才開始游（被傳送到水裡的照舊推回岸上） */ me.surf = inW; if (inW){ if (F.phase !== 'idle') cancelFishing(); try { ripple(me.pos.x, me.pos.z); SFX.splash && SFX.splash(); } catch(e){} } pushPresence(true); } }
-  const gy = me.surf ? Math.max(WATER_LEVEL - 0.78 + Math.sin(now() * 2.2) * 0.03, Math.min(groundHeight(me.pos.x, me.pos.z), W2 ? W2.h(me.pos.x, me.pos.z) : 0) - 0.05) : Math.max(groundHeight(me.pos.x, me.pos.z), Dive.on || House.on ? -1e9 : lowTop(me.pos.x, me.pos.z));   /* v338 站在跳上去的石頭、長椅上；v1126 游泳時身體泡在水裡 */
+  { const SL = me._swL || (me._swL = { x: me.pos.x, z: me.pos.z, land: walkable(me.pos.x, me.pos.z) }), stepIn = SL.land && Math.hypot(me.pos.x - SL.x, me.pos.z - SL.z) < 1.0, inW = !mySeat && !myBoat && !Dive.on && !walkable(me.pos.x, me.pos.z) && swimOk(me.pos.x, me.pos.z) && (me.swimS || stepIn); SL.x = me.pos.x; SL.z = me.pos.z; SL.land = walkable(me.pos.x, me.pos.z); if (inW !== !!me.swimS){   /* 要從岸上一步一步走下水才開始游（被傳送到水裡的照舊推回岸上） */ me.swimS = inW; if (inW){ if (F.phase !== 'idle') cancelFishing(); try { ripple(me.pos.x, me.pos.z); SFX.splash && SFX.splash(); } catch(e){} } pushPresence(true); } }
+  const gy = me.swimS ? Math.max(WATER_LEVEL - 0.78 + Math.sin(now() * 2.2) * 0.03, Math.min(groundHeight(me.pos.x, me.pos.z), W2 ? W2.h(me.pos.x, me.pos.z) : 0) - 0.05) : Math.max(groundHeight(me.pos.x, me.pos.z), Dive.on || House.on ? -1e9 : lowTop(me.pos.x, me.pos.z));   /* v338 站在跳上去的石頭、長椅上；v1126 游泳時身體泡在水裡 */
   if (Math.abs(gy - Jump.gy) > 1.5 && Jump.air <= 0) Jump.gy = gy; else Jump.gy += (gy - Jump.gy) * Math.min(1, dt * 14);
   if (Jump.vy !== 0 || Jump.air > 0){
     Jump.vy -= 24 * dt; Jump.air += Jump.vy * dt;
@@ -7977,10 +7977,13 @@ function awTick(){ if (!AW.on) return; if (Object.values(keys).some(Boolean)){ a
   const ang = dir - cam.yaw - Math.PI; joy.x = -Math.sin(ang); joy.z = -Math.cos(ang); }
 /* v1126 作者：「我們可以做角色可以走到水上，在水面上可以游泳」→ 新主島的水邊直接走下水就變成游泳：身體泡在水裡只露出頭和肩膀、手腳划水，速度慢一點；
    走回岸上就站起來。只在新主島四周（不會游到外海），不能在水裡甩竿；別人看得到你在游泳（presence 的 sf） */
-function swimOk(x, z){ if (!(MAP2 && !!W2 && W2.near(x, z) && !deckAt(x, z) && !onIsle && !House.on && !Dive.on && !myBoat)) return false; if (W2.water(x, z)) return true; for (let k = 0; k < 6; k++){ const a = k * 1.047; if (W2.water(x + Math.sin(a) * 1.3, z + Math.cos(a) * 1.3)) return true; } return false; }   /* 岸邊那一條溼沙（不能走、也還不算水）也算，才走得下去 */
+function swimOk(x, z){ if (!(MAP2 && !!W2 && W2.near(x, z) && !deckAt(x, z) && !onIsle && !House.on && !Dive.on && !myBoat)) return false;
+  /* v1128 作者：「畫面還會一直跳動」→ 噴水池、池子旁邊也被當成可以游泳，站在出生點附近就一直「下水、上岸」來回切。只算海和港口 */
+  const sea = (qx, qz) => { if (!W2.water(qx, qz)) return false; const k = W2.spot(qx, qz); return k === 'sea' || k === 'harbor'; };
+  if (sea(x, z)) return true; for (let k = 0; k < 6; k++){ const a = k * 1.047; if (sea(x + Math.sin(a) * 1.3, z + Math.cos(a) * 1.3)) return true; } return false; }   /* 岸邊那一條溼沙（不能走、也還不算水）也算，才走得下去 */
 function actionDown(){
   if (uiBlocked) return;
-  if (me.surf && F.phase === 'idle'){ toast('游泳的時候不能甩竿，先游回岸上'); return; }
+  if (me.swimS && F.phase === 'idle'){ toast('游泳的時候不能甩竿，先游回岸上'); return; }
   if (F.phase === 'idle' && seaFull()){ toast(`🧊 冰艙滿了（${BOAT_ICE[Trip.k]} 條），回港賣魚再出來`); return; }   /* v1106 */
   ensureAudio();
   if (bossPulling() && F.phase === 'idle'){ $('#act').classList.add('down'); BossW.hold = true; return; }   /* v462 大魚合作戰：大按鈕就是「拉」 */
@@ -8565,7 +8568,7 @@ function updateFishing(dt, t){
     else if (nearFarm()){ const fb = farmBtn(nearFarm()); label = fb[0]; sub = fb[1]; cls = 'shop'; }
     else if (freeNear()){ const fb = freeBtn(freeNear()); label = fb[0]; sub = fb[1]; cls = 'shop'; }
     else if (nearCage()){ label = '箱網'; sub = `🐟 ${(rec.cage || []).length}/${CAGE.max} 條${rec.cageFed === taipeiDate() ? '' : '・還沒餵'}`; cls = 'shop'; }
-    else if (me.surf){ label = '游泳中'; sub = '🏊 游回岸上才能釣魚'; cls = 'shop'; }   /* v1126 */
+    else if (me.swimS){ label = '游泳中'; sub = '🏊 游回岸上才能釣魚'; cls = 'shop'; }   /* v1126 */
     else if (shoreS && shoreS.wild){ label = '拋竿'; sub = '🎣 手作竹竿・荒島岸邊'; }
     else if (near.d < 1.7 || shoreS){ label = '拋竿'; const fb = curBuff(); sub = (Rig.rig !== 'float' ? RIGS[Rig.rig].icon + ' ' : '') + (bt && Rig.rig !== 'lure' ? `${bt.name} ×${rec.bait[bt.id]}` : fb ? `${RECIPES[fb.r].icon} 加成 ×${fb.left}` : near.d < 1.7 && !myBoat ? '✨ 好釣點' : shoreS ? SPOT_BY_ID[shoreS.id].short + '・岸邊' : isTouch ? '按住蓄力' : '按住空白鍵'); }
     else if (sh){ label = sh.label; sub = sh.sub ? sh.sub : /exit$/.test(sh.mode) ? '🚪 離開' : sh.mode === 'sub' ? '⬇ 開潛水艇去深海' : sh.mode === 'board' ? '📝 看留言・寫留言' : sh.mode === 'orders' ? '👀 看今天的單子' : sh.mode === 'tboard' ? '👀 看誰領先・釣友隊' : sh.mode === 'cargo' ? '🚢 賣船上的魚・裝魚' : sh.mode === 'salon' ? '✂️ 剪髮・染髮' : sh.mode === 'craft' ? '🔧 做竿子造型・釣線' : sh.mode === 'petshop' ? '🐾 領養寵物' : sh.mode === 'museum' ? '🏛️ 捐魚・看展覽' : sh.mode === 'museumdoor' ? '🏛️ 進去參觀' : sh.mode === 'cafedoor' ? '🏮 進去吃飯' : sh.mode === 'tailor' ? '👗 逛衣服' : sh.mode === 'mu' ? '🪑 逛家具' : sh.mode === 'fu' ? '🐟 今日收購' : sh.mode === 'gang' ? '⚓ 每週限定手作' : sh.mode === 'news' ? '📰 看今天的村報' : sh.mode === 'sci' ? '🔬 今天的新發現' : sh.mode === 'cai' ? '🎨 逛畫廊' : sh.mode === 'market' ? '🐟 買賣魚' : sh.mode === 'shrimpdoor' ? '🦐 進去釣蝦' : sh.mode === 'shrimpexit' ? '回到村子' : sh.mode === 'shrimpdesk' ? '🎫 跟老闆買' : sh.id === 'grill' ? '免費烤蝦' : sh.mode === 'ferry' ? '🚤 渡船' : sh.mode === 'quest' ? '📜 任務' : sh.mode === 'sell' ? '賣魚' : sh.mode === 'cook' ? (waitingCustomers().length ? '🔔 客人點餐' : '做料理') : '買釣具'; cls = 'shop'; }
@@ -22103,7 +22106,7 @@ function presenceObj(){
   if (Dive.on && Dive.pod) o.ws = [Dive.pod.key, Dive.pod.mask];   /* v560 睡覺的鯨群：哪一群、哪幾隻醒了 */
   { const pt = petMine(); if (pt) o.pt = [pt.kind, pt.name, pt.acc || 0, pt.var || 'a'].concat(pt.kind === 'pondturtle' ? [Math.round(pt.shine || 0)] : []); }   /* 080：帶出門的寵物（只放種類、名字、配件，不放親密度） */
   if (House.on) o.hs = (House.it ? House.it.id : 1) + (House.floor || 0) * 1000;   /* 076：樓上加 1000、2000（不同樓層的人互相看不到） */   /* 在哪一棟房子裡（不同房子的人互相看不到） */
-  if (Dive.on) o.dv = 1; if (me.surf) o.sf = 1;   /* v1126 在水面游泳 */
+  if (Dive.on) o.dv = 1; if (me.swimS) o.sf = 1;   /* v1126 在水面游泳 */
   { const cz = myChumState(); if (cz.length) o.cz = cz; }   /* v431 我打的窩（還沒結束的） */
   { const sc = mySecretState(); if (sc.length) o.sc = sc; }   /* v432 我的祕密窩點 */
   if (typeof Sub !== 'undefined' && Sub && Sub.on && Sub.pos) o.sb = [+Sub.pos.x.toFixed(1), +Sub.pos.y.toFixed(1), +Sub.pos.z.toFixed(1), +(Sub.yaw % (Math.PI * 2)).toFixed(2)];   /* v241 一起潛：潛水艇在裂縫裡的位置 */
@@ -22170,7 +22173,7 @@ function applyPeer(pp){
   { const was = p.isle, now = typeof pr.is === 'string' ? pr.is : null; if (now && now !== was && Home.owner && now === Home.owner && homeMate(p.by) && onIsle && onIsle.owner === Home.owner && p.seenIsle) ticker(`🏠 <b>${esc(peerName(p))}</b> 回家了`); p.seenIsle = 1; }
   p.fisher.wsK = Array.isArray(pr.ws) && typeof pr.ws[0] === 'string' && pr.ws[0].length < 40 ? pr.ws[0] : null; p.fisher.wsM = p.fisher.wsK ? (+pr.ws[1] || 0) & 63 : 0;
   p.fisher.petWant = Array.isArray(pr.pt) && PET_KINDS[pr.pt[0]] ? { kind: pr.pt[0], name: clean(String(pr.pt[1] || '').slice(0, 8)), acc: clamp(+pr.pt[2] || 0, 0, 2), var: /^[a-g]$/.test(pr.pt[3]) ? pr.pt[3] : 'a', shine: pr.pt[0] === 'pondturtle' ? clamp(+pr.pt[4] || 0, 0, 100) : undefined } : null;
-  p.isle = typeof pr.is === 'string' ? pr.is : null; p.inHouse = Number(pr.hs) || 0; p.diving = !!pr.dv; p.fisher.setSwim(p.diving); p.fisher.surf = !!pr.sf && !p.diving;   // 不在同一座島上的人看不到
+  p.isle = typeof pr.is === 'string' ? pr.is : null; p.inHouse = Number(pr.hs) || 0; p.diving = !!pr.dv; p.fisher.setSwim(p.diving); p.fisher.swimS = !!pr.sf && !p.diving;   // 不在同一座島上的人看不到
   { const a = Array.isArray(pr.sb) && pr.sb.length >= 4 && pr.sb.every(v => Number.isFinite(+v)) ? pr.sb : null, was = !!p.sub;   /* v241 開潛水艇的人（村子裡看不到他，裂縫裡看得到他的潛水艇） */
     p.sub = a ? [clamp(+a[0], -80, 80), clamp(+a[1], -130, 12), clamp(+a[2], -70, 90), +a[3]] : null;
     if (p.subInit && !was && p.sub && !(typeof Sub !== 'undefined' && Sub.on) && Date.now() - (p.subTold || 0) > 300000){ p.subTold = Date.now(); ticker(`🚢 <b>${esc(peerName(p))}</b> 開潛水艇下去黑淵裂縫了！搭船到深海浮台的潛水艇碼頭就能一起潛`); } p.subInit = 1; }
@@ -26930,6 +26933,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1128', d:'12/3', items:[['🛠️','修好畫面一直上下跳動、走路變慢：游泳的開關跟「腳下是沙地還是草地」用到同一個名字，每隔一下就以為你在游泳'], ['✋','手先改回原本的樣子']] },
   { id:'u1127', d:'12/3', items:[['✋','手改得比較自然：拇指貼回手掌、手指併起來，近看不會再像爪子']] },
   { id:'u1126', d:'12/3', items:[['🏊','新主島的水邊可以直接走下水游泳：身體泡在水裡划水，走回岸上就站起來；別人也看得到你在游泳']] },
   { id:'u1125', d:'12/3', items:[['🪸','陽光沙灘外面的珊瑚礁改成一叢一叢的真珊瑚，不再是滿地彩色小碎片，晚上也不會自己發亮']] },
