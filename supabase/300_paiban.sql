@@ -33,6 +33,7 @@ create table if not exists public.pb_needs (
   created_at timestamptz not null default now()
 );
 create index if not exists pb_needs_day on public.pb_needs (team_id, day);
+alter table public.pb_needs alter column t2 drop not null;   -- 下班時間可以不寫（只寫幾點開始）
 create table if not exists public.pb_assigns (
   id uuid primary key default gen_random_uuid(),
   need_id uuid not null references public.pb_needs (id) on delete cascade,
