@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>關公袋設計</title>
+<title>環保袋設計</title>
 <meta name="theme-color" content="#2f5d3a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-title" content="環保袋設計">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;900&family=Noto+Serif+TC:wght@900&family=LXGW+WenKai+TC:wght@700&display=swap" rel="stylesheet">
 <style>
@@ -75,7 +75,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 <body>
 <div id="turn"><div style="text-align:center;padding:20px">📱 這個 App 用直的<br><button class="btn" id="lockBtn" style="margin-top:14px;font-size:18px">點我自動轉直的</button><div class="small" style="margin-top:10px">iPhone 不能自動轉，請關掉「螢幕方向鎖定」再把手機轉直</div></div></div>
 <div id="app">
-  <header><h1>👜 關公袋設計</h1><div class="sp"></div><button class="btn sm ghost" id="newBtn">重新開始</button></header>
+  <header><h1>👜 環保袋設計</h1><div class="sp"></div><button class="btn sm ghost" id="newBtn">重新開始</button></header>
   <div class="stage" id="stage"><div class="card" id="card"><div class="face front"><canvas id="cF" width="600" height="760"></canvas></div><div class="face back"><canvas id="cB" width="600" height="760"></canvas></div></div></div>
   <div class="hint" id="hint">在袋子上拖圖案或字可以移動；左右滑空白處可以轉袋子</div>
   <div class="sidebar"><div class="seg" id="sideSeg"><button data-side="front" class="on">正面</button><button data-side="back">背面</button></div><button class="btn sm ghost" id="spinBtn">🔄 轉一圈</button></div>
@@ -109,7 +109,7 @@ const INKS = ['#1d1b19', '#ffffff', '#b8322a', '#2f5d3a', '#c8a24a', '#22406e'];
 const PRESETS = ['義氣・隨身帶', '忠義千秋', '過五關 帶回家', '今天也很關公', '裝得下 千軍萬馬'];
 
 const DEF = () => ({
-  name: '我的關公袋', color: 'natural', size: 'M', handle: 'long',
+  name: '我的環保袋', color: 'natural', size: 'M', handle: 'long',
   front: { art: 'guanyu', up: null, aS: 1, aX: .5, aY: .44, text: '義氣・隨身帶', font: 'sans', ink: '#1d1b19', tS: 1, tX: .5, tY: .86, vert: false, frame: true },
   back: { art: 'none', up: null, aS: .8, aX: .5, aY: .45, text: '忠義千秋', font: 'kai', ink: '#b8322a', tS: 1.3, tX: .5, tY: .5, vert: true, frame: false }
 });
@@ -324,7 +324,7 @@ function renderPanel() {
       <button class="btn ghost" id="sh" style="width:100%;margin-top:8px">🔗 傳連結給朋友看</button>
       <p class="small">連結裡不包含「自己上傳的圖」，朋友打開會看到武將圖和字。要給他看完整的，請用「存成圖片」再傳。</p>
       <label class="f">我存過的設計（${L.length}）</label>${L.length ? `<div class="saved">${L.map((x, i) => `<div class="it" data-open="${i}"><img src="${x.thumb}" alt=""><div class="n">${esc(x.d.name)}</div><button class="x" data-del="${i}">✕</button></div>`).join('')}</div>` : '<p class="small">還沒有。按「存起來」就會出現在這裡。</p>'}`;
-    $('#nm').oninput = e => { S.name = e.target.value.trim() || '我的關公袋'; keep(); };
+    $('#nm').oninput = e => { S.name = e.target.value.trim() || '我的環保袋'; keep(); };
     $('#sv').onclick = () => { const L2 = LS.get('bag.saved', []); const rec = { d: JSON.parse(JSON.stringify(S)), thumb: thumbURL(), t: Date.now() }; L2.unshift(rec); if (!LS.set('bag.saved', L2.slice(0, 18))) { rec.d.front.up = rec.d.back.up = null; LS.set('bag.saved', L2.slice(0, 18)); toast('手機空間不夠，自己上傳的圖沒有一起存'); } else toast('存好了 ✅'); renderPanel(); };
     $('#dl').onclick = exportPNG;
     $('#sh').onclick = share;
@@ -371,17 +371,17 @@ async function printFiles(mirror) {
 }
 function thumbURL() { const c = sheetCanvas(), t = document.createElement('canvas'); t.width = 320; t.height = 240; t.getContext('2d').drawImage(c, 0, 0, 320, 240); return t.toDataURL('image/jpeg', .75); }
 async function exportPNG() {
-  const c = sheetCanvas(1); const blob = await new Promise(r => c.toBlob(r, 'image/png')); const name = (S.name || '關公袋') + '.png';
+  const c = sheetCanvas(1); const blob = await new Promise(r => c.toBlob(r, 'image/png')); const name = (S.name || '環保袋') + '.png';
   try { const file = new File([blob], name, { type: 'image/png' }); if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: S.name }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('圖片存好了（在下載資料夾）');
 }
 async function share() {
   const o = JSON.parse(JSON.stringify(S)); o.front.up = o.back.up = null; if (o.front.art === 'up') o.front.art = 'none'; if (o.back.art === 'up') o.back.art = 'none';
   const url = location.origin + location.pathname + '#d=' + btoa(unescape(encodeURIComponent(JSON.stringify(o))));
-  try { if (navigator.share) { await navigator.share({ title: S.name, text: '看我設計的關公袋！', url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { if (navigator.share) { await navigator.share({ title: S.name, text: '看我設計的環保袋！', url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(url); toast('連結複製好了，貼給朋友就行'); } catch (e) { prompt('複製這個連結', url); }
 }
-$('#newBtn').onclick = () => { if (!confirm('清掉現在的設計，從關公袋重新開始？（存過的不會不見）')) return; S = DEF(); UPIMG.front = UPIMG.back = null; keep(); setRot(0); setSide('front'); };
+$('#newBtn').onclick = () => { if (!confirm('清掉現在的設計，從範本重新開始？（存過的不會不見）')) return; S = DEF(); UPIMG.front = UPIMG.back = null; keep(); setRot(0); setSide('front'); };
 
 /* 返回鍵：先關掉選取，再提示一次才離開 */
 history.pushState({ bag: 1 }, '');
