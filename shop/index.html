@@ -939,9 +939,9 @@ function bpVideo() { if (!window.MediaRecorder) return toast('這支手機的瀏
 async function bpVideoRec(secs) { if (!window.MediaRecorder) return toast('這支手機的瀏覽器不能錄影片，換 Chrome 試試', 4000); if (!(await b3Lib())) return toast('3D 載入失敗');
   const T = B3.T, { W, H, D } = BP, L = bpCells().slice().sort((a, b) => a[1] - b[1]), VW = 720, VH = 1280;
   let name = '我的建築'; try { if (BP.rid) { const r = await BIDB.get(BP.rid); if (r && r.name) name = r.name; } } catch (e) {}
-  const mt = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)); if (!mt) return toast('這支手機不能錄影片');
+  const mt = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)); if (!mt && !window.VideoEncoder) return toast('這支手機不能錄影片');
   const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;font-weight:800';
-  ov.innerHTML = '<div>🎬 錄影中，先不要切走…</div><canvas id="bvPrev" style="height:60vh;border-radius:12px;background:#000"></canvas><div id="bvPct" class="small">0%</div><button class="btn sm ghost" id="bvStop" style="background:#fff">取消</button>'; document.body.appendChild(ov);
+  ov.innerHTML = '<div>🎬 做影片中，先不要切走…</div><canvas id="bvPrev" style="height:60vh;border-radius:12px;background:#000"></canvas><div id="bvPct" class="small">0%</div><button class="btn sm ghost" id="bvStop" style="background:#fff">取消</button>'; document.body.appendChild(ov);
   const r3 = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r3.setPixelRatio(1); r3.setSize(VW, VH, false);
   const sc = new T.Scene(); sc.background = new T.Color('#cfe3f1'); sc.add(new T.HemisphereLight('#ffffff', '#8a8070', 1.1)); const dl = new T.DirectionalLight('#ffffff', 1.4); dl.position.set(0.6, 1, 0.8); sc.add(dl);
   const cam = new T.PerspectiveCamera(38, VW / VH, 0.1, 3000);
@@ -956,25 +956,38 @@ async function bpVideoRec(secs) { if (!window.MediaRecorder) return toast('這�
   const out = document.createElement('canvas'); out.width = VW; out.height = VH; const o = out.getContext('2d'), prev = $('#bvPrev'); prev.width = 270; prev.height = 480; const pc = prev.getContext('2d');
   const tE = 2.5, tO = Math.min(10, Math.max(5, secs * 0.22)), tB = secs - tO - tE, tot = secs;   /* 大部分時間拿來一層一層蓋，剩下繞一圈 */
   const vf = 38 * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * VW / VH), rad = 0.5 * Math.hypot(W, H, D), dist = rad / Math.sin(Math.min(vf, hf) / 2) * 0.85;   /* 整隻都要進畫面（直的畫面左右比較窄） */
-  const chunks = [], rec = new MediaRecorder(out.captureStream(30), { mimeType: mt, videoBitsPerSecond: 6e6 }); rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-  let stop = false, t0 = 0; $('#bvStop').onclick = () => { stop = true; };
+  let stop = false; $('#bvStop').onclick = () => { stop = true; };
   const txt = (t, y, sz, a = 1) => { o.save(); o.globalAlpha = a; o.font = `900 ${sz}px sans-serif`; o.textAlign = 'center'; o.lineWidth = sz / 5; o.strokeStyle = 'rgba(0,0,0,.55)'; o.strokeText(t, VW / 2, y); o.fillStyle = '#fff'; o.fillText(t, VW / 2, y); o.restore(); };
-  await new Promise(done => { rec.onstop = done; rec.start(250);
-    const frame = now => { if (!t0) t0 = now; const t = (now - t0) / 1000; if (stop || t > tot) { rec.stop(); return; }
-      const bt = Math.min(1, t / tB), lay = Math.min(H - 1, Math.floor(bt * H)), frac = bt * H - lay; for (const m of meshes) { let n = 0; while (n < m.ys.length && m.ys[n] <= lay) n++; m.im.count = t >= tB ? m.ys.length : n; }
-      const ang = Math.PI * 0.82 + (t < tB ? t * 0.12 : tB * 0.12 + Math.min(1, (t - tB) / tO) * Math.PI * 2), ty = t < tB ? Math.max(1, (lay + frac) * 0.5) : H * 0.45;
-      cam.position.set(dist * Math.sin(0.95) * Math.sin(ang), ty + dist * Math.cos(0.95), dist * Math.sin(0.95) * Math.cos(ang)); cam.lookAt(0, ty, 0); r3.render(sc, cam);
-      o.drawImage(r3.domElement, 0, 0); txt(name, 120, 64); if (t < tB) txt(`第 ${lay + 1} / ${H} 層`, VH - 140, 52); else if (t < tB + tO) txt(`寬 ${W} × 深 ${D} × 高 ${H}`, VH - 140, 46);
-      else { const a = Math.min(1, (t - tB - tO) / 0.5); o.fillStyle = `rgba(0,0,0,${0.45 * a})`; o.fillRect(0, 0, VW, VH); txt(name, VH / 2 - 40, 76, a); txt(`共 ${L.length} 塊（約 ${bpStack(L.length)}）`, VH / 2 + 50, 44, a); }
-      pc.drawImage(out, 0, 0, 270, 480); const pe = $('#bvPct'); if (pe) pe.textContent = Math.round(t / tot * 100) + '%'; requestAnimationFrame(frame); };
-    requestAnimationFrame(frame); });
-  r3.dispose(); meshes.forEach(m => m.im.geometry.dispose()); ov.remove(); if (stop) return toast('取消了');
-  const ext = mt.includes('mp4') ? 'mp4' : 'webm', blob = new Blob(chunks, { type: mt.split(';')[0] }), fn = `${name.replace(/[\\/:*?"<>|]/g, '-')}.${ext}`, file = new File([blob], fn, { type: blob.type });
+  const draw = t => { const bt = Math.min(1, t / tB), lay = Math.min(H - 1, Math.floor(bt * H)), frac = bt * H - lay; for (const m of meshes) { let n = 0; while (n < m.ys.length && m.ys[n] <= lay) n++; m.im.count = t >= tB ? m.ys.length : n; }
+    const ang = Math.PI * 0.82 + (t < tB ? t * 0.12 : tB * 0.12 + Math.min(1, (t - tB) / tO) * Math.PI * 2), ty = t < tB ? Math.max(1, (lay + frac) * 0.5) : H * 0.45;
+    cam.position.set(dist * Math.sin(0.95) * Math.sin(ang), ty + dist * Math.cos(0.95), dist * Math.sin(0.95) * Math.cos(ang)); cam.lookAt(0, ty, 0); r3.render(sc, cam);
+    o.drawImage(r3.domElement, 0, 0); txt(name, 120, 64); if (t < tB) txt(`第 ${lay + 1} / ${H} 層`, VH - 140, 52); else if (t < tB + tO) txt(`寬 ${W} × 深 ${D} × 高 ${H}`, VH - 140, 46);
+    else { const a = Math.min(1, (t - tB - tO) / 0.5); o.fillStyle = `rgba(0,0,0,${0.45 * a})`; o.fillRect(0, 0, VW, VH); txt(name, VH / 2 - 40, 76, a); txt(`共 ${L.length} 塊（約 ${bpStack(L.length)}）`, VH / 2 + 50, 44, a); } };
+  const pct = t => { const pe = $('#bvPct'); if (pe) pe.textContent = Math.round(t / tot * 100) + '%'; };
+  let blob = null, ext = 'mp4';
+  /* 一般做法：一格一格畫、一格一格壓成正規的 mp4（影片資訊放在最前面、固定每秒 30 格），IG、LINE 才會讀到完整的長度 */
+  const enc = await bpVidEnc(VW, VH); if (enc) { const N = Math.round(tot * 30);
+    for (let f = 0; f < N && !stop; f++) { draw(f / 30); enc.add(out, f); if (f % 3 === 0) { pc.drawImage(out, 0, 0, 270, 480); pct(f / 30); } while (enc.busy()) await new Promise(r => setTimeout(r, 5)); if (f % 2 === 0) await new Promise(r => setTimeout(r, 0)); }
+    if (!stop) blob = await enc.done(); }
+  else { /* 舊手機沒有影片壓縮功能：退回邊播邊錄 */
+    const chunks = [], rec = new MediaRecorder(out.captureStream(30), { mimeType: mt, videoBitsPerSecond: 6e6 }); rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); }; let t0 = 0;
+    await new Promise(done => { rec.onstop = done; rec.start(250); const frame = now => { if (!t0) t0 = now; const t = (now - t0) / 1000; if (stop || t > tot) { rec.stop(); return; } draw(t); pc.drawImage(out, 0, 0, 270, 480); pct(t); requestAnimationFrame(frame); }; requestAnimationFrame(frame); });
+    ext = mt.includes('mp4') ? 'mp4' : 'webm'; blob = new Blob(chunks, { type: mt.split(';')[0] }); }
+  r3.dispose(); meshes.forEach(m => m.im.geometry.dispose()); ov.remove(); if (stop || !blob) return toast('取消了');
+  const fn = `${name.replace(/[\\/:*?"<>|]/g, '-')}.${ext}`, file = new File([blob], fn, { type: blob.type });
   sheet(`<h2 style="margin:0 0 6px">🎬 影片做好了</h2><video src="${URL.createObjectURL(blob)}" controls playsinline autoplay muted loop style="width:100%;max-height:60vh;border-radius:12px;background:#000"></video>${ext === 'webm' ? '<div class="muted small" style="margin-top:6px">這支手機錄出來是 .webm，IG 可能不收，LINE 可以</div>' : ''}
     <div style="height:8px"></div><button class="btn full" id="bvSave">💾 存到手機</button><div style="height:8px"></div>${navigator.canShare && navigator.canShare({ files: [file] }) ? '<button class="btn full gold" id="bvShare">📤 分享（LINE、IG…）</button><div style="height:8px"></div>' : ''}<button class="btn full ghost" id="bvBack">回建築圖</button>`);
   $('#bvSave').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fn; document.body.appendChild(a); a.click(); a.remove(); toast('存好了，在手機的「下載」裡'); };
   const sh = $('#bvShare'); if (sh) sh.onclick = () => navigator.share({ files: [file], title: name }).catch(() => {});
   $('#bvBack').onclick = () => bpOpen(null); }
+
+/* 影片壓縮：瀏覽器內建的 H.264 ＋ mp4-muxer（把畫面包成正規 mp4，影片資訊放最前面） */
+async function bpVidEnc(VW, VH) { if (!window.VideoEncoder || !window.VideoFrame) return null; let MM; try { MM = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.mjs'); } catch (e) { return null; }
+  let cfg = null; for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42002a']) { const c = { codec, width: VW, height: VH, bitrate: 6e6, framerate: 30, avc: { format: 'avc' } }; try { if ((await VideoEncoder.isConfigSupported(c)).supported) { cfg = c; break; } } catch (e) {} } if (!cfg) return null;
+  const tg = new MM.ArrayBufferTarget(), mux = new MM.Muxer({ target: tg, video: { codec: 'avc', width: VW, height: VH, frameRate: 30 }, fastStart: 'in-memory' }); let err = null;
+  const ve = new VideoEncoder({ output: (ch, meta) => mux.addVideoChunk(ch, meta), error: e => { err = e; } }); ve.configure(cfg);
+  return { add(cv, f) { if (err) throw err; const fr = new VideoFrame(cv, { timestamp: Math.round(f * 1e6 / 30), duration: Math.round(1e6 / 30) }); ve.encode(fr, { keyFrame: f % 60 === 0 }); fr.close(); },
+    busy: () => ve.encodeQueueSize > 6, async done() { await ve.flush(); ve.close(); if (err) throw err; mux.finalize(); return new Blob([tg.buffer], { type: 'video/mp4' }); } }; }
 </script>
 </body>
 </html>
