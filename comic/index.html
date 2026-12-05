@@ -133,6 +133,18 @@ const SEED_VER = 1;
 const DB = { db: null, async open() { if (this.db) return this.db; this.db = await new Promise((ok, no) => { const r = indexedDB.open('ajcomic', 1); r.onupgradeneeded = () => { r.result.createObjectStore('eps', { keyPath: 'id' }); r.result.createObjectStore('imgs', { keyPath: 'id' }); r.result.createObjectStore('kv', { keyPath: 'k' }); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); return this.db; },
   async tx(st, mode, f) { const db = await this.open(); return new Promise((ok, no) => { const t = db.transaction(st, mode), o = t.objectStore(st); let out; const q = f(o); if (q) q.onsuccess = () => { out = q.result; }; t.oncomplete = () => ok(out); t.onerror = () => no(t.error); }); },
   get(st, id) { return this.tx(st, 'readonly', o => o.get(id)); }, put(st, v) { return this.tx(st, 'readwrite', o => o.put(v)); }, del(st, id) { return this.tx(st, 'readwrite', o => o.delete(id)); }, all(st) { return this.tx(st, 'readonly', o => o.getAll()); } };
+/* ---------- 雲端（跟釣魚村同一個 Supabase；只用網址和公開金鑰，要帶漫畫密碼） ---------- */
+const SB = 'https://mfaskrjcxofwkusrzkhb.supabase.co', SK = 'sb_publishable_XfsYJu9TUcctWxQX57P2Vw_JPoD1EfK';
+let CODE = ''; try { CODE = localStorage.getItem('ajc_code') || ''; } catch (e) {}
+async function rpc(fn, args) { const r = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SK, Authorization: `Bearer ${SK}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_code: CODE, ...args }) });
+  const t = await r.text(); if (!r.ok) { const e = new Error(t); e.status = r.status; e.bad = /bad code/.test(t); throw e; } return t ? JSON.parse(t) : null; }
+const clean = e => JSON.parse(JSON.stringify(e, (k, v) => k === '_bb' ? undefined : v));
+let pullAt = 0;
+async function pull() { const L = await rpc('comic_get', {}); const have = new Map((await DB.all('eps')).map(e => [e.id, e])); const ids = new Set();
+  for (const r of L) { ids.add(r.id); await DB.put('eps', Object.assign(r.data, { id: r.id })); }
+  for (const id of have.keys()) if (!ids.has(id)) await DB.del('eps', id); pullAt = Date.now(); return L.length; }
+const pending = new Set();
+async function pushEp(e) { pending.add(e.id); try { await rpc('comic_save_ep', { p_id: e.id, p_data: clean(e) }); } catch (er) { toast('雲端沒存到，等一下會再試'); setTimeout(() => pushEp(e), 5000); return; } pending.delete(e.id); }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const newPanel = () => ({ p: '', els: [], img: null, hist: [], tag: 'br' });
 async function seed() { const v = await DB.get('kv', 'seed'); if (v && v.v >= SEED_VER) return; const have = new Set((await DB.all('eps')).map(e => e.id));
@@ -141,8 +153,10 @@ async function seed() { const v = await DB.get('kv', 'seed'); if (v && v.v >= SE
 
 /* ---------- 圖片快取 ---------- */
 const IMC = new Map();
-async function imgEl(id) { if (!id) return null; if (IMC.has(id)) return IMC.get(id); const r = await DB.get('imgs', id); if (!r) return null; const im = new Image(); im.src = URL.createObjectURL(r.blob); await im.decode().catch(() => {}); IMC.set(id, im); return im; }
-async function saveImg(file) { const id = 'i' + uid(); await DB.put('imgs', { id, blob: file, at: Date.now() }); return id; }
+async function imgEl(id) { if (!id) return null; if (IMC.has(id)) return IMC.get(id); let r = await DB.get('imgs', id);
+  if (!r) { try { const g = await rpc('comic_img_get', { p_ids: [id] }); if (g && g[0]) { const b = await (await fetch(`data:${g[0].mime};base64,${g[0].b64}`)).blob(); r = { id, blob: b, at: Date.now() }; await DB.put('imgs', r); } } catch (e) {} } if (!r) return null; const im = new Image(); im.src = URL.createObjectURL(r.blob); await im.decode().catch(() => {}); IMC.set(id, im); return im; }
+async function saveImg(file) { const id = 'i' + uid(), bm = await createImageBitmap(file), k = Math.min(1, 1200 / bm.width), c = document.createElement('canvas'); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k); c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88)), du = await b64(blob); await rpc('comic_img_put', { p_id: id, p_mime: 'image/jpeg', p_b64: du.split(',')[1] }); await DB.put('imgs', { id, blob, at: Date.now() }); return id; }   /* 壓成 1200 寬再上雲端 */
 
 /* ---------- 畫一格（1080×1350） ---------- */
 const F9 = z => `900 ${z}px 'Noto Sans TC', sans-serif`, F7 = z => `700 ${z}px 'Noto Sans TC', sans-serif`;
@@ -172,7 +186,7 @@ const epName = e => e.no ? `第 ${e.no} 話　${e.title}` : e.title;
 const V = { view: 'home', ep: null, i: 0, sel: null };
 let EP = null;
 async function getEp(id) { return await DB.get('eps', id); }
-let saveT = 0; function saveEp() { clearTimeout(saveT); const e = EP; saveT = setTimeout(() => { e.at = Date.now(); const c = JSON.parse(JSON.stringify(e, (k, v) => k === '_bb' ? undefined : v)); DB.put('eps', c); }, 300); }
+let saveT = 0; function saveEp() { clearTimeout(saveT); const e = EP; pending.add(e.id); saveT = setTimeout(() => { e.at = Date.now(); const c = clean(e); DB.put('eps', c); pushEp(c); }, 500); }
 function setHead(t, back) { $('#ttl').textContent = t; $('#back').hidden = !back; }
 async function render() { if (V.view === 'home') return home(); if (V.view === 'ep') return epView(); if (V.view === 'panel') return panelView(); }
 function go(view, o = {}) { Object.assign(V, { view }, o); history.pushState({ v: view }, ''); render(); scrollTo(0, 0); }
@@ -187,7 +201,7 @@ async function home() { setHead('漫畫排版', false); const L = (await DB.all(
   document.querySelectorAll('[data-th]').forEach(async el => { if (!el.dataset.th) return; const im = await imgEl(el.dataset.th); if (im) el.style.backgroundImage = `url(${im.src})`; });
   document.querySelectorAll('[data-ep]').forEach(el => el.onclick = async () => { EP = await getEp(el.dataset.ep); go('ep'); });
   $('#addEp').onclick = () => sheet(`<h2>新增一話</h2><div class="small muted">第幾季</div><input type="number" id="nS" value="1"><div style="height:8px"></div><div class="small muted">第幾話（還不確定就填 0）</div><input type="number" id="nN" value="0"><div style="height:8px"></div><div class="small muted">標題</div><input type="text" id="nT" placeholder="例如：打包地獄"><div style="height:12px"></div><button class="btn full" id="nOk">新增</button>`, () => {
-    $('#nOk').onclick = async () => { const t = $('#nT').value.trim(); if (!t) return toast('要填標題'); const e = { id: 'e' + uid(), season: +$('#nS').value || 1, no: +$('#nN').value || 0, title: t, chars: '阿桌', panels: Array.from({ length: 6 }, newPanel), at: Date.now() }; await DB.put('eps', e); closeSheet(); EP = e; go('ep'); }; }); }
+    $('#nOk').onclick = async () => { const t = $('#nT').value.trim(); if (!t) return toast('要填標題'); const e = { id: 'e' + uid(), season: +$('#nS').value || 1, no: +$('#nN').value || 0, title: t, chars: '阿桌', panels: Array.from({ length: 6 }, newPanel), at: Date.now() }; await DB.put('eps', e); pushEp(e); closeSheet(); EP = e; go('ep'); }; }); }
 
 async function epView() { const e = EP; setHead(epName(e), true); const n = e.panels.filter(p => p.img).length;
   let h = `<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(epName(e))}</b><button class="btn sm ghost" id="eEdit">✏️ 改標題</button></div><div class="small muted" style="margin-top:4px">每格都要附上的角色圖：${esc(e.chars || '阿桌')}</div></div>
@@ -203,9 +217,9 @@ async function epView() { const e = EP; setHead(epName(e), true); const n = e.pa
   $('#eOut').onclick = () => exportEp(); $('#ePrompts').onclick = () => { const t = e.panels.map((p, i) => p.p ? `【${e.no || ''}-${i + 1}】\n${PRE}\n\n${p.p}` : '').filter(Boolean).join('\n\n────────\n\n'); copy(t || '這話還沒有提示詞'); };
   $('#eEdit').onclick = () => sheet(`<h2>改這一話</h2><div class="small muted">第幾季</div><input type="number" id="nS" value="${e.season}"><div style="height:8px"></div><div class="small muted">第幾話（0＝還沒決定）</div><input type="number" id="nN" value="${e.no}"><div style="height:8px"></div><div class="small muted">標題</div><input type="text" id="nT" value="${esc(e.title)}"><div style="height:8px"></div><div class="small muted">要附上的角色圖</div><input type="text" id="nC" value="${esc(e.chars || '')}"><div style="height:12px"></div><button class="btn full" id="nOk">存起來</button><div style="height:8px"></div><button class="btn full ghost" id="nDel" style="color:#b33">🗑 刪掉這一話</button>`, () => {
     $('#nOk').onclick = () => { e.season = +$('#nS').value || 1; e.no = +$('#nN').value || 0; e.title = $('#nT').value.trim() || e.title; e.chars = $('#nC').value.trim(); saveEp(); closeSheet(); render(); };
-    $('#nDel').onclick = async () => { if (!confirm(`刪掉「${epName(e)}」？刪了就找不回來`)) return; await DB.del('eps', e.id); closeSheet(); V.view = 'home'; render(); }; }); }
+    $('#nDel').onclick = async () => { if (!confirm(`刪掉「${epName(e)}」？刪了就找不回來`)) return; await rpc('comic_del_ep', { p_id: e.id }).catch(() => {}); await DB.del('eps', e.id); closeSheet(); V.view = 'home'; render(); }; }); }
 
-async function setImg(i, file) { const P = EP.panels[i], id = await saveImg(file); P.hist = [...(P.hist || []).filter(x => x !== id), ...(P.img ? [P.img] : [])].slice(-8); P.img = id; saveEp(); }
+async function setImg(i, file) { const P = EP.panels[i]; let id; try { id = await saveImg(file); } catch (e) { toast('圖沒有傳上去，檢查一下網路'); return; } P.hist = [...(P.hist || []).filter(x => x !== id), ...(P.img ? [P.img] : [])].slice(-8); P.img = id; saveEp(); }
 function pickFiles(cb) { const p = $('#pick'); p.value = ''; p.onchange = () => { const fs = [...p.files]; if (fs.length) cb(fs); }; p.click(); }
 function copy(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('複製好了，去 ChatGPT 貼上')).catch(() => { sheet(`<h2>長按全選複製</h2><textarea style="min-height:50dvh">${esc(t)}</textarea>`); }); }
 
@@ -259,10 +273,10 @@ async function backup() { toast('打包中…'); const eps = await DB.all('eps')
   const blob = new Blob([JSON.stringify({ app: 'ajcomic', v: 1, at: Date.now(), eps, imgs })], { type: 'application/json' }), d = new Date(), nm = `漫畫備份_${d.getMonth() + 1}-${d.getDate()}.json`, f = new File([blob], nm, { type: 'application/json' });
   if (navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f] }).catch(() => {}); } else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nm; a.click(); } }
 async function restore(file) { try { const j = JSON.parse(await file.text()); if (j.app !== 'ajcomic') throw 0; let n = 0;
-  for (const [id, du] of Object.entries(j.imgs || {})) { const b = await (await fetch(du)).blob(); await DB.put('imgs', { id, blob: b, at: Date.now() }); }
-  for (const e of j.eps || []) { await DB.put('eps', e); n++; } await DB.put('kv', { k: 'seed', v: SEED_VER }); toast(`匯入好了，${n} 話`); V.view = 'home'; render(); } catch (e) { toast('這個檔案不是漫畫備份'); } }
-$('#menu').onclick = () => sheet(`<h2>⋯</h2><button class="btn full ghost" id="mBk">💾 匯出備份（換手機用）</button><div style="height:8px"></div><button class="btn full ghost" id="mRs">📥 匯入備份</button><div style="height:10px"></div><div class="small muted">共用的提示詞開頭：</div><div class="prompt">${esc(PRE)}</div><div style="height:6px"></div><button class="btn sm ghost" id="mPre">📋 複製開頭</button>`, () => {
-  $('#mBk').onclick = () => { closeSheet(); backup(); }; $('#mRs').onclick = () => { const p = $('#bk'); p.value = ''; p.onchange = () => { if (p.files[0]) { closeSheet(); restore(p.files[0]); } }; p.click(); }; $('#mPre').onclick = () => copy(PRE); });
+  for (const [id, du] of Object.entries(j.imgs || {})) { const b = await (await fetch(du)).blob(); await rpc('comic_img_put', { p_id: id, p_mime: du.slice(5, du.indexOf(';')), p_b64: du.split(',')[1] }); await DB.put('imgs', { id, blob: b, at: Date.now() }); }
+  for (const e of j.eps || []) { await DB.put('eps', e); await rpc('comic_save_ep', { p_id: e.id, p_data: clean(e) }); n++; } await DB.put('kv', { k: 'seed', v: SEED_VER }); toast(`匯入好了，${n} 話`); V.view = 'home'; render(); } catch (e) { toast('這個檔案不是漫畫備份'); } }
+$('#menu').onclick = () => sheet(`<h2>⋯</h2><button class="btn full" id="mPull">🔄 從雲端重新拿</button><div style="height:8px"></div><button class="btn full ghost" id="mBk">💾 匯出備份（換手機用）</button><div style="height:8px"></div><button class="btn full ghost" id="mRs">📥 匯入備份</button><div style="height:10px"></div><div class="small muted">共用的提示詞開頭：</div><div class="prompt">${esc(PRE)}</div><div style="height:6px"></div><button class="btn sm ghost" id="mPre">📋 複製開頭</button>`, () => {
+  $('#mBk').onclick = () => { closeSheet(); backup(); }; $('#mRs').onclick = () => { const p = $('#bk'); p.value = ''; p.onchange = () => { if (p.files[0]) { closeSheet(); restore(p.files[0]); } }; p.click(); }; $('#mPre').onclick = () => copy(PRE); $('#mPull').onclick = async () => { closeSheet(); await syncNow(true); }; });
 
 /* ---------- 下方抽屜、返回鍵 ---------- */
 let sheetOpen = false, skipPop = false;
@@ -274,7 +288,12 @@ history.pushState({ v: 'base' }, ''); let backAt = 0;
 addEventListener('popstate', () => { if (skipPop) { skipPop = false; return; } if (sheetOpen) { closeSheet(true); return; }
   if (V.view === 'panel') { V.view = 'ep'; V.sel = null; render(); return; } if (V.view === 'ep') { V.view = 'home'; render(); return; }
   if (Date.now() - backAt < 2000) { history.back(); return; } backAt = Date.now(); toast('再按一次返回鍵離開'); history.pushState({ v: 'base' }, ''); });
-(async () => { try { await seed(); } catch (e) { toast('這個瀏覽器不能存資料，換 Chrome 試試', 5000); } document.fonts && document.fonts.load(F9(40), '阿桌').then(() => render()); render(); })();
+async function syncNow(loud) { if (pending.size) return; try { const n = await pull(); if (EP) EP = await getEp(EP.id) || EP; if (V.view !== 'panel' || !V.sel) render(); if (loud) toast(`更新好了，${n} 話`); } catch (e) { if (e.bad) { login('密碼不對，再輸入一次'); } else if (loud) toast('連不到雲端，先用手機裡的'); } }
+function login(msg) { $('#main').innerHTML = `<div class="card"><h2>🔒 漫畫密碼</h2><div class="small muted">${esc(msg || '第一次打開要輸入一次，之後這支手機會記住。')}</div><div style="height:10px"></div><input type="text" id="cd" autocomplete="off" placeholder="貼上漫畫密碼"><div style="height:10px"></div><button class="btn full" id="cdOk">打開</button></div>`;
+  setHead('漫畫排版', false); $('#cdOk').onclick = async () => { CODE = $('#cd').value.trim(); try { await rpc('comic_get', {}); try { localStorage.setItem('ajc_code', CODE); } catch (e) {} toast('打開了'); await syncNow(); render(); } catch (e) { toast(e.bad ? '密碼不對' : '連不到雲端，檢查網路'); } }; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && CODE && Date.now() - pullAt > 15000) syncNow(); });   /* 切回來就拿最新的（Claude 放的圖會出現） */
+(async () => { document.fonts && document.fonts.load(F9(40), '阿桌').then(() => { if (CODE) render(); });
+  if (!CODE) return login(); render(); await syncNow(); })();
 </script>
 </body>
 </html>
