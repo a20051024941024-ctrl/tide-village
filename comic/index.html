@@ -193,7 +193,7 @@ function go(view, o = {}) { Object.assign(V, { view }, o); history.pushState({ v
 
 async function home() { setHead('漫畫排版', false); const L = (await DB.all('eps')).sort((a, b) => a.season - b.season || (a.no || 99) - (b.no || 99) || a.at - b.at);
   const by = {}; L.forEach(e => (by[e.season] = by[e.season] || []).push(e));
-  let h = `<div class="card small muted">資料只存在這支手機。生好的圖在這裡放進去、拖好對話框，就能一次輸出 6 張 IG 用的圖。</div>`;
+  let h = `<div class="card small muted">存在雲端，手機、電腦打開都一樣。Claude 放好的圖切回來就會出現；也可以自己放圖、拖對話框，一次輸出 6 張 IG 用的圖。</div>`;
   for (const se of Object.keys(by).sort()) { h += `<div class="season">第${'一二三四五六'[se - 1] || se}季</div>`;
     for (const e of by[se]) { const n = e.panels.filter(p => p.img).length, th = e.panels[0] && e.panels[0].img;
       h += `<div class="card ep" data-ep="${e.id}"><div class="th" data-th="${th || ''}">${th ? '' : '📖'}</div><div class="t"><b>${esc(epName(e))}</b><span class="small muted">${n}/6 格有圖${e.panels.some(p => p.p) ? '' : '・劇本還沒寫'}</span><div class="bar"><i style="width:${n / 6 * 100}%"></i></div></div></div>`; } }
