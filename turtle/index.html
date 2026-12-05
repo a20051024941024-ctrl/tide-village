@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>大烏龜據點</title>
+<meta name="theme-color" content="#1f5f73">
+<meta name="description" content="一群小村民住在會自己走的大烏龜背上，白天釣魚種菜煮飯蓋牆，晚上一起守住營火。1～4 人連線。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="大烏龜據點">
+<meta property="og:description" content="白天釣魚種菜蓋牆，晚上一起守住烏龜背上的營火。1～4 人一起玩。">
+<meta property="og:url" content="https://a20051024941024-ctrl.github.io/tide-village/turtle/">
+<meta property="og:image" content="https://a20051024941024-ctrl.github.io/tide-village/turtle/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--ink:#2b2320;--card:#fffaf0;--acc:#e0703a;--ok:#4b9a3c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#1f5f73;font-family:system-ui,'Noto Sans TC',sans-serif;color:var(--ink);touch-action:none}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+.ui{position:fixed;z-index:5}
+.pill{background:#fffaf0e8;border-radius:14px;padding:6px 10px;font-weight:800;font-size:13px;box-shadow:0 2px 6px #0003}
+#tl{left:10px;top:8px;min-width:170px}
+#tr{right:10px;top:8px;display:flex;gap:6px;align-items:flex-start}
+#res{display:flex;gap:8px;flex-wrap:wrap;max-width:46vw;justify-content:flex-end}
+.bar{height:8px;border-radius:9px;background:#0002;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%}
+#tools{left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:8px}
+.tb{width:52px;height:52px;border-radius:16px;border:3px solid #fff8;background:#fffaf0d8;font-size:26px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px #0003}
+.tb.on{border-color:#e0703a;background:#ffe7d2}
+#bp{left:50%;bottom:72px;transform:translateX(-50%);display:none;gap:6px}
+.bb{background:#fffaf0e8;border:2px solid #fff;border-radius:12px;padding:5px 8px;font-size:12px;font-weight:800;text-align:center;line-height:1.25}
+.bb.on{border-color:#e0703a;background:#ffe7d2}.bb small{display:block;font-weight:600;opacity:.75}
+#A{right:22px;bottom:22px;width:86px;height:86px;border-radius:50%;background:#e0703a;color:#fff;font-size:34px;border:4px solid #fff;box-shadow:0 3px 10px #0005;display:flex;align-items:center;justify-content:center;font-weight:900}
+#A small{position:absolute;bottom:-20px;font-size:12px;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap}
+#E{right:122px;bottom:30px;width:56px;height:56px;border-radius:50%;background:#fffaf0;border:3px solid #fff;font-size:26px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px #0004}
+#menuB{width:40px;height:40px;border-radius:12px;border:0;background:#fffaf0e8;font-size:20px;font-weight:900;box-shadow:0 2px 6px #0003}
+#msg{left:50%;top:22%;transform:translateX(-50%);background:#2b2320d8;color:#fff;border-radius:14px;padding:10px 16px;font-weight:900;font-size:16px;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:80vw}
+#msg.on{opacity:1}
+#panel{position:fixed;inset:0;z-index:20;background:#0007;display:none;align-items:center;justify-content:center}
+#panel .box{background:var(--card);border-radius:18px;padding:16px;width:min(440px,90vw);max-height:90vh;overflow:auto;box-shadow:0 8px 30px #0006}
+h1{margin:0 0 4px;font-size:22px}h2{margin:0 0 8px;font-size:18px}
+.btn{border:0;border-radius:12px;padding:11px 14px;font:inherit;font-weight:900;background:var(--acc);color:#fff;font-size:15px;cursor:pointer;width:100%;margin-top:8px}
+.btn.g{background:#efe4d3;color:var(--ink)}.btn.ok{background:var(--ok)}
+.btn:disabled{opacity:.45}
+input[type=text]{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:10px;border:2px solid #e6dccb;background:#fff;user-select:text;-webkit-user-select:text}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cols{display:flex;gap:8px;margin:6px 0}
+.cc{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #0002}
+.cc.on{box-shadow:0 0 0 3px #e0703a}
+.muted{opacity:.7;font-size:13px}
+#home{position:fixed;inset:0;z-index:15;display:flex;align-items:center;justify-content:center;background:linear-gradient(#7fd0e0,#2c8ea6)}
+#home .box{background:var(--card);border-radius:20px;padding:16px 18px;width:min(520px,92vw);max-height:94vh;overflow:auto;box-shadow:0 10px 30px #0005;display:flex;gap:14px}
+#home .l{flex:1;min-width:0}
+#home canvas{position:static;width:130px;height:130px;flex:none;align-self:center}
+#turn{display:none}
+@media (orientation:portrait){#turn{display:flex;position:fixed;inset:0;z-index:60;background:#1f5f73;color:#fff;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:18px;padding:24px;flex-direction:column;gap:12px}}
+#turn button{background:#fff;color:#1f5f73;border:0;border-radius:12px;padding:10px 16px;font-weight:900;font-size:15px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="tl" class="ui pill" hidden><div id="clock">☀️ 白天</div><div class="muted" id="fireT">營火</div><div class="bar"><i id="fireB" style="background:#f08a2c;width:100%"></i></div><div class="muted" style="margin-top:4px">我的血量</div><div class="bar"><i id="hpB" style="background:#e14b4b;width:100%"></i></div></div>
+<div id="tr" class="ui" hidden><div id="res" class="pill"></div><button id="menuB">⋯</button></div>
+<div id="bp" class="ui"></div>
+<div id="tools" class="ui" hidden></div>
+<div id="E" class="ui" hidden>🍲</div>
+<div id="A" class="ui" hidden>✋<small id="Al">動作</small></div>
+<div id="msg" class="ui"></div>
+<div id="panel"><div class="box" id="pbox"></div></div>
+<div id="home"><div class="box"><canvas id="hcv" width="260" height="260"></canvas><div class="l" id="hl"></div></div></div>
+<div id="turn"><div>📱 這個遊戲要橫著玩</div><div style="font-size:14px;opacity:.85">把手機轉成橫的；iPhone 請先關掉「螢幕方向鎖定」</div><button id="turnB">點我轉橫的</button></div>
+<script type="module">
+'use strict';
+/* =========================================================
+   大烏龜據點　第一版
+   白天：釣魚、種菜、煮飯、蓋牆／箭塔；晚上：怪物從海裡爬上龜殼，大家一起守營火。
+   連線：房主（開房間的人）負責算整個世界，其他人送自己的位置和動作；用 Supabase Realtime 廣播。
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const SB_URL = 'https://mfaskrjcxofwkusrzkhb.supabase.co', SB_KEY = 'sb_publishable_XfsYJu9TUcctWxQX57P2Vw_JPoD1EfK';
+const RX = 820, RY = 540;                       // 龜殼大小
+const DAY = 300, NIGHT = 180;                   // 白天 5 分鐘、晚上 3 分鐘
+const COLS = ['#e65a5a', '#3f8fd8', '#4aa84a', '#f0a830', '#9a62d0', '#e86fae'];
+const TOOLS = [
+  { k: 'rod', i: '🎣', n: '釣竿', hat: 'fish', dmg: 6 },
+  { k: 'hoe', i: '🌱', n: '鋤頭', hat: 'straw', dmg: 10 },
+  { k: 'pan', i: '🍳', n: '鍋鏟', hat: 'chef', dmg: 8 },
+  { k: 'ham', i: '🔨', n: '鐵鎚', hat: 'hard', dmg: 9 },
+  { k: 'sword', i: '⚔️', n: '劍', hat: 'helm', dmg: 22 }];
+const BUILDS = {
+  wood: { n: '木牆', c: { wood: 3 }, hp: 140, r: 22 },
+  stone: { n: '石牆', c: { stone: 3 }, hp: 340, r: 22 },
+  tower: { n: '箭塔', c: { wood: 5, stone: 3 }, hp: 200, r: 24 },
+  spike: { n: '尖刺', c: { wood: 2 }, hp: 60, r: 18 } };
+const RECIPES = [
+  { k: 'grill', n: '烤魚', i: '🐟', c: { fish: 1 }, d: '補 40 血' },
+  { k: 'soup', n: '海鮮湯', i: '🍲', c: { fish: 2, veg: 1 }, d: '補 100 血＋攻擊變強 90 秒' },
+  { k: 'salad', n: '蔬菜沙拉', i: '🥗', c: { veg: 2 }, d: '跑得快 90 秒' }];
+const MONS = {
+  crab: { n: '小螃蟹兵', hp: 30, spd: 62, dmg: 8, r: 16 },
+  jelly: { n: '果凍水母', hp: 18, spd: 92, dmg: 5, r: 14 },
+  boss: { n: '寄居蟹大將', hp: 650, spd: 34, dmg: 28, r: 40 } };
+const PLOTS = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) PLOTS.push({ x: -540 + i * 74, y: -190 + j * 74 });
+const STOVE = { x: 380, y: -170 };
+const RN = ['wood', 'stone', 'fish', 'veg'], RI = { wood: '🪵', stone: '🪨', fish: '🐟', veg: '🥬', grill: '🐟', soup: '🍲', salad: '🥗' };
+
+/* ---------- 小工具 ---------- */
+const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const inShell = (x, y, k = 1) => (x / RX) ** 2 + (y / RY) ** 2 < k;
+const edgeK = (x, y) => (x / RX) ** 2 + (y / RY) ** 2;
+let toastT = 0; function msg(t, ms = 2600) { const e = $('#msg'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms); }
+const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+/* ---------- 世界（只有房主在算） ---------- */
+function newWorld() { return { seq: 1, phase: 'day', t: 0, night: 1, fire: { hp: 500, max: 500 }, pool: { wood: 6, stone: 3, fish: 1, veg: 0, grill: 1, soup: 0, salad: 0 }, builds: [], plots: PLOTS.map(() => ({ st: 0, t: 0 })), drops: [], mons: [], waves: [], boss: false, bossDead: false }; }
+let W = newWorld();
+const me = { id: Math.random().toString(36).slice(2, 9), name: LS.get('tt_name', ''), col: LS.get('tt_col', 0), x: 0, y: 120, dir: 0, tool: 'sword', hp: 100, max: 100, down: 0, swing: 0, fish: null, buff: { spd: 0, atk: 0 }, walk: 0, cook: null, bsel: 'wood' };
+const others = new Map();
+const NET = { on: false, host: true, ch: null, room: '', lastSnap: 0 };
+
+/* ---------- 房主：處理動作 ---------- */
+function canPay(c) { return Object.entries(c).every(([k, v]) => (W.pool[k] || 0) >= v); }
+function pay(c) { for (const [k, v] of Object.entries(c)) W.pool[k] -= v; }
+function placeOk(type, x, y) { if (!inShell(x, y, 0.9)) return '要蓋在龜殼上'; if (Math.hypot(x, y) < 80) return '離營火太近'; if (Math.hypot(x - STOVE.x, y - STOVE.y) < 70) return '擋到廚房了'; if (PLOTS.some(p => Math.abs(p.x - x) < 60 && Math.abs(p.y - y) < 60)) return '擋到田了'; if (W.builds.some(b => Math.hypot(b.x - x, b.y - y) < 38)) return '這裡已經有東西'; return ''; }
+function act(a, from) {
+  const P = W.pool;
+  if (a.k === 'hit') { for (const m of W.mons) { if (Math.hypot(m.x - a.x, m.y - a.y) < a.r + MONS[m.t].r) { m.hp -= a.dmg; m.hit = 0.2; if (a.pull) { const d = Math.hypot(a.px - m.x, a.py - m.y) || 1; m.x += (a.px - m.x) / d * Math.min(90, d - 30); m.y += (a.py - m.y) / d * Math.min(90, d - 30); } } } }
+  else if (a.k === 'build') { const B = BUILDS[a.t]; if (!B) return; const why = placeOk(a.t, a.x, a.y); if (why) return tell(from, why); if (!canPay(B.c)) return tell(from, '材料不夠'); pay(B.c); W.builds.push({ id: W.seq++, t: a.t, x: a.x, y: a.y, hp: B.hp, max: B.hp, cd: 0 }); }
+  else if (a.k === 'repair') { const b = W.builds.find(b => b.id === a.id); if (!b || b.hp >= b.max) return; if (P.wood < 1) return tell(from, '修理要 1 個木頭'); P.wood--; b.hp = Math.min(b.max, b.hp + 60); }
+  else if (a.k === 'plant') { const p = W.plots[a.i]; if (p && p.st === 0) { p.st = 1; p.t = 0; } }
+  else if (a.k === 'harvest') { const p = W.plots[a.i]; if (p && p.st === 2) { p.st = 0; P.veg += 2; } }
+  else if (a.k === 'pick') { const i = W.drops.findIndex(d => d.id === a.id); if (i >= 0) { const d = W.drops[i]; P[d.k] = (P[d.k] || 0) + d.n; W.drops.splice(i, 1); } }
+  else if (a.k === 'fish') { P.fish++; }
+  else if (a.k === 'cook') { const R = RECIPES.find(r => r.k === a.r); if (!R) return; if (!canPay(R.c)) return tell(from, '食材不夠'); pay(R.c); P[R.k]++; }
+  else if (a.k === 'eat') { if (P[a.r] > 0) P[a.r]--; }
+  else if (a.k === 'night') { if (W.phase === 'day') { W.t = DAY; } }
+}
+function tell(id, t) { if (id === me.id) msg(t); else netSend('tell', { to: id, t }); }
+
+/* ---------- 房主：每一格的世界 ---------- */
+let dropT = 0, saveT = 0;
+function hostStep(dt) {
+  W.t += dt;
+  const players = [me, ...others.values()].filter(p => !p.down);
+  if (W.phase === 'day') {
+    dropT += dt; if (dropT > 9 && W.drops.length < 10) { dropT = 0; const a = rnd(0, 6.28), k = 0.84; W.drops.push({ id: W.seq++, k: Math.random() < 0.62 ? 'wood' : 'stone', n: 2, x: Math.cos(a) * RX * Math.sqrt(k), y: Math.sin(a) * RY * Math.sqrt(k) }); }
+    if (W.t >= DAY) startNight();
+  } else {
+    while (W.waves.length && W.t >= W.waves[0].at) spawnWave(W.waves.shift());
+    for (const m of W.mons) monStep(m, dt, players);
+    for (const b of W.builds) if (b.t === 'tower') { b.cd -= dt; if (b.cd <= 0) { let best = null, bd = 280; for (const m of W.mons) { const d = Math.hypot(m.x - b.x, m.y - b.y); if (d < bd) { bd = d; best = m; } } if (best) { b.cd = 0.8; best.hp -= 12; best.hit = 0.2; W.fx = (W.fx || []); W.fx.push([b.x, b.y - 30, best.x, best.y]); } } }
+    for (const m of W.mons) if (m.hp <= 0) killMon(m);
+    W.mons = W.mons.filter(m => m.hp > 0);
+    W.builds = W.builds.filter(b => b.hp > 0);
+    if (W.fire.hp <= 0) return failNight();
+    if (W.t >= NIGHT) endNight();
+  }
+  for (const p of W.plots) if (p.st === 1) { p.t += dt; if (p.t >= 40) p.st = 2; }
+  saveT += dt; if (saveT > 15) { saveT = 0; save(); }
+}
+function startNight() { W.phase = 'night'; W.t = 0; W.mons = []; const n = W.night, pf = 1 + 0.5 * Math.max(0, playerCount() - 1), base = Math.round((5 + 4 * n) * pf);
+  W.waves = [{ at: 2, c: Math.ceil(base * 0.35) }, { at: 55, c: Math.ceil(base * 0.35), ring: n >= 2 }, { at: 105, c: Math.ceil(base * 0.45), boss: n % 3 === 0 }];
+  W.boss = n % 3 === 0; W.bossDead = false; bc('🌙 天黑了！第 ' + n + ' 晚，怪物要爬上龜殼了'); }
+function spawnWave(w) { const sc = 1 + 0.15 * (W.night - 1);
+  for (let i = 0; i < w.c; i++) { const a = rnd(0, 6.28), t = Math.random() < 0.65 ? 'crab' : 'jelly'; addMon(t, Math.cos(a) * RX * 1.06, Math.sin(a) * RY * 1.06, sc); }
+  if (w.ring) { const r = 330, cx = 0, cy = 0, n = 8; for (let i = 0; i < n; i++) { const a = i / n * 6.28; addMon('crab', cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.75, sc, true); } bc('⚠️ 怪物在營火四周冒出來了！'); }
+  if (w.boss) { const a = rnd(0, 6.28); addMon('boss', Math.cos(a) * RX * 1.05, Math.sin(a) * RY * 1.05, sc); bc('👑 寄居蟹大將爬上來了！'); } }
+function addMon(t, x, y, sc, pop) { const M = MONS[t]; W.mons.push({ id: W.seq++, t, x, y, hp: M.hp * sc, max: M.hp * sc, cd: 0, hit: 0, pop: pop ? 0.6 : 0, ph: rnd(0, 6) }); }
+function monStep(m, dt, players) { const M = MONS[m.t]; m.cd -= dt; m.hit = Math.max(0, m.hit - dt); m.ph += dt * 6; if (m.pop > 0) { m.pop -= dt; return; }
+  let tx = 0, ty = 0, tgt = 'fire'; let best = null, bd = m.t === 'boss' ? 0 : 150; for (const p of players) { const d = dist(p, m); if (d < bd) { bd = d; best = p; } } if (best) { tx = best.x; ty = best.y; tgt = best; }
+  const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy) || 1, reach = M.r + (tgt === 'fire' ? 34 : 14);
+  // 擋路的牆先打
+  const wall = W.builds.find(b => b.t !== 'spike' && Math.hypot(b.x - m.x, b.y - m.y) < M.r + BUILDS[b.t].r + 4);
+  for (const b of W.builds) if (b.t === 'spike' && Math.hypot(b.x - m.x, b.y - m.y) < M.r + 16) { m.hp -= 18 * dt; b.hp -= 3 * dt; m.hit = 0.1; }
+  if (wall) { if (m.cd <= 0) { wall.hp -= M.dmg; m.cd = 1; } return; }
+  if (d > reach) { const s = M.spd * dt; m.x += dx / d * s; m.y += dy / d * s; return; }
+  if (m.cd > 0) return; m.cd = 1;
+  if (tgt === 'fire') W.fire.hp -= M.dmg; else hurt(tgt, M.dmg); }
+function hurt(p, dmg) { if (p === me) myHurt(dmg); else netSend('hurt', { to: p.id, d: dmg }); }
+function killMon(m) { if (m.t === 'boss') { W.pool.wood += 10; W.pool.stone += 10; W.bossDead = true; bc('🎉 打倒寄居蟹大將！烏龜準備出發（下一版開放新地方）'); return; }
+  if (Math.random() < 0.35) W.drops.push({ id: W.seq++, k: Math.random() < 0.5 ? 'wood' : 'stone', n: 1, x: m.x, y: m.y }); }
+function endNight() { W.phase = 'day'; W.t = 0; W.mons = []; W.waves = []; W.night++; W.fire.hp = Math.min(W.fire.max, W.fire.hp + 150); bc('☀️ 天亮了！撐過一晚，怪物逃回海裡'); save(); }
+function failNight() { W.phase = 'day'; W.t = 0; W.mons = []; W.waves = [];
+  W.builds = W.builds.filter(() => Math.random() < 0.5); for (const k of RN) W.pool[k] = Math.floor(W.pool[k] / 2); W.fire.hp = Math.round(W.fire.max * 0.6);
+  bc('💥 營火被打爛了…這晚失敗。一半的建築和材料沒了，天亮重新點火，再撐一次第 ' + W.night + ' 晚'); save(); }
+function bc(t) { msg(t, 4000); netSend('tell', { to: '*', t }); }
+function playerCount() { return 1 + others.size; }
+function save() { if (!NET.host) return; LS.set('tt_save', { night: W.night, fire: W.fire, pool: W.pool, builds: W.builds.map(b => ({ ...b, cd: 0 })), plots: W.plots, seq: W.seq, at: Date.now() }); }
+
+/* ---------- 我自己 ---------- */
+function myHurt(d) { if (me.down) return; me.hp -= d; flashT = 0.25; if (me.hp <= 0) { me.hp = 0; me.down = 8; msg('你倒下了… 8 秒後在營火旁邊起來'); } }
+function doAct(a) { if (NET.host) act(a, me.id); else netSend('act', a); }
+function tool() { return TOOLS.find(t => t.k === me.tool); }
+function front(d = 46) { return { x: me.x + Math.cos(me.dir) * d, y: me.y + Math.sin(me.dir) * d }; }
+function nearPlot() { let bi = -1, bd = 70; PLOTS.forEach((p, i) => { const d = Math.hypot(p.x - me.x, p.y - me.y); if (d < bd) { bd = d; bi = i; } }); return bi; }
+function nearBuild() { let best = null, bd = 64; for (const b of W.builds) { const d = Math.hypot(b.x - me.x, b.y - me.y); if (d < bd) { bd = d; best = b; } } return best; }
+function nearEdge() { return edgeK(me.x, me.y) > 0.8; }
+function actionLabel() { if (me.down) return ['💤', '倒下中'];
+  if (me.fish) return me.fish.st === 2 ? ['❗', '拉！'] : ['🎣', '等魚上鉤'];
+  const t = me.tool;
+  if (t === 'rod' && nearEdge() && !W.mons.length) return ['🎣', '甩竿'];
+  if (t === 'hoe') { const i = nearPlot(); if (i >= 0) { const p = W.plots[i]; return p.st === 0 ? ['🌱', '種菜'] : p.st === 2 ? ['🥬', '收成'] : ['⏳', '還在長']; } }
+  if (t === 'pan' && Math.hypot(STOVE.x - me.x, STOVE.y - me.y) < 90) return ['🍳', '煮飯'];
+  if (t === 'ham') { const b = nearBuild(); if (b && b.hp < b.max) return ['🔧', '修理']; return ['🔨', '蓋' + BUILDS[me.bsel].n]; }
+  return [tool().i, '攻擊']; }
+let cookT = 0;
+function pressA() { if (me.down) return;
+  if (me.fish) { if (me.fish.st === 2) { doAct({ k: 'fish' }); msg('🐟 釣到一條魚！'); } else msg('太早拉了，魚跑掉了'); me.fish = null; return; }
+  const t = me.tool;
+  if (t === 'rod' && nearEdge() && !W.mons.length) { me.fish = { st: 1, t: rnd(2, 5) }; return; }
+  if (t === 'hoe') { const i = nearPlot(); if (i >= 0) { const p = W.plots[i]; if (p.st === 0) { doAct({ k: 'plant', i }); return; } if (p.st === 2) { doAct({ k: 'harvest', i }); msg('🥬 收成 2 顆菜'); return; } msg('菜還在長，再等一下'); return; } }
+  if (t === 'pan' && Math.hypot(STOVE.x - me.x, STOVE.y - me.y) < 90) return cookMenu();
+  if (t === 'ham') { const b = nearBuild(); if (b && b.hp < b.max) { doAct({ k: 'repair', id: b.id }); return; } const f = front(52), x = Math.round(f.x / 40) * 40, y = Math.round(f.y / 40) * 40; const why = placeOk(me.bsel, x, y); if (why) return msg(why); if (!canPay(BUILDS[me.bsel].c)) return msg('材料不夠：' + costTxt(BUILDS[me.bsel].c)); doAct({ k: 'build', t: me.bsel, x, y }); return; }
+  // 攻擊（每種工具都能打）
+  if (me.swing > 0) return; me.swing = 0.32; const T = tool(), f = front(t === 'rod' ? 90 : 44), dmg = T.dmg * (me.buff.atk > 0 ? 1.3 : 1);
+  doAct({ k: 'hit', x: f.x, y: f.y, r: t === 'rod' ? 50 : 36, dmg, pull: t === 'rod', px: me.x, py: me.y }); }
+const costTxt = c => Object.entries(c).map(([k, v]) => RI[k] + v).join(' ');
+function cookMenu() { openPanel(`<h2>🍳 煮飯</h2><div class="muted">用大家一起的食材，煮好放進共同的料理箱</div>${RECIPES.map(r => `<button class="btn ${canPay(r.c) ? '' : 'g'}" data-r="${r.k}">${r.i} ${r.n}　<span style="font-weight:600">${costTxt(r.c)}・${r.d}</span></button>`).join('')}<button class="btn g" id="pc">關掉</button>`, () => {
+  document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const R = RECIPES.find(r => r.k === b.dataset.r); if (!canPay(R.c)) return msg('食材不夠：' + costTxt(R.c)); closePanel(); me.cook = { r: R.k, t: 2 }; msg('煮' + R.n + '中…'); });
+  $('#pc').onclick = closePanel; }); }
+function eatMenu() { const P = W.pool; openPanel(`<h2>🍲 吃東西</h2><div class="muted">大家一起的料理箱，吃了有效果</div>${RECIPES.map(r => `<button class="btn ${P[r.k] > 0 ? 'ok' : 'g'}" data-e="${r.k}">${r.i} ${r.n} ×${P[r.k] || 0}　<span style="font-weight:600">${r.d}</span></button>`).join('')}<button class="btn g" id="pc">關掉</button>`, () => {
+  document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { const k = b.dataset.e; if (!(W.pool[k] > 0)) return msg('沒有' + RECIPES.find(r => r.k === k).n + '了，去廚房煮'); doAct({ k: 'eat', r: k }); if (!NET.host) W.pool[k]--; eatFx(k); closePanel(); });
+  $('#pc').onclick = closePanel; }); }
+function eatFx(k) { if (k === 'grill') me.hp = Math.min(me.max, me.hp + 40); if (k === 'soup') { me.hp = Math.min(me.max, me.hp + 100); me.buff.atk = 90; } if (k === 'salad') me.buff.spd = 90; msg('好吃！' + RECIPES.find(r => r.k === k).d); }
+
+function myStep(dt) {
+  if (me.down > 0) { me.down -= dt; if (me.down <= 0) { me.down = 0; me.hp = me.max; me.x = 0; me.y = 110; } return; }
+  me.swing = Math.max(0, me.swing - dt); me.buff.spd = Math.max(0, me.buff.spd - dt); me.buff.atk = Math.max(0, me.buff.atk - dt);
+  if (me.fish) { me.fish.t -= dt; if (me.fish.st === 1 && me.fish.t <= 0) { me.fish.st = 2; me.fish.t = 0.9; } else if (me.fish.st === 2 && me.fish.t <= 0) { me.fish = null; msg('魚跑掉了，下次早一點按'); } }
+  if (me.cook) { if (Math.hypot(STOVE.x - me.x, STOVE.y - me.y) > 100) { me.cook = null; msg('離開廚房，沒煮成'); } else { me.cook.t -= dt; if (me.cook.t <= 0) { doAct({ k: 'cook', r: me.cook.r }); msg('煮好了！放進料理箱 🍲'); me.cook = null; } } }
+  const v = input(), spd = 170 * (me.buff.spd > 0 ? 1.4 : 1) * (me.fish ? 0 : 1);
+  if (v.m > 0.1) { me.dir = Math.atan2(v.y, v.x); const nx = me.x + v.x * spd * dt, ny = me.y + v.y * spd * dt; if (inShell(nx, ny, 0.97) && !W.builds.some(b => b.t !== 'spike' && Math.hypot(b.x - nx, b.y - ny) < BUILDS[b.t].r + 12)) { me.x = nx; me.y = ny; } else if (inShell(nx, me.y, 0.97)) me.x = nx; else if (inShell(me.x, ny, 0.97)) me.y = ny; me.walk += dt * 10; }
+  for (const d of W.drops) if (Math.hypot(d.x - me.x, d.y - me.y) < 30 && !d.took) { d.took = true; doAct({ k: 'pick', id: d.id }); }
+}
+
+/* ---------- 操作：搖桿、按鈕、鍵盤 ---------- */
+const JOY = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, KEY = {};
+function input() { let x = 0, y = 0; if (JOY.id !== null) { x = JOY.x; y = JOY.y; } if (KEY.a || KEY.arrowleft) x -= 1; if (KEY.d || KEY.arrowright) x += 1; if (KEY.w || KEY.arrowup) y -= 1; if (KEY.s || KEY.arrowdown) y += 1; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } return { x, y, m: Math.min(1, m) }; }
+const cv = $('#cv');
+cv.addEventListener('pointerdown', e => { if (e.clientX < innerWidth * 0.5 && JOY.id === null) { JOY.id = e.pointerId; JOY.ox = e.clientX; JOY.oy = e.clientY; JOY.x = JOY.y = 0; cv.setPointerCapture(e.pointerId); } });
+cv.addEventListener('pointermove', e => { if (e.pointerId !== JOY.id) return; const dx = e.clientX - JOY.ox, dy = e.clientY - JOY.oy, r = 50, m = Math.hypot(dx, dy); JOY.x = dx / Math.max(r, m); JOY.y = dy / Math.max(r, m); });
+const joyEnd = e => { if (e.pointerId === JOY.id) { JOY.id = null; JOY.x = JOY.y = 0; } };
+cv.addEventListener('pointerup', joyEnd); cv.addEventListener('pointercancel', joyEnd);
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); KEY[k] = true; if (k === 'j' || k === ' ') pressA(); if (k === 'e') eatMenu(); const n = '12345'.indexOf(k); if (n >= 0) setTool(TOOLS[n].k); });
+addEventListener('keyup', e => { KEY[e.key.toLowerCase()] = false; });
+$('#A').addEventListener('pointerdown', e => { e.preventDefault(); pressA(); });
+$('#E').addEventListener('pointerdown', e => { e.preventDefault(); eatMenu(); });
+function setTool(k) { me.tool = k; me.fish = null; $('#tools').innerHTML = TOOLS.map(t => `<div class="tb ${t.k === k ? 'on' : ''}" data-t="${t.k}">${t.i}</div>`).join(''); document.querySelectorAll('[data-t]').forEach(b => b.onpointerdown = e => { e.preventDefault(); setTool(b.dataset.t); }); buildBar(); }
+function buildBar() { const bp = $('#bp'); if (me.tool !== 'ham') { bp.style.display = 'none'; return; } bp.style.display = 'flex'; bp.innerHTML = Object.entries(BUILDS).map(([k, B]) => `<div class="bb ${me.bsel === k ? 'on' : ''}" data-b="${k}">${B.n}<small>${costTxt(B.c)}</small></div>`).join(''); bp.querySelectorAll('[data-b]').forEach(b => b.onpointerdown = e => { e.preventDefault(); me.bsel = b.dataset.b; buildBar(); }); }
+
+/* ---------- 連線（Supabase Realtime 廣播） ---------- */
+let sbMod = null;
+async function netOpen(room, host) { sbMod = sbMod || await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm'); const sb = sbMod.createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
+  NET.on = true; NET.host = host; NET.room = room; NET.lastSnap = Date.now();
+  const ch = sb.channel('turtle-' + room, { config: { broadcast: { self: false, ack: false } } }); NET.ch = ch;
+  ch.on('broadcast', { event: 'p' }, ({ payload: p }) => { if (!p || p.id === me.id) return; let o = others.get(p.id); if (!o) { if (NET.host && others.size >= 3) { netSend('full', { to: p.id }); return; } o = { ...p, tx: p.x, ty: p.y, walk: 0 }; others.set(p.id, o); if (NET.host) msg('👋 ' + (p.name || '有人') + ' 上了烏龜'); } Object.assign(o, p, { x: o.x, y: o.y, tx: p.x, ty: p.y, seen: Date.now() }); });
+  ch.on('broadcast', { event: 'act' }, ({ payload: a }) => { if (NET.host && a) act(a, a.from); });
+  ch.on('broadcast', { event: 'snap' }, ({ payload: s }) => { if (NET.host || !s) return; NET.lastSnap = Date.now(); applySnap(s); });
+  ch.on('broadcast', { event: 'hurt' }, ({ payload: h }) => { if (h && h.to === me.id) myHurt(h.d); });
+  ch.on('broadcast', { event: 'tell' }, ({ payload: h }) => { if (h && (h.to === me.id || h.to === '*') && !NET.host) msg(h.t, 4000); });
+  ch.on('broadcast', { event: 'full' }, ({ payload: h }) => { if (h && h.to === me.id) { msg('這個房間已經 4 個人了'); leave(); } });
+  await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('timeout')), 9000); ch.subscribe(st => { if (st === 'SUBSCRIBED') { clearTimeout(t); ok(); } if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { clearTimeout(t); no(new Error(st)); } }); }); }
+function netSend(ev, payload) { if (!NET.on || !NET.ch) return; if (ev === 'act') payload = { ...payload, from: me.id }; NET.ch.send({ type: 'broadcast', event: ev, payload }).catch(() => {}); }
+function snap() { return { ph: W.phase, t: Math.round(W.t * 10) / 10, n: W.night, f: [Math.round(W.fire.hp), W.fire.max], pool: W.pool, b: W.builds.map(b => [b.id, b.t, b.x, b.y, Math.round(b.hp), b.max]), pl: W.plots.map(p => [p.st, Math.round(p.t)]), d: W.drops.map(d => [d.id, d.k, Math.round(d.x), Math.round(d.y), d.n]), m: W.mons.map(m => [m.id, m.t, Math.round(m.x), Math.round(m.y), Math.round(m.hp), Math.round(m.max), m.hit > 0 ? 1 : 0, m.pop > 0 ? 1 : 0]), fx: W.fx || [], boss: W.boss }; }
+function applySnap(s) { W.phase = s.ph; W.t = s.t; W.night = s.n; W.fire.hp = s.f[0]; W.fire.max = s.f[1]; W.pool = s.pool; W.boss = s.boss;
+  W.builds = s.b.map(([id, t, x, y, hp, max]) => ({ id, t, x, y, hp, max })); W.plots = s.pl.map(([st, t]) => ({ st, t }));
+  const took = new Set(W.drops.filter(d => d.took).map(d => d.id)); W.drops = s.d.map(([id, k, x, y, n]) => ({ id, k, x, y, n, took: took.has(id) }));
+  const old = new Map(W.mons.map(m => [m.id, m])); W.mons = s.m.map(([id, t, x, y, hp, max, hit, pop]) => { const o = old.get(id); return { id, t, x: o ? o.x : x, y: o ? o.y : y, tx: x, ty: y, hp, max, hit: hit ? 0.2 : 0, pop: pop ? 0.3 : 0, ph: o ? o.ph : rnd(0, 6) }; });
+  for (const f of s.fx || []) FX.push({ a: f, t: 0.18 }); }
+let sendP = 0, sendS = 0;
+function netTick(dt) { if (!NET.on) return; sendP += dt; sendS += dt;
+  if (sendP > 0.1) { sendP = 0; netSend('p', { id: me.id, name: me.name, col: me.col, x: Math.round(me.x), y: Math.round(me.y), dir: Math.round(me.dir * 100) / 100, tool: me.tool, hp: Math.round(me.hp), down: me.down > 0 ? 1 : 0, sw: me.swing > 0 ? 1 : 0, fi: me.fish ? 1 : 0 }); }
+  if (NET.host && sendS > 0.12) { sendS = 0; netSend('snap', snap()); W.fx = []; }
+  for (const [id, o] of others) if (Date.now() - (o.seen || 0) > 8000) { others.delete(id); if (NET.host) msg('👋 ' + (o.name || '有人') + ' 離開了'); }
+  if (!NET.host && Date.now() - NET.lastSnap > 9000) { msg('房主離線了，回到首頁', 4000); leave(); } }
+async function leave() { try { if (NET.ch) await NET.ch.unsubscribe(); } catch (e) {} NET.on = false; NET.ch = null; NET.host = true; others.clear(); running = false; showHome(); }
+
+/* ---------- 畫面 ---------- */
+const ctx = cv.getContext('2d'); let DPR = 1, VW = 0, VH = 0, SC = 1, flashT = 0; const FX = [];
+function resize() { DPR = Math.min(1.75, devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; cv.width = VW * DPR; cv.height = VH * DPR; SC = Math.min(VH / 430, VW / 720); }   /* 拉近一點，小村民才看得清楚 */
+addEventListener('resize', resize); resize();
+const cam = { x: 0, y: 0 };
+function W2S(x, y) { return [(x - cam.x) * SC + VW / 2, (y - cam.y) * SC + VH / 2]; }
+function drawWorld(now) {
+  const c = ctx; c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const night = W.phase === 'night', tt = now / 1000;
+  // 海
+  c.fillStyle = night ? '#173a52' : '#3aa5c4'; c.fillRect(0, 0, VW, VH);
+  c.save(); c.translate(VW / 2, VH / 2); c.scale(SC, SC); c.translate(-cam.x, -cam.y);
+  c.strokeStyle = night ? '#ffffff14' : '#ffffff40'; c.lineWidth = 3;
+  for (let i = -6; i <= 6; i++) for (let j = -5; j <= 5; j++) { const x = Math.round(cam.x / 180) * 180 + i * 180 + ((j % 2) * 90), y = Math.round(cam.y / 140) * 140 + j * 140 + Math.sin(tt + i) * 6; c.beginPath(); c.arc(x, y, 18, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); }
+  // 烏龜：腳、頭、尾巴
+  const sk = night ? '#4f7a3a' : '#79b552', skD = night ? '#3c5f2c' : '#5d9441';
+  for (const [x, y, a] of [[-560, -420, -2.3], [560, -420, -0.8], [-560, 420, 2.3], [560, 420, 0.8]]) { c.save(); c.translate(x, y); c.rotate(a + Math.sin(tt * 0.8 + x) * 0.08); c.fillStyle = sk; c.beginPath(); c.ellipse(60, 0, 120, 60, 0, 0, 7); c.fill(); c.restore(); }
+  c.fillStyle = sk; c.beginPath(); c.ellipse(RX + 120, 0, 150, 120, 0, 0, 7); c.fill(); c.fillStyle = '#222'; c.beginPath(); c.arc(RX + 190, -55, 14, 0, 7); c.arc(RX + 190, 55, 14, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(RX + 195, -59, 5, 0, 7); c.arc(RX + 195, 51, 5, 0, 7); c.fill();
+  c.fillStyle = sk; c.beginPath(); c.moveTo(-RX - 10, -40); c.lineTo(-RX - 130, 0); c.lineTo(-RX - 10, 40); c.fill();
+  // 龜殼
+  c.fillStyle = night ? '#6b5a3c' : '#a8895a'; c.beginPath(); c.ellipse(0, 0, RX + 26, RY + 26, 0, 0, 7); c.fill();
+  c.fillStyle = night ? '#8a7650' : '#d9c08a'; c.beginPath(); c.ellipse(0, 0, RX, RY, 0, 0, 7); c.fill();
+  c.strokeStyle = night ? '#00000022' : '#0000001a'; c.lineWidth = 4;
+  for (let i = -4; i <= 4; i++) for (let j = -3; j <= 3; j++) { const x = i * 190 + (j % 2) * 95, y = j * 160; if (!inShell(x, y, 0.85)) continue; c.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28 + 0.52; c.lineTo(x + Math.cos(a) * 92, y + Math.sin(a) * 80); } c.closePath(); c.stroke(); }
+  // 田
+  PLOTS.forEach((p, i) => { const s = W.plots[i] || { st: 0, t: 0 }; c.fillStyle = '#7a5532'; rr(c, p.x - 30, p.y - 30, 60, 60, 10); c.fill(); c.strokeStyle = '#5e3f22'; c.lineWidth = 3; for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(p.x - 24, p.y + k * 16); c.lineTo(p.x + 24, p.y + k * 16); c.stroke(); }
+    if (s.st >= 1) { const g = s.st === 2 ? 1 : Math.min(1, s.t / 40); c.fillStyle = '#5cbf4a'; for (const [dx, dy] of [[-14, -12], [14, -12], [-14, 14], [14, 14]]) { c.beginPath(); c.ellipse(p.x + dx, p.y + dy, 4 + 8 * g, 3 + 6 * g, 0, 0, 7); c.fill(); } if (s.st === 2) { c.font = '22px sans-serif'; c.textAlign = 'center'; c.fillText('🥬', p.x, p.y + 8); } } });
+  // 廚房
+  c.fillStyle = '#8c8c8c'; rr(c, STOVE.x - 40, STOVE.y - 30, 80, 60, 10); c.fill(); c.fillStyle = '#555'; c.beginPath(); c.arc(STOVE.x, STOVE.y, 22, 0, 7); c.fill(); c.fillStyle = '#ffb347'; c.beginPath(); c.arc(STOVE.x, STOVE.y, 10 + Math.sin(tt * 8) * 2, 0, 7); c.fill(); c.font = '26px sans-serif'; c.textAlign = 'center'; c.fillText('🍳', STOVE.x, STOVE.y - 38);
+  // 掉在地上的材料
+  for (const d of W.drops) { if (d.took) continue; c.font = '26px sans-serif'; c.textAlign = 'center'; c.fillText(RI[d.k], d.x, d.y + 9 + Math.sin(tt * 3 + d.id) * 3); }
+  // 營火
+  const fh = W.fire.hp / W.fire.max; c.fillStyle = '#5b3a20'; c.beginPath(); c.ellipse(0, 10, 44, 18, 0, 0, 7); c.fill(); c.fillStyle = '#888'; for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28; c.beginPath(); c.arc(Math.cos(a) * 42, 10 + Math.sin(a) * 18, 8, 0, 7); c.fill(); }
+  const fl = 0.5 + fh * 0.6; for (const [col, s] of [['#ff7a1a', 1], ['#ffc43d', 0.65], ['#fff3b0', 0.35]]) { c.fillStyle = col; c.beginPath(); c.moveTo(-26 * s * fl, 8); c.quadraticCurveTo(-30 * s * fl, -40 * s * fl, Math.sin(tt * 7) * 6, -70 * s * fl - Math.sin(tt * 9) * 6); c.quadraticCurveTo(30 * s * fl, -40 * s * fl, 26 * s * fl, 8); c.fill(); }
+  // 依 y 排序畫：建築、怪物、玩家
+  const items = []; for (const b of W.builds) items.push([b.y, () => drawBuild(c, b)]); for (const m of W.mons) items.push([m.y, () => drawMon(c, m, tt)]);
+  for (const o of others.values()) items.push([o.y, () => drawVillager(c, o, tt)]); items.push([me.y, () => drawVillager(c, me, tt, true)]);
+  items.sort((a, b) => a[0] - b[0]); for (const [, f] of items) f();
+  // 箭
+  for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t -= 1 / 60; if (f.t <= 0) { FX.splice(i, 1); continue; } c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(f.a[0], f.a[1]); c.lineTo(f.a[2], f.a[3]); c.stroke(); }
+  // 蓋東西的預覽
+  if (me.tool === 'ham' && !me.down && !(nearBuild() && nearBuild().hp < nearBuild().max)) { const f = front(52), x = Math.round(f.x / 40) * 40, y = Math.round(f.y / 40) * 40, ok = !placeOk(me.bsel, x, y); c.globalAlpha = 0.45; c.fillStyle = ok ? '#7cd67c' : '#e05050'; rr(c, x - 22, y - 22, 44, 44, 8); c.fill(); c.globalAlpha = 1; if (me.bsel === 'tower') { c.strokeStyle = '#ffffff55'; c.setLineDash([8, 8]); c.beginPath(); c.arc(x, y, 280, 0, 7); c.stroke(); c.setLineDash([]); } }
+  c.restore();
+  // 夜晚：變暗，營火和玩家周圍亮
+  if (night) { const [fx, fy] = W2S(0, -20), g = c.createRadialGradient(fx, fy, 40 * SC, fx, fy, 520 * SC); g.addColorStop(0, '#0a142800'); g.addColorStop(1, '#0a1428b0'); c.fillStyle = g; c.fillRect(0, 0, VW, VH); }
+  if (flashT > 0) { c.fillStyle = `rgba(220,40,40,${flashT})`; c.fillRect(0, 0, VW, VH); }
+  // 搖桿
+  if (JOY.id !== null) { c.strokeStyle = '#ffffff99'; c.lineWidth = 3; c.beginPath(); c.arc(JOY.ox, JOY.oy, 50, 0, 7); c.stroke(); c.fillStyle = '#ffffffaa'; c.beginPath(); c.arc(JOY.ox + JOY.x * 50, JOY.oy + JOY.y * 50, 22, 0, 7); c.fill(); }
+}
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function hpBar(c, x, y, w, v) { c.fillStyle = '#0006'; c.fillRect(x - w / 2, y, w, 6); c.fillStyle = v > 0.5 ? '#5cc85c' : v > 0.25 ? '#f0b030' : '#e04545'; c.fillRect(x - w / 2, y, w * clamp(v, 0, 1), 6); }
+function drawBuild(c, b) { const x = b.x, y = b.y;
+  if (b.t === 'wood') { c.fillStyle = '#9a6a3a'; rr(c, x - 22, y - 30, 44, 50, 6); c.fill(); c.strokeStyle = '#6e4724'; c.lineWidth = 2; for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(x + k * 12, y - 28); c.lineTo(x + k * 12, y + 18); c.stroke(); } }
+  else if (b.t === 'stone') { c.fillStyle = '#9aa0a6'; rr(c, x - 23, y - 30, 46, 50, 8); c.fill(); c.strokeStyle = '#6f7479'; c.lineWidth = 2; c.strokeRect(x - 18, y - 24, 16, 14); c.strokeRect(x + 2, y - 24, 16, 14); c.strokeRect(x - 10, y - 6, 20, 14); }
+  else if (b.t === 'tower') { c.fillStyle = '#8a6a44'; c.fillRect(x - 16, y - 50, 32, 64); c.fillStyle = '#b5855a'; rr(c, x - 26, y - 70, 52, 26, 6); c.fill(); c.font = '20px sans-serif'; c.textAlign = 'center'; c.fillText('🏹', x, y - 50); }
+  else { c.fillStyle = '#777'; for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(x + k * 12 - 7, y + 8); c.lineTo(x + k * 12, y - 12); c.lineTo(x + k * 12 + 7, y + 8); c.fill(); } }
+  if (b.hp < b.max) hpBar(c, x, y - (b.t === 'tower' ? 82 : 42), 44, b.hp / b.max); }
+function drawMon(c, m, tt) { const x = m.x + (m.tx !== undefined ? 0 : 0), y = m.y, ph = m.ph || 0, M = MONS[m.t];
+  c.save(); c.translate(x, y); if (m.pop > 0) { c.globalAlpha = 0.5; c.scale(0.6, 0.6); } if (m.hit > 0) c.filter = 'brightness(1.8)';
+  if (m.t === 'crab') { c.fillStyle = '#e8613f'; c.strokeStyle = '#a63c22'; c.lineWidth = 2; for (let k = -1; k <= 1; k += 2) for (let l = 0; l < 3; l++) { c.beginPath(); c.moveTo(k * 10, 2 + l * 4); c.lineTo(k * 22, 8 + l * 5 + Math.sin(ph + l) * 2); c.stroke(); }
+    c.beginPath(); c.ellipse(0, 0, 18, 13, 0, 0, 7); c.fill(); for (const k of [-1, 1]) { c.beginPath(); c.arc(k * 20, -12 + Math.sin(ph) * 2, 7, 0, 7); c.fill(); } c.fillStyle = '#fff'; for (const k of [-1, 1]) { c.beginPath(); c.arc(k * 6, -14, 5, 0, 7); c.fill(); } c.fillStyle = '#222'; for (const k of [-1, 1]) { c.beginPath(); c.arc(k * 6, -14, 2.4, 0, 7); c.fill(); } }
+  else if (m.t === 'jelly') { const bob = Math.sin(ph) * 3; c.globalAlpha *= 0.85; c.fillStyle = '#f59ad0'; c.beginPath(); c.arc(0, bob - 4, 15, Math.PI, 0); c.lineTo(15, bob + 2); c.lineTo(-15, bob + 2); c.fill(); c.strokeStyle = '#f59ad0'; c.lineWidth = 3; for (let k = -2; k <= 2; k++) { c.beginPath(); c.moveTo(k * 6, bob + 2); c.quadraticCurveTo(k * 6 + Math.sin(ph + k) * 5, bob + 12, k * 6, bob + 20); c.stroke(); } c.fillStyle = '#222'; c.beginPath(); c.arc(-5, bob - 6, 2.4, 0, 7); c.arc(5, bob - 6, 2.4, 0, 7); c.fill(); }
+  else { c.fillStyle = '#7a52b3'; c.beginPath(); c.arc(-6, -10, 34, 0, 7); c.fill(); c.strokeStyle = '#4e3280'; c.lineWidth = 4; c.beginPath(); for (let a = 0; a < 12; a += 0.2) c.lineTo(-6 + Math.cos(a) * a * 2.6, -10 + Math.sin(a) * a * 2.6); c.stroke();
+    c.fillStyle = '#e8613f'; c.beginPath(); c.ellipse(20, 14, 26, 18, 0, 0, 7); c.fill(); for (const k of [-1, 1]) { c.beginPath(); c.arc(40, 14 + k * 20 + Math.sin(ph) * 3, 12, 0, 7); c.fill(); } c.fillStyle = '#fff'; c.beginPath(); c.arc(30, 4, 7, 0, 7); c.arc(30, 24, 7, 0, 7); c.fill(); c.fillStyle = '#222'; c.beginPath(); c.arc(32, 4, 3.5, 0, 7); c.arc(32, 24, 3.5, 0, 7); c.fill(); c.font = '26px sans-serif'; c.textAlign = 'center'; c.fillText('👑', -6, -40); }
+  c.restore(); if (m.hp < m.max) hpBar(c, x, y - M.r - 18, m.t === 'boss' ? 90 : 36, m.hp / m.max); }
+/* 小村民：同一個身體（紙娃娃），衣服顏色一層、帽子一層，帽子跟著手上的工具換 */
+function drawVillager(c, p, tt, isMe) { const x = p.x, y = p.y, T = TOOLS.find(t => t.k === p.tool) || TOOLS[4], bob = Math.sin((p.walk || 0)) * 2, face = Math.cos(p.dir || 0) >= 0 ? 1 : -1, down = isMe ? p.down > 0 : p.down;
+  c.save(); c.translate(x, y); if (down) { c.globalAlpha = 0.45; c.rotate(1.3); }
+  c.fillStyle = '#0003'; c.beginPath(); c.ellipse(0, 20, 18, 6, 0, 0, 7); c.fill();
+  c.fillStyle = '#3b3b3b'; c.fillRect(-9, 8 + bob * 0.5, 7, 12); c.fillRect(2, 8 - bob * 0.5, 7, 12);
+  c.fillStyle = COLS[p.col || 0]; rr(c, -14, -10, 28, 24, 8); c.fill();
+  // 手上的工具
+  const sw = (isMe ? p.swing > 0 : p.sw) ? Math.sin(tt * 30) * 0.8 : 0; c.save(); c.translate(face * 14, 0); c.rotate(face * (0.5 + sw)); c.font = '20px sans-serif'; c.textAlign = 'center'; c.scale(face, 1); c.fillText(T.i, 6, 4); c.restore();
+  c.fillStyle = '#f6d2b0'; c.beginPath(); c.arc(0, -22 + bob * 0.3, 15, 0, 7); c.fill();
+  c.fillStyle = '#2b2320'; c.beginPath(); c.arc(face * 5 - 3, -22, 2.2, 0, 7); c.arc(face * 5 + 5, -22, 2.2, 0, 7); c.fill(); c.fillStyle = '#f39a9a88'; c.beginPath(); c.arc(face * 5 - 7, -16, 3, 0, 7); c.arc(face * 5 + 9, -16, 3, 0, 7); c.fill();
+  drawHat(c, T.hat, -22 + bob * 0.3);
+  c.restore();
+  if (!down) { c.font = 'bold 13px sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#fff'; const nm = (p.name || '村民') + (isMe ? '' : ''); c.strokeText(nm, x, y - 50); c.fillStyle = '#2b2320'; c.fillText(nm, x, y - 50); }
+  if (!isMe && p.hp < 100 && !down) hpBar(c, x, y - 70, 36, p.hp / 100);
+  if (isMe && p.fish) { c.font = '22px sans-serif'; c.textAlign = 'center'; c.fillText(p.fish.st === 2 ? '❗' : '🎣', x + Math.cos(p.dir) * 90, y + Math.sin(p.dir) * 90 + Math.sin(tt * 4) * 3); }
+  if (isMe && p.cook) { hpBar(c, x, y - 70, 40, 1 - p.cook.t / 2); } }
+function drawHat(c, h, hy) { // 帽子都釘在頭頂同一個點（hy）
+  if (h === 'fish') { c.fillStyle = '#6b8a3a'; c.beginPath(); c.ellipse(0, hy - 8, 20, 6, 0, 0, 7); c.fill(); c.beginPath(); c.arc(0, hy - 10, 12, Math.PI, 0); c.fill(); }
+  else if (h === 'straw') { c.fillStyle = '#e8c35a'; c.beginPath(); c.ellipse(0, hy - 9, 26, 7, 0, 0, 7); c.fill(); c.beginPath(); c.arc(0, hy - 11, 11, Math.PI, 0); c.fill(); c.fillStyle = '#c8432f'; c.fillRect(-11, hy - 13, 22, 3); }
+  else if (h === 'chef') { c.fillStyle = '#fff'; c.strokeStyle = '#ddd'; c.lineWidth = 1.5; c.fillRect(-11, hy - 18, 22, 10); c.beginPath(); c.arc(-7, hy - 22, 8, 0, 7); c.arc(7, hy - 22, 8, 0, 7); c.arc(0, hy - 28, 9, 0, 7); c.fill(); }
+  else if (h === 'hard') { c.fillStyle = '#f4c21b'; c.beginPath(); c.arc(0, hy - 8, 15, Math.PI, 0); c.fill(); c.fillRect(-19, hy - 9, 38, 4); }
+  else { c.fillStyle = '#a9b3bd'; c.beginPath(); c.arc(0, hy - 6, 16, Math.PI, 0); c.fill(); c.fillRect(-16, hy - 7, 32, 5); c.fillStyle = '#d84a4a'; c.beginPath(); c.ellipse(0, hy - 24, 4, 9, 0, 0, 7); c.fill(); } }
+
+/* ---------- 上面的資訊 ---------- */
+function hud() { const night = W.phase === 'night', left = Math.max(0, Math.ceil((night ? NIGHT : DAY) - W.t)), mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, '0');
+  $('#clock').textContent = (night ? `🌙 第 ${W.night} 晚` : `☀️ 第 ${W.night} 天`) + `　${mm}:${ss}` + (night ? `　怪物 ${W.mons.length}` : '');
+  $('#fireT').textContent = `🔥 營火 ${Math.max(0, Math.round(W.fire.hp))}/${W.fire.max}`; $('#fireB').style.width = clamp(W.fire.hp / W.fire.max, 0, 1) * 100 + '%'; $('#hpB').style.width = clamp(me.hp / me.max, 0, 1) * 100 + '%';
+  const P = W.pool; $('#res').innerHTML = `<span>🪵${P.wood}</span><span>🪨${P.stone}</span><span>🐟${P.fish}</span><span>🥬${P.veg}</span><span style="opacity:.8">｜🍽 ${P.grill + P.soup + P.salad}</span>` + (others.size ? `<span>👥${others.size + 1}</span>` : '') + (me.buff.spd > 0 ? '<span>💨</span>' : '') + (me.buff.atk > 0 ? '<span>💪</span>' : '');
+  const [i, l] = actionLabel(); $('#A').firstChild.textContent = i; $('#Al').textContent = l; }
+
+/* ---------- 主迴圈 ---------- */
+let running = false, last = 0, hudT = 0;
+function loop(now) { requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+  if (!running) return;
+  if (NET.host) hostStep(dt); else for (const m of W.mons) if (m.tx !== undefined) { m.x += (m.tx - m.x) * Math.min(1, dt * 8); m.y += (m.ty - m.y) * Math.min(1, dt * 8); m.ph += dt * 6; }
+  myStep(dt); for (const o of others.values()) { o.x += (o.tx - o.x) * Math.min(1, dt * 10); o.y += (o.ty - o.y) * Math.min(1, dt * 10); o.walk = (o.walk || 0) + (Math.abs(o.tx - o.x) + Math.abs(o.ty - o.y) > 2 ? dt * 10 : 0); }
+  netTick(dt); flashT = Math.max(0, flashT - dt);
+  cam.x += (clamp(me.x, -RX + 200, RX + 60) - cam.x) * Math.min(1, dt * 6); cam.y += (clamp(me.y, -RY + 150, RY - 150) - cam.y) * Math.min(1, dt * 6);
+  drawWorld(now); hudT += dt; if (hudT > 0.15) { hudT = 0; hud(); } }
+requestAnimationFrame(loop);
+
+/* ---------- 首頁、房間 ---------- */
+function openPanel(h, after) { $('#pbox').innerHTML = h; $('#panel').style.display = 'flex'; history.pushState({ v: 'panel' }, ''); panelOpen = true; if (after) after(); }
+let panelOpen = false; function closePanel(fromBack) { if (!panelOpen) return; panelOpen = false; $('#panel').style.display = 'none'; if (!fromBack) { skipPop = true; history.back(); } }
+$('#panel').addEventListener('pointerdown', e => { if (e.target.id === 'panel') closePanel(); });
+function showHome() { $('#home').style.display = 'flex'; ['#tl', '#tr', '#tools', '#E', '#A'].forEach(s => $(s).hidden = true); $('#bp').style.display = 'none'; const sv = LS.get('tt_save', null);
+  $('#hl').innerHTML = `<h1>🐢 大烏龜據點</h1><div class="muted">白天釣魚、種菜、煮飯、蓋牆；晚上一起守住營火。</div><div style="height:8px"></div>
+    <input type="text" id="nm" maxlength="8" placeholder="你的名字" value="${(me.name || '').replace(/"/g, '')}"><div class="muted" style="margin-top:6px">衣服顏色</div><div class="cols">${COLS.map((c, i) => `<div class="cc ${i === me.col ? 'on' : ''}" data-c="${i}" style="background:${c}"></div>`).join('')}</div>
+    <button class="btn" id="solo">🐢 一個人玩${sv ? `（繼續第 ${sv.night} 晚）` : ''}</button>
+    <div class="row"><button class="btn ok" id="host" style="flex:1">👥 開房間</button><button class="btn g" id="join" style="flex:1">🔑 加入房間</button></div>
+    ${sv ? '<button class="btn g" id="reset" style="font-size:13px">🗑 清掉存檔、從頭開始</button>' : ''}
+    <div class="muted" style="margin-top:8px">操作：左半邊拖曳走路，右下角大按鈕做事，下面換工具（工具也能打怪），🍲 吃東西。</div>`;
+  document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { me.col = +b.dataset.c; LS.set('tt_col', me.col); showHome(); });
+  const nmOk = () => { me.name = ($('#nm').value || '').trim().slice(0, 8) || '村民'; LS.set('tt_name', me.name); };
+  $('#solo').onclick = () => { nmOk(); NET.on = false; NET.host = true; startGame(true); };
+  $('#host').onclick = async () => { nmOk(); const room = String(Math.floor(1000 + Math.random() * 9000)); msg('開房間中…'); try { await netOpen(room, true); startGame(true); msg(`房間號碼 ${room}，叫朋友輸入這組號碼`, 6000); } catch (e) { msg('連不上，檢查一下網路'); } };
+  $('#join').onclick = () => { nmOk(); openPanel(`<h2>🔑 加入房間</h2><input type="text" id="rc" inputmode="numeric" maxlength="4" placeholder="輸入 4 位數房間號碼"><button class="btn" id="go">加入</button><button class="btn g" id="pc">取消</button>`, () => {
+    $('#pc').onclick = closePanel; $('#go').onclick = async () => { const room = ($('#rc').value || '').trim(); if (!/^\d{4}$/.test(room)) return msg('要 4 位數'); closePanel(); msg('連線中…'); try { await netOpen(room, false); NET.lastSnap = Date.now() + 4000; W = newWorld(); W.pool = { wood: 0, stone: 0, fish: 0, veg: 0, grill: 0, soup: 0, salad: 0 }; startGame(false); msg('等房主的世界…'); } catch (e) { msg('連不上，檢查一下網路或房間號碼'); } }; }); };
+  const rs = $('#reset'); if (rs) rs.onclick = () => { if (!confirm('清掉存檔，從第 1 晚重新開始？')) return; LS.set('tt_save', null); showHome(); };
+  drawHomeArt(); }
+function startGame(asHost) { if (asHost) { W = newWorld(); const sv = LS.get('tt_save', null); if (sv) { Object.assign(W, { night: sv.night, fire: sv.fire, pool: sv.pool, builds: sv.builds || [], plots: sv.plots || W.plots, seq: sv.seq || 1 }); } }
+  me.x = 0; me.y = 110; me.hp = me.max; me.down = 0; me.fish = null; me.cook = null;
+  $('#home').style.display = 'none'; ['#tl', '#tr', '#tools', '#E', '#A'].forEach(s => $(s).hidden = false); setTool(me.tool); running = true; goLand();
+  if (asHost && !NET.on) msg(`☀️ 第 ${W.night} 天。白天去釣魚、種菜、蓋牆，天黑前準備好！`, 4500); }
+function drawHomeArt() { const c = $('#hcv').getContext('2d'); c.clearRect(0, 0, 260, 260); c.fillStyle = '#79b552'; c.beginPath(); c.ellipse(130, 150, 120, 80, 0, 0, 7); c.fill(); c.fillStyle = '#d9c08a'; c.beginPath(); c.ellipse(130, 140, 100, 64, 0, 0, 7); c.fill(); c.save(); c.translate(130, 150); c.scale(2.2, 2.2); drawVillager(c, { x: 0, y: -10, col: me.col, tool: 'pan', dir: 0, name: me.name || '你', walk: 0, down: 0, hp: 100 }, 0, false); c.restore(); }
+$('#menuB').onclick = () => openPanel(`<h2>⋯</h2>${NET.on ? `<div>房間號碼：<b style="font-size:22px">${NET.room}</b></div><div class="muted">叫朋友在首頁按「加入房間」輸入這組號碼（最多 4 人）</div>` : '<div class="muted">一個人玩中。想跟朋友玩，回首頁按「開房間」。</div>'}
+  ${NET.host && W.phase === 'day' ? '<button class="btn" id="mn">🌙 準備好了，提早天黑</button>' : ''}<button class="btn g" id="mh">🏠 回首頁${NET.host ? '（會自動存檔）' : ''}</button><button class="btn g" id="pc">繼續玩</button>`, () => {
+  const mn = $('#mn'); if (mn) mn.onclick = () => { closePanel(); doAct({ k: 'night' }); }; $('#mh').onclick = () => { save(); closePanel(); leave(); }; $('#pc').onclick = closePanel; });
+
+/* ---------- 橫的畫面、返回鍵 ---------- */
+async function goLand() { try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch (e) {} }
+$('#turnB').onclick = goLand;
+let skipPop = false, backAt = 0; history.pushState({ v: 'base' }, '');
+addEventListener('popstate', () => { if (skipPop) { skipPop = false; return; } if (panelOpen) { closePanel(true); return; } if (running) { history.pushState({ v: 'base' }, ''); $('#menuB').click(); return; }
+  if (Date.now() - backAt < 2000) { history.back(); return; } backAt = Date.now(); msg('再按一次返回鍵離開'); history.pushState({ v: 'base' }, ''); });
+addEventListener('beforeunload', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+showHome();
+window.__tt = { W: () => W, me, act, startNight, hostStep };   // 測試用
+</script>
+</body>
+</html>
