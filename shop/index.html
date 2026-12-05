@@ -92,6 +92,7 @@ hr{border:0;border-top:2px dashed var(--line);margin:10px 0}
 <div id="turn"><b>📱</b>把手機轉成直的用</div>
 <input type="file" id="filePick" accept="image/*" hidden>
 
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/"}}</script>
 <script type="module">
 /* =========================================================
    伺服器市集：給麥塊原味生存伺服器用的交易 App
@@ -732,7 +733,7 @@ const BPST = { '橡木材': '橡木', '雲杉木材': '雲杉木', '深色橡木
 const BPST_I = BPB.map((b, i) => i).filter(i => BPST[BPB[i][0]]), BPSUB = BPB.map((b, i) => { if (BPST[b[0]]) return i; const [r, g, bb] = BPB_RGB[i]; let bi = BPST_I[0], bd = 1e9; for (const j of BPST_I) { const [R, G, B] = BPB_RGB[j], rm = (r + R) / 2, d = (2 + rm / 256) * (r - R) ** 2 + 4 * (g - G) ** 2 + (2 + (255 - rm) / 256) * (bb - B) ** 2; if (d < bd) { bd = d; bi = j; } } return bi; });
 /* 每格變成 [x, y, d, 方塊, 形狀, 低的那邊 dx, dd]；形狀 0 整塊、1 下半磚、2 上半磚、3 樓梯（dx、dd 都不是 0 ＝ 轉角樓梯） */
 function bpShape(L) { const S = new Set(L.map(c => c[0] + ',' + c[1] + ',' + c[2])), has = (x, y, d) => S.has(x + ',' + y + ',' + d);
-  return L.map(([x, y, d, k, sx]) => { if (!BP.st) return [x, y, d, k, 0, 0, 0]; const h = BP.half[sx] ? BP.half[sx][y] : 0, top = !has(x, y + 1, d), bot = y > 0 && !has(x, y - 1, d);
+  return L.map(([x, y, d, k, sx, hh]) => { if (!BP.st) return [x, y, d, k, 0, 0, 0]; const h = hh != null ? hh : BP.half && BP.half[sx] ? BP.half[sx][y] : 0, top = !has(x, y + 1, d), bot = y > 0 && !has(x, y - 1, d);
     if (top) { const ds = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => !has(x + a, y, d + b) && has(x - a, y, d - b) && !has(x + a, y + 1, d + b));
       if (ds.length === 1) return [x, y, d, BPSUB[k], 3, ds[0][0], ds[0][1]];
       if (ds.length === 2 && ds[0][0] !== -ds[1][0] && ds[0][1] !== -ds[1][1]) return [x, y, d, BPSUB[k], 3, ds[0][0] + ds[1][0], ds[0][1] + ds[1][1]];
@@ -742,7 +743,7 @@ const bpMatKey = c => c[4] === 3 ? c[3] + ':st' : c[4] ? c[3] + ':sl' : String(c
 const bpMatName = key => { const [k, t] = key.split(':'), n = BPB[+k][0]; return t === 'st' ? BPST[n] + '樓梯' : t === 'sl' ? BPST[n] + '半磚' : n; };
 const bpMats = L => { const n = {}; for (const c of L) { const k = bpMatKey(c); n[k] = (n[k] || 0) + 1; } return Object.entries(n).sort((a, b) => b[1] - a[1]); };
 /* [x, y, d, 方塊]：d＝往後第幾格（0 是正面） */
-function bpCells() { if (BP.shape === 'tower') return bpTower(); const { W, H, D, mask: M } = BP, wc = bpWall(), out = [], top = [], rows = [];
+function bpCells() { if (BP.mdl) return bpShape(BP.mcells.map(c => [c[0], c[1], c[2], c[3], -1, c[4]])); if (BP.shape === 'tower') return bpTower(); const { W, H, D, mask: M } = BP, wc = bpWall(), out = [], top = [], rows = [];
   for (let x = 0; x < W; x++) { top[x] = -1; for (let y = 0; y < H; y++) if (M[x][y]) top[x] = y; }
   for (let y = 0; y < H; y++) { let a = W, b = -1; for (let x = 0; x < W; x++) if (M[x][y]) { a = Math.min(a, x); b = Math.max(b, x); } rows[y] = [a, b]; }
   for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { if (!M[x][y]) continue; out.push([x, y, 0, BP.col[x][y], x]); if (D > 1) out.push([x, y, D - 1, wc, x]);
@@ -768,7 +769,7 @@ function bpDraw() { const cv = $('#bpCv'); if (!cv) return; const { W, H, D } = 
 function bpInfo() { const L = bpCells(), rows = bpMats(L);
   return `<div class="small" style="font-weight:800">寬 ${BP.W} × 高 ${BP.H} × 深 ${BP.D} 格・共 ${L.length} 塊（約 ${bpStack(L.length)}）</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${rows.map(([k, v]) => `<span class="small" style="display:inline-flex;align-items:center;gap:4px;background:#f3eee2;border-radius:8px;padding:3px 7px"><i style="width:14px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.3);background:${BPB[+k.split(':')[0]][1]}"></i>${bpMatName(k)} ${bpStack(v)}</span>`).join('')}</div>`; }
-function bpUI() { const box = $('#bpBox'); if (!box) return; if (!BP.img) { box.innerHTML = `<div class="muted small">拍或選一張房子、城堡、雕像的<b>正面照</b>，會變成一格一格的方塊圖。藍色的天空和下面的草地會自動挖掉。</div>`; return; }
+function bpUI() { const box = $('#bpBox'); if (!box) return; if (BP.mdl) return bpUIModel(box); if (!BP.img) { box.innerHTML = `<div class="muted small">拍或選一張房子、城堡、雕像的<b>正面照</b>，會變成一格一格的方塊圖。<br>想要四面都準：先到 Meshy 用照片生 3D 模型，下載 <b>.glb</b> 檔，再按「🧩 上傳 3D 模型」。</div>`; return; }
   try { bpCompute(); } catch (e) { box.innerHTML = `<div class="muted small">這張照片讀不到（可能是別的網站的圖），請先存到手機再用「選照片」</div>`; return; }
   const b = (id, t, on) => `<button class="btn sm ${on ? '' : 'ghost'}" id="${id}">${t}</button>`;
   box.innerHTML = `<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0"><span class="small">寬</span>${b('bpWm', '−')}<b>${BP.W}</b>${b('bpWp', '＋')}<span class="small" style="margin-left:6px">深</span>${b('bpDm', '−')}<b>${BP.D}</b>${b('bpDp', '＋')}</div>
@@ -804,14 +805,14 @@ function bpSave2() { const { W, H, D } = BP, s = Math.max(6, Math.min(16, Math.f
   mats.forEach(([k, v], i) => { const x = 30 + (i % 3) * 340, yy = my + 16 + Math.floor(i / 3) * 30; c.fillStyle = BPB[+k.split(':')[0]][1]; c.fillRect(x, yy, 20, 20); c.strokeStyle = '#555'; c.strokeRect(x + 0.5, yy + 0.5, 20, 20); c.fillStyle = '#2b2b2b'; c.fillText(`${bpMatName(k)}  ${bpStack(v)}`, x + 28, yy + 16); });
   try { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = '建築圖.png'; document.body.appendChild(a); a.click(); a.remove(); toast('圖存好了，在手機的「下載」裡'); }
   catch (e) { toast('這張照片是別的網站的圖，存不了，先把照片存到手機再用「選照片」', 4000); } }
-async function bpLoad(src) { const im = new Image(); im.crossOrigin = 'anonymous'; await new Promise((r, j) => { im.onload = r; im.onerror = j; im.src = src; }); BP.img = im; BP.off.clear(); BP.view = '3d'; B3.kept = false; BP.lay = 0; bpUI(); }
-function bpOpen(src) { sheet(`<h2 style="margin:0 0 6px">📐 照片變建築圖</h2><button class="btn full ghost" id="bpPick">📷 選照片</button><div id="bpBox" style="margin-top:8px"></div><div style="height:10px"></div><button class="btn full ghost" id="bpClose">關閉</button>`);
+async function bpLoad(src) { const im = new Image(); im.crossOrigin = 'anonymous'; await new Promise((r, j) => { im.onload = r; im.onerror = j; im.src = src; }); BP.img = im; BP.mdl = null; BP.off.clear(); BP.view = '3d'; B3.kept = false; BP.lay = 0; bpUI(); }
+function bpOpen(src) { sheet(`<h2 style="margin:0 0 6px">📐 照片變建築圖</h2><div class="row" style="gap:6px"><button class="btn ghost" style="flex:1" id="bpPick">📷 選照片</button><button class="btn ghost" style="flex:1" id="bpGlb">🧩 上傳 3D 模型</button></div><input type="file" id="bpGlbIn" accept=".glb,.gltf,model/gltf-binary" hidden><div id="bpBox" style="margin-top:8px"></div><div style="height:10px"></div><button class="btn full ghost" id="bpClose">關閉</button>`);
   $('#bpClose').onclick = () => { b3Stop(); closeSheet(); }; $('#bpPick').onclick = async () => { const f = await pickPhoto(); if (!f) return; const u = URL.createObjectURL(f); try { await bpLoad(u); } catch (e) { toast('這張照片打不開，換一張試試'); } };
-  BP.img = null; bpUI(); if (src) bpLoad(src).catch(() => toast('這張照片讀不到，先存到手機再用「選照片」', 4000)); }
+  BP.img = null; BP.mdl = null; bpUI(); $('#bpGlb').onclick = () => $('#bpGlbIn').click(); $('#bpGlbIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) bpGlbLoad(f); }; if (src) bpLoad(src).catch(() => toast('這張照片讀不到，先存到手機再用「選照片」', 4000)); }
 
 /* 🧊 3D 預覽：可以用手指轉、捏放大；「一層一層」時只顯示到那一層，最上面那層亮起來 */
 const B3 = { T: null, r: null, sc: null, cam: null, ctl: null, g: null, raf: 0, el: null };
-async function b3Lib() { if (B3.T) return true; try { B3.T = await import('https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js'); return true; } catch (e) { B3.T = null; return false; } }
+async function b3Lib() { if (B3.T) return true; try { B3.T = await import('three'); return true; } catch (e) { B3.T = null; return false; } }
 function b3Stop() { cancelAnimationFrame(B3.raf); B3.raf = 0; }
 async function b3Show(host, upto) { if (!(await b3Lib())) { host.innerHTML = '<div class="muted small">3D 載入失敗，檢查一下網路</div>'; return; } const T = B3.T;
   if (!B3.r) { B3.r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); B3.r.setPixelRatio(Math.min(2, devicePixelRatio)); B3.sc = new T.Scene(); B3.sc.background = new T.Color('#dfeaf2');
@@ -841,6 +842,54 @@ function b3Orbit(el) { const o = { th: 2.6, ph: 0.95, dist: 30, min: 5, max: 200
     else if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pd) o.dist *= pd / d; pd = d; } clamp(); });
   const up = e => { P.delete(e.pointerId); pd = 0; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   el.addEventListener('wheel', e => { e.preventDefault(); o.dist *= e.deltaY > 0 ? 1.1 : 0.9; clamp(); }, { passive: false }); return o; }
+
+/* 🧩 3D 模型（.glb）→ 方塊：在模型表面密密地取點，每個點落在哪一格就把那格填上，顏色照模型的貼圖 */
+async function bpGlbLoad(file) { const box = $('#bpBox'); if (box) box.innerHTML = '<div class="muted small">讀模型中…</div>';
+  try { if (!(await b3Lib())) throw new Error('3D'); const T = B3.T, { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js');
+    const ld = new GLTFLoader(), dr = new DRACOLoader(); dr.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/'); ld.setDRACOLoader(dr);
+    const g = await ld.parseAsync(await file.arrayBuffer(), ''); g.scene.updateMatrixWorld(true);
+    const tris = []; const texCache = new Map();
+    const texData = t => { if (!t || !t.image) return null; if (texCache.has(t)) return texCache.get(t); const im = t.image, w = im.width, h = im.height, c = document.createElement('canvas'); c.width = Math.min(w, 1024); c.height = Math.min(h, 1024); const x = c.getContext('2d'); x.drawImage(im, 0, 0, c.width, c.height); const d = { w: c.width, h: c.height, p: x.getImageData(0, 0, c.width, c.height).data, flip: t.flipY }; texCache.set(t, d); return d; };
+    g.scene.traverse(o => { if (!o.isMesh || !o.geometry) return; const ge = o.geometry, P = ge.attributes.position; if (!P) return; const U = ge.attributes.uv, C = ge.attributes.color, idx = ge.index, mats = Array.isArray(o.material) ? o.material : [o.material];
+      const v = new T.Vector3(), get = i => { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); return [v.x, v.y, v.z]; }, n = idx ? idx.count : P.count;
+      const grp = ge.groups && ge.groups.length ? ge.groups : [{ start: 0, count: n, materialIndex: 0 }];
+      for (const gr of grp) { const m = mats[gr.materialIndex || 0] || mats[0], tex = texData(m && m.map), mc = m && m.color ? [m.color.r, m.color.g, m.color.b] : [1, 1, 1];
+        for (let i = gr.start; i + 2 < gr.start + gr.count; i += 3) { const ia = idx ? idx.getX(i) : i, ib = idx ? idx.getX(i + 1) : i + 1, ic = idx ? idx.getX(i + 2) : i + 2;
+          tris.push({ p: [get(ia), get(ib), get(ic)], uv: U ? [[U.getX(ia), U.getY(ia)], [U.getX(ib), U.getY(ib)], [U.getX(ic), U.getY(ic)]] : null, vc: C ? [[C.getX(ia), C.getY(ia), C.getZ(ia)], [C.getX(ib), C.getY(ib), C.getZ(ib)], [C.getX(ic), C.getY(ic), C.getZ(ic)]] : null, tex, mc }); } } });
+    if (!tris.length) throw new Error('empty');
+    BP.mdl = { tris }; BP.img = null; BP.W = 40; BP.view = '3d'; BP.lay = 0; B3.kept = false; bpVoxel(); bpUI(); }
+  catch (e) { console.warn(e); if (box) box.innerHTML = '<div class="muted small">這個模型讀不到。請用 .glb 檔（Meshy 下載時選 GLB）</div>'; } }
+function bpVoxel() { const { tris } = BP.mdl; let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const t of tris) for (const q of t.p) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], q[k]); mx[k] = Math.max(mx[k], q[k]); }
+  const sz = [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]], sc = BP.W / Math.max(sz[0], sz[2], 1e-6), W = Math.max(1, Math.ceil(sz[0] * sc)), D = Math.max(1, Math.ceil(sz[2] * sc)), H = Math.max(1, Math.ceil(sz[1] * sc));
+  const V = new Map(), step = 0.3;   /* 每 0.3 格取一個點，表面才不會漏洞 */
+  for (const t of tris) { const [a, b, c] = t.p.map(q => [(q[0] - mn[0]) * sc, (q[1] - mn[1]) * sc, (mx[2] - q[2]) * sc]);   /* 模型 +Z 是正面 → d＝0 */
+    const L1 = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L2 = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]), n1 = Math.max(1, Math.ceil(L1 / step)), n2 = Math.max(1, Math.ceil(L2 / step));
+    for (let i = 0; i <= n1; i++) for (let j = 0; j <= n2 - Math.floor(i * n2 / n1); j++) { const u = i / n1, w = j / n2; if (u + w > 1.0001) continue; const z0 = 1 - u - w;
+      const X = a[0] * z0 + b[0] * u + c[0] * w, Y = a[1] * z0 + b[1] * u + c[1] * w, Z = a[2] * z0 + b[2] * u + c[2] * w, x = Math.min(W - 1, Math.floor(X)), y = Math.min(H - 1, Math.floor(Y)), d = Math.min(D - 1, Math.floor(Z));
+      let r = t.mc[0], g = t.mc[1], bb = t.mc[2];
+      if (t.tex && t.uv) { let U = t.uv[0][0] * z0 + t.uv[1][0] * u + t.uv[2][0] * w, Vv = t.uv[0][1] * z0 + t.uv[1][1] * u + t.uv[2][1] * w; U -= Math.floor(U); Vv -= Math.floor(Vv); if (t.tex.flip) Vv = 1 - Vv; const px = Math.min(t.tex.w - 1, Math.floor(U * t.tex.w)), py = Math.min(t.tex.h - 1, Math.floor(Vv * t.tex.h)), k = (py * t.tex.w + px) * 4; r *= t.tex.p[k] / 255; g *= t.tex.p[k + 1] / 255; bb *= t.tex.p[k + 2] / 255; }
+      if (t.vc) { r *= t.vc[0][0] * z0 + t.vc[1][0] * u + t.vc[2][0] * w; g *= t.vc[0][1] * z0 + t.vc[1][1] * u + t.vc[2][1] * w; bb *= t.vc[0][2] * z0 + t.vc[1][2] * u + t.vc[2][2] * w; }
+      const key = x + ',' + y + ',' + d; let e = V.get(key); if (!e) V.set(key, e = [x, y, d, 0, 0, 0, 0, 0, 0]); e[3] += r; e[4] += g; e[5] += bb; e[6]++; (Y - y < 0.5 ? e[7]++ : e[8]++); } }
+  const cells = [...V.values()], rgb = cells.map(e => [e[3] / e[6] * 255, e[4] / e[6] * 255, e[5] / e[6] * 255]), pal = BP.clean ? bpKmeans(rgb.filter((_, i) => i % 3 === 0), 8) : null;
+  BP.mcells = cells.map((e, i) => [e[0], e[1], e[2], pal ? pal.near(rgb[i]) : bpNear(...rgb[i]), e[8] === 0 ? 1 : e[7] === 0 ? 2 : 0]);   /* 只碰到下半＝下半磚 */
+  Object.assign(BP, { W, H, D }); BP.mask = []; BP.col = []; BP.half = null; const fd = [];
+  for (let x = 0; x < W; x++) { BP.mask[x] = Array(H).fill(false); BP.col[x] = Array(H).fill(0); fd[x] = Array(H).fill(1e9); }
+  for (const [x, y, d, k] of BP.mcells) if (d < fd[x][y]) { fd[x][y] = d; BP.mask[x][y] = true; BP.col[x][y] = k; }   /* 正面看到的那格 */
+  if (BP.lay >= H) BP.lay = H - 1; }
+function bpUIModel(box) { const b = (id, t, on) => `<button class="btn sm ${on ? '' : 'ghost'}" id="${id}">${t}</button>`;
+  box.innerHTML = `<div class="muted small">🧩 用 3D 模型做的（四面都照模型）</div><div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0"><span class="small">大小（寬幾格）</span>${b('bpWm', '−')}<b>${BP.W}</b>${b('bpWp', '＋')}</div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">${b('bpClean', '🎨 顏色整理', BP.clean)}${b('bpSt', '🪜 樓梯半磚', BP.st)}</div>
+    <div class="seg" style="margin:8px 0"><button id="bpV3" class="${BP.view === '3d' ? 'on' : ''}">🧊 3D</button><button id="bpVl" class="${BP.view === 'layer' ? 'on' : ''}">一層一層蓋</button></div>
+    ${BP.view === 'layer' ? `<div class="row" style="justify-content:center;gap:10px;margin:6px 0">${b('bpLm', '▼ 下一層')}<b>第 ${BP.lay + 1} 層 / 共 ${BP.H} 層</b>${b('bpLp', '▲ 上一層')}</div>` : `<div class="muted small">用手指轉、兩指捏可以放大縮小。紅色那條是正面</div>`}
+    <div id="b3Host" style="text-align:center;margin:6px 0"></div>
+    ${BP.view === 'layer' ? `<div class="muted small" style="margin-top:4px">這一層從上面看（下面是正面）。樓梯：粗黑線那邊是高的，淡的那半邊是低的（朝外）；半磚：中間一條白線，多一個點是上半磚</div>` : ''}
+    <div style="overflow-x:auto;text-align:center;margin:6px 0" ${BP.view === '3d' ? 'hidden' : ''}><canvas id="bpCv" style="max-width:100%;image-rendering:pixelated;border-radius:6px"></canvas></div>
+    ${bpInfo()}<div style="height:10px"></div><button class="btn full" id="bpSave">💾 存成一張圖（全部的層）</button>`;
+  const on = (id, f) => { const e = $('#' + id); if (e) e.onclick = () => { f(); bpUI(); }; };
+  on('bpWm', () => { BP.W = Math.max(8, BP.W - 4); B3.kept = false; bpVoxel(); }); on('bpWp', () => { BP.W = Math.min(80, BP.W + 4); B3.kept = false; bpVoxel(); });
+  on('bpClean', () => { BP.clean = !BP.clean; bpVoxel(); }); on('bpSt', () => { BP.st = !BP.st; });
+  on('bpVl', () => { BP.view = 'layer'; }); on('bpV3', () => { BP.view = '3d'; B3.kept = false; }); on('bpLm', () => { BP.lay = Math.max(0, BP.lay - 1); }); on('bpLp', () => { BP.lay = Math.min(BP.H - 1, BP.lay + 1); });
+  bpDraw(); b3Show($('#b3Host'), BP.view === 'layer' ? BP.lay : null); $('#bpSave').onclick = bpSave; }
 </script>
 </body>
 </html>
