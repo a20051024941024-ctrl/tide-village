@@ -241,7 +241,7 @@ async function panelView() { const e = EP, i = V.i, P = e.panels[i]; setHead(`${
   $('#pPrev').onclick = () => { V.i = i - 1; V.sel = null; history.replaceState({ v: 'panel' }, ''); render(); }; $('#pNext').onclick = () => { V.i = i + 1; V.sel = null; history.replaceState({ v: 'panel' }, ''); render(); };
   bindDrag(); selBar(); }
 function draw() { if (!CV) return; const c = CV.getContext('2d'); drawPanel(c, EP, V.i, IMG, V.sel); }
-function selBar() { const e = V.sel, b = $('#selBar'); if (!b) return; if (!e) { b.innerHTML = `<div class="small muted">點字框可以選它、拖它；對話框選起來後，拖紅點可以移動尾巴。</div>`; return; }
+function selBar() { const e = V.sel, b = $('#selBar'); if (!b) return; if (!e) { b.innerHTML = `<div class="small muted">左右滑可以換格。點字框可以選它、拖它；對話框選起來後，拖紅點可以移動尾巴。</div>`; return; }
   b.innerHTML = `<div class="card row" style="padding:8px"><button class="btn sm" id="sTxt">✏️ 改字</button><button class="btn sm ghost" id="sMinus">字小</button><button class="btn sm ghost" id="sPlus">字大</button>${e.t === 'b' ? `<button class="btn sm ghost" id="sTail">${e.tx != null ? '拿掉尾巴' : '加尾巴'}</button>` : ''}<button class="btn sm ghost" id="sDel">🗑</button></div>`;
   $('#sTxt').onclick = () => editText(e); $('#sMinus').onclick = () => { e.s = Math.max(24, e.s - 4); saveEp(); draw(); }; $('#sPlus').onclick = () => { e.s = Math.min(110, e.s + 4); saveEp(); draw(); };
   const st = $('#sTail'); if (st) st.onclick = () => { if (e.tx != null) { delete e.tx; delete e.ty; } else { e.tx = e.x + 80; e.ty = e.y + 300; } saveEp(); draw(); selBar(); };
@@ -251,10 +251,14 @@ function bindDrag() { let drag = null; const pt = ev => { const r = CV.getBoundi
   CV.onpointerdown = ev => { const [x, y] = pt(ev), P = EP.panels[V.i]; let hit = null, mode = 'move';
     if (V.sel && V.sel.tx != null && Math.hypot(x - V.sel.tx, y - V.sel.ty) < 60) { hit = V.sel; mode = 'tail'; }
     else for (let k = P.els.length - 1; k >= 0; k--) { const b = P.els[k]._bb; if (b && x >= b[0] - 10 && x <= b[0] + b[2] + 10 && y >= b[1] - 10 && y <= b[1] + b[3] + 10) { hit = P.els[k]; break; } }
-    V.sel = hit; draw(); selBar(); if (!hit) return; CV.setPointerCapture(ev.pointerId); drag = { mode, x, y, ox: hit.x, oy: hit.y, otx: hit.tx, oty: hit.ty }; ev.preventDefault(); };
-  CV.onpointermove = ev => { if (!drag || !V.sel) return; const [x, y] = pt(ev), dx = x - drag.x, dy = y - drag.y, e = V.sel;
+    V.sel = hit; draw(); selBar(); if (!hit) { CV.setPointerCapture(ev.pointerId); drag = { mode: 'swipe', cx: ev.clientX, cy: ev.clientY, t: Date.now() }; return; } CV.setPointerCapture(ev.pointerId); drag = { mode, x, y, ox: hit.x, oy: hit.y, otx: hit.tx, oty: hit.ty }; ev.preventDefault(); };
+  CV.onpointermove = ev => { if (!drag || drag.mode === 'swipe' || !V.sel) return; const [x, y] = pt(ev), dx = x - drag.x, dy = y - drag.y, e = V.sel;
     if (drag.mode === 'tail') { e.tx = Math.round(drag.otx + dx); e.ty = Math.round(drag.oty + dy); } else { e.x = Math.round(drag.ox + dx); e.y = Math.round(drag.oy + dy); if (e.tx != null) { e.tx = Math.round(drag.otx + dx); e.ty = Math.round(drag.oty + dy); } } draw(); };
-  CV.onpointerup = CV.onpointercancel = () => { if (drag) saveEp(); drag = null; }; }
+  CV.onpointerup = CV.onpointercancel = ev => { if (drag && drag.mode === 'swipe') { swipeEnd(drag, ev); drag = null; return; } if (drag) saveEp(); drag = null; }; }
+/* 左右滑換格：往左滑＝下一格、往右滑＝上一格（點到字框就是拖字框，不會換格） */
+function swipeEnd(d, ev) { const dx = ev.clientX - d.cx, dy = ev.clientY - d.cy; if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.4 || Date.now() - d.t > 800) return; const n = V.i + (dx < 0 ? 1 : -1); if (n < 0 || n > 5) return toast(n < 0 ? '已經是第 1 格' : '已經是最後一格'); V.i = n; V.sel = null; history.replaceState({ v: 'panel' }, ''); render().then(() => { const c = $('#cv'); if (c && c.animate) c.animate([{ transform: `translateX(${dx < 0 ? 40 : -40}px)`, opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'ease-out' }); }); }
+let sw0 = null; $('#main').addEventListener('touchstart', ev => { if (V.view !== 'panel' || ev.target.id === 'cv' || ev.touches.length > 1) { sw0 = null; return; } const t = ev.touches[0]; sw0 = { cx: t.clientX, cy: t.clientY, t: Date.now() }; }, { passive: true });
+$('#main').addEventListener('touchend', ev => { if (!sw0 || V.view !== 'panel') return; const t = ev.changedTouches[0]; swipeEnd(sw0, t); sw0 = null; }, { passive: true });
 
 /* ---------- 輸出 ---------- */
 async function exportEp() { const e = EP, files = [], urls = []; toast('做圖中…'); await document.fonts.ready;
