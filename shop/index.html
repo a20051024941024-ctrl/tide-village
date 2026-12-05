@@ -776,7 +776,7 @@ function bpUI() { const box = $('#bpBox'); if (!box) return; if (BP.mdl) return 
     <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0"><span class="small">形狀</span>${b('bpShT', '🏯 四面一樣（塔、城堡）', BP.shape === 'tower')}${b('bpShF', '🏠 只有正面（房子）', BP.shape === 'flat')}</div>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">${b('bpSky', '☁️ 挖掉天空草地', BP.sky)}${b('bpClean', '🎨 顏色整理', BP.clean)}${b('bpSt', '🪜 樓梯半磚', BP.st)}${BP.shape === 'flat' ? b('bpRoof', '🏠 屋頂往後拉', BP.roof) : ''}</div>
     <div class="seg" style="margin:8px 0"><button id="bpV3" class="${BP.view === '3d' ? 'on' : ''}">🧊 3D</button><button id="bpVl" class="${BP.view === 'layer' ? 'on' : ''}">一層一層蓋</button><button id="bpVf" class="${BP.view === 'front' ? 'on' : ''}">修正面</button></div>
-    ${BP.view === 'layer' ? `<div class="row" style="justify-content:center;gap:10px;margin:6px 0">${b('bpLm', '▼ 下一層')}<b>第 ${BP.lay + 1} 層 / 共 ${BP.H} 層</b>${b('bpLp', '▲ 上一層')}</div>` : BP.view === 'front' ? `<div class="muted small">點一格可以挖掉或補回來（門口、窗戶、多出來的背景）</div>` : `<div class="muted small">用手指轉、兩指捏可以放大縮小。紅色那條是正面</div>`}
+    ${BP.view === 'layer' ? `<div class="row" style="justify-content:center;gap:10px;margin:6px 0">${b('bpLm', '▼ 下一層')}<b id="bpLayT">第 ${BP.lay + 1} 層 / 共 ${BP.H} 層</b>${b('bpLp', '▲ 上一層')}</div><input type="range" id="bpLayR" min="1" max="${BP.H}" value="${BP.lay + 1}" style="width:100%;margin:2px 0 6px">` : BP.view === 'front' ? `<div class="muted small">點一格可以挖掉或補回來（門口、窗戶、多出來的背景）</div>` : `<div class="muted small">用手指轉、兩指捏可以放大縮小。紅色那條是正面</div>`}
     ${BP.view !== 'front' ? `<div id="b3Host" style="text-align:center;margin:6px 0"></div>` : ''}
     ${BP.view === 'layer' ? `<div class="muted small" style="margin-top:4px">這一層從上面看（下面是正面）。樓梯：粗黑線那邊是高的，淡的那半邊是低的（朝外）；半磚：中間一條白線，多一個點是上半磚</div>` : ''}
     <div style="overflow-x:auto;text-align:center;margin:6px 0" ${BP.view === '3d' ? 'hidden' : ''}><canvas id="bpCv" style="max-width:100%;image-rendering:pixelated;border-radius:6px"></canvas></div>
@@ -786,7 +786,7 @@ function bpUI() { const box = $('#bpBox'); if (!box) return; if (BP.mdl) return 
   on('bpDm', () => { BP.D = Math.max(2, BP.D - 1); }); on('bpDp', () => { BP.D = Math.min(64, BP.D + 1); });
   on('bpSky', () => { BP.sky = !BP.sky; BP.off.clear(); }); on('bpClean', () => { BP.clean = !BP.clean; }); on('bpSt', () => { BP.st = !BP.st; }); on('bpShT', () => { BP.shape = 'tower'; BP.D = BP.W; B3.kept = false; }); on('bpShF', () => { BP.shape = 'flat'; BP.D = Math.max(4, Math.round(BP.W * 0.6)); B3.kept = false; }); on('bpRoof', () => { BP.roof = !BP.roof; });
   on('bpVf', () => { BP.view = 'front'; }); on('bpVl', () => { BP.view = 'layer'; }); on('bpV3', () => { BP.view = '3d'; B3.kept = false; }); on('bpLm', () => { BP.lay = Math.max(0, BP.lay - 1); }); on('bpLp', () => { BP.lay = Math.min(BP.H - 1, BP.lay + 1); });
-  bpDraw(); { const h3 = $('#b3Host'); if (h3) b3Show(h3, BP.view === 'layer' ? BP.lay : null); else b3Stop(); } $('#bpCv').onclick = e => { if (BP.view !== 'front' || !BP.s) return; const r = e.target.getBoundingClientRect(), k = e.target.width / r.width, x = Math.floor((e.clientX - r.left) * k / BP.s), y = BP.H - 1 - Math.floor((e.clientY - r.top) * k / BP.s);
+  bpDraw(); bpLayWire(); { const h3 = $('#b3Host'); if (h3) b3Show(h3, BP.view === 'layer' ? BP.lay : null); else b3Stop(); } $('#bpCv').onclick = e => { if (BP.view !== 'front' || !BP.s) return; const r = e.target.getBoundingClientRect(), k = e.target.width / r.width, x = Math.floor((e.clientX - r.left) * k / BP.s), y = BP.H - 1 - Math.floor((e.clientY - r.top) * k / BP.s);
     if (x < 0 || x >= BP.W || y < 0 || y >= BP.H) return; const key = x + ',' + y; BP.off.has(key) ? BP.off.delete(key) : BP.off.add(key); bpUI(); };
   $('#bpSave').onclick = bpSave; }
 async function bpSave() { if (B3.r && BP.view === 'layer') { const h3 = $('#b3Host'); if (h3) { await b3Show(h3, null); B3.r.render(B3.sc, B3.cam); } }
@@ -808,7 +808,7 @@ function bpSave2() { const { W, H, D } = BP, s = Math.max(6, Math.min(16, Math.f
 async function bpLoad(src) { const im = new Image(); im.crossOrigin = 'anonymous'; await new Promise((r, j) => { im.onload = r; im.onerror = j; im.src = src; }); BP.img = im; BP.mdl = null; BP.off.clear(); BP.view = '3d'; B3.kept = false; BP.lay = 0; bpUI(); }
 function bpOpen(src) { sheet(`<h2 style="margin:0 0 6px">📐 照片變建築圖</h2><div class="row" style="gap:6px"><button class="btn ghost" style="flex:1" id="bpPick">📷 選照片</button><button class="btn ghost" style="flex:1" id="bpGlb">🧩 上傳 3D 模型</button></div><input type="file" id="bpGlbIn" hidden><div id="bpBox" style="margin-top:8px"></div><div style="height:10px"></div><button class="btn full ghost" id="bpClose">關閉</button>`);
   $('#bpClose').onclick = () => { b3Stop(); closeSheet(); }; $('#bpPick').onclick = async () => { const f = await pickPhoto(); if (!f) return; const u = URL.createObjectURL(f); try { await bpLoad(u); } catch (e) { toast('這張照片打不開，換一張試試'); } };
-  BP.img = null; BP.mdl = null; bpUI(); $('#bpGlb').onclick = () => $('#bpGlbIn').click(); $('#bpGlbIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) bpGlbLoad(f); }; if (src) bpLoad(src).catch(() => toast('這張照片讀不到，先存到手機再用「選照片」', 4000)); }
+  if (src) { BP.img = null; BP.mdl = null; } bpUI(); $('#bpGlb').onclick = () => $('#bpGlbIn').click(); $('#bpGlbIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) bpGlbLoad(f); }; if (src) bpLoad(src).catch(() => toast('這張照片讀不到，先存到手機再用「選照片」', 4000)); }
 
 /* 🧊 3D 預覽：可以用手指轉、捏放大；「一層一層」時只顯示到那一層，最上面那層亮起來 */
 const B3 = { T: null, r: null, sc: null, cam: null, ctl: null, g: null, raf: 0, el: null };
@@ -858,10 +858,10 @@ async function bpGlbLoad(file) { const box = $('#bpBox'); if (box) box.innerHTML
         for (let i = gr.start; i + 2 < gr.start + gr.count; i += 3) { const ia = idx ? idx.getX(i) : i, ib = idx ? idx.getX(i + 1) : i + 1, ic = idx ? idx.getX(i + 2) : i + 2;
           tris.push({ p: [get(ia), get(ib), get(ic)], uv: U ? [[U.getX(ia), U.getY(ia)], [U.getX(ib), U.getY(ib)], [U.getX(ic), U.getY(ic)]] : null, vc: C ? [[C.getX(ia), C.getY(ia), C.getZ(ia)], [C.getX(ib), C.getY(ib), C.getZ(ib)], [C.getX(ic), C.getY(ic), C.getZ(ic)]] : null, tex, mc }); } } });
     if (!tris.length) throw new Error('empty');
-    BP.mdl = { tris }; BP.img = null; BP.W = 40; BP.view = '3d'; BP.lay = 0; B3.kept = false; bpVoxel(); bpUI(); }
+    BP.mdl = { tris }; BP.img = null; BP.mW = 40; BP.view = '3d'; BP.lay = 0; B3.kept = false; bpVoxel(); bpUI(); }
   catch (e) { console.warn(e); if (box) box.innerHTML = '<div class="muted small">這個模型讀不到。請用 .glb 檔（Meshy 下載時選 GLB）</div>'; } }
 function bpVoxel() { const { tris } = BP.mdl; let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (const t of tris) for (const q of t.p) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], q[k]); mx[k] = Math.max(mx[k], q[k]); }
-  const sz = [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]], sc = BP.W / Math.max(sz[0], sz[2], 1e-6), W = Math.max(1, Math.ceil(sz[0] * sc)), D = Math.max(1, Math.ceil(sz[2] * sc)), H = Math.max(1, Math.ceil(sz[1] * sc));
+  const sz = [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]], sc = BP.mW / Math.max(sz[0], sz[2], 1e-6), W = Math.max(1, Math.ceil(sz[0] * sc)), D = Math.max(1, Math.ceil(sz[2] * sc)), H = Math.max(1, Math.ceil(sz[1] * sc));
   const V = new Map(), step = 0.3;   /* 每 0.3 格取一個點，表面才不會漏洞 */
   for (const t of tris) { const [a, b, c] = t.p.map(q => [(q[0] - mn[0]) * sc, (q[1] - mn[1]) * sc, (mx[2] - q[2]) * sc]);   /* 模型 +Z 是正面 → d＝0 */
     const L1 = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L2 = Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]), n1 = Math.max(1, Math.ceil(L1 / step)), n2 = Math.max(1, Math.ceil(L2 / step));
@@ -878,19 +878,23 @@ function bpVoxel() { const { tris } = BP.mdl; let mn = [1e9, 1e9, 1e9], mx = [-1
   for (const [x, y, d, k] of BP.mcells) if (d < fd[x][y]) { fd[x][y] = d; BP.mask[x][y] = true; BP.col[x][y] = k; }   /* 正面看到的那格 */
   if (BP.lay >= H) BP.lay = H - 1; }
 function bpUIModel(box) { const b = (id, t, on) => `<button class="btn sm ${on ? '' : 'ghost'}" id="${id}">${t}</button>`;
-  box.innerHTML = `<div class="muted small">🧩 用 3D 模型做的（四面都照模型）</div><div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0"><span class="small">大小（寬幾格）</span>${b('bpWm', '−')}<b>${BP.W}</b>${b('bpWp', '＋')}</div>
+  box.innerHTML = `<div class="muted small">🧩 用 3D 模型做的（四面都照模型）</div><div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0"><span class="small">大小（最長那邊幾格）</span>${b('bpWm', '−')}<b>${BP.mW}</b>${b('bpWp', '＋')}</div>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">${b('bpClean', '🎨 顏色整理', BP.clean)}${b('bpSt', '🪜 樓梯半磚', BP.st)}</div>
     <div class="seg" style="margin:8px 0"><button id="bpV3" class="${BP.view === '3d' ? 'on' : ''}">🧊 3D</button><button id="bpVl" class="${BP.view === 'layer' ? 'on' : ''}">一層一層蓋</button></div>
-    ${BP.view === 'layer' ? `<div class="row" style="justify-content:center;gap:10px;margin:6px 0">${b('bpLm', '▼ 下一層')}<b>第 ${BP.lay + 1} 層 / 共 ${BP.H} 層</b>${b('bpLp', '▲ 上一層')}</div>` : `<div class="muted small">用手指轉、兩指捏可以放大縮小。紅色那條是正面</div>`}
+    ${BP.view === 'layer' ? `<div class="row" style="justify-content:center;gap:10px;margin:6px 0">${b('bpLm', '▼ 下一層')}<b id="bpLayT">第 ${BP.lay + 1} 層 / 共 ${BP.H} 層</b>${b('bpLp', '▲ 上一層')}</div><input type="range" id="bpLayR" min="1" max="${BP.H}" value="${BP.lay + 1}" style="width:100%;margin:2px 0 6px">` : `<div class="muted small">用手指轉、兩指捏可以放大縮小。紅色那條是正面</div>`}
     <div id="b3Host" style="text-align:center;margin:6px 0"></div>
     ${BP.view === 'layer' ? `<div class="muted small" style="margin-top:4px">這一層從上面看（下面是正面）。樓梯：粗黑線那邊是高的，淡的那半邊是低的（朝外）；半磚：中間一條白線，多一個點是上半磚</div>` : ''}
     <div style="overflow-x:auto;text-align:center;margin:6px 0" ${BP.view === '3d' ? 'hidden' : ''}><canvas id="bpCv" style="max-width:100%;image-rendering:pixelated;border-radius:6px"></canvas></div>
     ${bpInfo()}<div style="height:10px"></div><button class="btn full" id="bpSave">💾 存成一張圖（全部的層）</button>`;
   const on = (id, f) => { const e = $('#' + id); if (e) e.onclick = () => { f(); bpUI(); }; };
-  on('bpWm', () => { BP.W = Math.max(8, BP.W - 4); B3.kept = false; bpVoxel(); }); on('bpWp', () => { BP.W = Math.min(80, BP.W + 4); B3.kept = false; bpVoxel(); });
+  on('bpWm', () => { BP.mW = Math.max(8, BP.mW - 4); B3.kept = false; bpVoxel(); }); on('bpWp', () => { BP.mW = Math.min(80, BP.mW + 4); B3.kept = false; bpVoxel(); });
   on('bpClean', () => { BP.clean = !BP.clean; bpVoxel(); }); on('bpSt', () => { BP.st = !BP.st; });
   on('bpVl', () => { BP.view = 'layer'; }); on('bpV3', () => { BP.view = '3d'; B3.kept = false; }); on('bpLm', () => { BP.lay = Math.max(0, BP.lay - 1); }); on('bpLp', () => { BP.lay = Math.min(BP.H - 1, BP.lay + 1); });
-  bpDraw(); b3Show($('#b3Host'), BP.view === 'layer' ? BP.lay : null); $('#bpSave').onclick = bpSave; }
+  bpDraw(); bpLayWire(); b3Show($('#b3Host'), BP.view === 'layer' ? BP.lay : null); $('#bpSave').onclick = bpSave; }
+
+/* 層數用拉的：拖拉的時候只換那一層的圖，不整個重畫 */
+function bpLayWire() { const r = $('#bpLayR'); if (!r) return; let t = 0; const upd = () => { BP.lay = +r.value - 1; const lt = $('#bpLayT'); if (lt) lt.textContent = `第 ${BP.lay + 1} 層 / 共 ${BP.H} 層`; bpDraw(); const h3 = $('#b3Host'); if (h3) b3Show(h3, BP.lay); };
+  r.oninput = () => { clearTimeout(t); t = setTimeout(upd, 60); }; r.onchange = upd; }
 </script>
 </body>
 </html>
