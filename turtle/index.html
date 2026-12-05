@@ -22,7 +22,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1f5f73;font-family:sy
 canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 .ui{position:fixed;z-index:5}
 .pill{background:#fffaf0e8;border-radius:14px;padding:6px 10px;font-weight:800;font-size:13px;box-shadow:0 2px 6px #0003}
-#tl{left:10px;top:8px;min-width:170px}
+#tl{left:10px;top:8px;min-width:170px;font-size:12px;padding:5px 9px}#tl .muted{font-size:11px}#tl .bar{height:6px;margin-top:2px}
 #tr{right:10px;top:8px;display:flex;gap:6px;align-items:flex-start}
 #res{display:flex;gap:8px;flex-wrap:wrap;max-width:46vw;justify-content:flex-end}
 .bar{height:8px;border-radius:9px;background:#0002;overflow:hidden;margin-top:4px}.bar i{display:block;height:100%}
@@ -61,7 +61,7 @@ input[type=text]{width:100%;font:inherit;font-size:16px;padding:10px;border-radi
 </head>
 <body>
 <canvas id="cv"></canvas>
-<div id="tl" class="ui pill" hidden><div id="clock">☀️ 白天</div><div class="muted" id="fireT">營火</div><div class="bar"><i id="fireB" style="background:#f08a2c;width:100%"></i></div><div class="muted" style="margin-top:4px">我的血量</div><div class="bar"><i id="hpB" style="background:#e14b4b;width:100%"></i></div></div>
+<div id="tl" class="ui pill" hidden><div id="clock">☀️ 白天</div><div class="muted" id="fireT">營火</div><div class="bar"><i id="fireB" style="background:#f08a2c;width:100%"></i></div><div class="muted" style="margin-top:4px">我的血量</div><div class="bar"><i id="hpB" style="background:#e14b4b;width:100%"></i></div><div class="muted" style="margin-top:4px" id="turT">🐢 烏龜</div><div class="row" style="gap:4px;flex-wrap:nowrap"><div class="bar" style="flex:1"><i id="tfB" style="background:#d9a441;width:80%"></i></div><div class="bar" style="flex:1"><i id="tmB" style="background:#e86fae;width:70%"></i></div></div></div>
 <div id="tr" class="ui" hidden><div id="res" class="pill"></div><button id="menuB">⋯</button></div>
 <div id="bp" class="ui"></div>
 <div id="tools" class="ui" hidden></div>
@@ -93,7 +93,13 @@ const BUILDS = {
   wood: { n: '木牆', c: { wood: 3 }, hp: 140, r: 22 },
   stone: { n: '石牆', c: { stone: 3 }, hp: 340, r: 22 },
   tower: { n: '箭塔', c: { wood: 5, stone: 3 }, hp: 200, r: 24 },
-  spike: { n: '尖刺', c: { wood: 2 }, hp: 60, r: 18 } };
+  spike: { n: '尖刺', c: { wood: 2 }, hp: 60, r: 18 },
+  house: { n: '小屋', c: { wood: 6, stone: 2 }, hp: 260, r: 30 },
+  screen: { n: '擋風牆', c: { wood: 4 }, hp: 120, r: 20 } };
+const JOBS = [{ k: 'fish', i: '🎣', n: '釣魚', tool: 'rod' }, { k: 'farm', i: '🌱', n: '種田', tool: 'hoe' }, { k: 'cook', i: '🍳', n: '煮飯', tool: 'pan' }, { k: 'fix', i: '🔨', n: '修牆', tool: 'ham' }];
+const VNAMES = ['小麥', '阿貝', '豆豆', '小石', '米粒', '阿海', '小芽', '圓圓'];
+const FEED = { x: RX - 110, y: 0 };
+const FOODS = [{ k: 'veg', n: '菜', f: 12, m: 2 }, { k: 'fish', n: '魚', f: 10, m: 2 }, { k: 'grill', n: '烤魚', f: 18, m: 4 }, { k: 'salad', n: '蔬菜沙拉', f: 22, m: 8 }, { k: 'soup', n: '海鮮湯', f: 30, m: 10 }];
 const RECIPES = [
   { k: 'grill', n: '烤魚', i: '🐟', c: { fish: 1 }, d: '補 40 血' },
   { k: 'soup', n: '海鮮湯', i: '🍲', c: { fish: 2, veg: 1 }, d: '補 100 血＋攻擊變強 90 秒' },
@@ -114,7 +120,8 @@ let toastT = 0; function msg(t, ms = 2600) { const e = $('#msg'); e.textContent 
 const LS = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 
 /* ---------- 世界（只有房主在算） ---------- */
-function newWorld() { return { seq: 1, phase: 'day', t: 0, night: 1, fire: { hp: 500, max: 500 }, pool: { wood: 6, stone: 3, fish: 1, veg: 0, grill: 1, soup: 0, salad: 0 }, builds: [], plots: PLOTS.map(() => ({ st: 0, t: 0 })), drops: [], mons: [], waves: [], boss: false, bossDead: false }; }
+function newWorld() { return { seq: 1, phase: 'day', t: 0, night: 1, fire: { hp: 500, max: 500 }, pool: { wood: 6, stone: 3, fish: 1, veg: 0, grill: 1, soup: 0, salad: 0 }, builds: [], plots: PLOTS.map(() => ({ st: 0, t: 0, fog: 0 })), drops: [], mons: [], waves: [], boss: false, bossDead: false, vils: [newVil(0, 'farm'), newVil(1, 'fish')], tur: { food: 80, mood: 70 }, fog: null, fogDay: 0 }; }
+function newVil(i, job) { return { id: 1000 + i, name: VNAMES[i % VNAMES.length], col: (i + 2) % 6, job, x: rnd(-120, 120), y: rnd(80, 180), hp: 60, max: 60, t: 0, down: false, hide: false, walk: 0, dir: 0 }; }
 let W = newWorld();
 const me = { id: Math.random().toString(36).slice(2, 9), name: LS.get('tt_name', ''), col: LS.get('tt_col', 0), x: 0, y: 120, dir: 0, tool: 'sword', hp: 100, max: 100, down: 0, swing: 0, fish: null, buff: { spd: 0, atk: 0 }, walk: 0, cook: null, bsel: 'wood' };
 const others = new Map();
@@ -123,7 +130,7 @@ const NET = { on: false, host: true, ch: null, room: '', lastSnap: 0 };
 /* ---------- 房主：處理動作 ---------- */
 function canPay(c) { return Object.entries(c).every(([k, v]) => (W.pool[k] || 0) >= v); }
 function pay(c) { for (const [k, v] of Object.entries(c)) W.pool[k] -= v; }
-function placeOk(type, x, y) { if (!inShell(x, y, 0.9)) return '要蓋在龜殼上'; if (Math.hypot(x, y) < 80) return '離營火太近'; if (Math.hypot(x - STOVE.x, y - STOVE.y) < 70) return '擋到廚房了'; if (PLOTS.some(p => Math.abs(p.x - x) < 60 && Math.abs(p.y - y) < 60)) return '擋到田了'; if (W.builds.some(b => Math.hypot(b.x - x, b.y - y) < 38)) return '這裡已經有東西'; return ''; }
+function placeOk(type, x, y) { if (!inShell(x, y, 0.9)) return '要蓋在龜殼上'; if (Math.hypot(x, y) < 80) return '離營火太近'; if (Math.hypot(x - STOVE.x, y - STOVE.y) < 70) return '擋到廚房了'; if (Math.hypot(x - FEED.x, y - FEED.y) < 80) return '擋到餵食台了'; if (PLOTS.some(p => Math.abs(p.x - x) < 60 && Math.abs(p.y - y) < 60)) return '擋到田了'; if (W.builds.some(b => Math.hypot(b.x - x, b.y - y) < 38)) return '這裡已經有東西'; return ''; }
 function act(a, from) {
   const P = W.pool;
   if (a.k === 'hit') { for (const m of W.mons) { if (Math.hypot(m.x - a.x, m.y - a.y) < a.r + MONS[m.t].r) { m.hp -= a.dmg; m.hit = 0.2; if (a.pull) { const d = Math.hypot(a.px - m.x, a.py - m.y) || 1; m.x += (a.px - m.x) / d * Math.min(90, d - 30); m.y += (a.py - m.y) / d * Math.min(90, d - 30); } } } }
@@ -136,7 +143,11 @@ function act(a, from) {
   else if (a.k === 'cook') { const R = RECIPES.find(r => r.k === a.r); if (!R) return; if (!canPay(R.c)) return tell(from, '食材不夠'); pay(R.c); P[R.k]++; }
   else if (a.k === 'eat') { if (P[a.r] > 0) P[a.r]--; }
   else if (a.k === 'night') { if (W.phase === 'day') { W.t = DAY; } }
+  else if (a.k === 'job') { const v = W.vils.find(v => v.id === a.id); if (v && JOBS.some(j => j.k === a.job)) { v.job = a.job; v.t = 0; } }
+  else if (a.k === 'feed') { const F = FOODS.find(f => f.k === a.f); if (!F) return; if (!(P[F.k] > 0)) return tell(from, '沒有' + F.n + '了'); P[F.k]--; W.tur.food = Math.min(100, W.tur.food + F.f); W.tur.mood = Math.min(100, W.tur.mood + F.m); tell(from, '🐢 烏龜吃了' + F.n + '，看起來很開心'); }
+  else if (a.k === 'pet') { petCd[from] = petCd[from] || 0; if (Date.now() - petCd[from] < 20000) return tell(from, '烏龜剛被摸過，等一下再摸'); petCd[from] = Date.now(); W.tur.mood = Math.min(100, W.tur.mood + 3); tell(from, '🐢 烏龜瞇起眼睛，心情變好了'); }
 }
+const petCd = {};
 function tell(id, t) { if (id === me.id) msg(t); else netSend('tell', { to: id, t }); }
 
 /* ---------- 房主：每一格的世界 ---------- */
@@ -145,11 +156,12 @@ function hostStep(dt) {
   W.t += dt;
   const players = [me, ...others.values()].filter(p => !p.down);
   if (W.phase === 'day') {
-    dropT += dt; if (dropT > 9 && W.drops.length < 10) { dropT = 0; const a = rnd(0, 6.28), k = 0.84; W.drops.push({ id: W.seq++, k: Math.random() < 0.62 ? 'wood' : 'stone', n: 2, x: Math.cos(a) * RX * Math.sqrt(k), y: Math.sin(a) * RY * Math.sqrt(k) }); }
+    dropT += dt; if (dropT > (W.tur.mood < 30 ? 18 : 9) && W.drops.length < 10) { dropT = 0; const a = rnd(0, 6.28), k = 0.84; W.drops.push({ id: W.seq++, k: Math.random() < 0.62 ? 'wood' : 'stone', n: 2, x: Math.cos(a) * RX * Math.sqrt(k), y: Math.sin(a) * RY * Math.sqrt(k) }); }
+    fogStep(dt);
     if (W.t >= DAY) startNight();
   } else {
     while (W.waves.length && W.t >= W.waves[0].at) spawnWave(W.waves.shift());
-    for (const m of W.mons) monStep(m, dt, players);
+    const tg = players.concat(W.vils.filter(v => !v.hide && !v.down)); for (const m of W.mons) monStep(m, dt, tg);
     for (const b of W.builds) if (b.t === 'tower') { b.cd -= dt; if (b.cd <= 0) { let best = null, bd = 280; for (const m of W.mons) { const d = Math.hypot(m.x - b.x, m.y - b.y); if (d < bd) { bd = d; best = m; } } if (best) { b.cd = 0.8; best.hp -= 12; best.hit = 0.2; W.fx = (W.fx || []); W.fx.push([b.x, b.y - 30, best.x, best.y]); } } }
     for (const m of W.mons) if (m.hp <= 0) killMon(m);
     W.mons = W.mons.filter(m => m.hp > 0);
@@ -158,8 +170,32 @@ function hostStep(dt) {
     if (W.t >= NIGHT) endNight();
   }
   for (const p of W.plots) if (p.st === 1) { p.t += dt; if (p.t >= 40) p.st = 2; }
+  for (const v of W.vils) vilStep(v, dt);
+  const T = W.tur; T.food = Math.max(0, T.food - dt * 0.1); if (T.food < 25) T.mood = Math.max(0, T.mood - dt * 0.05);
   saveT += dt; if (saveT > 15) { saveT = 0; save(); }
 }
+/* ---------- AI 村民：白天照分配的工作做事，晚上躲進小屋 ---------- */
+function vilGo(v, x, y, dt, sp = 90) { const dx = x - v.x, dy = y - v.y, d = Math.hypot(dx, dy); if (d < 8) return true; const s = Math.min(d, sp * dt); v.x += dx / d * s; v.y += dy / d * s; v.dir = Math.atan2(dy, dx); v.walk += dt * 10; return false; }
+function nearestHouse(v) { let best = null, bd = 1e9; for (const b of W.builds) if (b.t === 'house') { const d = Math.hypot(b.x - v.x, b.y - v.y); if (d < bd) { bd = d; best = b; } } return best; }
+function vilStep(v, dt) { if (v.down) return; v.t += dt;
+  if (W.phase === 'night') { const h = nearestHouse(v); if (h) { if (vilGo(v, h.x, h.y + 20, dt, 130)) v.hide = true; } else { v.hide = false; vilGo(v, (v.id % 3 - 1) * 40, 70, dt, 130); } return; }
+  v.hide = false; const P = W.pool;
+  if (v.job === 'fish') { const a = v.id * 1.7, k = Math.sqrt(0.86); if (vilGo(v, Math.cos(a) * RX * k, Math.sin(a) * RY * k, dt) && v.t > 14) { v.t = 0; P.fish++; } }
+  else if (v.job === 'farm') { let i = W.plots.findIndex(p => p.st === 2); if (i < 0) i = W.plots.findIndex(p => p.st === 0); if (i < 0) { vilGo(v, -470, -60, dt); return; } const pl = PLOTS[i]; if (vilGo(v, pl.x, pl.y + 36, dt) && v.t > 3) { v.t = 0; const p = W.plots[i]; if (p.st === 2) { p.st = 0; P.veg += 2; } else if (p.st === 0) { p.st = 1; p.t = 0; } } }
+  else if (v.job === 'cook') { if (vilGo(v, STOVE.x, STOVE.y + 44, dt) && v.t > 16) { v.t = 0; const R = canPay(RECIPES[1].c) ? RECIPES[1] : P.fish >= 1 && P.grill < 4 ? RECIPES[0] : P.veg >= 2 && P.salad < 4 ? RECIPES[2] : null; if (R) { pay(R.c); P[R.k]++; } } }
+  else if (v.job === 'fix') { let best = null, bd = 1e9; for (const b of W.builds) if (b.hp < b.max) { const d = Math.hypot(b.x - v.x, b.y - v.y); if (d < bd) { bd = d; best = b; } } if (!best) { vilGo(v, 60, 90, dt); return; } if (vilGo(v, best.x, best.y + 34, dt) && v.t > 2) { v.t = 0; if (P.wood > 0) { P.wood--; best.hp = Math.min(best.max, best.hp + 25); } } } }
+function morningVils() { let ate = 0, hungry = 0; for (const v of W.vils) { if (v.hp >= v.max && !v.down) continue; const k = ['grill', 'salad', 'soup'].find(k => W.pool[k] > 0); if (k) { W.pool[k]--; v.hp = v.max; ate++; } else { v.hp = Math.max(v.hp, v.max * 0.4); hungry++; } v.down = false; }
+  const houses = W.builds.filter(b => b.t === 'house').length, cap = Math.min(8, 2 + houses * 2); let note = '';
+  if (W.vils.length < cap) { const i = W.vils.length; W.vils.push(newVil(i, JOBS[i % 4].k)); note += `　👋 新村民「${VNAMES[i % VNAMES.length]}」來投靠了`; } else if (houses * 2 + 2 <= W.vils.length && W.vils.length < 8) note += '　（多蓋小屋，會有新村民來）';
+  if (hungry) note += `　🍽 ${hungry} 個受傷的村民沒東西吃，只恢復一點`; return note; }
+function turtleMorning() { const T = W.tur; let note = ''; if (T.mood >= 70) { for (const k of ['wood', 'stone', 'fish']) W.drops.push({ id: W.seq++, k, n: 3, x: FEED.x - rnd(20, 90), y: rnd(-80, 80) }); note = '　🎁 烏龜心情很好，從海裡叼來禮物'; } else if (T.mood < 30) note = '　😞 烏龜不開心，漂來的材料變少了'; if (T.food < 25) note += '　🐢 烏龜肚子好餓，去餵食台餵牠'; return note; }
+/* 毒霧：第 2 天起，白天會有一次從一邊飄過整個龜殼。在霧裡的菜會枯掉（擋風牆旁邊的不會），人會慢慢掉血 */
+function fogStep(dt) { if (!W.fog && W.night >= 2 && W.fogDay !== W.night && W.t > 50 && W.t < DAY - 70) { W.fogDay = W.night; const side = Math.random() < 0.5 ? -1 : 1; W.fog = { side, t: -10, dur: 45 }; bc(`⚠️ 毒霧要從${side < 0 ? '左' : '右'}邊飄過來了！快收成，或在田旁邊蓋擋風牆`); }
+  const F = W.fog; if (!F) return; F.t += dt; if (F.t > F.dur) { W.fog = null; return; } if (F.t < 0) return;
+  const cx = fogX(), shield = (x, y) => W.builds.some(b => b.t === 'screen' && Math.hypot(b.x - x, b.y - y) < 130);
+  PLOTS.forEach((pl, i) => { const p = W.plots[i]; if (p.st > 0 && Math.abs(pl.x - cx) < 250 && !shield(pl.x, pl.y)) { p.fog = (p.fog || 0) + dt; if (p.fog > 6) { p.st = 0; p.t = 0; p.fog = 0; bc('🥀 有一塊田被毒霧弄枯了'); } } });
+  for (const v of W.vils) if (!v.down && Math.abs(v.x - cx) < 250 && !shield(v.x, v.y)) { v.hp -= 2 * dt; if (v.hp <= 0) { v.hp = 0; v.down = true; } } }
+function fogX() { const F = W.fog; if (!F || F.t < 0) return 1e9; const k = F.t / F.dur; return F.side * RX * 1.3 * (1 - 2 * k); }
 function startNight() { W.phase = 'night'; W.t = 0; W.mons = []; const n = W.night, pf = 1 + 0.5 * Math.max(0, playerCount() - 1), base = Math.round((5 + 4 * n) * pf);
   W.waves = [{ at: 2, c: Math.ceil(base * 0.35) }, { at: 55, c: Math.ceil(base * 0.35), ring: n >= 2 }, { at: 105, c: Math.ceil(base * 0.45), boss: n % 3 === 0 }];
   W.boss = n % 3 === 0; W.bossDead = false; bc('🌙 天黑了！第 ' + n + ' 晚，怪物要爬上龜殼了'); }
@@ -178,16 +214,16 @@ function monStep(m, dt, players) { const M = MONS[m.t]; m.cd -= dt; m.hit = Math
   if (d > reach) { const s = M.spd * dt; m.x += dx / d * s; m.y += dy / d * s; return; }
   if (m.cd > 0) return; m.cd = 1;
   if (tgt === 'fire') W.fire.hp -= M.dmg; else hurt(tgt, M.dmg); }
-function hurt(p, dmg) { if (p === me) myHurt(dmg); else netSend('hurt', { to: p.id, d: dmg }); }
+function hurt(p, dmg) { if (p.job) { p.hp -= dmg; if (p.hp <= 0) { p.hp = 0; p.down = true; bc('😵 村民「' + p.name + '」被打倒了，天亮要給他吃東西'); } return; } if (p === me) myHurt(dmg); else netSend('hurt', { to: p.id, d: dmg }); }
 function killMon(m) { if (m.t === 'boss') { W.pool.wood += 10; W.pool.stone += 10; W.bossDead = true; bc('🎉 打倒寄居蟹大將！烏龜準備出發（下一版開放新地方）'); return; }
   if (Math.random() < 0.35) W.drops.push({ id: W.seq++, k: Math.random() < 0.5 ? 'wood' : 'stone', n: 1, x: m.x, y: m.y }); }
-function endNight() { W.phase = 'day'; W.t = 0; W.mons = []; W.waves = []; W.night++; W.fire.hp = Math.min(W.fire.max, W.fire.hp + 150); bc('☀️ 天亮了！撐過一晚，怪物逃回海裡'); save(); }
+function endNight() { W.phase = 'day'; W.t = 0; W.mons = []; W.waves = []; W.night++; W.fire.hp = Math.min(W.fire.max, W.fire.hp + 150); W.tur.mood = Math.min(100, W.tur.mood + 5); bc('☀️ 天亮了！撐過一晚，怪物逃回海裡' + morningVils() + turtleMorning()); save(); }
 function failNight() { W.phase = 'day'; W.t = 0; W.mons = []; W.waves = [];
   W.builds = W.builds.filter(() => Math.random() < 0.5); for (const k of RN) W.pool[k] = Math.floor(W.pool[k] / 2); W.fire.hp = Math.round(W.fire.max * 0.6);
-  bc('💥 營火被打爛了…這晚失敗。一半的建築和材料沒了，天亮重新點火，再撐一次第 ' + W.night + ' 晚'); save(); }
+  W.tur.mood = Math.max(0, W.tur.mood - 20); bc('💥 營火被打爛了…這晚失敗。一半的建築和材料沒了，烏龜也嚇到了。再撐一次第 ' + W.night + ' 晚' + morningVils()); save(); }
 function bc(t) { msg(t, 4000); netSend('tell', { to: '*', t }); }
 function playerCount() { return 1 + others.size; }
-function save() { if (!NET.host) return; LS.set('tt_save', { night: W.night, fire: W.fire, pool: W.pool, builds: W.builds.map(b => ({ ...b, cd: 0 })), plots: W.plots, seq: W.seq, at: Date.now() }); }
+function save() { if (!NET.host) return; LS.set('tt_save', { night: W.night, fire: W.fire, pool: W.pool, builds: W.builds.map(b => ({ ...b, cd: 0 })), plots: W.plots, seq: W.seq, vils: W.vils, tur: W.tur, at: Date.now() }); }
 
 /* ---------- 我自己 ---------- */
 function myHurt(d) { if (me.down) return; me.hp -= d; flashT = 0.25; if (me.hp <= 0) { me.hp = 0; me.down = 8; msg('你倒下了… 8 秒後在營火旁邊起來'); } }
@@ -196,9 +232,13 @@ function tool() { return TOOLS.find(t => t.k === me.tool); }
 function front(d = 46) { return { x: me.x + Math.cos(me.dir) * d, y: me.y + Math.sin(me.dir) * d }; }
 function nearPlot() { let bi = -1, bd = 70; PLOTS.forEach((p, i) => { const d = Math.hypot(p.x - me.x, p.y - me.y); if (d < bd) { bd = d; bi = i; } }); return bi; }
 function nearBuild() { let best = null, bd = 64; for (const b of W.builds) { const d = Math.hypot(b.x - me.x, b.y - me.y); if (d < bd) { bd = d; best = b; } } return best; }
+function nearVil() { if (W.phase !== 'day') return null; let best = null, bd = 48; for (const v of W.vils) { if (v.hide) continue; const d = Math.hypot(v.x - me.x, v.y - me.y); if (d < bd) { bd = d; best = v; } } return best; }
+const nearFeed = () => Math.hypot(FEED.x - me.x, FEED.y - me.y) < 90;
 function nearEdge() { return edgeK(me.x, me.y) > 0.8; }
 function actionLabel() { if (me.down) return ['💤', '倒下中'];
   if (me.fish) return me.fish.st === 2 ? ['❗', '拉！'] : ['🎣', '等魚上鉤'];
+  if (nearFeed()) return ['🐢', '餵烏龜'];
+  if (nearVil()) return ['👥', '分配工作'];
   const t = me.tool;
   if (t === 'rod' && nearEdge() && !W.mons.length) return ['🎣', '甩竿'];
   if (t === 'hoe') { const i = nearPlot(); if (i >= 0) { const p = W.plots[i]; return p.st === 0 ? ['🌱', '種菜'] : p.st === 2 ? ['🥬', '收成'] : ['⏳', '還在長']; } }
@@ -208,6 +248,8 @@ function actionLabel() { if (me.down) return ['💤', '倒下中'];
 let cookT = 0;
 function pressA() { if (me.down) return;
   if (me.fish) { if (me.fish.st === 2) { doAct({ k: 'fish' }); msg('🐟 釣到一條魚！'); } else msg('太早拉了，魚跑掉了'); me.fish = null; return; }
+  if (nearFeed()) return feedMenu();
+  const nv = nearVil(); if (nv) return jobMenu(nv);
   const t = me.tool;
   if (t === 'rod' && nearEdge() && !W.mons.length) { me.fish = { st: 1, t: rnd(2, 5) }; return; }
   if (t === 'hoe') { const i = nearPlot(); if (i >= 0) { const p = W.plots[i]; if (p.st === 0) { doAct({ k: 'plant', i }); return; } if (p.st === 2) { doAct({ k: 'harvest', i }); msg('🥬 收成 2 顆菜'); return; } msg('菜還在長，再等一下'); return; } }
@@ -220,6 +262,10 @@ const costTxt = c => Object.entries(c).map(([k, v]) => RI[k] + v).join(' ');
 function cookMenu() { openPanel(`<h2>🍳 煮飯</h2><div class="muted">用大家一起的食材，煮好放進共同的料理箱</div>${RECIPES.map(r => `<button class="btn ${canPay(r.c) ? '' : 'g'}" data-r="${r.k}">${r.i} ${r.n}　<span style="font-weight:600">${costTxt(r.c)}・${r.d}</span></button>`).join('')}<button class="btn g" id="pc">關掉</button>`, () => {
   document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const R = RECIPES.find(r => r.k === b.dataset.r); if (!canPay(R.c)) return msg('食材不夠：' + costTxt(R.c)); closePanel(); me.cook = { r: R.k, t: 2 }; msg('煮' + R.n + '中…'); });
   $('#pc').onclick = closePanel; }); }
+function jobMenu(v) { openPanel(`<h2>👥 村民「${v.name}」</h2><div class="muted">現在在${JOBS.find(j => j.k === v.job).n}・血量 ${Math.round(v.hp)}/${v.max}。分配給他一個工作，他會自己去做；晚上會躲進小屋。</div>${JOBS.map(j => `<button class="btn ${j.k === v.job ? 'ok' : 'g'}" data-j="${j.k}">${j.i} ${j.n}</button>`).join('')}<button class="btn g" id="pc">關掉</button>`, () => {
+  document.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { doAct({ k: 'job', id: v.id, job: b.dataset.j }); if (!NET.host) v.job = b.dataset.j; msg(`${v.name} 去${JOBS.find(j => j.k === b.dataset.j).n}了`); closePanel(); }); $('#pc').onclick = closePanel; }); }
+function feedMenu() { const P = W.pool, T = W.tur; openPanel(`<h2>🐢 餵烏龜</h2><div class="muted">肚子 ${Math.round(T.food)}/100・心情 ${Math.round(T.mood)}/100。心情好會從海裡叼禮物來；餓太久心情會變差。</div>${FOODS.map(f => `<button class="btn ${P[f.k] > 0 ? 'ok' : 'g'}" data-f="${f.k}">${RI[f.k]} ${f.n} ×${P[f.k] || 0}　<span style="font-weight:600">肚子 +${f.f}・心情 +${f.m}</span></button>`).join('')}<button class="btn" id="pet">🤲 摸摸牠（心情 +3）</button><button class="btn g" id="pc">關掉</button>`, () => {
+  document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { if (!(W.pool[b.dataset.f] > 0)) return msg('沒有這個食物'); doAct({ k: 'feed', f: b.dataset.f }); closePanel(); }); $('#pet').onclick = () => { doAct({ k: 'pet' }); closePanel(); }; $('#pc').onclick = closePanel; }); }
 function eatMenu() { const P = W.pool; openPanel(`<h2>🍲 吃東西</h2><div class="muted">大家一起的料理箱，吃了有效果</div>${RECIPES.map(r => `<button class="btn ${P[r.k] > 0 ? 'ok' : 'g'}" data-e="${r.k}">${r.i} ${r.n} ×${P[r.k] || 0}　<span style="font-weight:600">${r.d}</span></button>`).join('')}<button class="btn g" id="pc">關掉</button>`, () => {
   document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { const k = b.dataset.e; if (!(W.pool[k] > 0)) return msg('沒有' + RECIPES.find(r => r.k === k).n + '了，去廚房煮'); doAct({ k: 'eat', r: k }); if (!NET.host) W.pool[k]--; eatFx(k); closePanel(); });
   $('#pc').onclick = closePanel; }); }
@@ -230,6 +276,7 @@ function myStep(dt) {
   me.swing = Math.max(0, me.swing - dt); me.buff.spd = Math.max(0, me.buff.spd - dt); me.buff.atk = Math.max(0, me.buff.atk - dt);
   if (me.fish) { me.fish.t -= dt; if (me.fish.st === 1 && me.fish.t <= 0) { me.fish.st = 2; me.fish.t = 0.9; } else if (me.fish.st === 2 && me.fish.t <= 0) { me.fish = null; msg('魚跑掉了，下次早一點按'); } }
   if (me.cook) { if (Math.hypot(STOVE.x - me.x, STOVE.y - me.y) > 100) { me.cook = null; msg('離開廚房，沒煮成'); } else { me.cook.t -= dt; if (me.cook.t <= 0) { doAct({ k: 'cook', r: me.cook.r }); msg('煮好了！放進料理箱 🍲'); me.cook = null; } } }
+  if (W.fog && Math.abs(me.x - fogX()) < 250 && !W.builds.some(b => b.t === 'screen' && Math.hypot(b.x - me.x, b.y - me.y) < 130)) { me.hp -= 3 * dt; if (me.hp <= 0) myHurt(1); }
   const v = input(), spd = 170 * (me.buff.spd > 0 ? 1.4 : 1) * (me.fish ? 0 : 1);
   if (v.m > 0.1) { me.dir = Math.atan2(v.y, v.x); const nx = me.x + v.x * spd * dt, ny = me.y + v.y * spd * dt; if (inShell(nx, ny, 0.97) && !W.builds.some(b => b.t !== 'spike' && Math.hypot(b.x - nx, b.y - ny) < BUILDS[b.t].r + 12)) { me.x = nx; me.y = ny; } else if (inShell(nx, me.y, 0.97)) me.x = nx; else if (inShell(me.x, ny, 0.97)) me.y = ny; me.walk += dt * 10; }
   for (const d of W.drops) if (Math.hypot(d.x - me.x, d.y - me.y) < 30 && !d.took) { d.took = true; doAct({ k: 'pick', id: d.id }); }
@@ -263,12 +310,13 @@ async function netOpen(room, host) { sbMod = sbMod || await import('https://cdn.
   ch.on('broadcast', { event: 'full' }, ({ payload: h }) => { if (h && h.to === me.id) { msg('這個房間已經 4 個人了'); leave(); } });
   await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('timeout')), 9000); ch.subscribe(st => { if (st === 'SUBSCRIBED') { clearTimeout(t); ok(); } if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { clearTimeout(t); no(new Error(st)); } }); }); }
 function netSend(ev, payload) { if (!NET.on || !NET.ch) return; if (ev === 'act') payload = { ...payload, from: me.id }; NET.ch.send({ type: 'broadcast', event: ev, payload }).catch(() => {}); }
-function snap() { return { ph: W.phase, t: Math.round(W.t * 10) / 10, n: W.night, f: [Math.round(W.fire.hp), W.fire.max], pool: W.pool, b: W.builds.map(b => [b.id, b.t, b.x, b.y, Math.round(b.hp), b.max]), pl: W.plots.map(p => [p.st, Math.round(p.t)]), d: W.drops.map(d => [d.id, d.k, Math.round(d.x), Math.round(d.y), d.n]), m: W.mons.map(m => [m.id, m.t, Math.round(m.x), Math.round(m.y), Math.round(m.hp), Math.round(m.max), m.hit > 0 ? 1 : 0, m.pop > 0 ? 1 : 0]), fx: W.fx || [], boss: W.boss }; }
+function snap() { return { ph: W.phase, t: Math.round(W.t * 10) / 10, n: W.night, f: [Math.round(W.fire.hp), W.fire.max], pool: W.pool, b: W.builds.map(b => [b.id, b.t, b.x, b.y, Math.round(b.hp), b.max]), pl: W.plots.map(p => [p.st, Math.round(p.t)]), d: W.drops.map(d => [d.id, d.k, Math.round(d.x), Math.round(d.y), d.n]), m: W.mons.map(m => [m.id, m.t, Math.round(m.x), Math.round(m.y), Math.round(m.hp), Math.round(m.max), m.hit > 0 ? 1 : 0, m.pop > 0 ? 1 : 0]), fx: W.fx || [], boss: W.boss, v: W.vils.map(v => [v.id, v.name, v.col, v.job, Math.round(v.x), Math.round(v.y), Math.round(v.hp), v.down ? 1 : 0, v.hide ? 1 : 0, Math.round(v.dir * 10) / 10]), tu: [Math.round(W.tur.food), Math.round(W.tur.mood)], fg: W.fog }; }
 function applySnap(s) { W.phase = s.ph; W.t = s.t; W.night = s.n; W.fire.hp = s.f[0]; W.fire.max = s.f[1]; W.pool = s.pool; W.boss = s.boss;
   W.builds = s.b.map(([id, t, x, y, hp, max]) => ({ id, t, x, y, hp, max })); W.plots = s.pl.map(([st, t]) => ({ st, t }));
   const took = new Set(W.drops.filter(d => d.took).map(d => d.id)); W.drops = s.d.map(([id, k, x, y, n]) => ({ id, k, x, y, n, took: took.has(id) }));
   const old = new Map(W.mons.map(m => [m.id, m])); W.mons = s.m.map(([id, t, x, y, hp, max, hit, pop]) => { const o = old.get(id); return { id, t, x: o ? o.x : x, y: o ? o.y : y, tx: x, ty: y, hp, max, hit: hit ? 0.2 : 0, pop: pop ? 0.3 : 0, ph: o ? o.ph : rnd(0, 6) }; });
-  for (const f of s.fx || []) FX.push({ a: f, t: 0.18 }); }
+  for (const f of s.fx || []) FX.push({ a: f, t: 0.18 });
+  const ov = new Map((W.vils || []).map(v => [v.id, v])); W.vils = (s.v || []).map(([id, name, col, job, x, y, hp, down, hide, dir]) => { const o = ov.get(id); return { id, name, col, job, x: o ? o.x : x, y: o ? o.y : y, tx: x, ty: y, hp, max: 60, down: !!down, hide: !!hide, dir, walk: o ? o.walk : 0 }; }); if (s.tu) W.tur = { food: s.tu[0], mood: s.tu[1] }; W.fog = s.fg || null; }
 let sendP = 0, sendS = 0;
 function netTick(dt) { if (!NET.on) return; sendP += dt; sendS += dt;
   if (sendP > 0.1) { sendP = 0; netSend('p', { id: me.id, name: me.name, col: me.col, x: Math.round(me.x), y: Math.round(me.y), dir: Math.round(me.dir * 100) / 100, tool: me.tool, hp: Math.round(me.hp), down: me.down > 0 ? 1 : 0, sw: me.swing > 0 ? 1 : 0, fi: me.fish ? 1 : 0 }); }
@@ -294,7 +342,7 @@ function drawWorld(now) {
   // 烏龜：腳、頭、尾巴
   const sk = night ? '#4f7a3a' : '#79b552', skD = night ? '#3c5f2c' : '#5d9441';
   for (const [x, y, a] of [[-560, -420, -2.3], [560, -420, -0.8], [-560, 420, 2.3], [560, 420, 0.8]]) { c.save(); c.translate(x, y); c.rotate(a + Math.sin(tt * 0.8 + x) * 0.08); c.fillStyle = sk; c.beginPath(); c.ellipse(60, 0, 120, 60, 0, 0, 7); c.fill(); c.restore(); }
-  c.fillStyle = sk; c.beginPath(); c.ellipse(RX + 120, 0, 150, 120, 0, 0, 7); c.fill(); c.fillStyle = '#222'; c.beginPath(); c.arc(RX + 190, -55, 14, 0, 7); c.arc(RX + 190, 55, 14, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(RX + 195, -59, 5, 0, 7); c.arc(RX + 195, 51, 5, 0, 7); c.fill();
+  c.fillStyle = sk; c.beginPath(); c.ellipse(RX + 120, 0, 150, 120, 0, 0, 7); c.fill(); turtleFace(c, tt);
   c.fillStyle = sk; c.beginPath(); c.moveTo(-RX - 10, -40); c.lineTo(-RX - 130, 0); c.lineTo(-RX - 10, 40); c.fill();
   // 龜殼
   c.fillStyle = night ? '#6b5a3c' : '#a8895a'; c.beginPath(); c.ellipse(0, 0, RX + 26, RY + 26, 0, 0, 7); c.fill();
@@ -306,6 +354,8 @@ function drawWorld(now) {
     if (s.st >= 1) { const g = s.st === 2 ? 1 : Math.min(1, s.t / 40); c.fillStyle = '#5cbf4a'; for (const [dx, dy] of [[-14, -12], [14, -12], [-14, 14], [14, 14]]) { c.beginPath(); c.ellipse(p.x + dx, p.y + dy, 4 + 8 * g, 3 + 6 * g, 0, 0, 7); c.fill(); } if (s.st === 2) { c.font = '22px sans-serif'; c.textAlign = 'center'; c.fillText('🥬', p.x, p.y + 8); } } });
   // 廚房
   c.fillStyle = '#8c8c8c'; rr(c, STOVE.x - 40, STOVE.y - 30, 80, 60, 10); c.fill(); c.fillStyle = '#555'; c.beginPath(); c.arc(STOVE.x, STOVE.y, 22, 0, 7); c.fill(); c.fillStyle = '#ffb347'; c.beginPath(); c.arc(STOVE.x, STOVE.y, 10 + Math.sin(tt * 8) * 2, 0, 7); c.fill(); c.font = '26px sans-serif'; c.textAlign = 'center'; c.fillText('🍳', STOVE.x, STOVE.y - 38);
+  // 餵食台
+  c.fillStyle = '#8a6a44'; rr(c, FEED.x - 34, FEED.y - 18, 68, 36, 10); c.fill(); c.fillStyle = '#5cbf4a'; c.beginPath(); c.ellipse(FEED.x, FEED.y - 4, 24, 9, 0, 0, 7); c.fill(); c.font = '20px sans-serif'; c.textAlign = 'center'; c.fillText('🐢', FEED.x, FEED.y - 26);
   // 掉在地上的材料
   for (const d of W.drops) { if (d.took) continue; c.font = '26px sans-serif'; c.textAlign = 'center'; c.fillText(RI[d.k], d.x, d.y + 9 + Math.sin(tt * 3 + d.id) * 3); }
   // 營火
@@ -313,8 +363,10 @@ function drawWorld(now) {
   const fl = 0.5 + fh * 0.6; for (const [col, s] of [['#ff7a1a', 1], ['#ffc43d', 0.65], ['#fff3b0', 0.35]]) { c.fillStyle = col; c.beginPath(); c.moveTo(-26 * s * fl, 8); c.quadraticCurveTo(-30 * s * fl, -40 * s * fl, Math.sin(tt * 7) * 6, -70 * s * fl - Math.sin(tt * 9) * 6); c.quadraticCurveTo(30 * s * fl, -40 * s * fl, 26 * s * fl, 8); c.fill(); }
   // 依 y 排序畫：建築、怪物、玩家
   const items = []; for (const b of W.builds) items.push([b.y, () => drawBuild(c, b)]); for (const m of W.mons) items.push([m.y, () => drawMon(c, m, tt)]);
-  for (const o of others.values()) items.push([o.y, () => drawVillager(c, o, tt)]); items.push([me.y, () => drawVillager(c, me, tt, true)]);
+  for (const o of others.values()) items.push([o.y, () => drawVillager(c, o, tt)]); for (const v of W.vils || []) if (!v.hide) items.push([v.y, () => drawVil(c, v, tt)]); items.push([me.y, () => drawVillager(c, me, tt, true)]);
   items.sort((a, b) => a[0] - b[0]); for (const [, f] of items) f();
+  // 毒霧
+  if (W.fog && W.fog.t >= 0) { const fx = fogX(); const g = c.createLinearGradient(fx - 300, 0, fx + 300, 0); g.addColorStop(0, '#8a5ab400'); g.addColorStop(0.25, '#8a5ab466'); g.addColorStop(0.75, '#7fae5a66'); g.addColorStop(1, '#7fae5a00'); c.fillStyle = g; c.fillRect(fx - 300, -RY - 200, 600, RY * 2 + 400); c.font = '28px sans-serif'; c.textAlign = 'center'; for (let k = -2; k <= 2; k++) c.fillText('☁️', fx + Math.sin(tt + k) * 60, k * 200 + Math.cos(tt * 0.7 + k) * 20); }
   // 箭
   for (let i = FX.length - 1; i >= 0; i--) { const f = FX[i]; f.t -= 1 / 60; if (f.t <= 0) { FX.splice(i, 1); continue; } c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(f.a[0], f.a[1]); c.lineTo(f.a[2], f.a[3]); c.stroke(); }
   // 蓋東西的預覽
@@ -332,8 +384,16 @@ function drawBuild(c, b) { const x = b.x, y = b.y;
   if (b.t === 'wood') { c.fillStyle = '#9a6a3a'; rr(c, x - 22, y - 30, 44, 50, 6); c.fill(); c.strokeStyle = '#6e4724'; c.lineWidth = 2; for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(x + k * 12, y - 28); c.lineTo(x + k * 12, y + 18); c.stroke(); } }
   else if (b.t === 'stone') { c.fillStyle = '#9aa0a6'; rr(c, x - 23, y - 30, 46, 50, 8); c.fill(); c.strokeStyle = '#6f7479'; c.lineWidth = 2; c.strokeRect(x - 18, y - 24, 16, 14); c.strokeRect(x + 2, y - 24, 16, 14); c.strokeRect(x - 10, y - 6, 20, 14); }
   else if (b.t === 'tower') { c.fillStyle = '#8a6a44'; c.fillRect(x - 16, y - 50, 32, 64); c.fillStyle = '#b5855a'; rr(c, x - 26, y - 70, 52, 26, 6); c.fill(); c.font = '20px sans-serif'; c.textAlign = 'center'; c.fillText('🏹', x, y - 50); }
+  else if (b.t === 'house') { c.fillStyle = '#c9925a'; rr(c, x - 30, y - 34, 60, 50, 6); c.fill(); c.fillStyle = '#b4553a'; c.beginPath(); c.moveTo(x - 38, y - 30); c.lineTo(x, y - 62); c.lineTo(x + 38, y - 30); c.fill(); c.fillStyle = '#6e4724'; rr(c, x - 9, y - 8, 18, 24, 4); c.fill(); if (W.phase === 'night' && (W.vils || []).some(v => v.hide && Math.hypot(v.x - x, v.y - y - 20) < 30)) { c.fillStyle = '#ffd36b'; c.fillRect(x + 12, y - 24, 10, 10); c.font = '14px sans-serif'; c.textAlign = 'center'; c.fillText('💤', x + 22, y - 44); } }
+  else if (b.t === 'screen') { c.strokeStyle = '#a07a3c'; c.lineWidth = 4; for (let k = -2; k <= 2; k++) { c.beginPath(); c.moveTo(x + k * 9, y + 14); c.lineTo(x + k * 9 + Math.sin(k) * 3, y - 30); c.stroke(); } c.beginPath(); c.moveTo(x - 24, y - 10); c.lineTo(x + 24, y - 10); c.stroke(); }
   else { c.fillStyle = '#777'; for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(x + k * 12 - 7, y + 8); c.lineTo(x + k * 12, y - 12); c.lineTo(x + k * 12 + 7, y + 8); c.fill(); } }
-  if (b.hp < b.max) hpBar(c, x, y - (b.t === 'tower' ? 82 : 42), 44, b.hp / b.max); }
+  if (b.hp < b.max) hpBar(c, x, y - (b.t === 'tower' ? 82 : b.t === 'house' ? 72 : 42), 44, b.hp / b.max); }
+function drawVil(c, v, tt) { const J = JOBS.find(j => j.k === v.job) || JOBS[0]; drawVillager(c, { x: v.x, y: v.y, col: v.col, tool: J.tool, dir: v.dir, name: v.name, walk: v.walk, down: v.down ? 1 : 0, hp: v.hp / v.max * 100, sw: 0 }, tt, false); if (!v.down) { c.font = '13px sans-serif'; c.textAlign = 'center'; c.fillText(J.i, v.x + 26, v.y - 46); } }
+function turtleFace(c, tt) { const T = W.tur || { food: 80, mood: 70 }, ex = RX + 190, blink = Math.sin(tt * 0.9) > 0.97; c.fillStyle = '#222';
+  for (const ey of [-55, 55]) { if (blink || T.food < 25) { c.strokeStyle = '#222'; c.lineWidth = 4; c.beginPath(); c.moveTo(ex - 12, ey); c.lineTo(ex + 12, ey); c.stroke(); } else { c.beginPath(); c.arc(ex, ey, 14, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(ex + 5, ey - 4, 5, 0, 7); c.fill(); c.fillStyle = '#222'; } }
+  c.strokeStyle = '#2c4a1e'; c.lineWidth = 5; c.beginPath(); if (T.mood >= 60) c.arc(RX + 225, 0, 26, -1, 1); else if (T.mood < 30) c.arc(RX + 262, 0, 26, 2.2, 4.1); else { c.moveTo(RX + 250, -20); c.lineTo(RX + 250, 20); } c.stroke();
+  if (T.mood >= 60) { c.fillStyle = '#f39a9a88'; c.beginPath(); c.arc(RX + 215, -86, 12, 0, 7); c.arc(RX + 215, 86, 12, 0, 7); c.fill(); }
+  if (T.food < 25) { c.font = '34px sans-serif'; c.textAlign = 'center'; c.fillText('🍽️', RX + 150, -130 + Math.sin(tt * 3) * 5); } if (T.mood < 30) { c.font = '30px sans-serif'; c.fillText('💢', RX + 90, -110); } }
 function drawMon(c, m, tt) { const x = m.x + (m.tx !== undefined ? 0 : 0), y = m.y, ph = m.ph || 0, M = MONS[m.t];
   c.save(); c.translate(x, y); if (m.pop > 0) { c.globalAlpha = 0.5; c.scale(0.6, 0.6); } if (m.hit > 0) c.filter = 'brightness(1.8)';
   if (m.t === 'crab') { c.fillStyle = '#e8613f'; c.strokeStyle = '#a63c22'; c.lineWidth = 2; for (let k = -1; k <= 1; k += 2) for (let l = 0; l < 3; l++) { c.beginPath(); c.moveTo(k * 10, 2 + l * 4); c.lineTo(k * 22, 8 + l * 5 + Math.sin(ph + l) * 2); c.stroke(); }
@@ -368,7 +428,7 @@ function drawHat(c, h, hy) { // 帽子都釘在頭頂同一個點（hy）
 /* ---------- 上面的資訊 ---------- */
 function hud() { const night = W.phase === 'night', left = Math.max(0, Math.ceil((night ? NIGHT : DAY) - W.t)), mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, '0');
   $('#clock').textContent = (night ? `🌙 第 ${W.night} 晚` : `☀️ 第 ${W.night} 天`) + `　${mm}:${ss}` + (night ? `　怪物 ${W.mons.length}` : '');
-  $('#fireT').textContent = `🔥 營火 ${Math.max(0, Math.round(W.fire.hp))}/${W.fire.max}`; $('#fireB').style.width = clamp(W.fire.hp / W.fire.max, 0, 1) * 100 + '%'; $('#hpB').style.width = clamp(me.hp / me.max, 0, 1) * 100 + '%';
+  $('#fireT').textContent = `🔥 營火 ${Math.max(0, Math.round(W.fire.hp))}/${W.fire.max}`; $('#fireB').style.width = clamp(W.fire.hp / W.fire.max, 0, 1) * 100 + '%'; $('#hpB').style.width = clamp(me.hp / me.max, 0, 1) * 100 + '%'; const T = W.tur || { food: 0, mood: 0 }; $('#turT').textContent = `🐢 肚子 ${Math.round(T.food)}・心情 ${Math.round(T.mood)}` + (W.vils && W.vils.length ? `　👥 村民 ${W.vils.length}` : ''); $('#tfB').style.width = T.food + '%'; $('#tmB').style.width = T.mood + '%';
   const P = W.pool; $('#res').innerHTML = `<span>🪵${P.wood}</span><span>🪨${P.stone}</span><span>🐟${P.fish}</span><span>🥬${P.veg}</span><span style="opacity:.8">｜🍽 ${P.grill + P.soup + P.salad}</span>` + (others.size ? `<span>👥${others.size + 1}</span>` : '') + (me.buff.spd > 0 ? '<span>💨</span>' : '') + (me.buff.atk > 0 ? '<span>💪</span>' : '');
   const [i, l] = actionLabel(); $('#A').firstChild.textContent = i; $('#Al').textContent = l; }
 
@@ -377,6 +437,7 @@ let running = false, last = 0, hudT = 0;
 function loop(now) { requestAnimationFrame(loop); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
   if (!running) return;
   if (NET.host) hostStep(dt); else for (const m of W.mons) if (m.tx !== undefined) { m.x += (m.tx - m.x) * Math.min(1, dt * 8); m.y += (m.ty - m.y) * Math.min(1, dt * 8); m.ph += dt * 6; }
+  if (!NET.host) for (const v of W.vils) if (v.tx !== undefined) { const mv = Math.abs(v.tx - v.x) + Math.abs(v.ty - v.y); v.x += (v.tx - v.x) * Math.min(1, dt * 8); v.y += (v.ty - v.y) * Math.min(1, dt * 8); if (mv > 2) v.walk += dt * 10; }
   myStep(dt); for (const o of others.values()) { o.x += (o.tx - o.x) * Math.min(1, dt * 10); o.y += (o.ty - o.y) * Math.min(1, dt * 10); o.walk = (o.walk || 0) + (Math.abs(o.tx - o.x) + Math.abs(o.ty - o.y) > 2 ? dt * 10 : 0); }
   netTick(dt); flashT = Math.max(0, flashT - dt);
   cam.x += (clamp(me.x, -RX + 200, RX + 60) - cam.x) * Math.min(1, dt * 6); cam.y += (clamp(me.y, -RY + 150, RY - 150) - cam.y) * Math.min(1, dt * 6);
@@ -402,7 +463,7 @@ function showHome() { $('#home').style.display = 'flex'; ['#tl', '#tr', '#tools'
     $('#pc').onclick = closePanel; $('#go').onclick = async () => { const room = ($('#rc').value || '').trim(); if (!/^\d{4}$/.test(room)) return msg('要 4 位數'); closePanel(); msg('連線中…'); try { await netOpen(room, false); NET.lastSnap = Date.now() + 4000; W = newWorld(); W.pool = { wood: 0, stone: 0, fish: 0, veg: 0, grill: 0, soup: 0, salad: 0 }; startGame(false); msg('等房主的世界…'); } catch (e) { msg('連不上，檢查一下網路或房間號碼'); } }; }); };
   const rs = $('#reset'); if (rs) rs.onclick = () => { if (!confirm('清掉存檔，從第 1 晚重新開始？')) return; LS.set('tt_save', null); showHome(); };
   drawHomeArt(); }
-function startGame(asHost) { if (asHost) { W = newWorld(); const sv = LS.get('tt_save', null); if (sv) { Object.assign(W, { night: sv.night, fire: sv.fire, pool: sv.pool, builds: sv.builds || [], plots: sv.plots || W.plots, seq: sv.seq || 1 }); } }
+function startGame(asHost) { if (asHost) { W = newWorld(); const sv = LS.get('tt_save', null); if (sv) { Object.assign(W, { night: sv.night, fire: sv.fire, pool: sv.pool, builds: sv.builds || [], plots: sv.plots || W.plots, seq: sv.seq || 1, vils: sv.vils || W.vils, tur: sv.tur || W.tur }); } }
   me.x = 0; me.y = 110; me.hp = me.max; me.down = 0; me.fish = null; me.cook = null;
   $('#home').style.display = 'none'; ['#tl', '#tr', '#tools', '#E', '#A'].forEach(s => $(s).hidden = false); setTool(me.tool); running = true; goLand();
   if (asHost && !NET.on) msg(`☀️ 第 ${W.night} 天。白天去釣魚、種菜、蓋牆，天黑前準備好！`, 4500); }
