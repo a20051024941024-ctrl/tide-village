@@ -932,7 +932,11 @@ async function bpRecOpen(id) { const r = await BIDB.get(id); if (!r) return toas
   try { if (r.kind === 'model') await bpGlbLoad(new File([r.blob], (r.name || 'model') + '.glb'), r); else await bpLoad(URL.createObjectURL(r.blob), r.blob, r); } catch (e) { toast('這張打不開了'); bpRecList(); } }
 
 /* 🎬 做成影片：直的 720×1280，從空地一層一層蓋起來 → 繞一圈 → 最後寫名字和要幾組方塊。在手機上直接錄，不用上傳 */
-async function bpVideo() { if (!window.MediaRecorder) return toast('這支手機的瀏覽器不能錄影片，換 Chrome 試試', 4000); if (!(await b3Lib())) return toast('3D 載入失敗');
+function bpVideo() { if (!window.MediaRecorder) return toast('這支手機的瀏覽器不能錄影片，換 Chrome 試試', 4000);
+  const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center';
+  ov.innerHTML = `<div class="card" style="width:min(320px,86vw);padding:16px;text-align:center"><b>🎬 影片要多長？</b><div class="muted small" style="margin:4px 0 10px">越長蓋得越慢、看得越清楚</div>${[15, 30, 60].map(n => `<button class="btn full ${n === 30 ? 'gold' : 'ghost'}" data-vs="${n}" style="margin-top:6px">${n} 秒</button>`).join('')}<button class="btn full ghost" id="bvNo" style="margin-top:10px">取消</button></div>`;
+  document.body.appendChild(ov); ov.querySelector('#bvNo').onclick = () => ov.remove(); ov.querySelectorAll('[data-vs]').forEach(b => b.onclick = () => { ov.remove(); bpVideoRec(+b.dataset.vs); }); }
+async function bpVideoRec(secs) { if (!window.MediaRecorder) return toast('這支手機的瀏覽器不能錄影片，換 Chrome 試試', 4000); if (!(await b3Lib())) return toast('3D 載入失敗');
   const T = B3.T, { W, H, D } = BP, L = bpCells().slice().sort((a, b) => a[1] - b[1]), VW = 720, VH = 1280;
   let name = '我的建築'; try { if (BP.rid) { const r = await BIDB.get(BP.rid); if (r && r.name) name = r.name; } } catch (e) {}
   const mt = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)); if (!mt) return toast('這支手機不能錄影片');
@@ -950,14 +954,15 @@ async function bpVideo() { if (!window.MediaRecorder) return toast('這支手機
     arr.forEach(([cx, cy, cz, c], i) => { m4.makeTranslation(cx, cy, cz); im.setMatrixAt(i, m4); col.set(c); im.setColorAt(i, col); }); im.count = 0; sc.add(im); meshes.push({ im, ys: arr.map(a => a[4]) }); }
   const gw = Math.max(W, D) + 8; sc.add(new T.GridHelper(gw, gw, '#9aa6b0', '#bcc8d2'));
   const out = document.createElement('canvas'); out.width = VW; out.height = VH; const o = out.getContext('2d'), prev = $('#bvPrev'); prev.width = 270; prev.height = 480; const pc = prev.getContext('2d');
-  const R = Math.max(W, H * 0.8, D), tB = Math.min(14, 5 + H * 0.15), tO = 6, tE = 2.5, tot = tB + tO + tE;   /* 蓋：層數越多越久（最多 14 秒） */
+  const tE = 2.5, tO = Math.min(10, Math.max(5, secs * 0.22)), tB = secs - tO - tE, tot = secs;   /* 大部分時間拿來一層一層蓋，剩下繞一圈 */
+  const vf = 38 * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * VW / VH), rad = 0.5 * Math.hypot(W, H, D), dist = rad / Math.sin(Math.min(vf, hf) / 2) * 0.85;   /* 整隻都要進畫面（直的畫面左右比較窄） */
   const chunks = [], rec = new MediaRecorder(out.captureStream(30), { mimeType: mt, videoBitsPerSecond: 6e6 }); rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   let stop = false, t0 = 0; $('#bvStop').onclick = () => { stop = true; };
   const txt = (t, y, sz, a = 1) => { o.save(); o.globalAlpha = a; o.font = `900 ${sz}px sans-serif`; o.textAlign = 'center'; o.lineWidth = sz / 5; o.strokeStyle = 'rgba(0,0,0,.55)'; o.strokeText(t, VW / 2, y); o.fillStyle = '#fff'; o.fillText(t, VW / 2, y); o.restore(); };
   await new Promise(done => { rec.onstop = done; rec.start(250);
     const frame = now => { if (!t0) t0 = now; const t = (now - t0) / 1000; if (stop || t > tot) { rec.stop(); return; }
       const bt = Math.min(1, t / tB), lay = Math.min(H - 1, Math.floor(bt * H)), frac = bt * H - lay; for (const m of meshes) { let n = 0; while (n < m.ys.length && m.ys[n] <= lay) n++; m.im.count = t >= tB ? m.ys.length : n; }
-      const ang = Math.PI * 0.82 + (t < tB ? t * 0.12 : tB * 0.12 + Math.min(1, (t - tB) / tO) * Math.PI * 2), ty = t < tB ? Math.max(1, (lay + frac) * 0.5) : H * 0.45, dist = R * 1.75;
+      const ang = Math.PI * 0.82 + (t < tB ? t * 0.12 : tB * 0.12 + Math.min(1, (t - tB) / tO) * Math.PI * 2), ty = t < tB ? Math.max(1, (lay + frac) * 0.5) : H * 0.45;
       cam.position.set(dist * Math.sin(0.95) * Math.sin(ang), ty + dist * Math.cos(0.95), dist * Math.sin(0.95) * Math.cos(ang)); cam.lookAt(0, ty, 0); r3.render(sc, cam);
       o.drawImage(r3.domElement, 0, 0); txt(name, 120, 64); if (t < tB) txt(`第 ${lay + 1} / ${H} 層`, VH - 140, 52); else if (t < tB + tO) txt(`寬 ${W} × 深 ${D} × 高 ${H}`, VH - 140, 46);
       else { const a = Math.min(1, (t - tB - tO) / 0.5); o.fillStyle = `rgba(0,0,0,${0.45 * a})`; o.fillRect(0, 0, VW, VH); txt(name, VH / 2 - 40, 76, a); txt(`共 ${L.length} 塊（約 ${bpStack(L.length)}）`, VH / 2 + 50, 44, a); }
