@@ -10655,6 +10655,7 @@ function blkBar(){ let bar = $('#blkBar'); if (!Blk.on){ if (bar) bar.hidden = t
   if (!Blk.erase){ const md = el('div', 'bk-md');
     for (const [k, l] of [['one', '單塊'], ['floor', '▦ 地板'], ['wall', '🧱 牆'], ['room', '🏠 房間']]){ const b = el('button', 'tbtn' + (Blk.mode === k ? '' : ' ghost'), l); b.addEventListener('click', () => { Blk.mode = k; blkBar(); }); md.appendChild(b); }
     if (Blk.mode === 'wall' || Blk.mode === 'room'){ const m = el('button', 'tbtn ghost', '−'), v = el('span', 'bk-h', `高 ${Blk.H}`), p = el('button', 'tbtn ghost', '＋'); m.addEventListener('click', () => { Blk.H = Math.max(1, Blk.H - 1); blkBar(); }); p.addEventListener('click', () => { Blk.H = Math.min(BLK_LAYERS, Blk.H + 1); blkBar(); }); md.appendChild(m); md.appendChild(v); md.appendChild(p); }
+    const ph = el('button', 'tbtn ghost', '📷 照片'); ph.title = '照片蓋房子'; ph.addEventListener('click', pbOpen); md.appendChild(ph);
     const mi = el('button', 'tbtn' + (Blk.mir ? '' : ' ghost'), '🪞 對稱'); mi.title = '左右對稱：放一塊，島的另一邊也放一塊'; mi.addEventListener('click', () => { Blk.mir = !Blk.mir; toast(Blk.mir ? '🪞 對稱打開：以島中間為準，左右一起放、一起收' : '對稱關掉了'); blkBar(); }); md.appendChild(mi);
     bar.appendChild(md); }
   const cats = el('div', 'bk-cats'); for (const [k, l] of [['shape', '形狀'], ['mat', '材質'], ['panel', '隔板']]){ const b = el('button', 'bk-cat' + (Blk.cat === k ? ' on' : ''), l); b.addEventListener('click', () => { Blk.cat = k; blkBar(); }); cats.appendChild(b); } bar.appendChild(cats);
@@ -10662,6 +10663,96 @@ function blkBar(){ let bar = $('#blkBar'); if (!Blk.on){ if (bar) bar.hidden = t
     const b = el('button', 'bk-sw' + (k === Blk.t && !Blk.erase ? ' on' : '') + (v[4] ? ' pn' : '')); b.appendChild(blkSwatch(k, v)); b.appendChild(el('small', '', v[0]));
     b.addEventListener('click', () => { Blk.t = k; Blk.erase = false; blkBar(); }); pal.appendChild(b); } bar.appendChild(pal);
   if (shape && !Blk.erase){ const cp = el('div', 'bk-col'); BPAL.forEach((c, i) => { const b = el('button', 'bk-c' + (i === Blk.c ? ' on' : '')); b.style.background = c; b.addEventListener('click', () => { Blk.c = i; blkBar(); }); cp.appendChild(b); }); bar.appendChild(cp); } }
+/* v1130 📷 照片蓋房子：丟一張照片 → 變成方塊設計圖（正面照照片、天空自動挖掉、往後長成一間屋子）→ 一層一層看 → 放在面前（走原本的「確定」流程，照原本的價錢） */
+const PHB = { img:null, W:14, D:8, sky:true, roof:true, mask:null, col:null, H:0, lay:0, view:'front', off:new Set() };
+function pbNear(r, g, b){ let bi = 0, bd = 1e9; BPAL.forEach((h, i) => { const R = parseInt(h.slice(1, 3), 16), G = parseInt(h.slice(3, 5), 16), B = parseInt(h.slice(5, 7), 16), rm = (r + R) / 2, dr = r - R, dg = g - G, db = b - B;
+  const d = (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db; if (d < bd){ bd = d; bi = i; } }); return bi; }
+function pbSkyish(r, g, b){ const l = 0.3 * r + 0.59 * g + 0.11 * b; return b > r + 18 && b >= g - 12 && l > 140; }   /* 只認偏藍的天空；白色常常是牆，陰天的白天空用手點掉 */
+/* 照片 → W 格寬的正面圖：mask（哪格有方塊，[x][y]，y 從下往上）、col（調色盤號碼） */
+function pbCompute(){ const im = PHB.img; if (!im) return; const W = PHB.W, maxH = Math.max(3, blkLay() - 1); let H = Math.max(3, Math.min(maxH, Math.round(W * im.height / im.width)));
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d'); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(im, 0, 0, W, H);
+  const px = c.getImageData(0, 0, W, H).data, at = (x, yt) => { const k = (yt * W + x) * 4; return [px[k], px[k + 1], px[k + 2]]; };
+  /* 天空、草地用 4 倍細的圖找（牆的邊才擋得住，不會從窗戶漏進去），一格裡超過一半是天空才挖掉 */
+  const K = 4, W4 = W * K, H4 = H * K, cv4 = document.createElement('canvas'); cv4.width = W4; cv4.height = H4; const c4 = cv4.getContext('2d'); c4.drawImage(im, 0, 0, W4, H4);
+  const p4 = c4.getImageData(0, 0, W4, H4).data, a4 = (x, yt) => { const k = (yt * W4 + x) * 4; return [p4[k], p4[k + 1], p4[k + 2]]; }, s4 = new Uint8Array(W4 * H4);
+  if (PHB.sky){ const q = [], push = (x, yt) => { if (x < 0 || x >= W4 || yt < 0 || yt >= H4 || s4[yt * W4 + x]) return; if (!pbSkyish(...a4(x, yt))) return; s4[yt * W4 + x] = 1; q.push([x, yt]); };
+    for (let x = 0; x < W4; x++) push(x, 0); while (q.length){ const [x, yt] = q.pop(); push(x + 1, yt); push(x - 1, yt); push(x, yt + 1); push(x, yt - 1); }
+    /* 最下面的草地、地面（偏綠的）也挖掉，從下緣往上找 */
+    const gq = [], gpush = (x, yt) => { if (x < 0 || x >= W4 || yt < 0 || yt >= H4 || s4[yt * W4 + x]) return; const [r, g, b] = a4(x, yt); if (!(g > r + 12 && g > b + 4)) return; s4[yt * W4 + x] = 2; gq.push([x, yt]); };
+    for (let x = 0; x < W4; x++) gpush(x, H4 - 1); while (gq.length){ const [x, yt] = gq.pop(); gpush(x + 1, yt); gpush(x - 1, yt); gpush(x, yt - 1); } }
+  const sky = Array.from({ length: W }, (_, x) => Array.from({ length: H }, (_, yt) => { let n = 0; for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) if (s4[(yt * K + j) * W4 + x * K + i]) n++; return n > K * K / 2; }));
+  let cut = 0; while (cut < H - 1 && sky.every(col => col[H - 1 - cut])) cut++;   /* 下面整列都挖掉的不算，房子貼地 */
+  const H2 = H - cut; PHB.H = H2; PHB.mask = []; PHB.col = [];
+  for (let x = 0; x < W; x++){ PHB.mask[x] = []; PHB.col[x] = []; for (let y = 0; y < H2; y++){ const yt = H2 - 1 - y; PHB.mask[x][y] = !sky[x][yt] && !PHB.off.has(x + ',' + y); PHB.col[x][y] = pbNear(...at(x, yt)); } }
+  H = H2;
+  /* 沒有東西撐著的格子（下面整欄是空的）拿掉，蓋的時候才不會懸空 */
+  for (let x = 0; x < W; x++){ let ok = true; for (let y = 0; y < H; y++){ if (!PHB.mask[x][y]) ok = false; else if (!ok && !(x > 0 && PHB.mask[x - 1][y]) && !(x < W - 1 && PHB.mask[x + 1][y])) PHB.mask[x][y] = false; } }
+  if (PHB.lay >= H) PHB.lay = H - 1; }
+/* 正面最多的顏色＝側牆、後牆的顏色 */
+function pbWallCol(){ const n = {}; for (let x = 0; x < PHB.W; x++){ let top = -1; for (let y = 0; y < PHB.H; y++) if (PHB.mask[x][y]) top = y; for (let y = 0; y < top; y++) if (PHB.mask[x][y]) n[PHB.col[x][y]] = (n[PHB.col[x][y]] || 0) + 1; }   /* 不算每欄最上面那格（屋頂） */ let best = 0, bn = -1; for (const [k, v] of Object.entries(n)) if (v > bn){ bn = v; best = +k; } return best; }
+/* 本地座標的格子：u（左到右）、y（高）、d（往後幾格），t、c */
+function pbCells(){ const W = PHB.W, H = PHB.H, D = PHB.D, M = PHB.mask, wc = pbWallCol(), out = [];
+  const top = []; for (let x = 0; x < W; x++){ top[x] = -1; for (let y = 0; y < H; y++) if (M[x][y]) top[x] = y; }
+  const rows = []; for (let y = 0; y < H; y++){ let a = W, b = -1; for (let x = 0; x < W; x++) if (M[x][y]){ a = Math.min(a, x); b = Math.max(b, x); } rows[y] = [a, b]; }
+  for (let x = 0; x < W; x++) for (let y = 0; y < H; y++){ if (!M[x][y]) continue;
+    out.push([x, y, 0, PHB.col[x][y]]);                                   /* 正面＝照片 */
+    if (D > 1) out.push([x, y, D - 1, wc]);                              /* 後牆 */
+    const edge = x === rows[y][0] || x === rows[y][1];
+    for (let d = 1; d < D - 1; d++){
+      if (edge) out.push([x, y, d, wc]);                                 /* 側牆 */
+      else if (PHB.roof && y === top[x]) out.push([x, y, d, PHB.col[x][y]]); } }  /* 屋頂：照正面最上面那格往後拉 */
+  return out; }
+/* 放在玩家面前：正面朝玩家，照玩家面向的四個方向轉 */
+function pbPlan(){ const L = pbCells(); if (!L.length){ toast('照片裡沒有可以蓋的東西，試試把「挖掉天空」關掉'); return null; }
+  const q = ((Math.round(me.rot / (Math.PI / 2)) % 4) + 4) % 4, F = [[0, 1], [1, 0], [0, -1], [-1, 0]][q], R = [-F[1], F[0]];
+  const O = blkO(), px = Math.round((me.pos.x - O.x) / 0.5), pz = Math.round((me.pos.z - O.z) / 0.5), st = 4, h = Math.floor(PHB.W / 2);
+  return L.map(([u, y, d, c]) => { const a = u - h, b = st + d; return [px + R[0] * a + F[0] * b, pz + R[1] * a + F[1] * b, y, 'cb', 0, c]; }); }
+function pbDraw(){ const cv = $('#phoBld .pb-cv'); if (!cv || !PHB.mask) return; const W = PHB.W, H = PHB.H, D = PHB.D, c = cv.getContext('2d');
+  const front = PHB.view === 'front', cols = front ? W : W, rows = front ? H : D, s = Math.max(6, Math.floor(Math.min(300 / cols, 260 / rows)));
+  cv.width = cols * s + 2; cv.height = rows * s + 2; c.fillStyle = '#c9d3dc'; c.fillRect(0, 0, cv.width, cv.height);
+  const cell = (x, r, col) => { c.fillStyle = BPAL[col]; c.fillRect(1 + x * s, 1 + r * s, s - 1, s - 1); };
+  if (front){ for (let x = 0; x < W; x++) for (let y = 0; y < H; y++){ const r = H - 1 - y; if (PHB.mask[x][y]) cell(x, r, PHB.col[x][y]); else { c.strokeStyle = 'rgba(255,255,255,.35)'; c.strokeRect(1.5 + x * s, 1.5 + r * s, s - 2, s - 2); } } }
+  else { const y = PHB.lay; const set = new Map(); for (const [u, yy, d, col] of pbCells()) if (yy === y) set.set(u + ',' + d, col);
+    for (let x = 0; x < W; x++) for (let d = 0; d < D; d++){ const r = D - 1 - d, k = set.get(x + ',' + d); if (k != null) cell(x, r, k); else { c.strokeStyle = 'rgba(255,255,255,.35)'; c.strokeRect(1.5 + x * s, 1.5 + r * s, s - 2, s - 2); } }
+    c.fillStyle = '#c9453a'; c.font = `bold ${Math.max(10, s - 2)}px sans-serif`; c.fillText('▲ 正面', 4, cv.height - 4); }
+  PHB.s = s; }
+function pbInfo(){ const box = $('#phoBld .pb-info'); if (!box || !PHB.mask) return; const L = pbCells(), n = {}; for (const q of L) n[q[3]] = (n[q[3]] || 0) + 1;
+  const left = blkMax() - Blk.b.length; box.innerHTML = '';
+  box.appendChild(el('div', 'pb-sum', `寬 ${PHB.W} × 高 ${PHB.H} × 深 ${PHB.D} 格（${(PHB.W / 2).toFixed(1)} × ${(PHB.H / 2).toFixed(1)} × ${(PHB.D / 2).toFixed(1)} 公尺）・共 ${L.length} 塊・🪙約 ${(L.length * BLK.cb[1]).toLocaleString()}`));
+  if (L.length > left) box.appendChild(el('div', 'pb-bad', `這裡最多還能放 ${left} 塊，請把寬度或深度調小`));
+  const ul = el('div', 'pb-mats'); Object.entries(n).sort((a, b) => b[1] - a[1]).forEach(([k, v]) => { const i = el('span', 'pb-m'); const sw = el('i'); sw.style.background = BPAL[k]; i.appendChild(sw); i.appendChild(document.createTextNode(`×${v}`)); ul.appendChild(i); }); box.appendChild(ul); }
+function pbRender(){ const p = $('#phoBld'); if (!p) return; const has = !!PHB.img; $('.pb-body', p).hidden = !has; $('.pb-empty', p).hidden = has; if (!has) return;
+  pbCompute(); $('.pb-w', p).textContent = PHB.W; $('.pb-d', p).textContent = PHB.D;
+  for (const b of p.querySelectorAll('.pb-tab')) b.classList.toggle('on', b.dataset.v === PHB.view);
+  const ly = $('.pb-lay', p); ly.hidden = PHB.view !== 'layer'; $('.pb-ln', p).textContent = `第 ${PHB.lay + 1} 層（共 ${PHB.H} 層）`;
+  $('.pb-sky', p).classList.toggle('on', PHB.sky); $('.pb-roof', p).classList.toggle('on', PHB.roof);
+  $('.pb-tip', p).textContent = PHB.view === 'front' ? '這是正面。點一格可以挖掉／補回來（例如門口、窗戶）' : '從上面往下看這一層，照著一格一格放就好';
+  pbDraw(); pbInfo(); }
+function pbOpen(){ let p = $('#phoBld'); if (!p){ p = el('div', 'panel'); p.id = 'phoBld'; document.body.appendChild(p);
+    p.innerHTML = `<div class="pb-hd"><b>📷 照片蓋房子</b><button class="tbtn ghost pb-x">✕</button></div>
+      <div class="pb-empty"><p class="sub">拍或選一張房子、店、城堡的<b>正面照</b>，會變成一格一格的方塊設計圖。天空和草地會自動挖掉，往後長成一間屋子。</p></div>
+      <label class="tbtn pb-pick">📷 選照片<input type="file" accept="image/*" hidden></label>
+      <div class="pb-body" hidden>
+        <div class="pb-row"><span>寬</span><button class="tbtn ghost pb-wm">−</button><b class="pb-w"></b><button class="tbtn ghost pb-wp">＋</button><span>深</span><button class="tbtn ghost pb-dm">−</button><b class="pb-d"></b><button class="tbtn ghost pb-dp">＋</button></div>
+        <div class="pb-row"><button class="tbtn ghost pb-sky">☁️ 挖掉天空</button><button class="tbtn ghost pb-roof">🏠 屋頂</button></div>
+        <div class="pb-row"><button class="tbtn ghost pb-tab" data-v="front">正面</button><button class="tbtn ghost pb-tab" data-v="layer">一層一層</button></div>
+        <div class="pb-row pb-lay" hidden><button class="tbtn ghost pb-lm">▼</button><span class="pb-ln"></span><button class="tbtn ghost pb-lp">▲</button></div>
+        <p class="sub pb-tip"></p><canvas class="pb-cv"></canvas><div class="pb-info"></div>
+        <button class="tbtn pb-go">🧱 放在我面前</button></div>`;
+    const on = (k, f) => $(k, p).addEventListener('click', f);
+    on('.pb-x', () => { p.hidden = true; });
+    $('.pb-pick input', p).addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (!f) return; const u = URL.createObjectURL(f), im = new Image();
+      im.onload = () => { PHB.img = im; PHB.off.clear(); PHB.view = 'front'; PHB.lay = 0; pbRender(); }; im.onerror = () => toast('這張照片打不開，換一張試試'); im.src = u; e.target.value = ''; });
+    on('.pb-wm', () => { PHB.W = Math.max(6, PHB.W - 1); PHB.off.clear(); pbRender(); }); on('.pb-wp', () => { PHB.W = Math.min(Blk.lot ? 36 : 28, PHB.W + 1); PHB.off.clear(); pbRender(); });
+    on('.pb-dm', () => { PHB.D = Math.max(2, PHB.D - 1); pbRender(); }); on('.pb-dp', () => { PHB.D = Math.min(Blk.lot ? 36 : 24, PHB.D + 1); pbRender(); });
+    on('.pb-sky', () => { PHB.sky = !PHB.sky; PHB.off.clear(); pbRender(); }); on('.pb-roof', () => { PHB.roof = !PHB.roof; pbRender(); });
+    for (const b of p.querySelectorAll('.pb-tab')) b.addEventListener('click', () => { PHB.view = b.dataset.v; pbRender(); });
+    on('.pb-lm', () => { PHB.lay = Math.max(0, PHB.lay - 1); pbRender(); }); on('.pb-lp', () => { PHB.lay = Math.min(PHB.H - 1, PHB.lay + 1); pbRender(); });
+    $('.pb-cv', p).addEventListener('click', e => { if (PHB.view !== 'front' || !PHB.s) return; const r = e.target.getBoundingClientRect(), k = e.target.width / r.width, x = Math.floor(((e.clientX - r.left) * k - 1) / PHB.s), y = PHB.H - 1 - Math.floor(((e.clientY - r.top) * k - 1) / PHB.s);
+      if (x < 0 || x >= PHB.W || y < 0 || y >= PHB.H) return; const key = x + ',' + y; if (PHB.off.has(key)) PHB.off.delete(key); else PHB.off.add(key); pbRender(); });
+    on('.pb-go', () => { const P = pbPlan(); if (!P) return; if (P.length > blkMax() - Blk.b.length){ toast(`太大了，這裡最多還能放 ${blkMax() - Blk.b.length} 塊`); return; }
+      p.hidden = true; if (!Blk.on){ if (Blk.lot) Blk.on = true; else blkStart(); } Blk.erase = false; Blk.plan = P; blkBar(); toast('看看綠色的位置對不對，沒問題按「確定」'); }); }
+  p.hidden = false; pbRender(); }
 /* 🏆 本週人氣小島（照這星期收到的讚） */
 async function isleTopShow(){ let p = $('#isleTop'); if (!p){ p = el('div', 'panel'); p.id = 'isleTop'; document.body.appendChild(p); } p.hidden = false; p.innerHTML = '';
   const hd = el('div', 'it-hd'); hd.appendChild(el('b', '', '🏆 本週人氣小島')); const x = el('button', 'tbtn ghost', '✕'); x.addEventListener('click', () => { p.hidden = true; }); hd.appendChild(x); p.appendChild(hd);
@@ -26934,6 +27025,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1130', d:'12/5', items:[['📷','小島蓋東西多了「📷 照片」：選一張房子的正面照，會變成一格一格的方塊設計圖，天空自動挖掉、往後長成一間屋子；可以一層一層看怎麼蓋，也可以直接放在面前']] },
   { id:'u1129', d:'12/3', items:[['🪑','阿木做家具多了一種新花樣「扇浪紋」：一圈一圈的小扇形像海浪一層一層疊上去，之後做的家具有機會用上']] },
   { id:'u1128', d:'12/3', items:[['🛠️','修好畫面一直上下跳動、走路變慢：游泳的開關跟「腳下是沙地還是草地」用到同一個名字，每隔一下就以為你在游泳'], ['✋','手先改回原本的樣子']] },
   { id:'u1127', d:'12/3', items:[['✋','手改得比較自然：拇指貼回手掌、手指併起來，近看不會再像爪子']] },

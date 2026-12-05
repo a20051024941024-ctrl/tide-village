@@ -3081,3 +3081,18 @@ body.photo #seaHud{display:none!important}
    氧氣列放到左上（原本按鈕的位置），不再壓在搖桿上 */
 body.diving #side3, body.diving #mini3, body.diving #chat3, body.diving #ticker{display:none !important}
 body.diving #diveHud{top:calc(var(--gt) + 64px) !important;bottom:auto !important;left:16px !important;transform:none !important;max-width:calc(100vw - 32px)}
+
+/* v1130 照片蓋房子 */
+#phoBld{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;width:min(94vw,420px);max-height:88dvh;overflow-y:auto;padding:12px;border-radius:16px}
+#phoBld .pb-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+#phoBld .pb-pick{display:block;text-align:center;margin:6px 0}
+#phoBld .pb-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0;font-size:13px}
+#phoBld .pb-row b{min-width:22px;text-align:center}
+#phoBld .tbtn.on{background:#2f89c7;color:#fff}
+#phoBld .pb-cv{display:block;margin:6px auto;max-width:100%;image-rendering:pixelated;border-radius:6px;touch-action:manipulation}
+#phoBld .pb-sum{font-size:12.5px;font-weight:700}
+#phoBld .pb-bad{font-size:12.5px;color:#c9453a;font-weight:700}
+#phoBld .pb-mats{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+#phoBld .pb-m{display:inline-flex;align-items:center;gap:3px;font-size:12px;background:rgba(0,0,0,.05);border-radius:8px;padding:2px 6px}
+#phoBld .pb-m i{width:12px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.2)}
+#phoBld .pb-go{display:block;width:100%;margin-top:6px}
