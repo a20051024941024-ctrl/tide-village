@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>器靈博物館</title>
+<meta name="theme-color" content="#1b1310">
+<meta name="description" content="挖出真實的中國古文物，叫醒住在裡面的器靈，經營自己的博物館。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="器靈博物館">
+<meta property="og:description" content="挖出真實的中國古文物，叫醒住在裡面的器靈，經營自己的博物館。">
+<meta property="og:url" content="https://a20051024941024-ctrl.github.io/tide-village/relic/">
+<meta property="og:image" content="https://a20051024941024-ctrl.github.io/tide-village/relic/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1b1310;--wall:#2a1c16;--wood:#5a3a26;--gold:#d8b46a;--gold2:#f3dca0;--ink:#f4ece0;--mute:#b9a993;--R:#6fb3ff;--SR:#c58bff;--SSR:#ffcf4a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;overflow:hidden}
+.serif{font-family:"Noto Serif TC",serif}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;max-width:560px;margin:0 auto}
+header{padding:calc(10px + env(safe-area-inset-top)) 14px 8px;display:flex;align-items:center;gap:10px}
+header h1{margin:0;font-size:20px;font-family:"Noto Serif TC",serif;color:var(--gold2);letter-spacing:2px;flex:1}
+.coin{background:#0006;border:1px solid #d8b46a55;border-radius:20px;padding:4px 12px;font-weight:700;color:var(--gold2)}
+main{flex:1;overflow-y:auto;overflow-x:hidden;padding:0 12px 12px}
+nav{display:flex;border-top:1px solid #ffffff14;background:#120c0a;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:none;color:var(--mute);padding:10px 0 8px;font-size:12px;font-weight:600}
+nav button b{display:block;font-size:22px;margin-bottom:2px;filter:grayscale(.6)}
+nav button.on{color:var(--gold2)}nav button.on b{filter:none}
+/* 博物館 */
+.hall{position:relative;border-radius:16px;padding:14px 10px 18px;background:radial-gradient(ellipse at 50% 0%,#4a2f22 0%,#2a1c16 55%,#1b1310 100%);border:1px solid #ffffff10;overflow:hidden}
+.hall .sign{text-align:center;font-family:"Noto Serif TC",serif;color:var(--gold);font-size:13px;letter-spacing:6px;margin-bottom:10px}
+.cases{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.case{position:relative;aspect-ratio:3/4.2;border-radius:6px;background:linear-gradient(#0b0807,#1a120e);border:1px solid #d8b46a44;box-shadow:inset 0 0 0 3px #0008,0 6px 14px #0008;overflow:hidden}
+.case:before{content:"";position:absolute;left:10%;right:10%;top:-30%;height:80%;background:radial-gradient(ellipse at 50% 0%,#fff4d0aa,transparent 65%);pointer-events:none;z-index:2}
+.case:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 40%,#ffffff12 48%,transparent 56%);pointer-events:none;z-index:3}
+.case img{position:absolute;left:6%;right:6%;top:10%;width:88%;height:66%;object-fit:contain;filter:drop-shadow(0 6px 6px #000a)}
+.case .lbl{position:absolute;left:0;right:0;bottom:0;background:#0009;padding:4px 2px;text-align:center;font-size:10.5px;color:var(--gold2);font-family:"Noto Serif TC",serif;z-index:4}
+.case.empty{display:flex;align-items:center;justify-content:center;color:#d8b46a66;font-size:12px;text-align:center}
+.case.lock{display:flex;flex-direction:column;align-items:center;justify-content:center;color:#d8b46a99;font-size:12px;background:#0d0907;border-style:dashed}
+.case .rar{position:absolute;top:4px;left:4px;z-index:4;font-size:9px;font-weight:900;padding:1px 5px;border-radius:6px;background:#000a}
+.rR{color:var(--R)}.rSR{color:var(--SR)}.rSSR{color:var(--SSR)}
+.visitors{position:relative;height:46px;margin-top:12px;border-top:1px solid #d8b46a22;overflow:hidden}
+.vis{position:absolute;bottom:2px;width:14px;height:34px;animation:walk linear infinite}
+.vis i{position:absolute;left:3px;top:0;width:9px;height:9px;border-radius:50%;background:#e9d6bf}
+.vis u{position:absolute;left:1px;top:10px;width:12px;height:20px;border-radius:5px 5px 2px 2px}
+@keyframes walk{from{transform:translateX(-30px)}to{transform:translateX(560px)}}
+.stat{display:flex;gap:8px;margin:12px 0}
+.stat div{flex:1;background:#0006;border:1px solid #ffffff12;border-radius:12px;padding:8px 10px;font-size:12px;color:var(--mute)}
+.stat b{display:block;color:var(--ink);font-size:17px}
+.btn{display:block;width:100%;border:none;border-radius:12px;padding:13px;font-size:16px;font-weight:800;background:linear-gradient(#e3c27a,#b48a3e);color:#2a1a0c;box-shadow:0 3px 0 #6d4f1f}
+.btn:disabled{filter:grayscale(1) brightness(.6)}
+.btn.ghost{background:#ffffff14;color:var(--ink);box-shadow:none;font-weight:700}
+.note{font-size:11.5px;color:var(--mute);line-height:1.6;margin:10px 2px}
+/* 挖掘 */
+.digbox{position:relative;margin:4px auto 10px;width:min(86vw,360px);aspect-ratio:1;border-radius:18px;overflow:hidden;background:#3b2a1d;box-shadow:inset 0 0 30px #000c,0 8px 20px #0009;touch-action:none}
+.digbox canvas{position:absolute;inset:0;width:100%;height:100%}
+.digbox .under{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(#6b5440,#3a2a1e)}
+.digbox .under img{max-width:78%;max-height:78%;filter:drop-shadow(0 8px 10px #000b)}
+.prog{height:8px;border-radius:5px;background:#ffffff18;overflow:hidden;margin:0 auto 10px;width:min(86vw,360px)}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b48a3e,#f3dca0)}
+.odds{font-size:11px;color:var(--mute);text-align:center;margin-top:8px}
+/* 圖鑑 */
+.dex{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dx{position:relative;aspect-ratio:1;border-radius:12px;background:#0007;border:1px solid #ffffff12;overflow:hidden}
+.dx img{width:100%;height:78%;object-fit:contain;padding:6px}
+.dx.no img{filter:blur(7px) brightness(.3) saturate(.3)}
+.dx span{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:10.5px;color:var(--mute)}
+.dx .lv{position:absolute;top:4px;right:6px;font-size:10px;color:var(--gold2)}
+.set{background:#0006;border:1px solid #ffffff12;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px}
+.set .bar{height:6px;background:#ffffff18;border-radius:4px;margin-top:6px;overflow:hidden}.set .bar i{display:block;height:100%;background:var(--gold)}
+.set.done{border-color:#d8b46a88}
+h2{font-family:"Noto Serif TC",serif;color:var(--gold2);font-size:17px;margin:14px 2px 8px;letter-spacing:1px}
+/* 彈出 */
+.pop{position:fixed;inset:0;z-index:20;background:#000c;display:none;align-items:center;justify-content:center;padding:16px}
+.pop .card{width:min(94vw,440px);max-height:92vh;overflow:auto;background:linear-gradient(#2c1e17,#1a120e);border:1px solid #d8b46a55;border-radius:18px;padding:16px;position:relative}
+.pop .x{position:absolute;z-index:5;right:10px;top:8px;background:none;border:none;color:var(--mute);font-size:24px}
+.art{position:relative;display:flex;align-items:center;justify-content:center;height:230px;border-radius:12px;background:radial-gradient(ellipse at 50% 30%,#5b4433,#1a120e 75%)}
+.art img{max-height:210px;max-width:85%;filter:drop-shadow(0 10px 12px #000c)}
+.spirit{position:absolute;right:6px;bottom:4px;width:96px;height:110px;animation:float 3s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+.bubble{background:#f7efe1;color:#2a1a0c;border-radius:14px;padding:10px 12px;font-size:14.5px;line-height:1.6;margin:12px 0 6px;position:relative;min-height:48px}
+.bubble:before{content:"";position:absolute;right:40px;top:-9px;border:9px solid transparent;border-bottom-color:#f7efe1;border-top:0}
+.meta{font-size:12px;color:var(--mute);line-height:1.7;background:#0005;border-radius:10px;padding:8px 10px;margin-top:8px}
+.meta a{color:var(--gold2)}
+.rbadge{display:inline-block;font-weight:900;font-size:12px;padding:2px 8px;border-radius:8px;background:#0008;margin-right:6px}
+.reveal{text-align:center}
+.reveal .glow{position:relative;height:240px;display:flex;align-items:center;justify-content:center}
+.reveal .glow:before{content:"";position:absolute;width:260px;height:260px;border-radius:50%;background:radial-gradient(var(--c,#fff8),transparent 65%);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.12);opacity:.7}}
+.reveal img{position:relative;max-height:220px;max-width:80%;filter:drop-shadow(0 10px 14px #000c);animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+.reveal h3{font-family:"Noto Serif TC",serif;font-size:22px;margin:8px 0 2px;color:var(--gold2)}
+.pick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.pick button{background:#0007;border:1px solid #ffffff18;border-radius:10px;padding:4px;color:var(--ink);font-size:11px}
+.pick button img{width:100%;height:70px;object-fit:contain}
+.pick button.on{border-color:var(--gold)}
+#msg{position:fixed;z-index:40;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000d;color:#fff;padding:9px 16px;border-radius:12px;font-size:14px;display:none;white-space:nowrap}
+.foot{font-size:10.5px;color:#8f8170;text-align:center;margin:16px 0 4px;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>器靈博物館</h1><span class="coin" id="coin">🪙 0</span></header>
+  <main id="main"></main>
+  <nav>
+    <button data-t="hall" class="on"><b>🏛️</b>博物館</button>
+    <button data-t="dig"><b>⛏️</b>考古挖掘</button>
+    <button data-t="dex"><b>📜</b>圖鑑</button>
+  </nav>
+</div>
+<div class="pop" id="pop"><div class="card"><button class="x" id="popX">×</button><div id="popIn"></div></div></div>
+<div id="msg"></div>
+<script>
+// ======================= 文物資料（克里夫蘭藝術博物館開放資料 CC0；故事都照館方的說明寫） =======================
+const R = [
+  { id: 163505, n: '馬家窯彩陶罐', t: '新石器時代・馬家窯文化', d: '約西元前 3300–2650 年', m: '陶土，泥漿彩繪', r: 'R', set: 'stone', sp: '旋旋', sc: ['#c98a5a', '#3b2418'], who: '慢吞吞、最愛轉圈圈',
+    l: ['我身上的漩渦，是五千多年前的人用泥漿一筆一筆畫上去的。', '有人說這些花紋是從鳥的樣子變來的，也許是那時部落的圖騰。', '那時候的中國不是只有一種文化，很多地方的人都在各自做陶、各自畫畫。'] },
+  { id: 98298, n: '良渚大玉璧', t: '新石器時代・良渚文化', d: '約西元前 3300–2200 年', m: '玉（軟玉）', r: 'SSR', set: 'stone', sp: '圓圓', sc: ['#7f9a78', '#25321f'], who: '安靜、端莊，說話很慢',
+    l: ['我是玉磨出來的，中間有一個洞，大家叫我「璧」。', '良渚人很會磨玉。像我這麼大的璧很少見，通常放在墓主人的胸口上。', '我常和方方的「琮」一起出現，那是地位很高的人才有的一對禮器。'] },
+  { id: 136423, n: '商代青銅鼎', t: '商代', d: '約西元前 1200–1100 年', m: '青銅', r: 'SR', set: 'bronze', sp: '鼎鼎', sc: ['#6f8f7a', '#1e2a22'], who: '穩重可靠，最在意大家有沒有吃飽',
+    l: ['我有三隻腳，站得很穩。古人用我裝穀物和肉，獻給祖先的靈魂。', '我們鼎通常是一整套一起做的，大大小小排在一起。', '仔細看我的身體，有上下兩圈花紋：一圈是蠶，一圈是蟬。'] },
+  { id: 150724, n: '商代青銅爵', t: '商代', d: '約西元前 1400 年', m: '青銅', r: 'R', set: 'bronze', sp: '小爵', sc: ['#7c8c6a', '#232a1c'], who: '活潑、愛熱鬧，三隻腳站不太穩',
+    l: ['我是爵，商朝人祭祀的時候用來裝酒的器具。', '我的花紋只在腰上一圈：把手對面是一雙眼睛，旁邊是彎彎的鉤和捲紋。', '算一算，我已經三千四百多歲了。'] },
+  { id: 149127, n: '漢代青銅馬', t: '漢代', d: '西元前 206 年–西元 220 年', m: '青銅', r: 'R', set: 'bronze', sp: '阿駿', sc: ['#8a6a4a', '#2a1d12'], who: '忠心、跑得快，隨時準備出發',
+    l: ['我是一匹青銅做的好馬。', '我身體兩邊有凹痕，代表我以前套著挽具、拉過車。', '我代替真的馬，陪著主人一起去另一個世界。'] },
+  { id: 159180, n: '唐代蟠龍銅鏡', t: '唐代', d: '700 年代', m: '青銅（錫多鉛少）', r: 'SR', set: 'tang', sp: '小龍', sc: ['#3a3f48', '#0f1115'], who: '有點驕傲，其實很怕寂寞',
+    l: ['我是一面銅鏡，背面盤著一條龍，在雲裡繞來繞去。', '我用失蠟法鑄成，表面黑黑亮亮的，收藏家叫這種顏色「黑漆古」。', '唐朝的龍頭小小的，脖子跟身體一樣彎彎長長，這是唐朝才有的樣子。'] },
+  { id: 151414, n: '唐代高髻仕女俑', t: '唐代', d: '約 700–750 年', m: '陶，彩繪', r: 'SR', set: 'tang', sp: '髻髻', sc: ['#d7b49a', '#4a2f22'], who: '愛漂亮、懂流行，講話溫柔',
+    l: ['我是唐朝墓裡的陶俑，梳著高高的髮髻。', '我穿 V 領上衣、高腰長裙，長長的披帛從背後垂下來，這是當時最流行的打扮。', '唐朝的貴族女子很自由，比後來宋朝的女子自由多了。'] },
+  { id: 143168, n: '唐代釉陶駱駝', t: '唐代', d: '700 年代', m: '施釉陶', r: 'R', set: 'tang', sp: '駝駝', sc: ['#c58a3a', '#3e2510'], who: '很有耐心，背得動很多東西',
+    l: ['我是唐朝的駱駝，身上有一層亮亮的釉。', '唐朝的墓裡常放駱駝陶俑，因為駱駝是絲路上載貨的好幫手。', '兩個駝峰是我的驕傲。'] },
+  { id: 111515, n: '宋代定窯鴨紋碗', t: '北宋', d: '1100 年代', m: '定窯白瓷，刻花', r: 'SR', set: 'porcelain', sp: '定定', sc: ['#efe6d2', '#5a4b33'], who: '文靜、有氣質，很愛乾淨',
+    l: ['我是定窯的白瓷碗，薄薄的、白白的。', '最好的定窯，會被北宋的宮廷挑去用。我身上刻著鴨子在波浪和蘆葦間游。', '我的釉有時會往下流，留下一滴一滴的痕跡，行家叫它「淚痕」。'] },
+  { id: 137198, n: '元青花獅耳罐', t: '元代・景德鎮', d: '1300 年代', m: '瓷，釉下青花', r: 'SSR', set: 'porcelain', sp: '青青', sc: ['#2f5fa8', '#0e1c33'], who: '爽朗大方，見過很多外國客人',
+    l: ['我是元朝的青花瓷，藍色很鮮亮，線條很有力。', '青花瓷最晚在 1330 年代就開始燒，宮廷、平民都用，也賣到海外。', '我肩膀上刻著「宮」和「南」兩個字，也許我以前收在宮殿裡的某個地方。'] },
+  { id: 144661, n: '明代掐絲琺瑯瓶', t: '明代', d: '1600 年代', m: '掐絲琺瑯（景泰藍）', r: 'SR', set: 'court', sp: '琺琺', sc: ['#2aa3a3', '#0d2a2a'], who: '手很巧，喜歡亮晶晶的東西',
+    l: ['我是掐絲琺瑯，大家也叫我「景泰藍」。', '工匠先把銅絲焊在銅胎上，圍成一格一格，再把琺瑯粉填進去燒。', '我的底色是土耳其藍，身上纏著菊花和葉子。'] },
+  { id: 155803, n: '清代畫琺瑯鼻煙壺', t: '清代・乾隆年間', d: '1736–1795 年', m: '銅胎畫琺瑯', r: 'SSR', set: 'court', sp: '福福', sc: ['#d98a6a', '#3a1f16'], who: '見多識廣，最會說吉祥話',
+    l: ['我是乾隆年間的鼻煙壺，用銅胎畫琺瑯做的。', '鼻煙壺大約在 1700 年代從歐洲傳到中國，用來裝鼻煙或藥，所以我身上畫的是歐洲人。', '我的蓋子上有蝙蝠，因為「蝠」和「福」同音，代表好運。'] },
+];
+const SETS = { stone: { n: '新石器之光', b: 200 }, bronze: { n: '青銅時代', b: 300 }, tang: { n: '大唐盛世', b: 300 }, porcelain: { n: '瓷器之路', b: 400 }, court: { n: '宮廷工藝', b: 500 } };
+const VAL = { R: 2, SR: 5, SSR: 12 }; // 每分鐘門票
+const ODDS = { shard: .5, R: .3, SR: .15, SSR: .05 }; // 公開機率
+const RCOL = { R: '#6fb3ff', SR: '#c58bff', SSR: '#ffcf4a' };
+const SLOT_COST = [0, 0, 0, 300, 800, 2000];
+const $ = s => document.querySelector(s);
+const msg = (t, ms = 1800) => { const m = $('#msg'); m.textContent = t; m.style.display = 'block'; clearTimeout(msg.t); msg.t = setTimeout(() => m.style.display = 'none', ms); };
+
+// ======================= 存檔（存在手機裡） =======================
+const twDay = () => { const d = new Date(Date.now() + 8 * 3600e3); return d.toISOString().slice(0, 10); };
+let S = (() => { try { return JSON.parse(localStorage.getItem('relic_v1')) || null; } catch (e) { return null; } })() || { coins: 100, own: {}, slots: [null, null, null], day: '', left: 0, last: Date.now(), sets: {}, first: 1 };
+function save() { try { localStorage.setItem('relic_v1', JSON.stringify(S)); } catch (e) { } }
+if (S.day !== twDay()) { S.day = twDay(); S.left = 3; save(); } // 每天（台灣時間）3 次免費挖掘
+const byId = id => R.find(a => a.id === id);
+function setCoins(v) { S.coins = Math.max(0, Math.round(v)); save(); $('#coin').textContent = '🪙 ' + S.coins; }
+function rate() { // 每分鐘門票
+  let v = 0; const shown = S.slots.filter(Boolean).map(byId);
+  for (const a of shown) v += VAL[a.r] * (1 + (S.own[a.id].lv - 1) * .25);
+  const sets = {}; for (const a of shown) sets[a.set] = (sets[a.set] || 0) + 1;
+  for (const k in sets) if (sets[k] === R.filter(a => a.set === k).length) v *= 1.2; // 一整套擺在一起 +20%
+  return v;
+}
+function earned() { const mins = Math.min((Date.now() - S.last) / 60000, 8 * 60); return Math.floor(mins * rate()); }
+
+// ======================= 器靈（先用簡單的光球角色，之後換成生出來的圖） =======================
+function spiritSVG(a, size = 96) {
+  const [c1, c2] = a.sc;
+  return `<svg class="spirit" viewBox="0 0 96 110" width="${size}" height="${size * 110 / 96}">
+    <defs><radialGradient id="g${a.id}" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient></defs>
+    <path d="M48 6 C78 6 88 34 86 58 C84 82 70 96 60 100 C56 92 52 104 48 96 C44 104 40 92 36 100 C26 96 12 82 10 58 C8 34 18 6 48 6Z" fill="url(#g${a.id})" opacity=".96"/>
+    <ellipse cx="36" cy="54" rx="5.5" ry="7" fill="#2a1a12"/><ellipse cx="60" cy="54" rx="5.5" ry="7" fill="#2a1a12"/>
+    <circle cx="38" cy="51" r="2" fill="#fff"/><circle cx="62" cy="51" r="2" fill="#fff"/>
+    <ellipse cx="28" cy="66" rx="6" ry="3.5" fill="#ff8a8a" opacity=".55"/><ellipse cx="68" cy="66" rx="6" ry="3.5" fill="#ff8a8a" opacity=".55"/>
+    <path d="M42 68 Q48 74 54 68" stroke="#2a1a12" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  </svg>`;
+}
+
+// ======================= 畫面 =======================
+let tab = 'hall';
+function render() {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  setCoins(S.coins);
+  if (tab === 'hall') hall(); else if (tab === 'dig') digView(); else dex();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+
+function hall() {
+  const nOwn = Object.keys(S.own).length;
+  let cases = '';
+  for (let i = 0; i < 6; i++) {
+    if (i >= S.slots.length) { cases += `<div class="case lock" data-buy="${i}">🔒<div style="margin-top:6px">加開展櫃</div><div>🪙 ${SLOT_COST[i]}</div></div>`; continue; }
+    const id = S.slots[i];
+    if (!id) cases += `<div class="case empty" data-slot="${i}">${nOwn ? '點一下<br>擺上文物' : '空展櫃'}</div>`;
+    else { const a = byId(id); cases += `<div class="case" data-slot="${i}"><span class="rar r${a.r}">${a.r}</span><img src="img/${a.id}.jpg" alt=""><div class="lbl">${a.n}</div></div>`; }
+  }
+  const nv = Math.min(12, Math.round(rate() * 1.2));
+  let vis = ''; for (let i = 0; i < nv; i++) { const c = ['#7a4a3a', '#3f5a7a', '#6a6a4a', '#5a3a6a', '#3a6a5a'][i % 5]; vis += `<div class="vis" style="animation-duration:${14 + (i * 7) % 11}s;animation-delay:-${(i * 3.7) % 14}s"><i></i><u style="background:${c}"></u></div>`; }
+  const e = earned();
+  $('#main').innerHTML = `
+    <div class="hall"><div class="sign">｜ 器 靈 博 物 館 ｜</div><div class="cases">${cases}</div><div class="visitors">${vis}</div></div>
+    <div class="stat"><div>門票收入<b>🪙 ${rate().toFixed(1)} / 分</b></div><div>收藏<b>${nOwn} / ${R.length}</b></div></div>
+    <button class="btn" id="collect" ${e < 1 ? 'disabled' : ''}>收門票 🪙 ${e}</button>
+    <p class="note">展櫃裡擺的文物越稀有、器靈好感越高，來參觀的人越多。同一套的文物全部擺出來，門票再多兩成。離開遊戲的時候也會繼續收門票（最多 8 小時）。</p>
+    ${S.first ? `<button class="btn ghost" id="toDig">⛏️ 先去挖第一件文物</button>` : ''}
+    <div class="foot">文物照片和資料：克里夫蘭藝術博物館開放資料（CC0）<br>器靈是虛構角色；文物的故事照館方說明撰寫</div>`;
+  $('#collect').onclick = () => { const v = earned(); if (v < 1) return; setCoins(S.coins + v); S.last = Date.now(); save(); msg('收到門票 🪙 ' + v); hall(); };
+  if ($('#toDig')) $('#toDig').onclick = () => { tab = 'dig'; render(); };
+  document.querySelectorAll('[data-slot]').forEach(el => el.onclick = () => pickSlot(+el.dataset.slot));
+  document.querySelectorAll('[data-buy]').forEach(el => el.onclick = () => { const i = +el.dataset.buy; if (i !== S.slots.length) { msg('要先開前一個展櫃'); return; } if (S.coins < SLOT_COST[i]) { msg('錢不夠，先收門票或挖文物'); return; } S.coins -= SLOT_COST[i]; S.slots.push(null); save(); hall(); });
+}
+function pickSlot(i) {
+  const own = R.filter(a => S.own[a.id]); if (!own.length) { msg('還沒有文物，先去挖掘'); return; }
+  const cur = S.slots[i];
+  openPop(`<h2 style="margin-top:0">第 ${i + 1} 號展櫃</h2>
+    ${cur ? `<button class="btn ghost" data-a="see">看「${byId(cur).n}」和它的器靈</button>` : ''}
+    <div class="note">選一件文物擺進來（已經擺在別的展櫃的，會換過來）：</div>
+    <div class="pick">${own.map(a => `<button data-id="${a.id}" class="${cur === a.id ? 'on' : ''}"><img src="img/${a.id}.jpg"><div>${a.n}</div><div class="r${a.r}">${a.r}・好感 ${S.own[a.id].lv}</div></button>`).join('')}</div>
+    ${cur ? `<button class="btn ghost" data-a="clear">把展櫃清空</button>` : ''}`);
+  $('#popIn').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.a === 'see') { showRelic(cur); return; }
+    if (b.dataset.a === 'clear') { S.slots[i] = null; }
+    else if (b.dataset.id) { const id = +b.dataset.id; S.collectFirst = 1; const v = earned(); setCoins(S.coins + v); S.last = Date.now(); S.slots = S.slots.map(x => x === id ? null : x); S.slots[i] = id; }
+    save(); closePop(); hall();
+  };
+}
+
+// ======================= 挖掘 =======================
+let dig = null;
+function digView() {
+  const can = S.left > 0;
+  $('#main').innerHTML = `
+    <h2>考古挖掘</h2>
+    <div class="digbox" id="digbox"><div class="under" id="under"></div><canvas id="dc" width="720" height="720"></canvas></div>
+    <div class="prog"><i id="pg"></i></div>
+    <div id="digUI"></div>
+    <div class="odds">機率：碎片 50%・R 30%・SR 15%・SSR 5%（每次都一樣）<br>今天免費挖掘還剩 ${S.left} 次（台灣時間每天半夜 12 點恢復）</div>`;
+  if (!dig || dig.done) newDig(can);
+  else drawDig();
+}
+function rollItem() {
+  const x = Math.random();
+  if (x < ODDS.shard) return { shard: true };
+  const r = x < ODDS.shard + ODDS.R ? 'R' : x < ODDS.shard + ODDS.R + ODDS.SR ? 'SR' : 'SSR';
+  const pool = R.filter(a => a.r === r); return { a: pool[(Math.random() * pool.length) | 0] };
+}
+function newDig(free) {
+  const ui = $('#digUI');
+  if (!free) { ui.innerHTML = `<button class="btn" id="buyDig" ${S.coins < 150 ? 'disabled' : ''}>再挖一次 🪙 150</button><p class="note">今天的免費次數用完了。可以用門票錢再挖，或明天再來。</p>`; $('#buyDig').onclick = () => { if (S.coins < 150) return; setCoins(S.coins - 150); S.left++; save(); dig = null; digView(); }; $('#dc').style.display = 'none'; return; }
+  dig = { item: rollItem(), cleared: 0, done: false };
+  ui.innerHTML = `<p class="note" style="text-align:center">用手指在土上來回刷，把文物清出來</p>`;
+  drawDig(true);
+}
+function shardSVG() { return `<svg viewBox="0 0 200 200" width="70%"><path d="M40 60 L120 30 L165 90 L130 160 L60 150 Z" fill="#a8744c" stroke="#5a3a22" stroke-width="5"/><path d="M60 80 Q100 70 140 95" stroke="#3b2418" stroke-width="6" fill="none"/><path d="M58 110 Q100 100 135 125" stroke="#3b2418" stroke-width="5" fill="none"/></svg>`; }
+function drawDig(fresh) {
+  const under = $('#under'); under.innerHTML = dig.item.shard ? shardSVG() : `<img src="img/${dig.item.a.id}.jpg" alt="">`;
+  const c = $('#dc'), x = c.getContext('2d');
+  if (fresh || !dig.painted) {
+    // 一層一層的土
+    x.globalCompositeOperation = 'source-over';
+    const g = x.createLinearGradient(0, 0, 0, 720); g.addColorStop(0, '#7a5a3e'); g.addColorStop(.5, '#6a4b31'); g.addColorStop(1, '#5a3e28'); x.fillStyle = g; x.fillRect(0, 0, 720, 720);
+    for (let i = 0; i < 2600; i++) { const r = Math.random() * 5 + 1; x.fillStyle = `rgba(${40 + Math.random() * 80},${25 + Math.random() * 50},${10 + Math.random() * 30},${.25 + Math.random() * .4})`; x.beginPath(); x.arc(Math.random() * 720, Math.random() * 720, r, 0, 7); x.fill(); }
+    for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(150,140,120,${.5 + Math.random() * .4})`; x.beginPath(); x.ellipse(Math.random() * 720, Math.random() * 720, 6 + Math.random() * 14, 4 + Math.random() * 9, Math.random() * 3, 0, 7); x.fill(); }
+    dig.painted = true;
+  }
+  let down = false, last = null;
+  const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 720, (e.clientY - r.top) / r.height * 720]; };
+  const brush = (p) => { x.globalCompositeOperation = 'destination-out'; x.lineCap = 'round'; x.lineWidth = 70; x.beginPath(); x.moveTo(...(last || p)); x.lineTo(...p); x.stroke(); last = p; };
+  c.onpointerdown = e => { if (dig.done) return; down = true; last = null; c.setPointerCapture(e.pointerId); brush(pt(e)); };
+  c.onpointermove = e => { if (down && !dig.done) { brush(pt(e)); checkClear(); } };
+  c.onpointerup = c.onpointercancel = () => { down = false; checkClear(); };
+}
+function checkClear() {
+  const c = $('#dc'), x = c.getContext('2d'); const d = x.getImageData(0, 0, 720, 720).data; let n = 0, k = 0;
+  for (let i = 3; i < d.length; i += 4 * 97) { k++; if (d[i] < 40) n++; }
+  dig.cleared = n / k; $('#pg').style.width = Math.min(100, dig.cleared / .7 * 100) + '%';
+  if (dig.cleared > .7 && !dig.done) finishDig();
+}
+function finishDig() {
+  dig.done = true; S.left--; S.first = 0; save();
+  const c = $('#dc'); c.style.transition = 'opacity .6s'; c.style.opacity = 0;
+  try { navigator.vibrate && navigator.vibrate(60); } catch (e) { }
+  setTimeout(() => {
+    if (dig.item.shard) { const v = 20 + ((Math.random() * 31) | 0); setCoins(S.coins + v); openPop(`<div class="reveal"><div class="glow" style="--c:#c9a07088">${shardSVG()}</div><h3>陶片</h3><p>是古代陶器的碎片。拿去研究，得到 🪙 ${v}</p><button class="btn" data-a="next">好</button></div>`); }
+    else {
+      const a = dig.item.a, o = S.own[a.id], dup = !!o, before = o ? o.lv : 0;
+      if (!o) S.own[a.id] = { lv: 1, n: 1 }; else { o.n++; if (o.lv < 3) o.lv++; }
+      save();
+      const lv = S.own[a.id].lv;
+      openPop(`<div class="reveal"><div class="glow" style="--c:${RCOL[a.r]}aa"><img src="img/${a.id}.jpg"></div>
+        <div><span class="rbadge r${a.r}">${a.r}</span>${dup ? '又挖到了！' : '新發現！'}</div><h3>${a.n}</h3><div class="note" style="margin:2px">${a.t}・${a.d}</div>
+        <div class="bubble">${spiritName(a)}：「${dup ? (lv > before ? a.l[lv - 1] : '又見面了，謝謝你一直來找我。') : a.l[0]}」</div>
+        ${dup ? `<p class="note">器靈「${a.sp}」的好感升到 ${lv}${lv === 3 ? '（最高）' : ''}，擺出來門票會更多。</p>` : `<p class="note">住在裡面的器靈「${a.sp}」醒過來了。把它擺進展櫃吧。</p>`}
+        <button class="btn" data-a="next">${dup ? '好' : '收進博物館'}</button></div>`);
+    }
+    checkSets();
+    $('#popIn').onclick = e => { if (e.target.closest('[data-a=next]')) { closePop(); dig = null; digView(); } };
+  }, 650);
+}
+const spiritName = a => `器靈「${a.sp}」`;
+function checkSets() {
+  for (const k in SETS) {
+    if (S.sets[k]) continue; const all = R.filter(a => a.set === k);
+    if (all.every(a => S.own[a.id])) { S.sets[k] = 1; setCoins(S.coins + SETS[k].b); save(); setTimeout(() => msg(`湊齊「${SETS[k].n}」！獎勵 🪙 ${SETS[k].b}`, 2600), 900); }
+  }
+}
+
+// ======================= 圖鑑 =======================
+function dex() {
+  const nOwn = Object.keys(S.own).length;
+  let h = `<h2>圖鑑 ${nOwn} / ${R.length}</h2><div class="dex">`;
+  for (const a of R) { const o = S.own[a.id]; h += `<div class="dx ${o ? '' : 'no'}" data-id="${a.id}"><img src="img/${a.id}.jpg" alt=""><span>${o ? a.n : '？？？'}</span>${o ? `<b class="lv">❤ ${o.lv}</b>` : `<b class="lv r${a.r}">${a.r}</b>`}</div>`; }
+  h += `</div><h2>收藏套組</h2>`;
+  for (const k in SETS) { const all = R.filter(a => a.set === k), got = all.filter(a => S.own[a.id]).length; h += `<div class="set ${got === all.length ? 'done' : ''}"><b>${SETS[k].n}</b>　${got} / ${all.length}　<span style="color:var(--mute);font-size:12px">${got === all.length ? '已湊齊' : '湊齊獎勵 🪙 ' + SETS[k].b}</span><div class="bar"><i style="width:${got / all.length * 100}%"></i></div></div>`; }
+  h += `<div class="foot">文物照片和資料：克里夫蘭藝術博物館開放資料（CC0）</div>`;
+  $('#main').innerHTML = h;
+  document.querySelectorAll('.dx').forEach(el => el.onclick = () => { const id = +el.dataset.id; if (S.own[id]) showRelic(id); else msg('還沒挖到'); });
+}
+function showRelic(id) {
+  const a = byId(id), o = S.own[id], lines = a.l.slice(0, o.lv);
+  let k = lines.length - 1;
+  openPop(`<div class="art"><img src="img/${a.id}.jpg" alt="">${spiritSVG(a)}</div>
+    <h2 style="margin:12px 0 2px"><span class="rbadge r${a.r}">${a.r}</span>${a.n}</h2>
+    <div class="note" style="margin:0">器靈「${a.sp}」：${a.who}・好感 ${o.lv}/3</div>
+    <div class="bubble" id="say">「${lines[k]}」</div>
+    <button class="btn ghost" id="next">${lines.length > 1 ? '再聽它說一段' : '跟它打招呼'}</button>
+    ${o.lv < 3 ? `<p class="note">再挖到一次「${a.n}」，好感會升級，它會跟你說更多。</p>` : ''}
+    <div class="meta">時代：${a.t}<br>年代：${a.d}<br>材質：${a.m}<br>收藏：克里夫蘭藝術博物館（<a href="https://clevelandart.org/art/${a.id}" target="_blank" rel="noopener">看館方資料</a>，CC0 開放資料）</div>`);
+  $('#next').onclick = () => { k = (k + 1) % lines.length; $('#say').textContent = '「' + (lines.length > 1 ? lines[k] : '你好呀，我是' + a.sp + '。') + '」'; };
+}
+
+// ======================= 彈出視窗、返回鍵 =======================
+function openPop(h) { $('#popIn').innerHTML = h; $('#popIn').onclick = null; $('#pop').style.display = 'flex'; }
+function closePop() { $('#pop').style.display = 'none'; }
+$('#popX').onclick = closePop;
+$('#pop').onclick = e => { if (e.target.id === 'pop') closePop(); };
+history.pushState({ v: 1 }, '');
+let backAt = 0;
+addEventListener('popstate', () => {
+  if ($('#pop').style.display === 'flex') { closePop(); history.pushState({ v: 1 }, ''); return; }
+  if (tab !== 'hall') { tab = 'hall'; render(); history.pushState({ v: 1 }, ''); return; }
+  if (Date.now() - backAt < 2000) { history.back(); return; }
+  backAt = Date.now(); msg('再按一次返回鍵離開'); history.pushState({ v: 1 }, '');
+});
+setInterval(() => { if (tab === 'hall' && $('#pop').style.display !== 'flex') { const b = $('#collect'); if (b) { const e = earned(); b.textContent = '收門票 🪙 ' + e; b.disabled = e < 1; } } }, 5000);
+window.__rl = { S, R, save, render, finishDig: () => finishDig(), setDig: (id) => { dig = { item: id ? { a: byId(id) } : { shard: true }, cleared: 0, done: false }; } };
+render();
+</script>
+</body>
+</html>
