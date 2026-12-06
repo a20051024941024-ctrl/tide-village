@@ -57,7 +57,19 @@ h2{margin:0 0 6px;font-size:22px}
 .card.sel{transform:translateY(-12px);box-shadow:0 0 0 4px #ffd23f,0 6px 0 var(--ink)}
 .card.cant{filter:grayscale(.7) brightness(.85)}
 .card.rare{background:linear-gradient(#fff8e6,#ffe9a8)}
-/* 對戰桌 */
+/* 3D 對戰桌 */
+#g3wrap{position:relative;height:min(56vh,470px);margin:0 4px;border-radius:18px;overflow:hidden;background:radial-gradient(ellipse at 50% 20%,#5a4470,#2b2240 70%);border:4px solid var(--ink)}
+#g3{position:absolute;inset:0}#g3 canvas{display:block;width:100%;height:100%;touch-action:manipulation}
+.g3load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900}
+#g3wrap .ohp{position:absolute;left:8px;right:8px;top:6px;display:flex;align-items:center;gap:6px;background:#fff8e6;border:3px solid var(--ink);border-radius:12px;padding:2px 8px;font-size:13px;font-weight:900;z-index:3}
+#g3wrap .bubble{position:absolute;display:none;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:5px 10px;font-weight:800;font-size:13px;z-index:4;max-width:55%;animation:pop .3s}
+#g3wrap .obub{right:10px;top:44px}
+#g3wrap .pbub{left:84px;bottom:58px}
+#g3wrap .pav{position:absolute;left:4px;bottom:-14px;width:84px;height:84px;z-index:3;filter:drop-shadow(0 3px 0 #0006)}
+.landrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.land{aspect-ratio:1;border:4px solid var(--ink);border-radius:14px;background-size:100% 100%;display:flex;align-items:flex-end;justify-content:center;padding:0 0 6px;box-shadow:0 4px 0 var(--ink)}
+.land b{color:#fff;border:2.5px solid var(--ink);border-radius:8px;padding:0 8px;font-size:16px}
+/* 對戰桌（舊） */
 #arena{flex:none;display:flex;flex-direction:column}
 @media (max-height:780px){.stage{height:260px}.mat{height:94px}.fig{width:66px;height:66px;margin-left:-33px}.opp{height:80px}.opp .who{width:76px;height:76px}.fan{height:140px}}
 .opp{position:relative;height:96px;display:flex;align-items:flex-end;justify-content:center}
@@ -117,7 +129,7 @@ h2{margin:0 0 6px;font-size:22px}
 .bslot svg{width:20px;height:20px}
 .terr{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:3px 0}
 .terr span{text-align:center;font-weight:900;color:#fff;border:3px solid var(--ink);border-radius:9px;padding:1px 0;font-size:13px}
-.me{position:relative;z-index:60;display:flex;align-items:center;gap:8px;margin:20px 10px 0;color:#fff;font-weight:900;background:#2b2118cc;border-radius:12px;padding:4px 8px}
+.me{position:relative;z-index:60;display:flex;align-items:center;gap:8px;margin:6px 10px 0;color:#fff;font-weight:900;background:#2b2118cc;border-radius:12px;padding:4px 8px}
 .me .bar i{background:#5ad07a}
 .energy{display:flex;gap:3px}.energy i{width:18px;height:18px;border-radius:50%;background:#7ad0ff;border:3px solid var(--ink)}.energy i.off{background:#0004}
 .hand{display:flex;gap:6px;overflow-x:auto;padding:14px 4px calc(8px + env(safe-area-inset-bottom));min-height:162px}
@@ -152,10 +164,10 @@ h2{margin:0 0 6px;font-size:22px}
 <div id="msg"></div>
 <script>
 // 有新版就自動換（瀏覽器會把舊版留 10 分鐘）
-const VER = '1796543022';
+const VER = '1796543732';
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(v => { v = v.trim(); if (v && v !== VER && !sessionStorage.getItem('sh_reload_' + v)) { sessionStorage.setItem('sh_reload_' + v, 1); location.replace(location.pathname + '?v=' + v); } }).catch(() => { });
 </script>
-<script src="art.js?v=1796543022"></script>
+<script src="art.js?v=1796543732"></script>
 <script>
 // ======================= 卡牌資料 =======================
 const TERR = ['山', '海', '林', '荒'], TC = { 山: '#8fae5a', 海: '#4fa3d8', 林: '#3f9a5a', 荒: '#d9a54a' };
@@ -245,44 +257,7 @@ function cardHTML(id, up = 0, extra = '', live) {
     ${cd.k === 'c' ? `<div class="st"><b class="atk">⚔${s.a}</b><b class="hp">❤${s.h}</b></div>` : ''}</div>`;
 }
 
-// ======================= 戰鬥 =======================
-let B = null;
-function mkUnit(id, up, terr, bld) {
-  const cd = CARDS[id], s = cardStat(cd, up); const u = { id, up, a: s.a, h: s.h, max: s.h, flip: false, tmp: 0 };
-  if (cd.t === terr) { u.a++; u.h++; u.max++; u.match = true; }
-  return u;
-}
-function applyBld(side, i) { const L = B[side].lanes[i]; if (!L.c || !L.b) return; const u = L.c; if (u.bApplied === L.b) return; u.bApplied = L.b;
-  if (L.b === 'wall') { u.h += 3; u.max += 3; } if (L.b === 'tower') u.a += 1; if (L.b === 'shrine' && u.match) { u.a++; u.h++; u.max++; } }
-function startBattle(kind) {
-  const n = RUN.car, rg = regionOf(n), lp = loop(n), depth = n + lp * 40;
-  const terr = shuffle([...TERR]).slice(0, 3); if (!terr.includes(rg.t)) terr[rnd(3)] = rg.t;
-  const pool = Object.keys(CARDS).filter(k => CARDS[k].k === 'c' && !CARDS[k].r && (CARDS[k].t === rg.t || Math.random() < .25));
-  let fdeck = []; for (let i = 0; i < 10; i++) fdeck.push(pickOne(pool));
-  const bossId = kind === 'boss' ? (lp > 0 && n % 40 === 0 ? 'zhulong' : rg.boss) : null;
-  if (kind === 'elite') fdeck.push(pickOne(Object.keys(CARDS).filter(k => CARDS[k].k === 'c' && CARDS[k].r)), pickOne(pool));
-  if (bossId) fdeck.push(bossId, bossId);
-  fdeck.push(...(depth > 6 ? ['thunder'] : []), ...(depth > 12 ? ['wall', 'tower'] : []));
-  const lead = bossId || pickOne(fdeck.filter(k => CARDS[k].k === 'c'));
-  const scale = Math.floor(depth / 7);
-  const fhp = kind === 'boss' ? 26 + depth * .8 : kind === 'elite' ? 16 + depth * .5 : 9 + depth * .45;
-  B = { turn: 0, terr, kind, lead, scale,
-    me: { hp: RUN.hp, max: RUN.max, deck: shuffle(RUN.deck.map(c => ({ ...c }))), hand: [], disc: [], en: 0, lanes: [0, 1, 2].map(() => ({ c: null, b: null })) },
-    foe: { hp: Math.round(fhp), max: Math.round(fhp), deck: shuffle(fdeck.map(id => ({ id, up: scale }))), hand: [], disc: [], en: 0, lanes: [0, 1, 2].map(() => ({ c: null, b: null })) },
-    sel: null, busy: false, log: '' };
-  seen(lead);
-  for (let i = 0; i < 4; i++) draw('me'); for (let i = 0; i < 3; i++) draw('foe');
-  say('start'); myTurn();
-}
-function draw(side) { const S = B[side]; if (!S.deck.length) { S.deck = shuffle(S.disc); S.disc = []; } if (!S.deck.length || S.hand.length >= 7) return; S.hand.push(S.deck.pop()); }
-function myTurn() {
-  B.turn++; const me = B.me; me.en = Math.min(3 + Math.floor(B.turn / 3), 5);
-  me.lanes.forEach(L => { if (L.c) { L.c.flip = false; L.c.tmp = 0; } if (L.b === 'altar') me.hp = Math.min(me.max, me.hp + 1); });
-  draw('me'); if (B.turn > 1) draw('me');
-  B.log = B.turn === 1 ? '點手牌，再點要放的地方。點自己的異獸可以「翻開」用技能（翻開的這回合不攻擊）。' : '';
-  renderBattle();
-}
-// 地形墊：小小的地形模型（從斜上方看）
+// 地形墊的小圖（排地形畫面用）
 const MAT = {};
 function matBG(t) {
   if (MAT[t]) return MAT[t];
@@ -294,6 +269,75 @@ function matBG(t) {
   s += `<rect x="1.5" y="1.5" width="97" height="97" rx="8" fill="none" stroke="${K}" stroke-width="3"/></svg>`;
   return MAT[t] = `url('data:image/svg+xml;utf8,${encodeURIComponent(s)}')`;
 }
+// ======================= 戰鬥（4×2：雙方面前各 4 塊自己的地形） =======================
+let B = null; const NL = 4, LN = [0, 1, 2, 3];
+const needOf = cd => cd.k === 'c' && cd.r ? 2 : 0; // 稀有異獸：自己要有 2 塊同地形才叫得出來
+const landCount = (side, t) => B[side].terr.filter(x => x === t).length;
+const canPlay = (side, cd) => !needOf(cd) || landCount(side, cd.t) >= needOf(cd);
+function mkUnit(id, up, terr) {
+  const cd = CARDS[id], s = cardStat(cd, up); const u = { id, up, a: s.a, h: s.h, max: s.h, flip: false, tmp: 0 };
+  if (cd.t === terr) { u.a++; u.h++; u.max++; u.match = true; }
+  return u;
+}
+function applyBld(side, i) { const L = B[side].lanes[i]; if (!L.c || !L.b) return; const u = L.c; if (u.bApplied === L.b) return; u.bApplied = L.b;
+  if (L.b === 'wall') { u.h += 3; u.max += 3; } if (L.b === 'tower') u.a += 1; if (L.b === 'shrine' && u.match) { u.a++; u.h++; u.max++; } }
+
+// ---------- 開打前：排自己的 4 塊地形 ----------
+function autoLand() {
+  const cnt = { 山: 0, 海: 0, 林: 0, 荒: 0 }; RUN.deck.forEach(c => { const cd = CARDS[c.id]; if (cd.k === 'c') cnt[cd.t] += cd.r ? 3 : 1; });
+  const order = TERR.slice().sort((a, b) => cnt[b] - cnt[a]); const out = [];
+  out.push(order[0], order[0]); out.push(cnt[order[1]] ? order[1] : order[0]); out.push(cnt[order[2]] > cnt[order[1]] / 2 ? order[2] : order[1] && cnt[order[1]] ? order[1] : order[0]);
+  return [out[0], out[2], out[1], out[3]];
+}
+function chooseLand(kind) {
+  let land = RUN.land && RUN.land.length === 4 ? RUN.land.slice() : autoLand();
+  const rg = regionOf(RUN.car);
+  const draw = () => {
+    const cnt = { 山: 0, 海: 0, 林: 0, 荒: 0 }; RUN.deck.forEach(c => { const cd = CARDS[c.id]; if (cd.k === 'c') cnt[cd.t]++; });
+    const rares = RUN.deck.filter(c => CARDS[c.id].r).map(c => CARDS[c.id]);
+    $('#main').innerHTML = `<div class="panel"><h2>排好你的 4 塊地形</h2>
+      <p class="small">點一塊會換地形。異獸站在同地形上，攻擊和血 +1；稀有異獸要有 2 塊同地形才叫得出來。對手在「${rg.n}」，${rg.t}地形會比較多。</p>
+      <div class="landrow">${land.map((t, i) => `<button class="land" data-l="${i}" style="background-image:${matBG(t)}"><b style="background:${TC[t]}">${t}</b></button>`).join('')}</div>
+      <p class="small">你牌組裡的異獸：${TERR.map(t => `<b style="color:${TC[t]}">${t} ${cnt[t]}</b>`).join('　')}${rares.length ? `<br>稀有：${rares.map(r => r.n + '（要 2 塊' + r.t + '）').join('、')}` : ''}</p>
+      <button class="big gray" id="auto">照牌組自動排</button><button class="big" id="fight">開打！</button></div>`;
+    document.querySelectorAll('[data-l]').forEach(el => el.onclick = () => { const i = +el.dataset.l; land[i] = TERR[(TERR.indexOf(land[i]) + 1) % 4]; draw(); });
+    $('#auto').onclick = () => { land = autoLand(); draw(); };
+    $('#fight').onclick = () => { RUN.land = land.slice(); save(); startBattle(kind, land); };
+  };
+  draw();
+}
+
+function startBattle(kind, land) {
+  if (!land) land = RUN.land || autoLand();
+  const n = RUN.car, rg = regionOf(n), lp = loop(n), depth = n + lp * 40;
+  const fterr = shuffle([rg.t, rg.t, pickOne(TERR), pickOne(TERR)]);
+  const pool = Object.keys(CARDS).filter(k => CARDS[k].k === 'c' && !CARDS[k].r && (CARDS[k].t === rg.t || fterr.includes(CARDS[k].t) && Math.random() < .5));
+  let fdeck = []; for (let i = 0; i < 11; i++) fdeck.push(pickOne(pool));
+  const bossId = kind === 'boss' ? (lp > 0 && n % 40 === 0 ? 'zhulong' : rg.boss) : null;
+  if (kind === 'elite') fdeck.push(pickOne(Object.keys(CARDS).filter(k => CARDS[k].k === 'c' && CARDS[k].r && CARDS[k].t === rg.t)), pickOne(pool));
+  if (bossId) fdeck.push(bossId, bossId);
+  fdeck.push(...(depth > 6 ? ['thunder'] : []), ...(depth > 12 ? ['wall', 'tower'] : []));
+  const lead = bossId || pickOne(fdeck.filter(k => CARDS[k].k === 'c'));
+  const scale = Math.floor(depth / 7);
+  const fhp = kind === 'boss' ? 28 + depth * .8 : kind === 'elite' ? 17 + depth * .5 : 10 + depth * .45;
+  B = { turn: 0, kind, lead, scale,
+    me: { hp: RUN.hp, max: RUN.max, terr: land.slice(), deck: shuffle(RUN.deck.map(c => ({ ...c }))), hand: [], disc: [], en: 0, lanes: LN.map(() => ({ c: null, b: null })) },
+    foe: { hp: Math.round(fhp), max: Math.round(fhp), terr: fterr, deck: shuffle(fdeck.map(id => ({ id, up: scale }))), hand: [], disc: [], en: 0, lanes: LN.map(() => ({ c: null, b: null })) },
+    sel: null, busy: false, log: '' };
+  seen(lead);
+  for (let i = 0; i < 4; i++) draw('me'); for (let i = 0; i < 3; i++) draw('foe');
+  $('#main').innerHTML = ''; say('start'); myTurn();
+}
+function draw(side) { const S = B[side]; if (!S.deck.length) { S.deck = shuffle(S.disc); S.disc = []; } if (!S.deck.length || S.hand.length >= 7) return; S.hand.push(S.deck.pop()); }
+function myTurn() {
+  B.turn++; const me = B.me; me.en = Math.min(3 + Math.floor(B.turn / 3), 5);
+  me.lanes.forEach(L => { if (L.c) { L.c.flip = false; L.c.tmp = 0; } if (L.b === 'altar') me.hp = Math.min(me.max, me.hp + 1); });
+  draw('me'); if (B.turn > 1) draw('me');
+  B.log = B.turn === 1 ? '點手牌，再點桌上你這邊的地形。點自己的異獸可以「翻開」用技能（翻開的這回合不攻擊）。' : '';
+  renderBattle();
+}
+
+// ---------- 說話 ----------
 const TALK = {
   start: ['上了這節車廂，就別想走！', '又來一個送死的？', '讓你看看這段路誰說了算！', '我的異獸可是很餓的喔～'],
   kill: ['嘿嘿，吃掉了！', '太弱啦！', '下一隻是誰？', '這就是實力的差距！'],
@@ -301,92 +345,99 @@ const TALK = {
   hurt: ['唔！', '有本事再來啊！', '一點都不痛！……好痛。'],
   low: ['等一下，我還沒準備好！', '不、不要過來！', '我們可以談談嗎？'],
 };
-function say(kind) { if (!B) return; B.say = pickOne(TALK[kind]); B.sayT = Date.now(); }
+const ME_TALK = { kill: ['好耶！', '收工！', '看到沒！'], lose: ['啊啊啊我的異獸！', '不公平！', '可惡…'], hurt: ['好痛！', '還撐得住！'] };
+function say(kind) { if (!B) return; if (TALK[kind]) { B.say = pickOne(TALK[kind]); B.sayT = Date.now(); } G3.react && G3.react('foe', kind); }
+function meSay(kind) { if (!B) return; B.mesay = pickOne(ME_TALK[kind]); B.mesayT = Date.now(); G3.react && G3.react('me', kind); }
+
+// ---------- 畫面：上面是 3D 對戰桌，下面是血量、能量、手牌 ----------
+const PLAYER_SVG = `<svg viewBox="0 0 120 120"><path d="M14 120 Q16 84 60 80 Q104 84 106 120Z" fill="#3f7fbf" stroke="#2b2118" stroke-width="4"/><path d="M38 86 Q60 100 82 86 L84 96 Q60 110 36 96Z" fill="#e2483b" stroke="#2b2118" stroke-width="4"/><circle cx="60" cy="52" r="34" fill="#3a2a1e" stroke="#2b2118" stroke-width="4"/><path d="M30 44 Q34 20 60 18 Q88 20 90 44 Q80 30 60 32 Q40 30 30 44Z" fill="#4a3626"/><circle cx="60" cy="22" r="9" fill="#3a2a1e" stroke="#2b2118" stroke-width="4"/><ellipse cx="27" cy="58" rx="6" ry="9" fill="#f1c9a5" stroke="#2b2118" stroke-width="4"/><ellipse cx="93" cy="58" rx="6" ry="9" fill="#f1c9a5" stroke="#2b2118" stroke-width="4"/></svg>`;
 function renderBattle() {
-  const me = B.me, foe = B.foe, ld = CARDS[B.lead], sel = B.sel != null ? CARDS[me.hand[B.sel].id] : null;
-  const mat = (side, i) => {
-    const L = B[side].lanes[i], t = B.terr[i];
-    const hot = (side === 'me' && sel && (sel.k === 'c' || (sel.k === 'b' && !L.b))) || (side === 'foe' && sel && sel.k === 's' && sel.tgt === 'foe' && L.c);
-    let fig = '';
-    if (L.c) { const cd = CARDS[L.c.id];
-      fig = `<div class="fig ${side === 'me' ? 'pl' : 'en'} ${L.c.flip ? 'flipped' : ''} ${L.c.fresh ? 'pop' : ''}" id="f-${side}${i}"><div class="shadow"></div><div class="body">${artSVG(cd.art, '100%')}</div>
-        <div class="tag"><b class="atk">⚔${L.c.a + L.c.tmp}</b><b class="hp">❤${L.c.h}</b></div>${L.c.match ? '<i class="star">★</i>' : ''}${L.c.flip ? '<i class="fl">翻開</i>' : ''}</div>`;
-      L.c.fresh = false; }
-    const bld = L.b ? `<div class="bld">${artSVG(CARDS[L.b].art, '100%')}</div>` : '';
-    return `<div class="mat ${hot ? 'hot' : ''}" id="s-${side}${i}" data-s="${side}${i}" style="background-image:${matBG(t)}">${bld}${fig}</div>`;
-  };
-  const talk = B.say && Date.now() - B.sayT < 3500 ? `<div class="bubble">${B.say}</div>` : '';
+  const me = B.me, foe = B.foe, ld = CARDS[B.lead];
+  if (!$('#arena')) {
+    $('#main').innerHTML = `<div id="arena">
+      <div id="g3wrap"><div id="g3"></div><div class="g3load" id="g3load">擺桌子中…</div>
+        <div class="ohp"><b>${B.kind === 'boss' ? '👑 ' : B.kind === 'elite' ? '😈 ' : ''}${ld.n}${B.kind === 'boss' ? '（魔王）' : ''}</b><div class="bar"><i id="foeBar"></i></div><b id="foeHp"></b></div>
+        <div class="bubble obub" id="oBub"></div>
+        <div class="pav" id="pAv">${PLAYER_SVG}</div><div class="bubble pbub" id="pBub"></div>
+      </div>
+      <div class="me"><span id="meHp"></span><div class="bar"><i id="meBar"></i></div><div class="energy" id="enBox"></div><button class="endbtn" id="endT">結束回合</button></div>
+      <div class="log" id="logT"></div><div class="fan" id="fan"></div></div>`;
+    $('#endT').onclick = endTurn;
+    g3Init($('#g3'));
+  }
+  $('#foeBar').style.width = Math.max(0, foe.hp) / foe.max * 100 + '%'; $('#foeHp').textContent = '❤ ' + Math.max(0, foe.hp);
+  $('#meBar').style.width = Math.max(0, me.hp) / me.max * 100 + '%'; $('#meHp').textContent = '❤ ' + Math.max(0, me.hp);
+  $('#enBox').innerHTML = [...Array(5)].map((_, k) => k < me.en ? '<i></i>' : k < Math.min(3 + Math.floor(B.turn / 3), 5) ? '<i class="off"></i>' : '').join('');
+  $('#endT').disabled = B.busy; $('#logT').textContent = B.log;
+  const ob = $('#oBub'), pb = $('#pBub');
+  ob.textContent = B.say || ''; ob.style.display = B.say && Date.now() - B.sayT < 3500 ? 'block' : 'none';
+  pb.textContent = B.mesay || ''; pb.style.display = B.mesay && Date.now() - B.mesayT < 2500 ? 'block' : 'none';
   const n = me.hand.length, mid = (n - 1) / 2;
-  $('#main').innerHTML = `<div id="arena">
-    <div class="opp"><div class="who">${artSVG(ld.art, '100%')}</div>${talk}
-      <div class="ohp"><b>${B.kind === 'boss' ? '👑 ' : B.kind === 'elite' ? '😈 ' : ''}${ld.n}</b><div class="bar"><i style="width:${Math.max(0, foe.hp) / foe.max * 100}%"></i></div><b id="foeHp">❤ ${foe.hp}</b></div></div>
-    <div class="stage"><div class="table" id="table">
-      <div class="row">${[0, 1, 2].map(i => mat('foe', i)).join('')}</div>
-      <div class="tlabels">${B.terr.map(t => `<span style="background:${TC[t]}">${t}</span>`).join('')}</div>
-      <div class="row">${[0, 1, 2].map(i => mat('me', i)).join('')}</div>
-    </div></div>
-    <div class="me"><span id="meHp">❤ ${me.hp}</span><div class="bar"><i style="width:${Math.max(0, me.hp) / me.max * 100}%"></i></div><div class="energy">${[...Array(5)].map((_, k) => k < me.en ? '<i></i>' : k < Math.min(3 + Math.floor(B.turn / 3), 5) ? '<i class="off"></i>' : '').join('')}</div><button class="endbtn" id="endT" ${B.busy ? 'disabled' : ''}>結束回合</button></div>
-    <div class="log">${B.log}</div>
-    <div class="fan">${me.hand.map((c, i) => { const o = i - mid; return `<div data-h="${i}" class="fc" style="--r:${o * 6}deg;--y:${Math.abs(o) * 6}px;z-index:${B.sel === i ? 50 : 10 + i}">${cardHTML(c.id, c.up, (B.sel === i ? 'sel ' : '') + (CARDS[c.id].c > me.en ? 'cant' : ''))}</div>`; }).join('')}</div></div>`;
-  $('#endT').onclick = endTurn;
+  $('#fan').innerHTML = me.hand.map((c, i) => { const o = i - mid, cd = CARDS[c.id]; const no = cd.c > me.en || !canPlay('me', cd);
+    return `<div data-h="${i}" class="fc" style="--r:${o * 6}deg;--y:${Math.abs(o) * 6}px;z-index:${B.sel === i ? 50 : 10 + i}">${cardHTML(c.id, c.up, (B.sel === i ? 'sel ' : '') + (no ? 'cant' : ''))}</div>`; }).join('');
   document.querySelectorAll('[data-h]').forEach(el => el.onclick = () => { if (B.busy) return; const i = +el.dataset.h, cd = CARDS[me.hand[i].id];
     if (cd.c > me.en) { msg('能量不夠'); return; }
+    if (!canPlay('me', cd)) { msg(`${cd.n} 要你這邊有 2 塊「${cd.t}」才叫得出來`); return; }
     if (cd.k === 's' && !cd.tgt) { castSpell(i); return; }
     B.sel = B.sel === i ? null : i; renderBattle(); });
-  document.querySelectorAll('[data-s]').forEach(el => el.onclick = () => clickSlot(el.dataset.s.slice(0, -1), +el.dataset.s.slice(-1)));
+  g3Sync();
 }
-function shake() { const t = document.getElementById('table'); if (!t) return; t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); }
 function pay(i) { const c = B.me.hand.splice(i, 1)[0]; B.me.en -= CARDS[c.id].c; B.me.disc.push(c); B.sel = null; return c; }
 function clickSlot(side, i) {
   if (B.busy) return; const me = B.me, L = B[side].lanes[i];
   if (B.sel != null) { const cd = CARDS[me.hand[B.sel].id];
     if (cd.k === 'b' && side === 'me') { if (L.b) { msg('這塊地已經有建築了'); return; } const c = pay(B.sel); L.b = c.id; applyBld('me', i); renderBattle(); return; }
-    if (cd.k === 'c' && side === 'me') { const c = pay(B.sel); me.disc.pop(); if (L.c) me.disc.push({ id: L.c.id, up: L.c.up }); L.c = mkUnit(c.id, c.up, B.terr[i]); L.c.card = c; L.c.fresh = true; applyBld('me', i); if (L.c.match) msg(`${cd.n} 在「${B.terr[i]}」地形，攻擊和血 +1！`); renderBattle(); return; }
+    if (cd.k === 'c' && side === 'me') { const c = pay(B.sel); me.disc.pop(); if (L.c) me.disc.push({ id: L.c.id, up: L.c.up }); L.c = mkUnit(c.id, c.up, me.terr[i]); applyBld('me', i); if (L.c.match) msg(`${cd.n} 站在「${me.terr[i]}」上，攻擊和血 +1！`); renderBattle(); return; }
     if (cd.k === 's' && cd.tgt === 'foe' && side === 'foe' && L.c) { const idx = B.sel; if (cd.art === 'wind' && L.c.h > 4) { msg('這隻太強了，吹不走'); return; } pay(idx); spellOn(cd, 'foe', i); return; }
     return;
   }
-  if (B.sel != null) return;
   if (side === 'me' && L.c && !L.c.flip) { const ab = AB[CARDS[L.c.id].ab]; popup(`<h2>翻開 ${CARDS[L.c.id].n}？</h2><p>${ab.n}：${ab.d}</p><p class="small">翻開之後，這回合它不會攻擊。</p><button class="big" id="doF">翻開！</button><button class="big gray" id="noF">算了</button>`); $('#doF').onclick = () => { closePop(); flip('me', i); }; $('#noF').onclick = closePop; }
 }
-function clickB(side, i) { if (B.busy || B.sel == null || side !== 'me') return; const cd = CARDS[B.me.hand[B.sel].id]; if (cd.k !== 'b' || B.me.lanes[i].b) return; const c = pay(B.sel); B.me.lanes[i].b = c.id; applyBld('me', i); renderBattle(); }
 function castSpell(i) { const cd = CARDS[B.me.hand[i].id]; pay(i);
   if (cd.art === 'heal') { B.me.hp = Math.min(B.me.max, B.me.hp + 5); floatTxt('meHp', '+5', true); }
   if (cd.art === 'scroll') { draw('me'); draw('me'); }
-  renderBattle(); }
+  G3.fx && G3.fx('spell', 'me'); renderBattle(); }
 function spellOn(cd, side, i) { const L = B[side].lanes[i];
-  if (cd.art === 'thunder') { hurtUnit(side, i, 3); }
-  if (cd.art === 'wind') { B[side].disc.push({ id: L.c.id, up: L.c.up }); L.c = null; msg('狂風把牠吹走了！'); }
+  if (cd.art === 'thunder') { G3.fx && G3.fx('thunder', side, i); hurtUnit(side, i, 3); }
+  if (cd.art === 'wind') { G3.fx && G3.fx('wind', side, i); B[side].disc.push({ id: L.c.id, up: L.c.up }); L.c = null; msg('狂風把牠吹走了！'); }
   renderBattle(); }
 function flip(side, i) {
-  const S = B[side], O = B[side === 'me' ? 'foe' : 'me'], u = S.lanes[i].c, ab = CARDS[u.id].ab; u.flip = true;
-  if (ab === 'zap') { if (O.lanes[i].c) hurtUnit(side === 'me' ? 'foe' : 'me', i, 2); else hurtHero(side === 'me' ? 'foe' : 'me', 2); }
+  const S = B[side], os = side === 'me' ? 'foe' : 'me', O = B[os], u = S.lanes[i].c, ab = CARDS[u.id].ab; u.flip = true;
+  G3.fx && G3.fx('flip', side, i);
+  if (ab === 'zap') { G3.fx && G3.fx('fire', os, i); if (O.lanes[i].c) hurtUnit(os, i, 2); else hurtHero(os, 2); }
   if (ab === 'heal') { S.hp = Math.min(S.max, S.hp + 3); }
   if (ab === 'shield') { u.h += 3; u.max += 3; }
   if (ab === 'draw') draw(side);
   if (ab === 'energy') S.en += 1;
-  if (ab === 'roar') O.lanes.forEach((L, k) => { if (L.c) hurtUnit(side === 'me' ? 'foe' : 'me', k, 1); });
+  if (ab === 'roar') O.lanes.forEach((L, k) => { if (L.c) hurtUnit(os, k, 1); });
   if (ab === 'rally') S.lanes.forEach(L => { if (L.c) L.c.tmp += 1; });
-  if (ab === 'swift') hurtHero(side === 'me' ? 'foe' : 'me', 2);
+  if (ab === 'swift') hurtHero(os, 2);
   if (side === 'me') renderBattle();
 }
-function hurtUnit(side, i, n) { const L = B[side].lanes[i]; if (!L.c) return; L.c.h -= n; floatTxt('s-' + side + i, '-' + n); if (L.c.h <= 0) { B[side].disc.push({ id: L.c.id, up: L.c.up }); L.c = null; say(side === 'me' ? 'kill' : 'lose'); } }
-function hurtHero(side, n) { B[side].hp -= n; floatTxt(side === 'me' ? 'meHp' : 'foeHp', '-' + n); shake(); if (side === 'foe') say(B.foe.hp < B.foe.max * .3 ? 'low' : 'hurt'); }
-function floatTxt(id, t, g) { const el = document.getElementById(id); if (!el) return; const r = el.getBoundingClientRect(); const d = document.createElement('div'); d.className = 'dmg' + (g ? ' g' : ''); d.textContent = t; d.style.left = (r.left + r.width / 2 - 14) + 'px'; d.style.top = (r.top + r.height / 3) + 'px'; d.style.position = 'fixed'; document.body.appendChild(d); setTimeout(() => d.remove(), 800); }
+function hurtUnit(side, i, n) { const L = B[side].lanes[i]; if (!L.c) return; L.c.h -= n; floatTxt('s-' + side + i, '-' + n); if (L.c.h <= 0) { B[side].disc.push({ id: L.c.id, up: L.c.up }); L.c = null; if (side === 'me') { say('kill'); meSay('lose'); } else { say('lose'); meSay('kill'); } } }
+function hurtHero(side, n) { B[side].hp -= n; floatTxt(side === 'me' ? 'meHp' : 'foeHp', '-' + n); G3.shake && G3.shake(side === 'me' ? .35 : .2); if (side === 'foe') say(B.foe.hp < B.foe.max * .3 ? 'low' : 'hurt'); else meSay('hurt'); }
+function floatTxt(id, t, g) {
+  let x, y;
+  if (id.startsWith('s-') && G3.screenOf) { const p = G3.screenOf(id.slice(2, -1), +id.slice(-1)); if (!p) return; x = p[0]; y = p[1]; }
+  else { const el = document.getElementById(id); if (!el) return; const r = el.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top + r.height / 3; }
+  const d = document.createElement('div'); d.className = 'dmg' + (g ? ' g' : ''); d.textContent = t; d.style.left = (x - 14) + 'px'; d.style.top = y + 'px'; d.style.position = 'fixed'; document.body.appendChild(d); setTimeout(() => d.remove(), 800);
+}
+function shake() { G3.shake && G3.shake(.2); }
 async function attackPhase(side) {
   const S = B[side], oside = side === 'me' ? 'foe' : 'me', O = B[oside];
-  for (let i = 0; i < 3; i++) {
+  for (const i of LN) {
     const u = S.lanes[i].c; if (!u || u.flip) continue; const dmg = u.a + u.tmp;
-    const el = document.getElementById('f-' + side + i); if (el) { el.classList.remove('lunge'); void el.offsetWidth; el.classList.add('lunge'); }
-    await sleep(260);
+    const hasT = !!O.lanes[i].c;
+    if (G3.lunge) await G3.lunge(side, i, hasT); else await sleep(260);
     if (O.lanes[i].c) { hurtUnit(oside, i, dmg); } else hurtHero(oside, dmg);
-    renderBattle(); await sleep(260);
+    renderBattle(); await sleep(240);
     if (B.foe.hp <= 0 || B.me.hp <= 0) return;
   }
 }
 async function endTurn() {
   if (B.busy) return; B.busy = true; B.sel = null; renderBattle();
   await attackPhase('me'); if (await checkEnd()) return;
-  B.log = '敵方回合…'; renderBattle(); await sleep(400);
+  B.log = '對手的回合…'; renderBattle(); await sleep(400);
   await foeTurn(); if (await checkEnd()) return;
   await attackPhase('foe'); if (await checkEnd()) return;
   B.busy = false; myTurn();
@@ -395,31 +446,220 @@ async function foeTurn() {
   const F = B.foe, me = B.me; F.en = Math.min(2 + Math.floor(B.turn / 2) + (B.kind !== 'fight' ? 1 : 0), 6); draw('foe'); draw('foe');
   F.lanes.forEach(L => { if (L.c) { L.c.flip = false; L.c.tmp = 0; } if (L.b === 'altar') F.hp = Math.min(F.max, F.hp + 1); });
   for (let guard = 0; guard < 8; guard++) {
-    const can = F.hand.map((c, i) => ({ c, i, cd: CARDS[c.id] })).filter(x => x.cd.c <= F.en); if (!can.length) break;
+    const can = F.hand.map((c, i) => ({ c, i, cd: CARDS[c.id] })).filter(x => x.cd.c <= F.en && canPlay('foe', x.cd)); if (!can.length) break;
     const x = can.sort((a, b) => b.cd.c - a.cd.c)[0];
     if (x.cd.k === 'c') {
-      const empty = [0, 1, 2].filter(i => !F.lanes[i].c); if (!empty.length) { F.hand.splice(x.i, 1); F.disc.push(x.c); continue; }
-      const i = empty.sort((a, b) => ((me.lanes[b].c ? 1 : 0) - (me.lanes[a].c ? 1 : 0)) || ((B.terr[b] === x.cd.t) - (B.terr[a] === x.cd.t)))[0];
-      F.hand.splice(x.i, 1); F.en -= x.cd.c; F.lanes[i].c = mkUnit(x.c.id, x.c.up, B.terr[i]); F.lanes[i].c.fresh = true; applyBld('foe', i); seen(x.c.id);
+      const empty = LN.filter(i => !F.lanes[i].c); if (!empty.length) { F.hand.splice(x.i, 1); F.disc.push(x.c); continue; }
+      const i = empty.sort((a, b) => ((me.lanes[b].c ? 1 : 0) - (me.lanes[a].c ? 1 : 0)) || ((F.terr[b] === x.cd.t) - (F.terr[a] === x.cd.t)))[0];
+      F.hand.splice(x.i, 1); F.en -= x.cd.c; F.lanes[i].c = mkUnit(x.c.id, x.c.up, F.terr[i]); applyBld('foe', i); seen(x.c.id);
     } else if (x.cd.k === 's') {
-      const tg = [0, 1, 2].filter(i => me.lanes[i].c).sort((a, b) => me.lanes[b].c.a - me.lanes[a].c.a)[0];
-      F.hand.splice(x.i, 1); F.en -= x.cd.c; F.disc.push(x.c); if (x.cd.art === 'thunder' && tg != null) hurtUnit('me', tg, 3); else if (x.cd.art === 'heal') F.hp = Math.min(F.max, F.hp + 5);
-    } else { const i = [0, 1, 2].find(i => F.lanes[i].c && !F.lanes[i].b); F.hand.splice(x.i, 1); F.disc.push(x.c); if (i != null) { F.en -= x.cd.c; F.lanes[i].b = x.c.id; applyBld('foe', i); } }
-    renderBattle(); await sleep(380);
+      const tg = LN.filter(i => me.lanes[i].c).sort((a, b) => me.lanes[b].c.a - me.lanes[a].c.a)[0];
+      F.hand.splice(x.i, 1); F.en -= x.cd.c; F.disc.push(x.c); if (x.cd.art === 'thunder' && tg != null) { G3.fx && G3.fx('thunder', 'me', tg); hurtUnit('me', tg, 3); } else if (x.cd.art === 'heal') F.hp = Math.min(F.max, F.hp + 5);
+    } else { const i = LN.find(i => F.lanes[i].c && !F.lanes[i].b); F.hand.splice(x.i, 1); F.disc.push(x.c); if (i != null) { F.en -= x.cd.c; F.lanes[i].b = x.c.id; applyBld('foe', i); } }
+    renderBattle(); await sleep(520);
   }
-  // 有時候翻開技能
-  for (let i = 0; i < 3; i++) { const u = F.lanes[i].c; if (u && Math.random() < .28) { flip('foe', i); B.log = `${CARDS[u.id].n} 翻開了：${AB[CARDS[u.id].ab].n}！`; renderBattle(); await sleep(500); } }
+  for (const i of LN) { const u = F.lanes[i].c; if (u && Math.random() < .28) { flip('foe', i); B.log = `${CARDS[u.id].n} 翻開了：${AB[CARDS[u.id].ab].n}！`; renderBattle(); await sleep(600); } }
 }
 async function checkEnd() {
-  if (B.foe.hp <= 0) { B.busy = true; RUN.hp = Math.max(1, B.me.hp); await sleep(400); winBattle(); return true; }
-  if (B.me.hp <= 0) { await sleep(400); gameOver(); return true; }
+  if (B.foe.hp <= 0) { B.busy = true; RUN.hp = Math.max(1, B.me.hp); G3.react && G3.react('foe', 'die'); await sleep(900); winBattle(); return true; }
+  if (B.me.hp <= 0) { await sleep(600); gameOver(); return true; }
   return false;
+}
+
+// ======================= 3D 對戰桌（three.js）：地形、異獸投影、建築、對手 =======================
+const G3 = {};
+const TILE = 2.05, GAP = .18, ZR = 1.32;
+const laneX = i => (i - 1.5) * (TILE + GAP), sideZ = s => s === 'me' ? ZR : -ZR;
+async function g3Init(el) {
+  try { if (!G3.T) G3.T = await import('https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js'); }
+  catch (e) { $('#g3load').textContent = '3D 載入失敗，請檢查網路'; return; }
+  const T = G3.T;
+  if (!G3.r) {
+    G3.r = new T.WebGLRenderer({ antialias: true, alpha: true }); G3.r.setPixelRatio(Math.min(devicePixelRatio, 2)); G3.r.shadowMap.enabled = true; G3.r.shadowMap.type = T.PCFSoftShadowMap;
+    G3.r.outputColorSpace = T.SRGBColorSpace;
+    G3.cam = new T.PerspectiveCamera(40, 1, .1, 100);
+    G3.ray = new T.Raycaster(); G3.anims = []; G3.clock = new T.Clock();
+    requestAnimationFrame(g3Loop);
+    let down = null;
+    G3.r.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+    G3.r.domElement.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 12) return; const hit = g3Pick(e); if (hit && B) clickSlot(hit.side, hit.i); });
+    addEventListener('resize', g3Resize);
+  }
+  el.appendChild(G3.r.domElement); G3.el = el;
+  g3Build(); g3Resize(); $('#g3load').style.display = 'none'; G3.ready = true; renderBattle();
+}
+function g3Resize() { if (!G3.r || !G3.el) return; const w = G3.el.clientWidth, h = G3.el.clientHeight; G3.r.setSize(w, h); G3.cam.aspect = w / h;
+  // 直式手機很窄：鏡頭拉遠一點，讓 4 格都放得下
+  const hf = Math.atan(Math.tan(G3.cam.fov * Math.PI / 360) * (w / h)); // 水平半視角
+  const dist = Math.max(11, 5.0 / Math.tan(hf)); const dir = new G3.T.Vector3(0, .7, .72).normalize();
+  G3.cam.position.set(0, -.3, .3).addScaledVector(dir, dist); G3.cam.lookAt(0, -.3, -.6); G3.camBase = G3.cam.position.clone(); G3.cam.updateProjectionMatrix(); }
+function artTexture(key, mirror) {
+  const T = G3.T; G3.texCache = G3.texCache || {}; const ck = key + (mirror ? 'm' : ''); if (G3.texCache[ck]) return G3.texCache[ck];
+  const c = document.createElement('canvas'); c.width = c.height = 256; const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+  const svg = artSVG(key, '256').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+  const im = new Image(); im.onload = () => { const x = c.getContext('2d'); if (mirror) { x.translate(256, 0); x.scale(-1, 1); } x.drawImage(im, 0, 0, 256, 256); tex.needsUpdate = true; };
+  im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  return G3.texCache[ck] = tex;
+}
+function holoMat(tex) {
+  const T = G3.T;
+  return new T.ShaderMaterial({ transparent: true, depthWrite: true, side: T.DoubleSide,
+    uniforms: { map: { value: tex }, t: { value: 0 }, a: { value: 1 }, glow: { value: new T.Color(0x66e0ff) }, gk: { value: 0 }, hit: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: `uniform sampler2D map; uniform float t, a, gk, hit; uniform vec3 glow; varying vec2 vUv;
+      void main(){ vec4 c = texture2D(map, vUv);
+        float edge = 0.; for(int k=0;k<4;k++){ vec2 o = vec2(k<2? (k==0?.012:-.012):0., k>=2?(k==2?.012:-.012):0.); edge += texture2D(map, vUv+o).a; }
+        float rim = clamp(edge*.25 - c.a, 0., 1.);
+        if (c.a < .35 && rim < .05) discard;
+        float scan = .93 + .07 * sin(vUv.y * 160. + t * 5.);
+        vec3 col = c.rgb * scan + glow * (gk * .55) + vec3(hit);
+        col = mix(col, glow, rim * .9);
+        gl_FragColor = vec4(col, max(c.a, rim * .9) * a); }` });
+}
+function g3Build() {
+  const T = G3.T;
+  G3.scene = new T.Scene();
+  const S = G3.scene;
+  S.add(new T.HemisphereLight(0xfff6e6, 0x5a3a28, 1.15));
+  const d = new T.DirectionalLight(0xffffff, 1.4); d.position.set(3, 10, 6); d.castShadow = true; d.shadow.mapSize.set(1024, 1024); Object.assign(d.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7 }); S.add(d);
+  // 桌子
+  const wood = new T.MeshStandardMaterial({ color: 0x8a5a3a, roughness: .8 });
+  const table = new T.Mesh(new T.BoxGeometry(10.6, .45, 7.4), wood); table.position.y = -.25; table.receiveShadow = true; S.add(table);
+  const trim = new T.Mesh(new T.BoxGeometry(10.9, .2, 7.7), new T.MeshStandardMaterial({ color: 0x5a3a26 })); trim.position.y = -.42; S.add(trim);
+  // 中間的分隔線（投影機的光）
+  const mid = new T.Mesh(new T.BoxGeometry(9.6, .03, .06), new T.MeshBasicMaterial({ color: 0x66e0ff })); mid.position.y = .02; S.add(mid);
+  // 地形
+  G3.tiles = []; G3.waves = [];
+  for (const side of ['me', 'foe']) for (const i of LN) { const g = makeTile(B[side].terr[i]); g.position.set(laneX(i), 0, sideZ(side)); g.userData = { side, i }; S.add(g); G3.tiles.push(g); }
+  // 對手：坐在桌子對面
+  const ld = CARDS[B.lead];
+  G3.opp = new T.Mesh(new T.PlaneGeometry(3.2, 3.2), holoMat(artTexture(ld.art, true))); G3.opp.material.uniforms.gk.value = 0; G3.opp.position.set(0, 1.55, -4.55); S.add(G3.opp);
+  const chair = new T.Mesh(new T.BoxGeometry(3.4, 2.4, .4), new T.MeshStandardMaterial({ color: 0x7a3a2a })); chair.position.set(0, .9, -5.2); S.add(chair);
+  G3.units = {}; G3.blds = {}; G3.react = g3React; G3.lunge = g3Lunge; G3.fx = g3Fx; G3.shake = s => { G3.shakeT = s; }; G3.screenOf = g3ScreenOf;
+}
+function makeTile(t) {
+  const T = G3.T, g = new T.Group(), K = 0x2b2118;
+  const col = { 山: 0x9cc36a, 海: 0x3f93cc, 林: 0x4f9a5a, 荒: 0xe6b860 }[t];
+  const base = new T.Mesh(new T.BoxGeometry(TILE, .18, TILE), new T.MeshStandardMaterial({ color: col, roughness: .9 })); base.position.y = .09; base.receiveShadow = true; base.name = 'base'; g.add(base);
+  const edge = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(TILE + .02, .2, TILE + .02)), new T.LineBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: .35 })); edge.position.y = .09; edge.name = 'edge'; g.add(edge);
+  const M = c => new T.MeshStandardMaterial({ color: c, roughness: .85, flatShading: true });
+  const put = (m, x, y, z, s = 1) => { m.position.set(x, y, z); m.scale.setScalar(s); m.castShadow = true; g.add(m); return m; };
+  if (t === '山') { for (const [x, z, s] of [[-.6, -.55, 1], [.55, -.6, 1.25], [-.65, .6, .8], [.7, .55, .7]]) { put(new T.Mesh(new T.ConeGeometry(.32, .7, 6), M(0x8a8f7a)), x, .5 * s + .18, z, s); put(new T.Mesh(new T.ConeGeometry(.13, .26, 6), M(0xffffff)), x, .18 + .62 * s, z, s); } }
+  if (t === '海') { const w = new T.Mesh(new T.PlaneGeometry(TILE * .96, TILE * .96, 10, 10), new T.MeshStandardMaterial({ color: 0x5ab0e8, roughness: .3, metalness: .1, flatShading: true })); w.rotation.x = -Math.PI / 2; w.position.y = .2; g.add(w); G3.waves.push(w);
+    put(new T.Mesh(new T.CylinderGeometry(.28, .32, .08, 12), M(0xf2dc9a)), .6, .22, .6); put(new T.Mesh(new T.ConeGeometry(.1, .3, 5), M(0x3f9a5a)), .6, .38, .6); }
+  if (t === '林') { for (const [x, z, s] of [[-.65, -.6, 1], [0, -.7, .8], [.65, -.55, 1.1], [-.7, .1, .7], [.72, .2, .8], [-.55, .68, .9], [.6, .7, .75]]) { put(new T.Mesh(new T.CylinderGeometry(.05, .07, .25, 5), M(0x6a4a2a)), x, .3, z, s); put(new T.Mesh(new T.IcosahedronGeometry(.24, 0), M(0x2f7a44)), x, .5 + .1 * s, z, s); } }
+  if (t === '荒') { for (const [x, z, s] of [[-.5, -.5, 1], [.55, -.3, .8], [0, .55, 1.1]]) { const d = put(new T.Mesh(new T.SphereGeometry(.4, 8, 6), M(0xd9a54a)), x, .16, z); d.scale.set(1.2 * s, .35 * s, .9 * s); }
+    for (const [x, z] of [[-.7, .45], [.7, .65]]) { put(new T.Mesh(new T.CylinderGeometry(.07, .08, .5, 6), M(0x5a8a3a)), x, .42, z); put(new T.Mesh(new T.CylinderGeometry(.05, .05, .2, 6), M(0x5a8a3a)), x + .1, .5, z).rotation.z = .8; } }
+  return g;
+}
+function bldMesh(id) {
+  const T = G3.T, g = new T.Group(), M = c => new T.MeshStandardMaterial({ color: c, roughness: .8, flatShading: true });
+  const add = (m, x, y, z) => { m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  if (id === 'wall') { add(new T.Mesh(new T.BoxGeometry(1.6, .45, .22), M(0xc9b08a)), 0, .22, 0); for (const x of [-.65, -.22, .22, .65]) add(new T.Mesh(new T.BoxGeometry(.24, .18, .22), M(0xc9b08a)), x, .53, 0); }
+  if (id === 'tower') { add(new T.Mesh(new T.CylinderGeometry(.18, .22, 1.1, 8), M(0xb08a6a)), 0, .55, 0); add(new T.Mesh(new T.ConeGeometry(.3, .4, 8), M(0xe2483b)), 0, 1.3, 0); add(new T.Mesh(new T.SphereGeometry(.12, 8, 6), new T.MeshBasicMaterial({ color: 0xffa040 })), 0, 1.58, 0); }
+  if (id === 'altar') { add(new T.Mesh(new T.BoxGeometry(.8, .25, .5), M(0xa98a6a)), 0, .12, 0); add(new T.Mesh(new T.BoxGeometry(.55, .2, .35), M(0xc9a98a)), 0, .35, 0); add(new T.Mesh(new T.ConeGeometry(.12, .35, 6), new T.MeshBasicMaterial({ color: 0xff9a3a })), 0, .62, 0); }
+  if (id === 'shrine') { add(new T.Mesh(new T.BoxGeometry(.7, .55, .6), M(0xe9d6b0)), 0, .27, 0); add(new T.Mesh(new T.ConeGeometry(.6, .4, 4), M(0x3a7a5a)), 0, .75, 0).rotation.y = Math.PI / 4; }
+  return g;
+}
+function labelSprite(txt) {
+  const T = G3.T, c = document.createElement('canvas'); c.width = 256; c.height = 72; const x = c.getContext('2d');
+  const pill = (px, bg, s) => { x.fillStyle = bg; x.strokeStyle = '#2b2118'; x.lineWidth = 7; x.beginPath(); x.roundRect(px, 8, 112, 56, 26); x.fill(); x.stroke(); x.fillStyle = '#2b2118'; x.font = 'bold 40px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, px + 56, 38); };
+  pill(4, '#ffcf9a', '⚔' + txt[0]); pill(140, '#ff9aa8', '♥' + txt[1]);
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+  const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, depthTest: false })); sp.scale.set(1.5, .42, 1); sp.renderOrder = 10; return sp;
+}
+function g3Sync() {
+  if (!G3.ready || !B) return; const T = G3.T, sel = B.sel != null ? CARDS[B.me.hand[B.sel].id] : null;
+  for (const side of ['me', 'foe']) for (const i of LN) {
+    const L = B[side].lanes[i], key = side + i, cur = G3.units[key];
+    if (cur && cur.ref !== L.c) { g3Dissolve(cur); delete G3.units[key]; }
+    if (L.c && !G3.units[key]) {
+      const cd = CARDS[L.c.id], m = new T.Mesh(new T.PlaneGeometry(1.75, 1.75), holoMat(artTexture(cd.art, side === 'foe'))); m.castShadow = true;
+      const grp = new T.Group(); grp.position.set(laneX(i), .2, sideZ(side) + (side === 'me' ? .15 : -.05)); m.position.y = .85; grp.add(m); if (side === 'foe') grp.scale.setScalar(1.25);
+      const sh = new T.Mesh(new T.CircleGeometry(.55, 20), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .25 })); sh.rotation.x = -Math.PI / 2; sh.position.y = .01; grp.add(sh);
+      G3.scene.add(grp); const u = { grp, m, ref: L.c, born: performance.now(), lab: null, labKey: '' }; G3.units[key] = u; g3Beam(laneX(i), sideZ(side));
+    }
+    const u = G3.units[key];
+    if (u) { const k = (L.c.a + L.c.tmp) + '/' + L.c.h; if (k !== u.labKey) { if (u.lab) u.grp.remove(u.lab); u.lab = labelSprite([L.c.a + L.c.tmp, Math.max(0, L.c.h)]); u.lab.position.set(0, -.02, side === 'me' ? .85 : -.85 + .2); u.lab.position.y = .1; u.grp.add(u.lab); u.labKey = k; }
+      u.m.material.uniforms.gk.value = L.c.flip ? 1 : 0; u.m.material.uniforms.glow.value.set(L.c.flip ? 0xc98aff : 0x66e0ff); }
+    // 建築
+    const bk = G3.blds[key];
+    if (bk && bk.id !== L.b) { G3.scene.remove(bk.g); delete G3.blds[key]; }
+    if (L.b && !G3.blds[key]) { const g = bldMesh(L.b); g.position.set(laneX(i) + .62, .18, sideZ(side) + (side === 'me' ? .62 : -.62)); g.scale.setScalar(.75); G3.scene.add(g); G3.blds[key] = { g, id: L.b }; }
+    // 可以放的地方發光
+    const tile = G3.tiles.find(t => t.userData.side === side && t.userData.i === i), edge = tile.getObjectByName('edge');
+    const hot = (side === 'me' && sel && (sel.k === 'c' || (sel.k === 'b' && !L.b))) || (side === 'foe' && sel && sel.k === 's' && sel.tgt === 'foe' && L.c);
+    edge.userData.hot = hot; edge.material.color.set(hot ? 0xffd23f : 0x66e0ff);
+  }
+}
+function g3Beam(x, z) { // 投影光柱
+  const T = G3.T; const beam = new T.Mesh(new T.CylinderGeometry(.75, .9, 3.2, 20, 1, true), new T.MeshBasicMaterial({ color: 0x66e0ff, transparent: true, opacity: .5, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false }));
+  beam.position.set(x, 1.6, z); G3.scene.add(beam);
+  const ring = new T.Mesh(new T.RingGeometry(.5, .7, 32), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, .22, z); G3.scene.add(ring);
+  return g3Anim(600, p => { beam.material.opacity = .55 * (1 - p); beam.scale.set(1 - p * .5, 1, 1 - p * .5); ring.scale.setScalar(1 + p * 1.6); ring.material.opacity = 1 - p; }, () => { G3.scene.remove(beam); G3.scene.remove(ring); });
+}
+function g3Dissolve(u) { g3Burst(u.grp.position.x, u.grp.position.z, 0x66e0ff); return g3Anim(500, p => { u.m.material.uniforms.a.value = 1 - p; u.grp.position.y = .2 + p * .8; u.m.scale.set(1 - p * .4, 1 + p * .3, 1); }, () => G3.scene.remove(u.grp)); }
+function g3Burst(x, z, color, n = 14) {
+  const T = G3.T, parts = [];
+  for (let k = 0; k < n; k++) { const p = new T.Mesh(new T.OctahedronGeometry(.07), new T.MeshBasicMaterial({ color, transparent: true })); p.position.set(x, .8, z); p.userData.v = new T.Vector3((Math.random() - .5) * 3, Math.random() * 3 + 1, (Math.random() - .5) * 3); G3.scene.add(p); parts.push(p); }
+  return g3Anim(650, (q, dt) => parts.forEach(p => { p.position.addScaledVector(p.userData.v, dt); p.userData.v.y -= 6 * dt; p.material.opacity = 1 - q; p.rotation.x += dt * 8; }), () => parts.forEach(p => G3.scene.remove(p)));
+}
+function g3Anim(ms, fn, end) { return new Promise(res => G3.anims.push({ t0: performance.now(), ms, fn, end, res, last: performance.now() })); }
+function g3Lunge(side, i, toUnit) {
+  const u = G3.units[side + i]; if (!u) return sleep(200);
+  const sx = laneX(i), sz = u.grp.position.z, tz = toUnit ? sideZ(side === 'me' ? 'foe' : 'me') + (side === 'me' ? .35 : -.35) : (side === 'me' ? -4.1 : 4.2);
+  return g3Anim(520, p => { const k = p < .45 ? p / .45 : 1 - (p - .45) / .55, e = k * k * (3 - 2 * k);
+      u.grp.position.z = sz + (tz - sz) * e; u.grp.position.y = .2 + Math.sin(e * Math.PI) * (toUnit ? .9 : 1.6); u.m.rotation.z = (side === 'me' ? -1 : 1) * e * .35;
+      if (p > .44 && !u.hitDone) { u.hitDone = true; g3Impact(sx, tz, toUnit); } },
+    () => { u.hitDone = false; u.grp.position.set(sx, .2, sz); u.m.rotation.z = 0; });
+}
+function g3Impact(x, z, unit) {
+  const T = G3.T; const s = new T.Mesh(new T.IcosahedronGeometry(.35, 0), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: T.AdditiveBlending })); s.position.set(x, 1, z); G3.scene.add(s);
+  g3Burst(x, z, 0xffd23f, 10); if (!unit) G3.shakeT = .3;
+  const tgt = Object.values(G3.units).find(u => Math.abs(u.grp.position.x - x) < .1 && Math.abs(u.grp.position.z - z) < 1);
+  return g3Anim(260, p => { s.scale.setScalar(1 + p * 3); s.material.opacity = 1 - p; if (tgt) tgt.m.material.uniforms.hit.value = (1 - p) * .8; }, () => { G3.scene.remove(s); if (tgt) tgt.m.material.uniforms.hit.value = 0; });
+}
+function g3Fx(kind, side, i) {
+  const T = G3.T; if (!G3.ready) return;
+  const x = i == null ? 0 : laneX(i), z = i == null ? sideZ(side) : sideZ(side);
+  if (kind === 'thunder') { const b = new T.Mesh(new T.CylinderGeometry(.08, .2, 6, 6), new T.MeshBasicMaterial({ color: 0xfff27a, transparent: true, blending: T.AdditiveBlending })); b.position.set(x, 3, z); G3.scene.add(b); g3Burst(x, z, 0xfff27a); G3.shakeT = .25; g3Anim(380, p => { b.material.opacity = 1 - p; b.scale.x = b.scale.z = 1 + Math.sin(p * 40) * .5; }, () => G3.scene.remove(b)); }
+  if (kind === 'fire') g3Burst(x, z, 0xff7a2a, 18);
+  if (kind === 'wind') g3Burst(x, z, 0xbfe6ff, 22);
+  if (kind === 'flip') g3Burst(x, z, 0xc98aff, 16);
+  if (kind === 'spell') g3Burst(0, ZR + 1.2, 0x7aff9a, 16);
+}
+function g3React(who, kind) {
+  if (!G3.ready || who !== 'foe' || !G3.opp) return; const o = G3.opp;
+  if (kind === 'kill') g3Anim(600, p => { o.position.y = 1.55 + Math.abs(Math.sin(p * Math.PI * 4)) * .3; });
+  else if (kind === 'lose' || kind === 'hurt') g3Anim(500, p => { o.position.x = Math.sin(p * Math.PI * 8) * .2 * (1 - p); o.material.uniforms.hit.value = (1 - p) * .5; }, () => { o.position.x = 0; o.material.uniforms.hit.value = 0; });
+  else if (kind === 'die') g3Anim(800, p => { o.rotation.z = p * 1.4; o.position.y = 1.55 - p * 1.4; o.material.uniforms.a.value = 1 - p * .6; });
+}
+function g3ScreenOf(side, i) { if (!G3.ready) return null; const T = G3.T, v = new T.Vector3(laneX(i), 1.4, sideZ(side)).project(G3.cam), r = G3.r.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }
+function g3Pick(e) {
+  const T = G3.T, r = G3.r.domElement.getBoundingClientRect(); const v = new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  G3.ray.setFromCamera(v, G3.cam);
+  const objs = []; G3.tiles.forEach(t => objs.push(t)); Object.entries(G3.units).forEach(([k, u]) => { u.m.userData.key = k; objs.push(u.m); });
+  const hit = G3.ray.intersectObjects(objs, true)[0]; if (!hit) return null;
+  let o = hit.object; if (o.userData.key) return { side: o.userData.key.slice(0, -1), i: +o.userData.key.slice(-1) };
+  while (o && !o.userData.side) o = o.parent; return o ? { side: o.userData.side, i: o.userData.i } : null;
+}
+function g3Loop(now) {
+  requestAnimationFrame(g3Loop);
+  if (!G3.ready || !G3.scene || !document.getElementById('g3')) return;
+  const t = now / 1000;
+  G3.anims = G3.anims.filter(a => { const p = Math.min(1, (now - a.t0) / a.ms), dt = (now - a.last) / 1000; a.last = now; a.fn(p, dt); if (p >= 1) { a.end && a.end(); a.res(); return false; } return true; });
+  for (const u of Object.values(G3.units)) { u.m.quaternion.copy(G3.cam.quaternion); u.m.material.uniforms.t.value = t; const age = (now - u.born) / 500; if (age < 1) { const s = .15 + .85 * (1 - Math.pow(1 - age, 3)); u.m.scale.set(s, s, 1); u.m.material.uniforms.a.value = age < 1 ? (Math.sin(age * 40) > 0 ? .9 : .5) : 1; } else if (u.m.material.uniforms.a.value < 1 && !u.dying) u.m.material.uniforms.a.value = 1; if (!G3.anims.length) u.m.position.y = .85 + Math.sin(t * 2.4 + u.grp.position.x) * .05; }
+  if (G3.opp) { G3.opp.material.uniforms.t.value = t; if (!G3.anims.length) G3.opp.position.y = 1.55 + Math.sin(t * 1.6) * .06; }
+  for (const w of G3.waves) { const p = w.geometry.attributes.position; for (let k = 0; k < p.count; k++) p.setZ(k, Math.sin(t * 2 + p.getX(k) * 4 + p.getY(k) * 3) * .03); p.needsUpdate = true; }
+  for (const tl of G3.tiles) { const e = tl.getObjectByName('edge'); e.material.opacity = e.userData.hot ? .6 + Math.sin(t * 8) * .4 : .35; }
+  if (G3.shakeT > 0) { G3.shakeT -= 1 / 60; const k = G3.shakeT * .5; G3.cam.position.set(G3.camBase.x + (Math.random() - .5) * k, G3.camBase.y + (Math.random() - .5) * k, G3.camBase.z); } else if (G3.camBase) G3.cam.position.copy(G3.camBase);
+  G3.r.render(G3.scene, G3.cam);
 }
 
 // ======================= 車廂事件 =======================
 function enterCar() {
   hud(); save(); const t = RUN.next[0];
-  if (t === 'fight' || t === 'elite' || t === 'boss') { $('#main').innerHTML = `<div class="panel" style="text-align:center"><h2>${t === 'boss' ? '👑 魔王車廂' : t === 'elite' ? '😈 強敵車廂' : '👾 有異獸！'}</h2><p class="small">${t === 'boss' ? '這段路的主人擋在前面。' : '車廂門打開，裡面有異獸在等你。'}</p><button class="big" id="go">開打</button></div>`; $('#go').onclick = () => startBattle(t); return; }
+  if (t === 'fight' || t === 'elite' || t === 'boss') { $('#main').innerHTML = `<div class="panel" style="text-align:center"><h2>${t === 'boss' ? '👑 魔王車廂' : t === 'elite' ? '😈 強敵車廂' : '👾 有異獸！'}</h2><p class="small">${t === 'boss' ? '這段路的主人擋在前面。' : '車廂門打開，裡面有異獸在等你。'}</p><button class="big" id="go">開打</button></div>`; $('#go').onclick = () => chooseLand(t); return; }
   if (t === 'chest') { const g = 25 + rnd(30); const rare = Math.random() < .35; RUN.gold += g; let h = `<h2>🎁 寶箱</h2><p>拿到 🪙 ${g}</p>`;
     if (rare) { const id = pickOne(Object.keys(CARDS).filter(k => CARDS[k].k !== 'c' || (CARDS[k].t === regionOf(RUN.car).t))); RUN.deck.push({ id, up: 0 }); seen(id, true); h += `<p>還有一張牌：</p><div class="pick">${cardHTML(id)}</div>`; }
     $('#main').innerHTML = `<div class="panel" style="text-align:center">${h}<button class="big" id="go">往下一節</button></div>`; $('#go').onclick = nextCar; hud(); return; }
@@ -488,7 +728,7 @@ function title() {
 }
 history.pushState({ v: 1 }, ''); let backAt = 0;
 addEventListener('popstate', () => { if ($('#pop').style.display === 'flex') { closePop(); history.pushState({ v: 1 }, ''); return; } if (Date.now() - backAt < 2000) { history.back(); return; } backAt = Date.now(); msg('再按一次返回鍵離開'); history.pushState({ v: 1 }, ''); });
-window.__sh = { get B() { return B; }, get RUN() { return RUN; }, startBattle, endTurn, enterCar, newRun, nextCar, CARDS };
+window.__sh = { G3, get B() { return B; }, get RUN() { return RUN; }, startBattle, endTurn, enterCar, newRun, nextCar, CARDS };
 title();
 </script>
 </body>

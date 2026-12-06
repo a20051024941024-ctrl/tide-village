@@ -1,6 +1,7 @@
 // 山海列車：異獸的卡通畫（全部自己畫，粗線條、圓滾滾）。依《山海經》的文字描述設計。
 const K = '#2b2118', SW = 3.6;
 const st = `stroke="${K}" stroke-width="${SW}" stroke-linejoin="round" stroke-linecap="round"`;
+const stw = w => `stroke="${K}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
 const eye = (x, y, r = 6, look = 1) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" ${st}/><circle cx="${x + look}" cy="${y + 1}" r="${r * .5}" fill="${K}"/><circle cx="${x + look - r * .2}" cy="${y - r * .2}" r="${r * .18}" fill="#fff"/>`;
 const blush = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="3" fill="#ff8f8f" opacity=".6"/>`;
 const smile = (x, y, w = 8) => `<path d="M${x - w / 2} ${y} Q${x} ${y + w * .6} ${x + w / 2} ${y}" fill="none" ${st}/>`;
@@ -8,7 +9,7 @@ const leg = (x, y, h = 14, w = 9, c = '#ccc') => `<rect x="${x - w / 2}" y="${y}
 const ART = {
   qiongqi: () => `
     <path d="M38 52 Q20 30 30 22 Q44 30 50 48Z" fill="#c9b3ff" ${st}/><path d="M60 50 Q66 26 82 24 Q86 40 70 54Z" fill="#c9b3ff" ${st}/>
-    <path d="M88 70 Q106 62 104 46" fill="none" ${st} stroke-width="6"/>
+    <path d="M88 70 Q106 62 104 46" fill="none" ${stw(6)}/>
     ${leg(42, 78, 16, 10, '#f29a3a')}${leg(76, 78, 16, 10, '#f29a3a')}
     <ellipse cx="60" cy="72" rx="32" ry="20" fill="#f29a3a" ${st}/>
     <path d="M50 58 l4 10 M62 56 l2 11 M74 58 l-2 10" ${st} fill="none"/>
@@ -22,7 +23,7 @@ const ART = {
     <ellipse cx="24" cy="54" rx="8" ry="5" fill="#8fa5c1" ${st}/><ellipse cx="96" cy="54" rx="8" ry="5" fill="#8fa5c1" ${st}/>
     ${eye(48, 58, 6.5)}${eye(72, 58, 6.5)}<ellipse cx="60" cy="74" rx="10" ry="6" fill="#c9d6e6" ${st}/><circle cx="56" cy="74" r="1.6" fill="${K}"/><circle cx="64" cy="74" r="1.6" fill="${K}"/>`,
   zhuyan: () => `
-    <path d="M84 80 Q104 70 96 50" fill="none" ${st} stroke-width="5"/>
+    <path d="M84 80 Q104 70 96 50" fill="none" ${stw(5)}/>
     ${leg(46, 84, 14, 11, '#e2483b')}${leg(72, 84, 14, 11, '#e2483b')}
     <ellipse cx="60" cy="76" rx="24" ry="16" fill="#9a6a42" ${st}/>
     <circle cx="36" cy="48" r="8" fill="#f3efe6" ${st}/><circle cx="84" cy="48" r="8" fill="#f3efe6" ${st}/>
@@ -62,7 +63,7 @@ const ART = {
     <circle cx="44" cy="48" r="16" fill="#f0e9ff" ${st}/><path d="M36 40 Q44 30 52 40" fill="#6a5a8a" ${st}/>
     ${eye(44, 48, 5)}<path d="M30 52 L20 54 L30 57Z" fill="#fff" ${st}/><circle cx="18" cy="56" r="4" fill="#b5a58a" ${st}/>`,
   jiuweihu: () => {
-    let t = ''; for (let i = 0; i < 9; i++) { const a = -1.1 + i * .27; const x = 80 + Math.cos(a) * 28, y = 66 + Math.sin(a) * 28; t += `<path d="M78 72 Q${80 + Math.cos(a) * 16} ${66 + Math.sin(a) * 16} ${x} ${y}" fill="none" stroke="${K}" stroke-width="12" stroke-linecap="round"/><path d="M78 72 Q${80 + Math.cos(a) * 16} ${66 + Math.sin(a) * 16} ${x} ${y}" fill="none" stroke="#ffb04a" stroke-width="6" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="3.5" fill="#fff" ${st} stroke-width="2"/>`; }
+    let t = ''; for (let i = 0; i < 9; i++) { const a = -1.1 + i * .27; const x = 80 + Math.cos(a) * 28, y = 66 + Math.sin(a) * 28; t += `<path d="M78 72 Q${80 + Math.cos(a) * 16} ${66 + Math.sin(a) * 16} ${x} ${y}" fill="none" stroke="${K}" stroke-width="12" stroke-linecap="round"/><path d="M78 72 Q${80 + Math.cos(a) * 16} ${66 + Math.sin(a) * 16} ${x} ${y}" fill="none" stroke="#ffb04a" stroke-width="6" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="3.5" fill="#fff" ${stw(2)}/>`; }
     return t + `${leg(44, 82, 14, 9, '#ff9a3a')}${leg(66, 82, 14, 9, '#ff9a3a')}
     <ellipse cx="56" cy="74" rx="24" ry="15" fill="#ff9a3a" ${st}/><ellipse cx="50" cy="80" rx="10" ry="6" fill="#fff4e6" stroke="none"/>
     <path d="M24 34 L28 14 L40 30Z" fill="#ff9a3a" ${st}/><path d="M48 30 L58 14 L60 34Z" fill="#ff9a3a" ${st}/>
@@ -82,7 +83,7 @@ const ART = {
     ${eye(48, 58, 5.5)}${eye(72, 58, 5.5)}<ellipse cx="60" cy="72" rx="11" ry="8" fill="#f9d3da" ${st}/><circle cx="56" cy="72" r="2" fill="${K}"/><circle cx="64" cy="72" r="2" fill="${K}"/>
     <path d="M47 76 Q44 70 46 64" fill="#fff" ${st}/><path d="M73 76 Q76 70 74 64" fill="#fff" ${st}/>`,
   xingxing: () => `
-    <path d="M82 84 Q102 80 98 60" fill="none" ${st} stroke-width="5"/>
+    <path d="M82 84 Q102 80 98 60" fill="none" ${stw(5)}/>
     ${leg(48, 84, 12, 10, '#7a5a3a')}${leg(70, 84, 12, 10, '#7a5a3a')}
     <ellipse cx="60" cy="76" rx="22" ry="15" fill="#8a6644" ${st}/>
     <ellipse cx="34" cy="44" rx="10" ry="13" fill="#fff" ${st}/><ellipse cx="86" cy="44" rx="10" ry="13" fill="#fff" ${st}/>
@@ -101,7 +102,7 @@ const ART = {
     ${leg(60, 80, 20, 6, '#e2483b')}
     <ellipse cx="62" cy="66" rx="26" ry="16" fill="#3a8ad0" ${st}/>
     <path d="M52 60 l6 6 M64 58 l6 6 M76 62 l4 4" stroke="#e2483b" stroke-width="4" stroke-linecap="round"/>
-    <path d="M40 58 Q30 40 40 26" fill="none" ${st} stroke-width="8"/><path d="M40 58 Q30 40 40 26" fill="none" stroke="#3a8ad0" stroke-width="3"/>
+    <path d="M40 58 Q30 40 40 26" fill="none" ${stw(8)}/><path d="M40 58 Q30 40 40 26" fill="none" stroke="#3a8ad0" stroke-width="3"/>
     <circle cx="42" cy="24" r="12" fill="#3a8ad0" ${st}/>${eye(44, 22, 4.5)}<path d="M30 26 L14 30 L30 32Z" fill="#fff" ${st}/>`,
   dijiang: () => `
     <path d="M24 50 Q6 40 12 26 Q24 34 30 46Z" fill="#ffd23f" ${st}/><path d="M26 64 Q6 66 6 52 Q20 52 30 60Z" fill="#ffd23f" ${st}/>
@@ -111,7 +112,7 @@ const ART = {
     <path d="M40 40 Q50 34 56 42" fill="none" stroke="#ffb0a0" stroke-width="4" stroke-linecap="round"/>
     <path d="M50 14 Q54 22 50 28 M70 12 Q66 20 70 28" fill="none" ${st}/><circle cx="50" cy="12" r="4" fill="#ffd23f" ${st}/><circle cx="70" cy="10" r="4" fill="#ffd23f" ${st}/>`,
   jiao: () => `
-    <path d="M86 66 Q100 58 100 46" fill="none" ${st} stroke-width="6"/>
+    <path d="M86 66 Q100 58 100 46" fill="none" ${stw(6)}/>
     ${leg(44, 80, 14, 9, '#efe0b0')}${leg(74, 80, 14, 9, '#efe0b0')}
     <ellipse cx="60" cy="70" rx="28" ry="16" fill="#efe0b0" ${st}/>
     <circle cx="52" cy="64" r="3.5" fill="#6a4a2a"/><circle cx="66" cy="70" r="3" fill="#6a4a2a"/><circle cx="74" cy="62" r="3" fill="#6a4a2a"/><circle cx="58" cy="76" r="2.5" fill="#6a4a2a"/>
