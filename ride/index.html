@@ -123,6 +123,11 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
   <div class="att">地圖資料 © OpenStreetMap 貢獻者｜空拍照、建物、森林：內政部國土測繪中心（政府資料開放授權）｜地形 AWS Terrain Tiles｜材質、天空、樹：Poly Haven</div>
 </div>
 
+<script>
+// 有新版就自動換（瀏覽器會把舊版留 10 分鐘）
+const VER = '1796543034';
+fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(v => { v = v.trim(); if (v && v !== VER && !sessionStorage.getItem('ride_reload_' + v)) { sessionStorage.setItem('ride_reload_' + v, 1); location.replace(location.pathname + '?v=' + v); } }).catch(() => { });
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';

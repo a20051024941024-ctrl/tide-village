@@ -36,7 +36,7 @@ header button{background:#fff8e6;border:3px solid var(--ink);border-radius:10px;
 #strip span{flex:none;min-width:44px;height:30px;border:3px solid var(--ink);border-radius:8px;background:#fff8e6;display:flex;align-items:center;justify-content:center;font-size:16px}
 #strip span.now{background:#ffd23f}
 #strip span.boss{background:#ff7a7a}
-main{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;overflow:hidden}
+main{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .panel{background:var(--paper);border:4px solid var(--ink);border-radius:18px;margin:8px 10px;padding:12px;box-shadow:0 5px 0 var(--ink)}
 .big{display:block;width:100%;border:4px solid var(--ink);border-radius:14px;padding:12px;font-size:18px;font-weight:900;background:#ffd23f;box-shadow:0 4px 0 var(--ink);margin-top:10px;color:var(--ink)}
 .big:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
@@ -58,7 +58,8 @@ h2{margin:0 0 6px;font-size:22px}
 .card.cant{filter:grayscale(.7) brightness(.85)}
 .card.rare{background:linear-gradient(#fff8e6,#ffe9a8)}
 /* 對戰桌 */
-#arena{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#arena{flex:none;display:flex;flex-direction:column}
+@media (max-height:780px){.stage{height:260px}.mat{height:94px}.fig{width:66px;height:66px;margin-left:-33px}.opp{height:80px}.opp .who{width:76px;height:76px}.fan{height:140px}}
 .opp{position:relative;height:96px;display:flex;align-items:flex-end;justify-content:center}
 .opp .who{width:92px;height:92px;position:absolute;left:50%;transform:translateX(-50%);bottom:-6px;animation:bob 2.4s ease-in-out infinite;filter:drop-shadow(0 4px 0 #0005)}
 .opp .ohp{position:absolute;left:8px;right:8px;top:0;display:flex;align-items:center;gap:6px;background:#fff8e6;border:3px solid var(--ink);border-radius:12px;padding:2px 8px;font-size:13px;font-weight:900}
@@ -149,7 +150,12 @@ h2{margin:0 0 6px;font-size:22px}
 </div>
 <div id="pop"><div class="panel" id="popIn"></div></div>
 <div id="msg"></div>
-<script src="art.js"></script>
+<script>
+// 有新版就自動換（瀏覽器會把舊版留 10 分鐘）
+const VER = '1796543022';
+fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(v => { v = v.trim(); if (v && v !== VER && !sessionStorage.getItem('sh_reload_' + v)) { sessionStorage.setItem('sh_reload_' + v, 1); location.replace(location.pathname + '?v=' + v); } }).catch(() => { });
+</script>
+<script src="art.js?v=1796543022"></script>
 <script>
 // ======================= 卡牌資料 =======================
 const TERR = ['山', '海', '林', '荒'], TC = { 山: '#8fae5a', 海: '#4fa3d8', 林: '#3f9a5a', 荒: '#d9a54a' };

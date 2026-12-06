@@ -140,6 +140,11 @@ h2{font-family:"Noto Serif TC",serif;color:var(--gold2);font-size:17px;margin:14
 <div class="pop" id="pop"><div class="card"><button class="x" id="popX">×</button><div id="popIn"></div></div></div>
 <div id="msg"></div>
 <script>
+// 有新版就自動換（瀏覽器會把舊版留 10 分鐘）
+const VER = '1796543034';
+fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(v => { v = v.trim(); if (v && v !== VER && !sessionStorage.getItem('relic_reload_' + v)) { sessionStorage.setItem('relic_reload_' + v, 1); location.replace(location.pathname + '?v=' + v); } }).catch(() => { });
+</script>
+<script>
 // ======================= 文物資料（克里夫蘭藝術博物館開放資料 CC0；故事都照館方的說明寫） =======================
 const R = [
   { id: 163505, f: ["漩渦花紋是用泥漿畫上去的", "橘紅色的陶土，沒有上釉", "大約五千年前做的"], fk: [["表面亮亮的，上了一層釉", ""], ["漩渦是用油漆印上去的", ""], ["底部印著「中國製造」四個字", ""]], n: '馬家窯彩陶罐', t: '新石器時代・馬家窯文化', d: '約西元前 3300–2650 年', m: '陶土，泥漿彩繪', r: 'R', set: 'stone', sp: '旋旋', sc: ['#c98a5a', '#3b2418'], who: '慢吞吞、最愛轉圈圈',
