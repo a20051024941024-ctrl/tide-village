@@ -57,7 +57,7 @@ h3+.row,h2+.row,.list .row:first-child,.small+.row{border-top:0}
 .foot{text-align:center;padding:14px 8px}
 /* 月曆 */
 .calh{display:flex;align-items:center;gap:8px;margin-bottom:10px}.calh b{flex:1;text-align:center;font-size:17px}.calh button{border:0;background:var(--acc2);color:var(--acc);font:inherit;font-weight:900;font-size:18px;border-radius:10px;width:44px;height:40px}
-.wk,.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.wk,.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .wk{text-align:center;font-size:12px;color:var(--muted);margin-bottom:4px}
 .cc{min-height:64px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:4px 3px;font:inherit;color:inherit;text-align:center;display:flex;flex-direction:column;align-items:stretch;cursor:pointer}
 .cc.nil{border:0;background:none;cursor:default}
@@ -103,7 +103,7 @@ input:focus,textarea:focus{outline:0;border-color:var(--acc)}
 .tw input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;opacity:0;cursor:pointer}
 .tw:focus-within .tv,.tw.hot .tv{border-color:var(--acc)}
 /* 這天的記號 */
-.cc{position:relative}.cc s{position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%}
+.cc{min-width:0}.cc .nb{display:block;border-radius:5px;margin-top:2px;padding:0 4px;font-size:10px;line-height:1.55;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-align:left}.cc .nd{display:block;width:9px;height:9px;border-radius:50%;margin:4px auto 1px;flex:none}
 .nline{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;margin:0 0 8px}.nline i{flex:none;width:10px;height:10px;border-radius:50%}
 /* 貼班表文字 */
 #sheet.kb{padding-bottom:46dvh}
@@ -152,7 +152,7 @@ nav button .dot{position:absolute;top:4px;left:56%;background:var(--bad);color:#
 <div id="cheer"><img alt=""></div>
 <script>
 'use strict';
-const VER = '1796576135';
+const VER = '1796576559';
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => { v = v.trim(); if (/^\d+$/.test(v) && v !== VER && !sessionStorage.getItem('shift_reload_' + v)) { sessionStorage.setItem('shift_reload_' + v, 1); location.replace(location.pathname + '?v=' + v); } }).catch(() => { });
 
 /* ---------- 小工具 ---------- */
@@ -299,7 +299,7 @@ function renderCal() { const [y, m] = V.cal.split('-').map(Number), first = new 
   for (const sh of S.shifts) if (sh.d.startsWith(V.cal)) { (by[sh.d] = by[sh.d] || []).push(sh); if (live(sh)) { const o = byP[sh.p] = byP[sh.p] || { n: 0, m: 0, $: 0, sh }; o.n++; o.m += estM(sh); o.$ += estP(sh); } }
   let c = ''; for (let i = 0; i < first; i++) c += '<div class="cc nil"></div>';
   for (let d = 1; d <= n; d++) { const ds = `${V.cal}-${pad(d)}`, L = (by[ds] || []).sort(byTime);
-    c += `<button class="cc${ds === t ? ' today' : ''}${ds < t ? ' past' : ''}" data-act="day" data-d="${ds}"><b>${d}</b>${S.notes[ds] ? `<s style="background:${COLORS[S.notes[ds].c]}"></s>` : ''}${L.slice(0, 2).map(sh => `<i class="${sh.st}" style="--c:${pcolor(sh)}">${live(sh) ? (mins(sh) ? hrs(mins(sh)) : sh.s) : '取消'}</i>`).join('')}${L.length > 2 ? `<u>+${L.length - 2}</u>` : ''}</button>`; }
+    c += `<button class="cc${ds === t ? ' today' : ''}${ds < t ? ' past' : ''}" data-act="day" data-d="${ds}"><b>${d}</b>${S.notes[ds] ? (S.notes[ds].t ? `<span class="nb" style="background:${COLORS[S.notes[ds].c]}">${esc(S.notes[ds].t)}</span>` : `<span class="nd" style="background:${COLORS[S.notes[ds].c]}"></span>`) : ''}${L.slice(0, 2).map(sh => `<i class="${sh.st}" style="--c:${pcolor(sh)}">${live(sh) ? (mins(sh) ? hrs(mins(sh)) : sh.s) : '取消'}</i>`).join('')}${L.length > 2 ? `<u>+${L.length - 2}</u>` : ''}</button>`; }
   const M = monthSum(V.cal), nt = [], NL = Object.keys(S.notes).filter(k => k.startsWith(V.cal)).sort(); if (M.ne) nt.push(`${M.ne} 班還沒填下班時間，先照你之前的平均算`); if (M.nu) nt.push(`${M.nu} 班還沒填下班時間，還沒算進來`);
   $('#main').innerHTML = `<div class="card"><div class="calh"><button data-act="mon" data-n="-1" aria-label="上個月">‹</button><b>${y} 年 ${m} 月</b><button data-act="mon" data-n="1" aria-label="下個月">›</button></div><div class="wk">${[...WD].map(w => `<span>${w}</span>`).join('')}</div><div class="cal">${c}</div><div class="legend"><span><i></i>做完</span><span><i class="p"></i>還沒做</span><span><i class="c"></i>取消</span><span>數字是小時${M.ne || M.nu ? '，像 18:00 的是還沒填下班時間' : ''}</span></div><div class="small muted" style="margin:8px 2px 0">點日期，就能記那天上了幾小時、排那天的班，或做記號。</div></div>
   <div class="card"><h3>${m} 月合計</h3><div class="big">${money(M.done + M.plan)}<small> 元${M.ne ? '（大約）' : ''}</small></div><div class="small muted">${M.nd + M.np} 班 ${hrs(M.md + M.mp)} 小時${M.nc ? `，另外取消 ${M.nc} 班` : ''}${nt.length ? '<br>' + nt.join('<br>') : ''}</div>${Object.values(byP).map(o => `<div class="row" style="cursor:default"><i class="bar" style="background:${pcolor(o.sh)}"></i><div class="rt"><b>${esc(pname(o.sh))}</b><span>${o.n} 班 ${hrs(o.m)} 小時</span></div><div class="rm"><b>${money(o.$)}</b><small>元</small></div></div>`).join('')}</div>${NL.length ? `<div class="card"><h3>${m} 月的記號</h3>${NL.map(k => `<div class="row" data-act="day" data-d="${k}"><i class="bar" style="background:${COLORS[S.notes[k].c]}"></i><div class="rt"><b>${mdw(k)}</b><span>${esc(S.notes[k].t) || '（只有記號，沒寫字）'}</span></div><div class="rm muted">›</div></div>`).join('')}</div>` : ''}`; }
