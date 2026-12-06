@@ -152,7 +152,7 @@ nav button .dot{position:absolute;top:4px;left:56%;background:var(--bad);color:#
 <div id="cheer"><img alt=""></div>
 <script>
 'use strict';
-const VER = '1796576559';
+const VER = '1796577347';
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => { v = v.trim(); if (/^\d+$/.test(v) && v !== VER && !sessionStorage.getItem('shift_reload_' + v)) { sessionStorage.setItem('shift_reload_' + v, 1); location.replace(location.pathname + '?v=' + v); } }).catch(() => { });
 
 /* ---------- 小工具 ---------- */
@@ -192,7 +192,29 @@ const CYC = { d10: '十天一次', day: '當天領', week: '每週', month: '每
 const CYCTXT = { d10: '每個月 1 到 10 日、11 到 20 日、21 日到月底，各算一次。', day: '每一班做完當天就領。', week: '週一到週日算一次。', month: '整個月算一次。' };
 let S = (() => { try { return clean(JSON.parse(localStorage.getItem(KEY) || 'null')) || blank(); } catch (e) { return blank(); } })();
 let EST = null;   // 估時數用的暫存，資料一變就重算
-function save() { EST = null; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('存不進去，手機空間可能滿了'); } }
+function save() { EST = null; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('存不進去，手機空間可能滿了'); } if (ME) pushSoon(); }
+
+/* ---------- 帳號（可不用）：登入後整本記錄在雲端存一份，換手機登入就拿得回來 ---------- */
+const SB_URL = 'https://mfaskrjcxofwkusrzkhb.supabase.co', SB_KEY = 'sb_publishable_XfsYJu9TUcctWxQX57P2Vw_JPoD1EfK', LOGIN_DOMAIN = 'player.tide-village.app';   /* publishable key 本來就放在網頁上；能看能改什麼由資料庫權限決定 */
+let sb = null, ME = null, pushT = null;
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } }, lsDel = k => { try { localStorage.removeItem(k); } catch (e) { } };
+async function loginMail(name) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('shift:' + String(name).trim().toLowerCase())); return 's' + [...new Uint8Array(b)].slice(0, 20).map(x => x.toString(16).padStart(2, '0')).join('') + '@' + LOGIN_DOMAIN; }   /* 登入名稱換成一個假的信箱，不用真的信箱 */
+async function sbInit() { if (sb) return sb; const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
+  sb = mod.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'shift.auth' } }); const { data } = await sb.auth.getSession(); ME = data.session ? data.session.user : null; return sb; }
+const hasData = x => x.places.length || x.shifts.length || Object.keys(x.notes).length;
+async function cloudGet() { const { data, error } = await sb.from('shift_books').select('data,updated_at').maybeSingle(); if (error) throw error; return data; }
+async function cloudPut() { clearTimeout(pushT); const { data, error } = await sb.from('shift_books').upsert({ user_id: ME.id, data: S, updated_at: new Date().toISOString() }).select('updated_at').single(); if (error) throw error; lsSet('shift_synced', data.updated_at); lsDel('shift_dirty'); }
+function pushSoon() { lsSet('shift_dirty', '1'); clearTimeout(pushT); pushT = setTimeout(() => { if (ME) cloudPut().catch(() => { }); }, 2000); }   /* 改了東西，兩秒後自己傳上去 */
+function takeCloud(row) { const me = ME; ME = null; S = clean(row.data) || blank(); save(); ME = me; lsSet('shift_synced', row.updated_at); lsDel('shift_dirty'); render(); }
+async function reconcile() {   // 手機和雲端對一下：誰比較新用誰；兩邊都改過才問
+  const row = await cloudGet(); if (!row) { if (hasData(S)) await cloudPut(); return 'up'; }
+  const synced = lsGet('shift_synced'), dirty = lsGet('shift_dirty') || (!synced && hasData(S)), newer = !synced || Date.parse(row.updated_at) > Date.parse(synced), c = clean(row.data) || blank();
+  if (JSON.stringify(c) === JSON.stringify(S)) { lsSet('shift_synced', row.updated_at); lsDel('shift_dirty'); return 'same'; }
+  if (!hasData(S) || (newer && !dirty)) { takeCloud(row); return 'down'; }
+  if (!newer) { await cloudPut(); return 'up'; }
+  if (confirm(`雲端的記錄有 ${c.shifts.length} 班，這支手機有 ${S.shifts.length} 班，兩邊不一樣。\n\n按「確定」：用雲端的（手機上的會被蓋掉）\n按「取消」：留著手機上的`)) { takeCloud(row); return 'down'; }
+  if (confirm('要把手機上的傳到雲端、蓋掉雲端的嗎？\n\n按「取消」就先不動，兩邊都留著。')) { await cloudPut(); return 'up'; } return 'keep'; }
+const acErr = e => { const m = String((e && e.message) || e); return /already|registered|exists/i.test(m) ? '這個名稱已經有人用了，換一個' : /invalid|credentials/i.test(m) ? '名稱或密碼不對' : /noconfirm/.test(m) ? '帳號建了，可是還不能用。把這句話跟做 App 的人說。' : /shift_books|relation|schema cache|PGRST/i.test(m) ? '雲端還沒準備好，晚一點再試' : /fetch|network|import|load/i.test(m) ? '連不上網路，晚一點再試' : '沒成功：' + m.slice(0, 60); };
 
 /* ---------- 計算 ---------- */
 const P = id => S.places.find(p => p.id === id);
@@ -320,6 +342,7 @@ function renderPay() { const G = groups(), A = G.filter(g => g.due > 0 && !g.pay
 function renderSet() { $('#main').innerHTML = `<div class="card"><h3>場地</h3>${S.places.map(p => `<div class="row" data-act="place" data-id="${p.id}"><i class="bar" style="background:${COLORS[p.color % COLORS.length]}"></i><div class="rt"><b>${esc(p.name)}</b><span>時薪 ${money(p.rate)} 元　${CYC[p.cycle]}${p.brk ? `　休息扣 ${p.brk} 分` : ''}</span></div><div class="rm muted">›</div></div>`).join('') || '<div class="empty">還沒有場地。</div>'}<button class="btn ghost wide" data-act="place">加一個場地</button></div>
   <div class="card"><h3>這個月想賺多少</h3><div class="inl"><input id="goal" type="number" inputmode="numeric" placeholder="不設定就留空" value="${S.goal || ''}"><button class="btn sm" data-act="goal">存</button></div><div class="small muted" style="margin-top:6px">首頁會顯示離目標還差多少。</div></div>
   <div class="card"><h3>備份</h3><div class="small muted">記錄只存在這支手機的瀏覽器裡。清除瀏覽器資料或換手機就會不見，偶爾備份一下。</div><div class="btns"><button class="btn sm ghost" data-act="exp">下載備份檔</button><button class="btn sm ghost" data-act="expCopy">複製備份文字</button></div><div class="btns"><button class="btn sm ghost" data-act="imp">從備份檔還原</button><button class="btn sm ghost" data-act="impText">貼上備份文字還原</button></div><input id="impFile" type="file" accept=".json,application/json,text/plain" hidden></div>
+  <div class="card"><h3>帳號（可不用）</h3>${ME ? `<div class="small muted">已登入：<b style="color:var(--ink)">${esc((ME.user_metadata || {}).login || '')}</b>。改了東西會自己存到雲端；換手機用同一個名稱和密碼登入，記錄就回來了。</div><div class="btns"><button class="btn sm ghost" data-act="acSync">現在同步</button><button class="btn sm ghost" data-act="acOut">登出</button></div>` : `<div class="small muted">不登入也能用。想換手機也看得到記錄，才需要帳號。名稱和密碼自己取，不用信箱；密碼忘了沒辦法找回來，要記好。</div><label>名稱<input id="aN" type="text" maxlength="20" autocomplete="username" autocapitalize="off"></label><label>密碼（至少 6 個字）<input id="aP" type="password" maxlength="40" autocomplete="current-password"></label><div class="btns"><button class="btn sm" data-act="acNew">第一次用，建立帳號</button><button class="btn sm ghost" data-act="acIn">已經有帳號，登入</button></div>`}</div>
   <div class="card"><h3>全部清掉</h3><div class="small muted">場地、班、對帳記錄全部刪掉，沒辦法復原。</div><div class="btns"><button class="btn red sm" data-act="wipe">刪掉所有記錄</button></div></div>
   <div class="foot small muted">接班記帳本　版本 ${VER}</div>`; }
 
@@ -488,6 +511,11 @@ function drawDay() { const d = DAY, t = today(), L = S.shifts.filter(sh => sh.d 
 function restore(text) { let j = null; try { j = clean(JSON.parse(text)); } catch (e) { } if (!j) return toast('這不是接班記帳本的備份'); if (!confirm(`備份裡有 ${j.places.length} 個場地、${j.shifts.length} 班。還原會蓋掉現在的記錄，確定嗎？`)) return;
   S = j; save(); sheetDirty = false; closeSheet(); render(); toast('還原好了'); }
 
+async function acGo(login) { const name = ($('#aN').value || '').trim(), pw = $('#aP').value || ''; if (name.length < 2) return toast('名稱至少 2 個字'); if (pw.length < 6) return toast('密碼至少 6 個字'); toast('處理中…', 8000);
+  try { await sbInit(); const mail = await loginMail(name), r = login ? await sb.auth.signInWithPassword({ email: mail, password: pw }) : await sb.auth.signUp({ email: mail, password: pw, options: { data: { login: name } } });
+    if (r.error) throw r.error; if (!r.data.session) throw new Error('noconfirm'); ME = r.data.user; lsDel('shift_synced'); const how = await reconcile(); render(); toast(login ? (how === 'down' ? '登入了，雲端的記錄拿回來了' : '登入了') : '帳號建好了，記錄存到雲端了', 3200); }
+  catch (e) { toast(acErr(e), 4200); } }
+
 /* ---------- 按了以後做什麼 ---------- */
 const find = id => S.shifts.find(x => x.id === id);
 function saveForm(mk) {   // mk＝'done'：按的是「這班做完了」
@@ -568,6 +596,10 @@ const A = {
     if (amt === g.due) cheer(22); else if (amt < g.due) toast(`少了 ${money(g.due - amt)} 元。可以按「複製明細」傳給排班的人對一下。`, 4200); else toast(`比算的多 ${money(amt - g.due)} 元`, 3000); },
   payUndo: d => { delete S.pays[d.k]; save(); sheetDirty = false; closeSheet(); render(); toast('改回還沒領'); },
   copy: async d => { const g = groups().find(x => x.k === d.k); if (!g) return; if (!g.done.length) return toast('這一期還沒有做完的班'); toast(await copyText(detailText(g)) ? '明細複製了，可以直接貼到 LINE' : '複製失敗'); },
+  /* 帳號 */
+  acNew: () => acGo(false), acIn: () => acGo(true),
+  acSync: async () => { try { const r = await reconcile(); render(); toast({ up: '手機上的傳到雲端了', down: '換成雲端的記錄了', same: '兩邊一樣，不用動', keep: '先不動' }[r]); } catch (e) { toast(acErr(e), 4000); } },
+  acOut: async () => { if (!confirm('要登出嗎？手機上的記錄會留著。')) return; try { await sb.auth.signOut(); } catch (e) { } ME = null; lsDel('shift_synced'); lsDel('shift_dirty'); render(); toast('登出了'); },
   /* 設定 */
   goal: () => { S.goal = Math.max(0, Math.round(+$('#goal').value || 0)); save(); toast(S.goal ? '目標存好了' : '目標拿掉了'); },
   exp: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = `接班記帳本備份_${today()}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('備份檔下載了'); },
@@ -575,7 +607,7 @@ const A = {
   imp: () => $('#impFile').click(),
   impText: () => sheet('<h2>貼上備份文字</h2><textarea id="impTa" rows="6" placeholder="把之前複製的備份文字貼在這裡"></textarea><button class="btn wide" data-act="impDo">還原</button>'),
   impDo: () => restore($('#impTa').value),
-  wipe: () => { if (!confirm('要刪掉所有記錄嗎？')) return; if (!confirm('真的要刪？刪了沒辦法復原。')) return; S = blank(); save(); render(); toast('全部清掉了'); },
+  wipe: () => { if (!confirm(ME ? '要刪掉所有記錄嗎？你有登入，雲端的那一份也會一起清掉。' : '要刪掉所有記錄嗎？')) return; if (!confirm('真的要刪？刪了沒辦法復原。')) return; S = blank(); save(); render(); toast('全部清掉了'); },
 };
 document.addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (a) { const f = A[a.dataset.act]; if (f) f(a.dataset, a); return; } const r = e.target.closest('[data-edit]'), off = x => { x.classList.remove('arm'); const y = x.querySelector('.rx'); if (y) y.remove(); }; $$('.row.arm').forEach(x => { if (x !== r) off(x); });
   if (r) { if (r.classList.contains('arm')) off(r); else { r.classList.add('arm'); r.insertAdjacentHTML('beforeend', `<span class="rx"><button type="button" data-act="rEdit" data-id="${r.dataset.edit}">改</button><button type="button" class="x" data-act="rDel" data-id="${r.dataset.edit}" aria-label="刪掉">✕</button></span>`); } } });   // 點一下記錄：右邊跳出「改」和「✕」；再點一下收起來
@@ -597,8 +629,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !s
 setInterval(() => { if (!document.hidden && !sheetOpen && V.tab === 'home') render(); }, 60000);
 [2, 4, 5, 8, 17, 18, 21, 22, 23, 24].forEach(n => { new Image().src = `img/${pad(n)}.webp`; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
-window.__shift = { get S() { return S; }, set S(v) { S = clean(v) || blank(); save(); render(); }, period, mins, payOf, groups, pending, monthSum, detailText, render, setTab, V, parseText, estMins, setTime: (id, v) => { const i = $('#' + id); if (i) { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); } } };   // setTime 只給測試用
+window.__shift = { get S() { return S; }, set S(v) { S = clean(v) || blank(); save(); render(); }, period, mins, payOf, groups, pending, monthSum, detailText, render, setTab, V, parseText, estMins, mock: (f, me) => { sb = f; ME = me; }, reconcile, setTime: (id, v) => { const i = $('#' + id); if (i) { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); } } };   // setTime 只給測試用
 render();
+if (lsGet('shift.auth')) sbInit().then(() => ME && reconcile()).then(() => { if (V.tab === 'set' || ME) render(); }).catch(() => { });   // 之前登入過：開 App 時跟雲端對一下
 try { indexedDB.deleteDatabase('shift_pic'); localStorage.removeItem('shift_pic_hide'); } catch (e) { }   // 之前放過的班表照片清掉（那個功能拿掉了）
 </script>
 </body>
