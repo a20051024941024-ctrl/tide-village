@@ -120,8 +120,6 @@ nav button .dot{position:absolute;top:4px;left:56%;background:var(--bad);color:#
 #cheer{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:30;opacity:0;transition:opacity .2s}
 #cheer img{width:210px;filter:drop-shadow(0 6px 14px #0005);transform:scale(.8);transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
 #cheer.on{opacity:1}#cheer.on img{transform:scale(1)}
-#turn{display:none}
-@media (orientation:landscape) and (max-height:500px){#turn{display:flex;position:fixed;inset:0;background:var(--bg);z-index:50;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:18px;padding:20px}}
 </style>
 </head>
 <body>
@@ -140,10 +138,9 @@ nav button .dot{position:absolute;top:4px;left:56%;background:var(--bad);color:#
 <div id="sheet"></div>
 <div id="toast"></div>
 <div id="cheer"><img alt=""></div>
-<div id="turn"><div>這個 App 用直的<br><button class="btn" id="lockBtn" style="margin-top:14px">點我自動轉直的</button><div class="small muted" style="margin-top:10px">iPhone 不能自動轉，請關掉「螢幕方向鎖定」再把手機轉直</div></div></div>
 <script>
 'use strict';
-const VER = '1796572273';
+const VER = '1796572790';
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => { v = v.trim(); if (/^\d+$/.test(v) && v !== VER && !sessionStorage.getItem('shift_reload_' + v)) { sessionStorage.setItem('shift_reload_' + v, 1); location.replace(location.pathname + '?v=' + v); } }).catch(() => { });
 
 /* ---------- 小工具 ---------- */
@@ -565,11 +562,6 @@ document.addEventListener('focusin', e => { const el = e.target; if (!sheetOpen 
   fit(); setTimeout(fit, 350); });
 document.addEventListener('focusout', () => { const chk = () => { if (pdown) return setTimeout(chk, 150); const a = document.activeElement; if (!(a && a.matches && a.matches(TXTIN))) $('#sheet').classList.remove('kb'); }; setTimeout(chk, 150); });
 
-/* ---------- 直的 ---------- */
-async function lockPortrait() { try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('portrait'); return true; } catch (e) { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); return false; } }
-$('#lockBtn').onclick = async () => { if (!(await lockPortrait())) toast('這支手機不能自動轉，請自己把手機轉直'); };
-const ANDROID = /Android/i.test(navigator.userAgent), STANDALONE = matchMedia('(display-mode: standalone)').matches; let locking = false;
-addEventListener('pointerdown', async () => { if (locking || document.fullscreenElement || !ANDROID || STANDALONE) return; locking = true; await lockPortrait(); locking = false; }, true);
 
 /* ---------- 開始 ---------- */
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !sheetOpen) render(); });
