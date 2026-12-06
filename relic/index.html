@@ -64,6 +64,29 @@ nav button.on{color:var(--gold2)}nav button.on b{filter:none}
 .prog{height:8px;border-radius:5px;background:#ffffff18;overflow:hidden;margin:0 auto 10px;width:min(86vw,360px)}
 .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b48a3e,#f3dca0)}
 .odds{font-size:11px;color:var(--mute);text-align:center;margin-top:8px}
+.site{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;width:min(92vw,400px);margin:0 auto;padding:6px;border-radius:14px;background:#2a1c12;box-shadow:inset 0 0 20px #000a}
+.cell{position:relative;aspect-ratio:1;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:20px;overflow:hidden}
+.cell.d3{background:#5b402a}.cell.d2{background:#7a5636}.cell.d1{background:#9a7048}.cell.d0{background:#c9a77a}
+.cell:not(.d0){background-image:radial-gradient(#0002 1px,transparent 1.5px);background-size:7px 7px}
+.cell em{position:absolute;bottom:0;right:3px;font-style:normal;color:#ffe;font-size:14px}
+.cell .pc{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;background-size:200% 200%}
+.cell.glow2{box-shadow:inset 0 0 0 3px #ffcf4a}.cell.glow1{box-shadow:inset 0 0 0 3px #6fb3ff}.cell.glow3{box-shadow:inset 0 0 0 3px #ffffff22}
+.tools{display:flex;gap:8px;margin:10px 0}
+.tools button{flex:1;background:#0007;border:2px solid #ffffff18;border-radius:12px;color:var(--ink);font-size:24px;padding:6px 2px}
+.tools button small{display:block;font-size:10.5px;color:var(--mute);line-height:1.35}
+.tools button.on{border-color:var(--gold);background:#d8b46a22}.tools button:disabled{opacity:.4}
+.rep{position:relative;margin:6px auto 0;border:2px dashed #d8b46a55;border-radius:8px;background:#0005}
+.tray{height:330px}
+.pz{position:absolute;touch-action:none;filter:drop-shadow(0 3px 4px #000a);cursor:grab}
+.stall{display:flex;gap:10px;background:#0006;border:1px solid #ffffff14;border-radius:14px;padding:10px;margin:10px 0}
+.stall.sold{opacity:.55}
+.stall .sp{width:110px;flex:none;border-radius:10px;background:radial-gradient(#5b4433,#1a120e);display:flex;align-items:center;justify-content:center}
+.stall .sp img{width:100%;max-height:130px;object-fit:contain}
+.stall .si{flex:1;font-size:13px}
+.said{color:#e8dcc8;font-size:12.5px;margin-top:4px;line-height:1.5}
+.said.look{color:#ffe7a0}
+.row{display:flex;gap:6px;margin-top:8px}.row button{flex:1;border:none;border-radius:9px;padding:8px 2px;background:#ffffff18;color:var(--ink);font-size:12px;font-weight:700}
+.row button.buy{background:linear-gradient(#e3c27a,#b48a3e);color:#2a1a0c}.row button:disabled{opacity:.4}
 /* 圖鑑 */
 .dex{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .dx{position:relative;aspect-ratio:1;border-radius:12px;background:#0007;border:1px solid #ffffff12;overflow:hidden}
@@ -110,6 +133,7 @@ h2{font-family:"Noto Serif TC",serif;color:var(--gold2);font-size:17px;margin:14
   <nav>
     <button data-t="hall" class="on"><b>🏛️</b>博物館</button>
     <button data-t="dig"><b>⛏️</b>考古挖掘</button>
+    <button data-t="market"><b>🏮</b>古董市集</button>
     <button data-t="dex"><b>📜</b>圖鑑</button>
   </nav>
 </div>
@@ -118,29 +142,29 @@ h2{font-family:"Noto Serif TC",serif;color:var(--gold2);font-size:17px;margin:14
 <script>
 // ======================= 文物資料（克里夫蘭藝術博物館開放資料 CC0；故事都照館方的說明寫） =======================
 const R = [
-  { id: 163505, n: '馬家窯彩陶罐', t: '新石器時代・馬家窯文化', d: '約西元前 3300–2650 年', m: '陶土，泥漿彩繪', r: 'R', set: 'stone', sp: '旋旋', sc: ['#c98a5a', '#3b2418'], who: '慢吞吞、最愛轉圈圈',
+  { id: 163505, f: ["漩渦花紋是用泥漿畫上去的", "橘紅色的陶土，沒有上釉", "大約五千年前做的"], fk: [["表面亮亮的，上了一層釉", ""], ["漩渦是用油漆印上去的", ""], ["底部印著「中國製造」四個字", ""]], n: '馬家窯彩陶罐', t: '新石器時代・馬家窯文化', d: '約西元前 3300–2650 年', m: '陶土，泥漿彩繪', r: 'R', set: 'stone', sp: '旋旋', sc: ['#c98a5a', '#3b2418'], who: '慢吞吞、最愛轉圈圈',
     l: ['我身上的漩渦，是五千多年前的人用泥漿一筆一筆畫上去的。', '有人說這些花紋是從鳥的樣子變來的，也許是那時部落的圖騰。', '那時候的中國不是只有一種文化，很多地方的人都在各自做陶、各自畫畫。'] },
-  { id: 98298, n: '良渚大玉璧', t: '新石器時代・良渚文化', d: '約西元前 3300–2200 年', m: '玉（軟玉）', r: 'SSR', set: 'stone', sp: '圓圓', sc: ['#7f9a78', '#25321f'], who: '安靜、端莊，說話很慢',
+  { id: 98298, f: ["軟玉，綠色帶著斑點", "中間有一個圓孔", "很大、很重"], fk: [["摸起來輕輕的，很像塑膠", ""], ["中間的孔是方形的", ""], ["綠得很均勻，像一片玻璃", "saturate(2.2) brightness(1.15)"]], n: '良渚大玉璧', t: '新石器時代・良渚文化', d: '約西元前 3300–2200 年', m: '玉（軟玉）', r: 'SSR', set: 'stone', sp: '圓圓', sc: ['#7f9a78', '#25321f'], who: '安靜、端莊，說話很慢',
     l: ['我是玉磨出來的，中間有一個洞，大家叫我「璧」。', '良渚人很會磨玉。像我這麼大的璧很少見，通常放在墓主人的胸口上。', '我常和方方的「琮」一起出現，那是地位很高的人才有的一對禮器。'] },
-  { id: 136423, n: '商代青銅鼎', t: '商代', d: '約西元前 1200–1100 年', m: '青銅', r: 'SR', set: 'bronze', sp: '鼎鼎', sc: ['#6f8f7a', '#1e2a22'], who: '穩重可靠，最在意大家有沒有吃飽',
+  { id: 136423, f: ["三隻腳", "身上有兩圈花紋：蠶和蟬", "青銅表面長著綠色的鏽"], fk: [["有四隻腳", ""], ["身上的花紋是龍和鳳", ""], ["整個亮金色，完全沒有鏽", "sepia(1) saturate(3.5) brightness(1.25)"]], n: '商代青銅鼎', t: '商代', d: '約西元前 1200–1100 年', m: '青銅', r: 'SR', set: 'bronze', sp: '鼎鼎', sc: ['#6f8f7a', '#1e2a22'], who: '穩重可靠，最在意大家有沒有吃飽',
     l: ['我有三隻腳，站得很穩。古人用我裝穀物和肉，獻給祖先的靈魂。', '我們鼎通常是一整套一起做的，大大小小排在一起。', '仔細看我的身體，有上下兩圈花紋：一圈是蠶，一圈是蟬。'] },
-  { id: 150724, n: '商代青銅爵', t: '商代', d: '約西元前 1400 年', m: '青銅', r: 'R', set: 'bronze', sp: '小爵', sc: ['#7c8c6a', '#232a1c'], who: '活潑、愛熱鬧，三隻腳站不太穩',
+  { id: 150724, f: ["三隻細細的腳", "花紋只在腰上一圈", "側邊有一個把手"], fk: [["花紋布滿整個身體", ""], ["只有兩隻腳", ""], ["底下用楷書刻著「商朝製造」", ""]], n: '商代青銅爵', t: '商代', d: '約西元前 1400 年', m: '青銅', r: 'R', set: 'bronze', sp: '小爵', sc: ['#7c8c6a', '#232a1c'], who: '活潑、愛熱鬧，三隻腳站不太穩',
     l: ['我是爵，商朝人祭祀的時候用來裝酒的器具。', '我的花紋只在腰上一圈：把手對面是一雙眼睛，旁邊是彎彎的鉤和捲紋。', '算一算，我已經三千四百多歲了。'] },
-  { id: 149127, n: '漢代青銅馬', t: '漢代', d: '西元前 206 年–西元 220 年', m: '青銅', r: 'R', set: 'bronze', sp: '阿駿', sc: ['#8a6a4a', '#2a1d12'], who: '忠心、跑得快，隨時準備出發',
+  { id: 149127, f: ["身體兩邊有凹痕，以前套過挽具", "青銅做的", "漢代墓裡的陪葬品"], fk: [["身上是唐三彩那種彩色釉", "hue-rotate(40deg) saturate(2.5)"], ["馬背上鑲著塑膠寶石", ""], ["身體兩邊光光滑滑，沒有任何痕跡", ""]], n: '漢代青銅馬', t: '漢代', d: '西元前 206 年–西元 220 年', m: '青銅', r: 'R', set: 'bronze', sp: '阿駿', sc: ['#8a6a4a', '#2a1d12'], who: '忠心、跑得快，隨時準備出發',
     l: ['我是一匹青銅做的好馬。', '我身體兩邊有凹痕，代表我以前套著挽具、拉過車。', '我代替真的馬，陪著主人一起去另一個世界。'] },
-  { id: 159180, n: '唐代蟠龍銅鏡', t: '唐代', d: '700 年代', m: '青銅（錫多鉛少）', r: 'SR', set: 'tang', sp: '小龍', sc: ['#3a3f48', '#0f1115'], who: '有點驕傲，其實很怕寂寞',
+  { id: 159180, f: ["背面是一條盤著的龍", "龍頭小小的，脖子跟身體一樣彎彎長長", "表面黑黑亮亮，叫「黑漆古」"], fk: [["龍頭又大又粗", ""], ["背面是兩條龍在搶珠子", ""], ["整面亮銀色，像不鏽鋼", "grayscale(1) brightness(2)"]], n: '唐代蟠龍銅鏡', t: '唐代', d: '700 年代', m: '青銅（錫多鉛少）', r: 'SR', set: 'tang', sp: '小龍', sc: ['#3a3f48', '#0f1115'], who: '有點驕傲，其實很怕寂寞',
     l: ['我是一面銅鏡，背面盤著一條龍，在雲裡繞來繞去。', '我用失蠟法鑄成，表面黑黑亮亮的，收藏家叫這種顏色「黑漆古」。', '唐朝的龍頭小小的，脖子跟身體一樣彎彎長長，這是唐朝才有的樣子。'] },
-  { id: 151414, n: '唐代高髻仕女俑', t: '唐代', d: '約 700–750 年', m: '陶，彩繪', r: 'SR', set: 'tang', sp: '髻髻', sc: ['#d7b49a', '#4a2f22'], who: '愛漂亮、懂流行，講話溫柔',
+  { id: 151414, f: ["梳著高高的髮髻", "V 領上衣、高腰長裙", "長長的披帛垂在背後"], fk: [["穿著清朝的旗袍", ""], ["頭上戴著鳳冠", ""], ["臉上的妝是螢光顏料畫的", "saturate(3) hue-rotate(-20deg)"]], n: '唐代高髻仕女俑', t: '唐代', d: '約 700–750 年', m: '陶，彩繪', r: 'SR', set: 'tang', sp: '髻髻', sc: ['#d7b49a', '#4a2f22'], who: '愛漂亮、懂流行，講話溫柔',
     l: ['我是唐朝墓裡的陶俑，梳著高高的髮髻。', '我穿 V 領上衣、高腰長裙，長長的披帛從背後垂下來，這是當時最流行的打扮。', '唐朝的貴族女子很自由，比後來宋朝的女子自由多了。'] },
-  { id: 143168, n: '唐代釉陶駱駝', t: '唐代', d: '700 年代', m: '施釉陶', r: 'R', set: 'tang', sp: '駝駝', sc: ['#c58a3a', '#3e2510'], who: '很有耐心，背得動很多東西',
+  { id: 143168, f: ["背上兩個駝峰", "身上有一層亮亮的釉", "唐代墓裡的陶俑"], fk: [["背上只有一個駝峰", ""], ["身上是青花那種藍色花紋", "hue-rotate(185deg) saturate(1.6)"], ["底下貼著條碼", ""]], n: '唐代釉陶駱駝', t: '唐代', d: '700 年代', m: '施釉陶', r: 'R', set: 'tang', sp: '駝駝', sc: ['#c58a3a', '#3e2510'], who: '很有耐心，背得動很多東西',
     l: ['我是唐朝的駱駝，身上有一層亮亮的釉。', '唐朝的墓裡常放駱駝陶俑，因為駱駝是絲路上載貨的好幫手。', '兩個駝峰是我的驕傲。'] },
-  { id: 111515, n: '宋代定窯鴨紋碗', t: '北宋', d: '1100 年代', m: '定窯白瓷，刻花', r: 'SR', set: 'porcelain', sp: '定定', sc: ['#efe6d2', '#5a4b33'], who: '文靜、有氣質，很愛乾淨',
+  { id: 111515, f: ["白白薄薄的瓷", "刻著鴨子、波浪和蘆葦", "釉往下流，留下一滴一滴的「淚痕」"], fk: [["又厚又重", ""], ["畫著鮮紅色的牡丹花", "sepia(.6) hue-rotate(-40deg) saturate(4)"], ["底下寫著「大清康熙年製」", ""]], n: '宋代定窯鴨紋碗', t: '北宋', d: '1100 年代', m: '定窯白瓷，刻花', r: 'SR', set: 'porcelain', sp: '定定', sc: ['#efe6d2', '#5a4b33'], who: '文靜、有氣質，很愛乾淨',
     l: ['我是定窯的白瓷碗，薄薄的、白白的。', '最好的定窯，會被北宋的宮廷挑去用。我身上刻著鴨子在波浪和蘆葦間游。', '我的釉有時會往下流，留下一滴一滴的痕跡，行家叫它「淚痕」。'] },
-  { id: 137198, n: '元青花獅耳罐', t: '元代・景德鎮', d: '1300 年代', m: '瓷，釉下青花', r: 'SSR', set: 'porcelain', sp: '青青', sc: ['#2f5fa8', '#0e1c33'], who: '爽朗大方，見過很多外國客人',
+  { id: 137198, f: ["藍色鮮亮，線條很有力", "兩邊有獅子頭形狀的耳", "肩上刻著「宮」和「南」"], fk: [["藍色灰灰暗暗，糊成一片", "saturate(.25) brightness(.8)"], ["底下寫著「大明成化年製」", ""], ["兩邊是龍形的把手", ""]], n: '元青花獅耳罐', t: '元代・景德鎮', d: '1300 年代', m: '瓷，釉下青花', r: 'SSR', set: 'porcelain', sp: '青青', sc: ['#2f5fa8', '#0e1c33'], who: '爽朗大方，見過很多外國客人',
     l: ['我是元朝的青花瓷，藍色很鮮亮，線條很有力。', '青花瓷最晚在 1330 年代就開始燒，宮廷、平民都用，也賣到海外。', '我肩膀上刻著「宮」和「南」兩個字，也許我以前收在宮殿裡的某個地方。'] },
-  { id: 144661, n: '明代掐絲琺瑯瓶', t: '明代', d: '1600 年代', m: '掐絲琺瑯（景泰藍）', r: 'SR', set: 'court', sp: '琺琺', sc: ['#2aa3a3', '#0d2a2a'], who: '手很巧，喜歡亮晶晶的東西',
+  { id: 144661, f: ["銅絲圍出一格一格的花紋", "土耳其藍的底色", "纏著菊花和葉子"], fk: [["花紋是直接用筆畫的，沒有銅絲", ""], ["底色是大紅色", "hue-rotate(170deg) saturate(1.6)"], ["花紋摸起來是貼紙", ""]], n: '明代掐絲琺瑯瓶', t: '明代', d: '1600 年代', m: '掐絲琺瑯（景泰藍）', r: 'SR', set: 'court', sp: '琺琺', sc: ['#2aa3a3', '#0d2a2a'], who: '手很巧，喜歡亮晶晶的東西',
     l: ['我是掐絲琺瑯，大家也叫我「景泰藍」。', '工匠先把銅絲焊在銅胎上，圍成一格一格，再把琺瑯粉填進去燒。', '我的底色是土耳其藍，身上纏著菊花和葉子。'] },
-  { id: 155803, n: '清代畫琺瑯鼻煙壺', t: '清代・乾隆年間', d: '1736–1795 年', m: '銅胎畫琺瑯', r: 'SSR', set: 'court', sp: '福福', sc: ['#d98a6a', '#3a1f16'], who: '見多識廣，最會說吉祥話',
+  { id: 155803, f: ["畫著歐洲人", "蓋子上有蝙蝠", "銅胎畫琺瑯"], fk: [["蓋子是塑膠的", ""], ["畫的是日本武士", ""], ["蓋子上是一隻貓", ""]], n: '清代畫琺瑯鼻煙壺', t: '清代・乾隆年間', d: '1736–1795 年', m: '銅胎畫琺瑯', r: 'SSR', set: 'court', sp: '福福', sc: ['#d98a6a', '#3a1f16'], who: '見多識廣，最會說吉祥話',
     l: ['我是乾隆年間的鼻煙壺，用銅胎畫琺瑯做的。', '鼻煙壺大約在 1700 年代從歐洲傳到中國，用來裝鼻煙或藥，所以我身上畫的是歐洲人。', '我的蓋子上有蝙蝠，因為「蝠」和「福」同音，代表好運。'] },
 ];
 const SETS = { stone: { n: '新石器之光', b: 200 }, bronze: { n: '青銅時代', b: 300 }, tang: { n: '大唐盛世', b: 300 }, porcelain: { n: '瓷器之路', b: 400 }, court: { n: '宮廷工藝', b: 500 } };
@@ -153,7 +177,7 @@ const msg = (t, ms = 1800) => { const m = $('#msg'); m.textContent = t; m.style.
 
 // ======================= 存檔（存在手機裡） =======================
 const twDay = () => { const d = new Date(Date.now() + 8 * 3600e3); return d.toISOString().slice(0, 10); };
-let S = (() => { try { return JSON.parse(localStorage.getItem('relic_v1')) || null; } catch (e) { return null; } })() || { coins: 100, own: {}, slots: [null, null, null], day: '', left: 0, last: Date.now(), sets: {}, first: 1 };
+let S = (() => { try { return JSON.parse(localStorage.getItem('relic_v1')) || null; } catch (e) { return null; } })() || { coins: 400, own: {}, slots: [null, null, null], day: '', left: 0, last: Date.now(), sets: {}, first: 1 };
 function save() { try { localStorage.setItem('relic_v1', JSON.stringify(S)); } catch (e) { } }
 if (S.day !== twDay()) { S.day = twDay(); S.left = 3; save(); } // 每天（台灣時間）3 次免費挖掘
 const byId = id => R.find(a => a.id === id);
@@ -185,7 +209,7 @@ let tab = 'hall';
 function render() {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
   setCoins(S.coins);
-  if (tab === 'hall') hall(); else if (tab === 'dig') digView(); else dex();
+  if (tab === 'hall') hall(); else if (tab === 'dig') digView(); else if (tab === 'market') market(); else dex();
 }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
 
@@ -230,86 +254,177 @@ function pickSlot(i) {
   };
 }
 
-// ======================= 挖掘 =======================
-let dig = null;
+// ======================= 考古：一格一格挖，鏟子快但會鏟破，刷子慢但安全 =======================
+const GW = 6, GH = 8, SITES = [
+  { n: '新石器聚落', sets: ['stone'] }, { n: '商周青銅遺址', sets: ['bronze'] }, { n: '漢唐墓葬', sets: ['bronze', 'tang'] },
+  { n: '宋元窯址', sets: ['porcelain'] }, { n: '明清古宅', sets: ['court', 'porcelain'] }];
+let site = null, tool = 'brush';
+function newSite() {
+  const day = twDay(), si = SITES[(hashStr(day + S.left) % SITES.length)];
+  // 照公開機率決定這次挖得到什麼（從這個遺址的時代裡挑）
+  const x = Math.random(); let item = null;
+  if (x >= ODDS.shard) { const r = x < ODDS.shard + ODDS.R ? 'R' : x < ODDS.shard + ODDS.R + ODDS.SR ? 'SR' : 'SSR'; let pool = R.filter(a => a.r === r && si.sets.includes(a.set)); if (!pool.length) pool = R.filter(a => a.r === r); item = pool[(Math.random() * pool.length) | 0]; }
+  const cells = []; for (let i = 0; i < GW * GH; i++) cells.push({ d: 2 + (Math.random() < .5 ? 1 : 0), b: 0, k: null });
+  // 主角：2x2；碎片和銅錢：1 格
+  const ax = (Math.random() * (GW - 1)) | 0, ay = 2 + ((Math.random() * (GH - 3)) | 0);
+  const main = [[ax, ay], [ax + 1, ay], [ax, ay + 1], [ax + 1, ay + 1]];
+  main.forEach(([cx, cy], q) => { const c = cells[cy * GW + cx]; c.k = item ? 'A' + q : 'S' + q; c.d = 3; });
+  let n = 0; while (n < 5) { const i = (Math.random() * cells.length) | 0; if (cells[i].k) continue; cells[i].k = Math.random() < .5 ? 'coin' : 'sherd'; n++; }
+  site = { si, item, cells, sta: 26, probe: 2, dmg: 0, done: false, got: 0, glow: {} };
+}
+function hashStr(t) { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 function digView() {
-  const can = S.left > 0;
+  if (!site) { if (S.left <= 0) { $('#main').innerHTML = `<h2>考古挖掘</h2><p class="note">今天的免費挖掘用完了（台灣時間每天半夜 12 點恢復）。</p><button class="btn" id="buyDig" ${S.coins < 150 ? 'disabled' : ''}>再開一個遺址 🪙 150</button><p class="odds">機率：碎片 50%・R 30%・SR 15%・SSR 5%</p>`; $('#buyDig').onclick = () => { if (S.coins < 150) return; setCoins(S.coins - 150); S.left++; save(); site = null; digView(); }; return; } newSite(); }
+  const c = site.cells;
+  let g = ''; for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    const i = y * GW + x, cl = c[i], open = cl.d <= 0;
+    let inner = '';
+    if (open && cl.k && cl.k[0] === 'A') { const q = +cl.k[1]; inner = `<i class="pc" style="background-image:url(img/${site.item.id}.jpg);background-position:${q % 2 ? '100%' : '0'} ${q > 1 ? '100%' : '0'}"></i>`; }
+    else if (open && cl.k && cl.k[0] === 'S') inner = `<i class="pc sh">${['🏺', '', '', ''][+cl.k[1]] || ''}</i>`;
+    else if (open && cl.k === 'coin') inner = '<i class="pc">🪙</i>';
+    else if (open && cl.k === 'sherd') inner = '<i class="pc">🧱</i>';
+    g += `<div class="cell d${Math.max(0, cl.d)} ${site.glow[i] ? 'glow' + site.glow[i] : ''}" data-i="${i}">${inner}${!open && cl.b ? '<em>' + '·'.repeat(cl.b) + '</em>' : ''}</div>`;
+  }
   $('#main').innerHTML = `
-    <h2>考古挖掘</h2>
-    <div class="digbox" id="digbox"><div class="under" id="under"></div><canvas id="dc" width="720" height="720"></canvas></div>
-    <div class="prog"><i id="pg"></i></div>
-    <div id="digUI"></div>
-    <div class="odds">機率：碎片 50%・R 30%・SR 15%・SSR 5%（每次都一樣）<br>今天免費挖掘還剩 ${S.left} 次（台灣時間每天半夜 12 點恢復）</div>`;
-  if (!dig || dig.done) newDig(can);
-  else drawDig();
+    <h2>考古挖掘：${site.si.n}</h2>
+    <div class="site" id="site">${g}</div>
+    <div class="tools">
+      <button data-t="shovel" class="${tool === 'shovel' ? 'on' : ''}">⛏️<small>鏟子<br>一次一層・可能鏟破</small></button>
+      <button data-t="brush" class="${tool === 'brush' ? 'on' : ''}">🖌️<small>刷子<br>刷兩下一層・安全</small></button>
+      <button data-t="probe" class="${tool === 'probe' ? 'on' : ''}" ${site.probe ? '' : 'disabled'}>📡<small>探測器<br>看周圍 9 格（剩 ${site.probe}）</small></button>
+    </div>
+    <div class="stat"><div>體力<b>💪 ${site.sta}</b></div><div>文物狀況<b>${site.dmg === 0 ? '完整' : site.dmg < 3 ? '有裂痕 ×' + site.dmg : '破成好幾塊'}</b></div></div>
+    <p class="note">每次挖都花 1 點體力，體力用完前要把文物的 4 格全部挖開。文物通常埋在最深的地方，越深越要小心。</p>
+    <div class="odds">機率：碎片 50%・R 30%・SR 15%・SSR 5%（每次都一樣）・今天還能開 ${S.left} 個遺址</div>`;
+  document.querySelectorAll('.tools button').forEach(b => b.onclick = () => { tool = b.dataset.t; digView(); });
+  document.querySelectorAll('.cell').forEach(el => el.onclick = () => digCell(+el.dataset.i));
 }
-function rollItem() {
-  const x = Math.random();
-  if (x < ODDS.shard) return { shard: true };
-  const r = x < ODDS.shard + ODDS.R ? 'R' : x < ODDS.shard + ODDS.R + ODDS.SR ? 'SR' : 'SSR';
-  const pool = R.filter(a => a.r === r); return { a: pool[(Math.random() * pool.length) | 0] };
+function digCell(i) {
+  if (site.done) return; const cl = site.cells[i]; if (cl.d <= 0 && tool !== 'probe') return;
+  if (tool === 'probe') { if (!site.probe) return; site.probe--; const x0 = i % GW, y0 = (i / GW) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = x0 + dx, y = y0 + dy; if (x < 0 || y < 0 || x >= GW || y >= GH) continue; const c = site.cells[y * GW + x]; site.glow[y * GW + x] = c.k && (c.k[0] === 'A' || c.k[0] === 'S') ? 2 : c.k ? 1 : 3; }
+    tool = 'brush'; digView(); return; }
+  if (site.sta <= 0) return; site.sta--;
+  if (tool === 'shovel') {
+    cl.d--; cl.b = 0;
+    if (cl.d === 0 && cl.k && cl.k[0] === 'A') { if (Math.random() < .55) { site.dmg++; msg('喀！鏟到文物了…'); try { navigator.vibrate && navigator.vibrate(120); } catch (e) { } } }
+    else if (cl.d === 1 && cl.k && cl.k[0] === 'A' && Math.random() < .2) { site.dmg++; msg('鏟子碰到硬硬的東西…'); }
+  } else { cl.b++; if (cl.b >= 2) { cl.b = 0; cl.d--; } }
+  if (cl.d <= 0) { if (cl.k === 'coin') { const v = 15 + ((Math.random() * 16) | 0); site.got += v; setCoins(S.coins + v); msg('挖到古錢幣 🪙 +' + v); } else if (cl.k === 'sherd') { const v = 8; site.got += v; setCoins(S.coins + v); msg('挖到陶片 🪙 +' + v); } }
+  const main = site.cells.filter(c => c.k && (c.k[0] === 'A' || c.k[0] === 'S'));
+  if (main.every(c => c.d <= 0)) { site.done = true; S.left--; S.first = 0; save(); digView(); setTimeout(foundMain, 500); return; }
+  if (site.sta <= 0) { site.done = true; S.left--; save(); digView(); setTimeout(() => { openPop(`<div class="reveal"><h3>體力用完了</h3><p>文物還埋在土裡沒挖出來……下次可以先用探測器找位置，再用鏟子快速挖上面幾層。</p><p class="note">這次挖到的錢幣、陶片：🪙 ${site.got}</p><button class="btn" data-a="next">好</button></div>`); $('#popIn').onclick = e => { if (e.target.closest('[data-a=next]')) { closePop(); site = null; digView(); } }; }, 400); return; }
+  digView();
 }
-function newDig(free) {
-  const ui = $('#digUI');
-  if (!free) { ui.innerHTML = `<button class="btn" id="buyDig" ${S.coins < 150 ? 'disabled' : ''}>再挖一次 🪙 150</button><p class="note">今天的免費次數用完了。可以用門票錢再挖，或明天再來。</p>`; $('#buyDig').onclick = () => { if (S.coins < 150) return; setCoins(S.coins - 150); S.left++; save(); dig = null; digView(); }; $('#dc').style.display = 'none'; return; }
-  dig = { item: rollItem(), cleared: 0, done: false };
-  ui.innerHTML = `<p class="note" style="text-align:center">用手指在土上來回刷，把文物清出來</p>`;
-  drawDig(true);
+function foundMain() {
+  if (!site.item) { const v = 30 + ((Math.random() * 31) | 0); setCoins(S.coins + v); openPop(`<div class="reveal"><div class="glow" style="--c:#c9a07088">${shardSVG()}</div><h3>一大片陶器碎片</h3><p>可惜不是完整的文物。拿去研究，得到 🪙 ${v}</p><button class="btn" data-a="next">好</button></div>`); $('#popIn').onclick = e => { if (e.target.closest('[data-a=next]')) { closePop(); site = null; digView(); } }; return; }
+  const it = site.item;
+  if (site.dmg > 0) repair(it, site.dmg >= 3 ? 6 : 4, () => gainRelic(it, '修好了！'));
+  else gainRelic(it, '完整出土！');
 }
 function shardSVG() { return `<svg viewBox="0 0 200 200" width="70%"><path d="M40 60 L120 30 L165 90 L130 160 L60 150 Z" fill="#a8744c" stroke="#5a3a22" stroke-width="5"/><path d="M60 80 Q100 70 140 95" stroke="#3b2418" stroke-width="6" fill="none"/><path d="M58 110 Q100 100 135 125" stroke="#3b2418" stroke-width="5" fill="none"/></svg>`; }
-function drawDig(fresh) {
-  const under = $('#under'); under.innerHTML = dig.item.shard ? shardSVG() : `<img src="img/${dig.item.a.id}.jpg" alt="">`;
-  const c = $('#dc'), x = c.getContext('2d');
-  if (fresh || !dig.painted) {
-    // 一層一層的土
-    x.globalCompositeOperation = 'source-over';
-    const g = x.createLinearGradient(0, 0, 0, 720); g.addColorStop(0, '#7a5a3e'); g.addColorStop(.5, '#6a4b31'); g.addColorStop(1, '#5a3e28'); x.fillStyle = g; x.fillRect(0, 0, 720, 720);
-    for (let i = 0; i < 2600; i++) { const r = Math.random() * 5 + 1; x.fillStyle = `rgba(${40 + Math.random() * 80},${25 + Math.random() * 50},${10 + Math.random() * 30},${.25 + Math.random() * .4})`; x.beginPath(); x.arc(Math.random() * 720, Math.random() * 720, r, 0, 7); x.fill(); }
-    for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(150,140,120,${.5 + Math.random() * .4})`; x.beginPath(); x.ellipse(Math.random() * 720, Math.random() * 720, 6 + Math.random() * 14, 4 + Math.random() * 9, Math.random() * 3, 0, 7); x.fill(); }
-    dig.painted = true;
-  }
-  let down = false, last = null;
-  const pt = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 720, (e.clientY - r.top) / r.height * 720]; };
-  const brush = (p) => { x.globalCompositeOperation = 'destination-out'; x.lineCap = 'round'; x.lineWidth = 70; x.beginPath(); x.moveTo(...(last || p)); x.lineTo(...p); x.stroke(); last = p; };
-  c.onpointerdown = e => { if (dig.done) return; down = true; last = null; c.setPointerCapture(e.pointerId); brush(pt(e)); };
-  c.onpointermove = e => { if (down && !dig.done) { brush(pt(e)); checkClear(); } };
-  c.onpointerup = c.onpointercancel = () => { down = false; checkClear(); };
+function gainRelic(a, head, after) {
+  const o = S.own[a.id], dup = !!o, before = o ? o.lv : 0;
+  if (!o) S.own[a.id] = { lv: 1, n: 1 }; else { o.n++; if (o.lv < 3) o.lv++; }
+  save(); const lv = S.own[a.id].lv;
+  openPop(`<div class="reveal"><div class="glow" style="--c:${RCOL[a.r]}aa"><img src="img/${a.id}.jpg"></div>
+    <div><span class="rbadge r${a.r}">${a.r}</span>${head} ${dup ? '又是它！' : '新發現！'}</div><h3>${a.n}</h3><div class="note" style="margin:2px">${a.t}・${a.d}</div>
+    <div class="bubble">器靈「${a.sp}」：「${dup ? (lv > before ? a.l[lv - 1] : '又見面了，謝謝你一直來找我。') : a.l[0]}」</div>
+    ${dup ? `<p class="note">器靈「${a.sp}」的好感升到 ${lv}${lv === 3 ? '（最高）' : ''}。</p>` : `<p class="note">器靈「${a.sp}」醒過來了。它說的話都記在圖鑑的「鑑定筆記」裡，去市集分辨真假時用得到。</p>`}
+    <button class="btn" data-a="next">好</button></div>`);
+  checkSets();
+  $('#popIn').onclick = e => { if (e.target.closest('[data-a=next]')) { closePop(); if (after) after(); else { site = null; if (tab === 'dig') digView(); else render(); } } };
 }
-function checkClear() {
-  const c = $('#dc'), x = c.getContext('2d'); const d = x.getImageData(0, 0, 720, 720).data; let n = 0, k = 0;
-  for (let i = 3; i < d.length; i += 4 * 97) { k++; if (d[i] < 40) n++; }
-  dig.cleared = n / k; $('#pg').style.width = Math.min(100, dig.cleared / .7 * 100) + '%';
-  if (dig.cleared > .7 && !dig.done) finishDig();
-}
-function finishDig() {
-  dig.done = true; S.left--; S.first = 0; save();
-  const c = $('#dc'); c.style.transition = 'opacity .6s'; c.style.opacity = 0;
-  try { navigator.vibrate && navigator.vibrate(60); } catch (e) { }
-  setTimeout(() => {
-    if (dig.item.shard) { const v = 20 + ((Math.random() * 31) | 0); setCoins(S.coins + v); openPop(`<div class="reveal"><div class="glow" style="--c:#c9a07088">${shardSVG()}</div><h3>陶片</h3><p>是古代陶器的碎片。拿去研究，得到 🪙 ${v}</p><button class="btn" data-a="next">好</button></div>`); }
-    else {
-      const a = dig.item.a, o = S.own[a.id], dup = !!o, before = o ? o.lv : 0;
-      if (!o) S.own[a.id] = { lv: 1, n: 1 }; else { o.n++; if (o.lv < 3) o.lv++; }
-      save();
-      const lv = S.own[a.id].lv;
-      openPop(`<div class="reveal"><div class="glow" style="--c:${RCOL[a.r]}aa"><img src="img/${a.id}.jpg"></div>
-        <div><span class="rbadge r${a.r}">${a.r}</span>${dup ? '又挖到了！' : '新發現！'}</div><h3>${a.n}</h3><div class="note" style="margin:2px">${a.t}・${a.d}</div>
-        <div class="bubble">${spiritName(a)}：「${dup ? (lv > before ? a.l[lv - 1] : '又見面了，謝謝你一直來找我。') : a.l[0]}」</div>
-        ${dup ? `<p class="note">器靈「${a.sp}」的好感升到 ${lv}${lv === 3 ? '（最高）' : ''}，擺出來門票會更多。</p>` : `<p class="note">住在裡面的器靈「${a.sp}」醒過來了。把它擺進展櫃吧。</p>`}
-        <button class="btn" data-a="next">${dup ? '好' : '收進博物館'}</button></div>`);
+// 修復：把碎片拖回原來的位置
+function repair(a, n, done) {
+  const cols = n === 4 ? 2 : 3, rows = 2, W = 252, H = 252;
+  const vx = [], vy = []; for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) { const inner = i > 0 && i < cols && j > 0 && j < rows; vx.push(i / cols * W + (inner ? (Math.random() - .5) * 50 : 0)); vy.push(j / rows * H + (inner ? (Math.random() - .5) * 50 : 0)); }
+  const V = (i, j) => [vx[j * (cols + 1) + i], vy[j * (cols + 1) + i]];
+  openPop(`<h2 style="margin-top:0">修復：${a.n}</h2><p class="note">挖的時候鏟破了。把碎片拖回去拼好（拖到差不多的位置就會吸上去）。</p><div class="rep" id="rep" style="width:${W}px;height:${H}px"></div><div class="tray" id="tray"></div>`);
+  const rep = $('#rep'), img = new Image(); img.src = `img/${a.id}.jpg`;
+  img.onload = () => {
+    const s = Math.min(W / img.width, H / img.height), dw = img.width * s, dh = img.height * s, ox = (W - dw) / 2, oy = (H - dh) / 2;
+    let left = cols * rows; const order = [...Array(cols * rows).keys()].sort(() => Math.random() - .5); let pk = 0;
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const poly = [V(i, j), V(i + 1, j), V(i + 1, j + 1), V(i, j + 1)];
+      const xs = poly.map(p => p[0]), ys = poly.map(p => p[1]), bx = Math.min(...xs), by = Math.min(...ys), bw = Math.max(...xs) - bx, bh = Math.max(...ys) - by;
+      const cv = document.createElement('canvas'); cv.width = bw; cv.height = bh; const x = cv.getContext('2d');
+      x.beginPath(); poly.forEach((p, k) => k ? x.lineTo(p[0] - bx, p[1] - by) : x.moveTo(p[0] - bx, p[1] - by)); x.closePath(); x.save(); x.clip();
+      x.fillStyle = '#3a2a1e'; x.fillRect(0, 0, bw, bh); x.drawImage(img, ox - bx, oy - by, dw, dh); x.restore(); x.strokeStyle = '#f3dca0aa'; x.lineWidth = 2; x.stroke();
+      cv.className = 'pz'; rep.appendChild(cv);
+      const slot = order[pk++], home = [bx, by]; let pos = [(slot % cols) * (W / cols) + (W / cols - bw) / 2, H + 24 + ((slot / cols) | 0) * (H / rows + 30)]; cv.style.left = pos[0] + 'px'; cv.style.top = pos[1] + 'px';
+      let drag = null;
+      cv.onpointerdown = e => { if (cv.dataset.ok) return; drag = [e.clientX - pos[0], e.clientY - pos[1]]; cv.setPointerCapture(e.pointerId); cv.style.zIndex = 9; };
+      cv.onpointermove = e => { if (!drag) return; pos = [e.clientX - drag[0], e.clientY - drag[1]]; cv.style.left = pos[0] + 'px'; cv.style.top = pos[1] + 'px'; };
+      cv.onpointerup = () => { if (!drag) return; drag = null; cv.style.zIndex = 1;
+        if (Math.hypot(pos[0] - home[0], pos[1] - home[1]) < 26) { pos = home; cv.style.left = home[0] + 'px'; cv.style.top = home[1] + 'px'; cv.dataset.ok = 1; cv.style.zIndex = 0; left--; try { navigator.vibrate && navigator.vibrate(25); } catch (e) { } if (!left) setTimeout(() => { closePop(); done(); }, 500); } };
     }
-    checkSets();
-    $('#popIn').onclick = e => { if (e.target.closest('[data-a=next]')) { closePop(); dig = null; digView(); } };
-  }, 650);
+  };
 }
-const spiritName = a => `器靈「${a.sp}」`;
+
+// ======================= 古董市集：分辨真假 =======================
+const PRICE = { R: 300, SR: 800, SSR: 2000 };
+const FLUFF = ['這是我阿公傳下來的，保證真的！', '昨天才從鄉下收來的，你運氣好。', '這件很多人問過，今天算你便宜。', '老闆跟你說，這個錯過就沒了。', '我做這行三十年，從來沒賣過假的。'];
+function marketDay() {
+  if (S.mk && S.mk.day === twDay()) return;
+  S.mk = { day: twDay(), eye: 6, items: [] }; stock(); save();
+}
+function stock() {
+  S.mk.items = [];
+  for (let k = 0; k < 3; k++) {
+    const a = R[(Math.random() * R.length) | 0], fake = Math.random() < .45;
+    const fi = fake ? (Math.random() * a.fk.length) | 0 : -1;
+    const tf = a.f.slice().sort(() => Math.random() - .5);
+    const said = fake ? [a.fk[fi][0], tf[0]].sort(() => Math.random() - .5) : [tf[0], tf[1]];
+    const li = (fi + 1) % a.fk.length, lookFake = fake && Math.random() < .5;
+    const look = lookFake ? a.fk[li][0] : fake ? tf[1] : tf[2];
+    const p = Math.round(PRICE[a.r] * (fake ? .45 + Math.random() * .35 : .8 + Math.random() * .45) / 10) * 10;
+    S.mk.items.push({ id: a.id, fake, fx: fake ? (a.fk[fi][1] || (lookFake ? a.fk[li][1] : '')) : '', said, look, seen: false, p, haggle: 0, sold: false, fluff: FLUFF[(Math.random() * FLUFF.length) | 0] });
+  }
+}
+function market() {
+  marketDay();
+  const it = S.mk.items;
+  $('#main').innerHTML = `<h2>古董市集</h2>
+    <div class="stat"><div>今天的眼力<b>👁️ ${S.mk.eye}</b></div><div>買到的假貨<b>🙈 ${S.fakes || 0}</b></div></div>
+    <p class="note">攤子上有真有假。看看老闆說的話、用放大鏡看細節（花 1 點眼力），跟你在圖鑑「鑑定筆記」裡學到的比一比，有破綻的就別買。</p>
+    ${it.map((m, i) => { const a = byId(m.id); return `<div class="stall ${m.sold ? 'sold' : ''}">
+      <div class="sp"><img src="img/${a.id}.jpg" style="filter:${m.fx || 'none'}"></div>
+      <div class="si"><b>${a.n}</b><span class="r${a.r}" style="font-size:11px;font-weight:900"> ${a.r}</span>
+        <div class="said">老闆：「${m.fluff}」</div>${m.said.map(t => `<div class="said">・${t}</div>`).join('')}
+        ${m.seen ? `<div class="said look">🔍 ${m.look}</div>` : ''}
+        ${m.sold ? `<div class="said">（${m.sold}）</div>` : `<div class="row"><button data-a="look" data-i="${i}" ${m.seen || !S.mk.eye ? 'disabled' : ''}>🔍 放大鏡</button><button data-a="haggle" data-i="${i}" ${m.haggle ? 'disabled' : ''}>殺價</button><button data-a="buy" data-i="${i}" class="buy">買 🪙 ${m.p}</button></div>`}
+      </div></div>`; }).join('')}
+    <button class="btn ghost" id="restock" ${S.coins < 100 ? 'disabled' : ''}>換一批貨 🪙 100</button>
+    <div class="foot">假貨的破綻都是編的；真的文物特徵照克里夫蘭藝術博物館的說明</div>`;
+  $('#restock').onclick = () => { if (S.coins < 100) return; setCoins(S.coins - 100); stock(); save(); market(); };
+  $('#main').querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+    const m = S.mk.items[+b.dataset.i], a = byId(m.id);
+    if (b.dataset.a === 'look') { if (!S.mk.eye) return; S.mk.eye--; m.seen = true; }
+    if (b.dataset.a === 'haggle') { if (Math.random() < .6) { m.p = Math.round(m.p * .85 / 10) * 10; m.haggle = 1; msg('老闆：「好啦好啦，算你便宜一點。」'); } else { m.p = Math.round(m.p * 1.1 / 10) * 10; m.haggle = 2; msg('老闆生氣了：「不買拉倒！」價錢還漲了'); } }
+    if (b.dataset.a === 'buy') {
+      if (S.coins < m.p) { msg('錢不夠'); return; }
+      setCoins(S.coins - m.p);
+      if (m.fake) { S.fakes = (S.fakes || 0) + 1; m.sold = '買到假貨了'; save(); market();
+        const tell = a.fk.find(f => m.said.includes(f[0]) || m.look === f[0]);
+        openPop(`<div class="reveal"><div class="glow" style="--c:#ff5a5a66"><img src="img/${a.id}.jpg" style="filter:${m.fx || 'none'}"></div><h3>是假貨！</h3>
+          <div class="bubble">${S.own[a.id] ? `器靈「${a.sp}」` : '鑑定師'}：「${S.own[a.id] ? '那個才不是我咧！' : '這是仿的。'}${tell ? '破綻在這裡：' + tell[0] + '。真的' + a.n + '是：' + a.f.join('、') + '。' : ''}」</div>
+          <p class="note">花掉的 🪙 ${m.p} 拿不回來了。把真的特徵記熟，下次就不會被騙。</p><button class="btn" data-a="next">記住了</button></div>`);
+        $('#popIn').onclick = e => { if (e.target.closest('[data-a=next]')) closePop(); };
+        return; }
+      m.sold = '買下了，是真的'; save(); market(); gainRelic(a, '眼光很好，是真品！', () => { if (tab === 'market') market(); });
+      return;
+    }
+    save(); market();
+  });
+}
+
 function checkSets() {
   for (const k in SETS) {
     if (S.sets[k]) continue; const all = R.filter(a => a.set === k);
     if (all.every(a => S.own[a.id])) { S.sets[k] = 1; setCoins(S.coins + SETS[k].b); save(); setTimeout(() => msg(`湊齊「${SETS[k].n}」！獎勵 🪙 ${SETS[k].b}`, 2600), 900); }
   }
 }
-
 // ======================= 圖鑑 =======================
 function dex() {
   const nOwn = Object.keys(S.own).length;
@@ -330,6 +445,7 @@ function showRelic(id) {
     <div class="bubble" id="say">「${lines[k]}」</div>
     <button class="btn ghost" id="next">${lines.length > 1 ? '再聽它說一段' : '跟它打招呼'}</button>
     ${o.lv < 3 ? `<p class="note">再挖到一次「${a.n}」，好感會升級，它會跟你說更多。</p>` : ''}
+    <div class="meta" style="background:#3a2a1a88"><b style="color:var(--gold2)">📒 鑑定筆記（真品特徵）</b><br>・${a.f.join('<br>・')}</div>
     <div class="meta">時代：${a.t}<br>年代：${a.d}<br>材質：${a.m}<br>收藏：克里夫蘭藝術博物館（<a href="https://clevelandart.org/art/${a.id}" target="_blank" rel="noopener">看館方資料</a>，CC0 開放資料）</div>`);
   $('#next').onclick = () => { k = (k + 1) % lines.length; $('#say').textContent = '「' + (lines.length > 1 ? lines[k] : '你好呀，我是' + a.sp + '。') + '」'; };
 }
@@ -348,7 +464,7 @@ addEventListener('popstate', () => {
   backAt = Date.now(); msg('再按一次返回鍵離開'); history.pushState({ v: 1 }, '');
 });
 setInterval(() => { if (tab === 'hall' && $('#pop').style.display !== 'flex') { const b = $('#collect'); if (b) { const e = earned(); b.textContent = '收門票 🪙 ' + e; b.disabled = e < 1; } } }, 5000);
-window.__rl = { S, R, save, render, finishDig: () => finishDig(), setDig: (id) => { dig = { item: id ? { a: byId(id) } : { shard: true }, cleared: 0, done: false }; } };
+window.__rl = { S, R, save, render, get site() { return site; }, newSite, digCell, setTool: t => tool = t, repair, gainRelic, byId, market, stock };
 render();
 </script>
 </body>
