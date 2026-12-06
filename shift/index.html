@@ -96,6 +96,12 @@ input:focus,textarea:focus{outline:0;border-color:var(--acc)}
 /* 點一下記錄，右邊跳出「改」和「✕」 */
 .row.arm .rm{display:none}.rx{display:flex;gap:6px;flex:none}
 .rx button{border:0;border-radius:10px;min-width:42px;min-height:42px;font:inherit;font-weight:900;font-size:14px;cursor:pointer;background:var(--acc2);color:var(--acc)}.rx .x{background:var(--badb);color:var(--bad);font-size:18px}
+/* 時間那一格：字自己寫成 18:00，手機原本的欄位透明蓋在上面 */
+.tw{position:relative;display:block;margin-top:4px}.inl .tw{flex:1;margin:0}
+.tw .tv{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;padding:11px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);min-height:46px;font-variant-numeric:tabular-nums}
+.tw .tv::after{content:'▾';color:var(--muted);font-size:14px;font-weight:400}.tw .tv.none{font-weight:400;font-size:15px;color:var(--muted)}
+.tw input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;opacity:0;cursor:pointer}
+.tw:focus-within .tv,.tw.hot .tv{border-color:var(--acc)}
 /* 這天的記號 */
 .cc{position:relative}.cc s{position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%}
 .nline{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;margin:0 0 8px}.nline i{flex:none;width:10px;height:10px;border-radius:50%}
@@ -146,7 +152,7 @@ nav button .dot{position:absolute;top:4px;left:56%;background:var(--bad);color:#
 <div id="cheer"><img alt=""></div>
 <script>
 'use strict';
-const VER = '1796575025';
+const VER = '1796575416';
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => { v = v.trim(); if (/^\d+$/.test(v) && v !== VER && !sessionStorage.getItem('shift_reload_' + v)) { sessionStorage.setItem('shift_reload_' + v, 1); location.replace(location.pathname + '?v=' + v); } }).catch(() => { });
 
 /* ---------- 小工具 ---------- */
@@ -240,7 +246,7 @@ async function copyText(t) { try { await navigator.clipboard.writeText(t); retur
 /* ---------- 底部視窗、返回鍵 ---------- */
 let sheetOpen = false, sheetDirty = false, skipPop = false;
 function sheet(html) { const s = $('#sheet'); s.classList.remove('kb'); s.innerHTML = html; s.scrollTop = 0; $('#mask').style.display = 'block'; requestAnimationFrame(() => s.classList.add('open')); if (!sheetOpen) { sheetOpen = true; history.pushState({ sf: 'sheet' }, ''); } sheetDirty = false; s.oninput = () => { sheetDirty = true; }; }
-function closeSheet(fromBack) { if (!sheetOpen) return; sheetOpen = false; F = Q = null; $('#sheet').classList.remove('open', 'kb'); $('#mask').style.display = 'none'; setTimeout(() => { if (!sheetOpen) $('#sheet').innerHTML = ''; }, 260); if (!fromBack) { skipPop = true; history.back(); } }
+function closeSheet(fromBack) { if (!sheetOpen) return; sheetOpen = false; F = Q = null; $('#sheet').classList.remove('open', 'kb'); $('#mask').style.display = 'none'; setTimeout(() => { if (!sheetOpen) $('#sheet').innerHTML = ''; }, 260); if (!fromBack) { skipPop = true; history.back(); setTimeout(() => { skipPop = false; }, 1500); } }   // 萬一這次返回沒有回報，1.5 秒後自己復原，不然下一次按返回鍵會沒反應
 $('#mask').onclick = () => { if (sheetDirty && !confirm('還沒存，確定要關掉嗎？')) return; closeSheet(); };
 history.pushState({ sf: 'base' }, '');
 let backAt = 0;
@@ -317,10 +323,12 @@ function renderSet() { $('#main').innerHTML = `<div class="card"><h3>場地</h3>
   <div class="card"><h3>全部清掉</h3><div class="small muted">場地、班、對帳記錄全部刪掉，沒辦法復原。</div><div class="btns"><button class="btn red sm" data-act="wipe">刪掉所有記錄</button></div></div>
   <div class="foot small muted">接班記帳本　版本 ${VER}</div>`; }
 
-/* ---------- 選完時間用字再說一次（手機是 24 小時制，6 是早上 6 點，很容易選錯） ---------- */
-const tWord = v => { const h = +v.slice(0, 2), w = h < 5 ? '凌晨' : h < 11 ? '早上' : h < 13 ? '中午' : h < 18 ? '下午' : '晚上'; return `${w} ${h % 12 || 12}${v.slice(2)}`; };
-const twHtml = (id, v, lab) => { const h = +v.slice(0, 2); return `<span style="white-space:nowrap">${lab} <b>${tWord(v)}</b></span>${h >= 1 && h <= 10 ? ` <button type="button" class="chip sm" data-act="tFlip" data-for="${id}" style="padding:5px 10px;margin:2px 8px 2px 2px">改成${tWord(pad(h + 12) + v.slice(2))}</button>` : '　'}`; };
-document.addEventListener('input', e => { if (e.target.id === 'dS') { const w = $('#dSw'); if (w) w.innerHTML = e.target.value ? twHtml('dS', e.target.value, '你選的是') : ''; } });
+/* ---------- 時間那一格：手機自己畫的會寫成「6:00」看不出早晚，所以字自己寫成 24 小時的 18:00 ---------- */
+const TNONE = '點這裡選';
+const tIn = (id, v, hot) => `<span class="tw${hot ? ' hot' : ''}"><span class="tv${v ? '' : ' none'}" id="${id}v">${v || TNONE}</span><input id="${id}" type="time" value="${v}"></span>`;
+function tShow(id) { const i = $('#' + id), v = $('#' + id + 'v'); if (i && v) { v.textContent = i.value || TNONE; v.classList.toggle('none', !i.value); } }
+document.addEventListener('input', e => { if (e.target.type === 'time') tShow(e.target.id); });
+document.addEventListener('change', e => { if (e.target.type === 'time') tShow(e.target.id); });
 
 /* ---------- 記班的表單 ---------- */
 let F = null;
@@ -339,8 +347,7 @@ function drawShift() { const f = F, ed = !!f.id, t = today(); let days = '';
   ${ed ? '' : `<div class="chips"><button type="button" class="chip sm add" data-act="fQuick">貼班表文字，一次記好幾班</button></div>`}
   ${ed ? `<label>日期<input id="fDate" type="date" value="${f.days[0]}"></label>` : `<div class="lab">哪幾天（可以一次點好幾天）</div><div class="days" id="fDays">${days}</div><div class="small muted" id="fDaysTxt"></div>`}
   <div class="lab">場地</div><div class="chips" id="fPl">${S.places.map(p => `<button type="button" class="chip${p.id === f.p ? ' on' : ''}" data-act="fPlace" data-id="${p.id}" style="--c:${COLORS[p.color % COLORS.length]}">${esc(p.name)}</button>`).join('')}<button type="button" class="chip add" data-act="fNewPlace">＋ 新場地</button></div>
-  <div class="two"><label>幾點上班<input id="fS" type="time" value="${f.s}"></label><label>幾點下班${f.mark === 'done' || f.st === 'done' ? '' : '（可先空著）'}<input id="fE" type="time" value="${f.e}"${f.mark === 'done' && !f.e ? ' style="border-color:var(--acc)"' : ''}></label></div>
-  <div class="small" id="fTW" style="margin-top:6px"></div>
+  <div class="two"><label>幾點上班${tIn('fS', f.s)}</label><label>幾點下班${f.mark === 'done' || f.st === 'done' ? '' : '（可先空著）'}${tIn('fE', f.e, f.mark === 'done' && !f.e)}</label></div>
   ${rec.length ? `<div class="chips">${rec.map(([s, e]) => `<button type="button" class="chip sm" data-act="fTime" data-s="${s}" data-e="${e}">${e ? `${s}–${e}` : `${s} 上班`}</button>`).join('')}</div>` : ''}
   <div class="two"><label>時薪（元）<input id="fR" type="number" inputmode="numeric" value="${f.r}"></label><label>休息要扣（分鐘）<input id="fB" type="number" inputmode="numeric" value="${f.b || ''}" placeholder="0"></label></div>
   <label>備註（可不填）<input id="fN" type="text" maxlength="30" value="${esc(f.n)}" placeholder="例如：午宴、婚宴"></label>
@@ -350,8 +357,7 @@ function drawShift() { const f = F, ed = !!f.id, t = today(); let days = '';
   $('#sheet').oninput = () => { sheetDirty = true; readForm(); calc(); }; calc();
   if (!ed) { const on = $('#fDays .on') || $('#fDays .today'); if (on) $('#fDays').scrollLeft = on.offsetLeft - $('#fDays').offsetLeft - 120; } }
 function readForm() { const f = F; if (!f || !$('#fS')) return; f.s = $('#fS').value; f.e = $('#fE').value; f.r = +$('#fR').value || 0; f.b = Math.max(0, Math.round(+$('#fB').value || 0)); f.n = $('#fN').value.trim(); if ($('#fDate')) f.days = [$('#fDate').value || f.days[0]]; }
-function calc() { const f = F, el = $('#fCalc'); if (!f || !el) return; const dt = $('#fDaysTxt'), n = f.days.length, tw = $('#fTW');
-  if (tw) tw.innerHTML = (f.s ? twHtml('fS', f.s, '上班') : '') + (f.e ? twHtml('fE', f.e, '下班') : '');
+function calc() { const f = F, el = $('#fCalc'); if (!f || !el) return; const dt = $('#fDaysTxt'), n = f.days.length;
   if (dt) dt.textContent = n ? '已選：' + f.days.slice().sort().map(mdw).join('、') : '還沒選日期';
   if (!f.s || !(f.r > 0)) { el.textContent = '填好幾點上班和時薪，這裡會算給你看。'; return; }
   if (!f.e) { const m = estMins(f), p = Math.round(m / 60 * f.r); el.innerHTML = `只填幾點上班也可以，下班時間之後再補。${m ? `<br>照你之前的平均，大約 ${hrs(m)} 小時、<b>${money(p)} 元</b>${n > 1 ? `，${n} 天大約 <b>${money(p * n)} 元</b>` : ''}。` : ''}`; return; }
@@ -475,7 +481,7 @@ function drawDay() { const d = DAY, t = today(), L = S.shifts.filter(sh => sh.d 
       if (!plans.length) h += `<div class="lab">${ho ? `${w}改成幾小時？` : `${w}上了幾小時？點一下就記好`}</div>${hrChips(d, '', 1)}`;
       if (ops.length === 1 || !plans.length) h += `<div class="inl" style="margin-top:8px"><input id="dH" type="number" inputmode="decimal" step="0.25" placeholder="其他時數，例如 4.75"><button class="btn sm" data-act="dHrs" data-custom="1" data-d="${d}"${ops.length ? ` data-id="${ops[0].id}"` : ''}>存</button></div>`;
       if (ho) h += `<div class="btns"><button class="btn sm red" data-act="dDel" data-id="${ho.id}">刪掉這 ${hrs(ho.m)} 小時</button></div>`; }
-    if (d >= t) h += `<div class="lab">${w}有班？點幾點上班</div><div class="chips">${startChips().map(x => `<button type="button" class="chip sm" data-act="dPlan" data-s="${x}">${x}</button>`).join('')}</div><div class="inl" style="margin-top:8px"><input id="dS" type="time"><button class="btn sm" data-act="dPlan" data-custom="1">加這個時間</button></div><div class="small" id="dSw" style="margin-top:6px"></div>`;
+    if (d >= t) h += `<div class="lab">${w}有班？點幾點上班</div><div class="chips">${startChips().map(x => `<button type="button" class="chip sm" data-act="dPlan" data-s="${x}">${x}</button>`).join('')}</div><div class="inl" style="margin-top:8px">${tIn('dS', '')}<button class="btn sm" data-act="dPlan" data-custom="1">加這個時間</button></div>`;
     h += `<button class="btn ghost wide sm" data-act="add" data-d="${d}">記詳細一點（幾點到幾點）</button>`; }
   h += `<div class="lab">${w}有事？點一個顏色做記號</div><div class="chips">${COLORS.map((c, i) => `<button type="button" class="sw${nt && nt.c === i ? ' on' : ''}" data-act="dNote" data-c="${i}" style="background:${c}" aria-label="顏色 ${i + 1}"></button>`).join('')}</div><div class="inl" style="margin-top:8px"><input id="dN" type="text" maxlength="60" value="${esc(nt ? nt.t : '')}" placeholder="想寫字就寫在這，例如：婚宴 30 桌"><button class="btn sm" data-act="dNote">存</button></div>${nt ? '<div class="btns"><button class="btn sm red" data-act="dNoteDel">拿掉這天的記號</button></div>' : ''}`;
   sheet(h); }
@@ -503,7 +509,6 @@ const A = {
   cancel: d => { const sh = find(d.id); if (!sh || !confirm('這一班取消了嗎？記錄會留著，但不算錢。')) return; sh.st = 'cancel'; save(); render(); toast('記成取消了'); },
   off: d => { const sh = find(d.id); if (!sh) return; const n = NOW(), e = hhmm(Math.round((n.getHours() * 60 + n.getMinutes()) / 5) * 5); if (e === sh.s) return toast('才剛開始，晚一點再按');
     sh.e = e; sh.st = 'done'; save(); render(); cheer(mins(sh) >= 480 ? 17 : 18); toast(`記成 ${e} 下班，${hrs(mins(sh))} 小時。不對可以點進去改。`, 3600); },
-  tFlip: d => { const i = $('#' + d.for); if (!i || !i.value) return; const h = +i.value.slice(0, 2); if (h > 11) return; i.value = pad(h + 12) + i.value.slice(2); i.dispatchEvent(new Event('input', { bubbles: true })); },   // 早上 6:00 → 晚上 6:00
   rEdit: d => { const sh = find(d.id); if (!sh) return; if (!sh.s) openDay(sh.d); else openShift({ id: d.id }); },   // 只記時數的那種，開那天的視窗
   rDel: d => { if (!find(d.id)) return; S.shifts = S.shifts.filter(x => x.id !== d.id); save(); render();
     if (sheetOpen) { const pk = $('#sheet [data-act=paySave]'); if ($('#sheet [data-act=dNote]')) drawDay(); else if (pk && groups().some(g => g.k === pk.dataset.k)) openPay(pk.dataset.k); else closeSheet(); }
@@ -530,7 +535,7 @@ const A = {
   fDay: (d, el) => { const i = F.days.indexOf(d.d); if (i >= 0) F.days.splice(i, 1); else F.days.push(d.d); el.classList.toggle('on', i < 0); sheetDirty = true; calc(); },
   fPlace: (d, el) => { readForm(); const p = P(d.id); if (!p) return; F.p = p.id; F.r = p.rate; F.b = p.brk || 0; $('#fR').value = p.rate; $('#fB').value = p.brk || ''; $$('#fPl .chip').forEach(c => c.classList.toggle('on', c === el)); sheetDirty = true; calc(); },
   fNewPlace: () => { readForm(); const keep = F; openPlace(null, id => { F = keep; const p = P(id); F.p = id; F.r = p.rate; F.b = p.brk || 0; drawShift(); sheetDirty = true; }); },
-  fTime: d => { $('#fS').value = d.s; $('#fE').value = d.e; sheetDirty = true; readForm(); calc(); },
+  fTime: d => { $('#fS').value = d.s; $('#fE').value = d.e; tShow('fS'); tShow('fE'); sheetDirty = true; readForm(); calc(); },
   fMark: d => { if (d.st === 'done') return saveForm('done'); const sh = find(F.id); if (!sh) return; if (d.st === 'cancel' && !confirm('這一班取消了嗎？記錄會留著，但不算錢。')) return; sh.st = d.st; save(); sheetDirty = false; closeSheet(); render(); },
   fDel: () => { if (!confirm('刪掉這一班？刪了就沒有了。')) return; S.shifts = S.shifts.filter(x => x.id !== F.id); save(); sheetDirty = false; closeSheet(); render(); toast('刪掉了'); },
   fSave: () => saveForm(),
