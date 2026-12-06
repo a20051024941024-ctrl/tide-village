@@ -96,6 +96,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
   <button id="mJob">🛵 接工作（外送、載客）</button>
   <button id="mMiss">📷 拍照任務、相簿</button>
   <button id="mShop">🔧 改裝店</button>
+  <button id="mView">視角：第一人稱</button>
   <button id="mRespawn">回到起點</button>
   <button id="mSound">聲音：開</button>
   <button id="mClose">繼續騎</button>
@@ -152,15 +153,28 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 3200);
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 scene.fog = new THREE.Fog(0xbfdcea, 300, 1500);
-const hemi = new THREE.HemisphereLight(0xdff1ff, 0x6b7a4a, 1.0); scene.add(hemi);
+const hemi = new THREE.HemisphereLight(0xdff1ff, 0x6b7a4a, 0.25); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff3dd, 1.6); scene.add(sun); scene.add(sun.target);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); { const c = sun.shadow.camera; c.left = c.bottom = -110; c.right = c.top = 110; c.near = 10; c.far = 1400; } sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.4;
-// 天空：上面藍、靠地平線比較白
-const skyU = { top: { value: new THREE.Color(0x5d9ad8) }, bot: { value: new THREE.Color(0xd8ecf6) } };
-const skyDome = new THREE.Mesh(new THREE.SphereGeometry(2400, 24, 12), new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
-  vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-  fragmentShader: 'uniform vec3 top; uniform vec3 bot; varying vec3 vP; void main(){ float t = clamp(vP.y*2.2, 0., 1.); gl_FragColor = vec4(mix(bot, top, pow(t,.7)), 1.); }' }));
-skyDome.renderOrder = -1; scene.add(skyDome);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); { const c = sun.shadow.camera; c.left = c.bottom = -90; c.right = c.top = 90; c.near = 10; c.far = 1400; } sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.3;
+const TL = new THREE.TextureLoader();
+const loadTex = (u, srgb = true, rep = true) => new Promise(ok => TL.load(u, t => { if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; ok(t); }, undefined, () => ok(null)));
+const loadImg = u => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = u; });
+// 天空：真實拍的天空照片（Poly Haven，CC0），照台灣現在太陽的高度換早上、中午、傍晚、晚上
+const SKYMETA = await fetch('assets/sky/meta.json').then(r => r.json()).catch(() => ({}));
+const skyMat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false, color: 0xffffff });
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(2400, 48, 24), skyMat); skyDome.scale.x = -1; skyDome.renderOrder = -1; scene.add(skyDome);
+const pmrem = new THREE.PMREMGenerator(renderer);
+const fogCol = new THREE.Color(0xbfdcea);
+let skyName = '', skyEnv = null, forcedSky = null;
+async function setSky(n) {
+  if (n === skyName) return; skyName = n;
+  const t = await loadTex('assets/sky/' + n + '.jpg', true, false); if (!t || skyName !== n) return;
+  t.mapping = THREE.EquirectangularReflectionMapping; skyMat.map = t; skyMat.needsUpdate = true;
+  const env = pmrem.fromEquirectangular(t).texture; if (skyEnv) skyEnv.dispose(); skyEnv = env; scene.environment = env;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 32; const x = c.getContext('2d'); x.drawImage(t.image, 0, 0, 64, 32);
+  const d = x.getImageData(0, 14, 64, 2).data; let r = 0, g = 0, b = 0; for (let i = 0; i < 128; i++) { r += d[i * 4]; g += d[i * 4 + 1]; b += d[i * 4 + 2]; }
+  fogCol.setRGB(r / 128 / 255, g / 128 / 255, b / 128 / 255, THREE.SRGBColorSpace); scene.fog.color.copy(fogCol); scene.background = fogCol;
+}
 const W2 = (x, y, h) => new THREE.Vector3(x, h, -y);   // 地圖 (x 東, y 北) → 3D
 
 // ---------------- 地面：真實空拍照（內政部國土測繪中心 2024 正射影像） ----------------
@@ -176,12 +190,29 @@ groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = renderer.cap
   const idx = new Uint32Array((NX - 1) * (NY - 1) * 6); let n = 0;
   for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i, b = a + 1, c = a + NX, d = c + 1; idx[n++] = a; idx[n++] = b; idx[n++] = c; idx[n++] = b; idx[n++] = d; idx[n++] = c; }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals();
-  const gm = new THREE.MeshLambertMaterial({ map: groundTex, color: 0xd8d8d8 });
-  // 近看的時候加一點細細的顆粒，不要糊成一片
+  // 近看加上真實的草、泥土、沙、水泥材質（Poly Haven，CC0），依空拍照那個位置的顏色決定用哪一種
+  const [dG, dS, dA, dC] = await Promise.all(['leafy_grass', 'farm_soil', 'coast_sand_01', 'concrete_pavement'].map(n => loadTex('assets/tex/' + n + '_diff.jpg')));
+  const gm = new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1, metalness: 0, envMapIntensity: .22 });
   gm.onBeforeCompile = sh => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed,1.)).xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;\nfloat hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nfloat vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y);}')
-      .replace('#include <map_fragment>', '#include <map_fragment>\nfloat dn = vn(vW*2.3)*.5 + vn(vW*7.1)*.3 + vn(vW*.6)*.2; diffuseColor.rgb *= .86 + dn*.28;');
+    Object.assign(sh.uniforms, { tG: { value: dG }, tS: { value: dS }, tA: { value: dA }, tC: { value: dC } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW; varying float vD;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed,1.)).xz; vD = length((modelViewMatrix * vec4(transformed,1.)).xyz);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vW; varying float vD; uniform sampler2D tG, tS, tA, tC;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec3 bc = diffuseColor.rgb;
+        float gr = bc.g - max(bc.r, bc.b);
+        float mxc = max(bc.r, max(bc.g, bc.b)), mnc = min(bc.r, min(bc.g, bc.b)), sat = mxc - mnc, lum = dot(bc, vec3(.3, .59, .11));
+        float wG = smoothstep(.0, .03, gr);
+        float wC = (1. - wG) * (1. - smoothstep(.02, .07, sat)) * smoothstep(.12, .3, lum);
+        float wA = (1. - wG) * (1. - wC) * smoothstep(.015, .06, bc.r - bc.b) * smoothstep(.22, .4, lum);
+        float wS = max(0., 1. - wG - wC - wA);
+        vec2 uvd = vW / 2.4;
+        vec3 det = texture2D(tG, uvd).rgb / max(texture2D(tG, uvd, 12.).rgb, vec3(.02)) * wG
+                 + texture2D(tS, uvd).rgb / max(texture2D(tS, uvd, 12.).rgb, vec3(.02)) * wS
+                 + texture2D(tA, uvd * .7).rgb / max(texture2D(tA, uvd, 12.).rgb, vec3(.02)) * wA
+                 + texture2D(tC, uvd * .6).rgb / max(texture2D(tC, uvd, 12.).rgb, vec3(.02)) * wC;
+        float fade = 1. - smoothstep(30., 240., vD);
+        float dl = dot(det, vec3(.333));
+        diffuseColor.rgb *= mix(vec3(1.), clamp(mix(vec3(dl), det, .4), 0., 2.), fade * .9);`);
   };
   const m = new THREE.Mesh(geo, gm); m.receiveShadow = true; scene.add(m);
   // 地圖外圍再鋪一圈陸地，不要看到邊
@@ -209,15 +240,21 @@ const foamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true
 }
 
 // ---------------- 路 ----------------
-function roadTex(kind) {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d');
-  x.fillStyle = kind === 'dirt' ? '#9b8a68' : '#5b5d60'; x.fillRect(0, 0, 64, 256);
-  for (let i = 0; i < 900; i++) { const v = (rnd(i, kind.length) * 40) | 0; x.fillStyle = `rgba(${v},${v},${v},.15)`; x.fillRect(rnd(i, 1) * 64, rnd(i, 2) * 256, 2, 2); }
-  if (kind === 'main') { x.fillStyle = '#eee'; x.fillRect(3, 0, 2, 256); x.fillRect(59, 0, 2, 256); x.fillStyle = '#f2c230'; x.fillRect(29, 0, 2, 256); x.fillRect(33, 0, 2, 256); x.fillStyle = '#ddd'; for (let v = 0; v < 256; v += 64) { x.fillRect(15, v, 2, 32); x.fillRect(47, v, 2, 32); } }
-  if (kind === 'mid') { x.fillStyle = '#eee'; x.fillRect(3, 0, 2, 256); x.fillRect(59, 0, 2, 256); x.fillStyle = '#f2c230'; for (let v = 0; v < 256; v += 64) x.fillRect(31, v, 2, 36); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+const [imAsp, imAspN] = await Promise.all([loadImg('assets/tex/asphalt_02_diff.jpg'), loadImg('assets/tex/asphalt_02_nor.jpg')]);
+function roadTex(kind, normal) { // 寬 1 = 整條路寬，長 = 2 倍路寬（看 vLen）
+  const c = document.createElement('canvas'); c.width = 256; c.height = 512; const x = c.getContext('2d');
+  const im = normal ? imAspN : imAsp;
+  if (kind === 'dirt' && !normal) { x.fillStyle = '#9b8a68'; x.fillRect(0, 0, 256, 512); if (im) { x.globalAlpha = .35; for (let y = 0; y < 512; y += 128) for (let xx = 0; xx < 256; xx += 128) x.drawImage(im, xx, y, 128, 128); x.globalAlpha = 1; } }
+  else if (im) { for (let y = 0; y < 512; y += 128) for (let xx = 0; xx < 256; xx += 128) x.drawImage(im, xx, y, 128, 128); }
+  else { x.fillStyle = normal ? '#8080ff' : '#5b5d60'; x.fillRect(0, 0, 256, 512); }
+  if (!normal) { x.fillStyle = 'rgba(40,42,45,.25)'; x.fillRect(0, 0, 256, 512); }
+  const paint = (c2, xx, y, w, h) => { x.fillStyle = normal ? '#8080ff' : c2; x.fillRect(xx, y, w, h); };
+  if (kind === 'main') { paint('#e9e9e4', 8, 0, 6, 512); paint('#e9e9e4', 242, 0, 6, 512); paint('#e6b52c', 120, 0, 6, 512); paint('#e6b52c', 130, 0, 6, 512); for (let v = 0; v < 512; v += 128) { paint('#dededa', 62, v, 5, 64); paint('#dededa', 189, v, 5, 64); } }
+  if (kind === 'mid') { paint('#e9e9e4', 8, 0, 6, 512); paint('#e9e9e4', 242, 0, 6, 512); for (let v = 0; v < 512; v += 128) paint('#e6b52c', 125, v, 6, 70); }
+  if (kind === 'small') { paint('#e9e9e4', 6, 0, 5, 512); paint('#e9e9e4', 245, 0, 5, 512); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (!normal) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-const RT = { main: roadTex('main'), mid: roadTex('mid'), small: roadTex('small'), dirt: roadTex('dirt') };
+const RT = {}, RTN = {}; for (const k of ['main', 'mid', 'small', 'dirt']) { RT[k] = roadTex(k); RTN[k] = roadTex(k, true); }
 const kindOf = r => r.k === 'primary' || r.k === 'trunk' ? 'main' : r.k === 'tertiary' || r.k === 'secondary' ? 'mid' : r.k === 'track' ? 'dirt' : 'small';
 const RB = { main: { P: [], U: [], I: [] }, mid: { P: [], U: [], I: [] }, small: { P: [], U: [], I: [] }, dirt: { P: [], U: [], I: [] } };
 const WALL = { P: [], I: [] };  // 橋的欄杆、側面
@@ -253,7 +290,7 @@ function wallAlong(p, hs, off, hgt, bot = 0.1) { // 欄杆：沿線的一片直�
 for (const r of D.roads) {
   if (r.k === 'footway' || r.k === 'path' || r.k === 'steps') continue;
   const kd = kindOf(r);
-  ribbon(r.p, r.h, r.w, LIFT[kd], RB[kd], kd === 'main' ? 16 : 14);
+  ribbon(r.p, r.h, r.w, LIFT[kd], RB[kd], r.w * 2);
   if (r.b) {
     wallAlong(r.p, r.h, r.w / 2, 1.0, -1.3); wallAlong(r.p, r.h, -r.w / 2, 1.0, -1.3); ribbon(r.p, r.h, r.w, -1.3, UNDER, 1);
     let acc = 0; for (let k = 1; k < r.p.length; k++) { const a = r.p[k - 1], c = r.p[k], L = Math.hypot(c[0] - a[0], c[1] - a[1]); for (let s = (25 - acc % 25); s < L; s += 25) { const f = s / L; const x = a[0] + (c[0] - a[0]) * f, y = a[1] + (c[1] - a[1]) * f, h = r.h[k - 1] + (r.h[k] - r.h[k - 1]) * f; if (h - hAt(x, y) > 2) pillars.push([x, y, h, r.w, Math.atan2(c[1] - a[1], c[0] - a[0])]); } acc += L; }
@@ -262,7 +299,7 @@ for (const r of D.roads) {
 for (const k in RB) {
   const B = RB[k]; if (!B.I.length) continue;
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(B.P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(B.U, 2)); geo.setIndex(B.I); geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: RT[k], side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 - ['dirt', 'small', 'mid', 'main'].indexOf(k), polygonOffsetUnits: -2 }));
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: RT[k], normalMap: RTN[k], roughness: .88, metalness: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 - ['dirt', 'small', 'mid', 'main'].indexOf(k), polygonOffsetUnits: -2 }));
   m.receiveShadow = true; scene.add(m);
 }
 {
@@ -314,51 +351,69 @@ function markRect(cx0, cy0, w, d, ang) {
 }
 
 // ---------------- 房子 ----------------
-function wallTex() {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d');
-  x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 256);
-  // 一樓（最下面那 1/4）：鐵捲門
-  x.fillStyle = '#9a9ea3'; x.fillRect(14, 196, 100, 60); x.fillStyle = '#7d8186'; for (let y = 198; y < 256; y += 4) x.fillRect(14, y, 100, 1.5);
-  x.fillStyle = '#c9c4b8'; x.fillRect(0, 186, 128, 8);
-  // 二到四樓：窗戶＋鐵窗＋冷氣
-  for (let f = 0; f < 3; f++) {
-    const y0 = 128 - f * 64 + 14; x.fillStyle = '#4d6a7c'; x.fillRect(22, y0, 70, 34); x.fillStyle = '#8fb0c2'; x.fillRect(24, y0 + 2, 32, 30);
-    x.strokeStyle = '#555'; x.lineWidth = 2; for (let k = 0; k < 7; k++) { x.beginPath(); x.moveTo(20 + k * 12, y0 - 3); x.lineTo(20 + k * 12, y0 + 38); x.stroke(); } x.strokeRect(19, y0 - 3, 76, 41);
-    x.fillStyle = '#e9e9e4'; x.fillRect(100, y0 + 18, 20, 14); x.fillStyle = '#aaa'; x.fillRect(103, y0 + 21, 14, 8);
+// 牆面：真實磁磚、灰泥材質（Poly Haven，CC0），窗戶、鐵窗、冷氣、鐵捲門畫在上面
+const [imTile, imTileN, imPlas, imPlasN, imConc] = await Promise.all(['tex/rectangular_facade_tiles_diff', 'tex/rectangular_facade_tiles_nor', 'tex/plastered_wall_02_diff', 'tex/plastered_wall_02_nor', 'tex/concrete_pavement_diff'].map(n => loadImg('assets/' + n + '.jpg')));
+const FW = 512, FH = 2048, FM = FH / 16; // 4 公尺寬、16 公尺高（5 層樓），每公尺 128 像素
+function facadeTex(normal) {
+  const c = document.createElement('canvas'); c.width = FW; c.height = FH; const x = c.getContext('2d');
+  const tile = normal ? imTileN : imTile;
+  if (tile) { for (let yy = 0; yy < FH; yy += 192) for (let xx = 0; xx < FW; xx += 192) x.drawImage(tile, xx, yy, 192, 192); } else { x.fillStyle = normal ? '#8080ff' : '#eee'; x.fillRect(0, 0, FW, FH); }
+  if (!normal) { x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(0, 0, FW, FH); } // 讓底色比較亮，好讓每棟房子的顏色乘上去
+  const flat = '#8080ff';
+  const yF = f => FH - (f + 1) * 3.2 * FM; // 第 f 層的上緣
+  // 一樓：鐵捲門
+  { const y0 = yF(0), h = 3.2 * FM; const sx = 40, sw = 330, sy = y0 + 70, sh = h - 70;
+    if (normal) { x.fillStyle = flat; x.fillRect(sx, sy, sw, sh); for (let y = sy; y < sy + sh; y += 10) { x.fillStyle = '#8070ff'; x.fillRect(sx, y, sw, 3); x.fillStyle = '#8090ff'; x.fillRect(sx, y + 5, sw, 3); } }
+    else { const g = x.createLinearGradient(0, sy, 0, sy + sh); g.addColorStop(0, '#8d9297'); g.addColorStop(1, '#b4b8bc'); x.fillStyle = g; x.fillRect(sx, sy, sw, sh); for (let y = sy; y < sy + sh; y += 10) { x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(sx, y, sw, 2); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(sx, y + 4, sw, 2); }
+      x.fillStyle = '#5a5e62'; x.fillRect(sx - 6, sy - 26, sw + 12, 26); // 捲門盒
+      x.fillStyle = '#6d4c35'; x.fillRect(400, y0 + 90, 80, h - 90); x.fillStyle = '#c9a15a'; x.fillRect(468, y0 + 250, 6, 10); } // 側門
   }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  // 二樓以上：鋁窗＋鐵窗＋冷氣，每層中間一條混凝土腰帶
+  for (let f = 1; f < 5; f++) {
+    const y0 = yF(f), wx = 40, wy = y0 + 95, ww = 300, wh = 200;
+    if (normal) { x.fillStyle = flat; x.fillRect(wx - 10, wy - 10, ww + 20, wh + 20); x.fillStyle = '#80ff80'; x.fillRect(wx - 10, wy + wh + 8, ww + 20, 6); }
+    else {
+      x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(wx - 4, wy + 6, ww + 14, wh + 10); // 陰影（窗戶凹進去）
+      const g = x.createLinearGradient(wx, wy, wx + ww, wy + wh); g.addColorStop(0, '#5d7182'); g.addColorStop(.45, '#8ea6b7'); g.addColorStop(.55, '#4b5d6c'); g.addColorStop(1, '#3a4956'); x.fillStyle = g; x.fillRect(wx, wy, ww, wh);
+      x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(wx + ww * .52, wy, ww * .48, wh); // 拉開一半的窗
+      x.strokeStyle = '#c3c7ca'; x.lineWidth = 8; x.strokeRect(wx, wy, ww, wh); x.lineWidth = 6; x.beginPath(); x.moveTo(wx + ww / 2, wy); x.lineTo(wx + ww / 2, wy + wh); x.stroke();
+      // 鐵窗（凸出來的白色格子）
+      const rust = f % 2 ? '#e8e6df' : '#9b9c98'; x.strokeStyle = rust; x.lineWidth = 4; for (let k = 0; k <= 10; k++) { x.beginPath(); x.moveTo(wx - 12 + k * (ww + 24) / 10, wy - 14); x.lineTo(wx - 12 + k * (ww + 24) / 10, wy + wh + 10); x.stroke(); }
+      for (const yy of [wy - 14, wy + wh / 3, wy + wh * 2 / 3, wy + wh + 10]) { x.beginPath(); x.moveTo(wx - 14, yy); x.lineTo(wx + ww + 14, yy); x.stroke(); }
+      x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(wx - 14, wy + wh + 12, ww + 28, 10);
+      // 冷氣室外機
+      const ax = 380, ay = wy + 90; x.fillStyle = '#e6e6e1'; x.fillRect(ax, ay, 104, 78); x.fillStyle = '#9a9a96'; x.beginPath(); x.arc(ax + 40, ay + 39, 30, 0, 7); x.fill(); x.fillStyle = '#6e6e6a'; for (let k = 0; k < 6; k++) x.fillRect(ax + 12, ay + 14 + k * 9, 56, 2); x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(ax, ay + 78, 104, 8);
+      x.strokeStyle = '#d0d0cc'; x.lineWidth = 3; x.beginPath(); x.moveTo(ax + 90, ay); x.lineTo(ax + 90, ay - 70); x.lineTo(wx + ww + 10, ay - 70); x.stroke();
+    }
+    // 樓層腰帶
+    if (!normal) { x.fillStyle = 'rgba(200,196,188,.9)'; x.fillRect(0, y0 + 3.2 * FM - 18, FW, 18); x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, y0 + 3.2 * FM, FW, 6); }
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (!normal) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-const BW = { P: [], U: [], C: [], I: [] }, BR = { P: [], C: [], I: [] };
+function glowTex() { // 晚上窗戶亮
+  const c = document.createElement('canvas'); c.width = 128; c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 128, 512); const m = 512 / 16;
+  for (let f = 1; f < 5; f++) { const y0 = 512 - (f + 1) * 3.2 * m; x.fillStyle = f === 2 ? '#2a1d0c' : '#ffcf7a'; x.fillRect(10, y0 + 24, 75, 50); }
+  x.fillStyle = '#5a4020'; x.fillRect(10, 512 - 3.2 * m + 16, 83, 4);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const BW = { P: [], U: [], C: [], I: [] }, BP = { P: [], U: [], C: [], I: [] }, BR = { P: [], U: [], C: [], I: [] };
 const col = new THREE.Color();
 function prism(p, base, top, color, roofColor, plain) {
-  // 牆
-  let per = 0;
+  let per = 0; const B = plain ? BP : BW;
   for (let k = 0; k < p.length; k++) {
-    const a = p[k], c = p[(k + 1) % p.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); const b = BW.P.length / 3;
-    BW.P.push(a[0], base, -a[1], c[0], base, -c[1], c[0], top, -c[1], a[0], top, -a[1]);
-    const v0 = -0.04, v1 = (top - base) / 12.8 - 0.04; if (plain) BW.U.push(.02, .985, .03, .985, .03, .99, .02, .99); else BW.U.push(per / 4, v0, (per + L) / 4, v0, (per + L) / 4, v1, per / 4, v1);
-    col.set(color); for (let q = 0; q < 4; q++) BW.C.push(col.r, col.g, col.b);
-    BW.I.push(b, b + 1, b + 2, b, b + 2, b + 3); per += L;
+    const a = p[k], c = p[(k + 1) % p.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); const b = B.P.length / 3;
+    B.P.push(a[0], base, -a[1], c[0], base, -c[1], c[0], top, -c[1], a[0], top, -a[1]);
+    if (plain) B.U.push(per / 3, 0, (per + L) / 3, 0, (per + L) / 3, (top - base) / 3, per / 3, (top - base) / 3);
+    else { const v0 = 0.4 / 16 * -1, v1 = (top - base - 0.4) / 16; B.U.push(per / 4, v0, (per + L) / 4, v0, (per + L) / 4, v1, per / 4, v1); }
+    col.set(color); for (let q = 0; q < 4; q++) B.C.push(col.r, col.g, col.b);
+    B.I.push(b, b + 1, b + 2, b, b + 2, b + 3); per += L;
   }
-  // 屋頂（扇形三角化，房子大多是凸的）
   const b = BR.P.length / 3; col.set(roofColor);
-  for (const q of p) { BR.P.push(q[0], top, -q[1]); BR.C.push(col.r, col.g, col.b); }
+  for (const q of p) { BR.P.push(q[0], top, -q[1]); BR.U.push(q[0] / 4, q[1] / 4); BR.C.push(col.r, col.g, col.b); }
   const tri = THREE.ShapeUtils.triangulateShape(p.map(q => new THREE.Vector2(q[0], q[1])), []);
   for (const t of tri) BR.I.push(b + t[0], b + t[1], b + t[2]);
 }
-function boxHouse(x, y, w, d, ang, base, h, color, roofColor, tin) {
-  const ca = Math.cos(ang), sa = Math.sin(ang), pt = (u, v) => [x + u * ca - v * sa, y + u * sa + v * ca];
-  const p = [pt(-w / 2, -d / 2), pt(w / 2, -d / 2), pt(w / 2, d / 2), pt(-w / 2, d / 2)];
-  prism(p, base, base + h, color, roofColor);
-  if (tin) { // 頂樓加蓋的鐵皮屋
-    const q = [pt(-w / 2 + .3, -d / 2 + 2), pt(w / 2 - .3, -d / 2 + 2), pt(w / 2 - .3, d / 2 - .3), pt(-w / 2 + .3, d / 2 - .3)];
-    const b = BR.P.length / 3; col.set(tin); const t0 = base + h, t1 = t0 + 2.6;
-    for (let k = 0; k < 4; k++) { const a = q[k], c = q[(k + 1) % 4]; const bb = BR.P.length / 3; BR.P.push(a[0], t0, -a[1], c[0], t0, -c[1], c[0], t1, -c[1], a[0], t1, -a[1]); for (let i = 0; i < 4; i++) BR.C.push(col.r * .85, col.g * .85, col.b * .85); BR.I.push(bb, bb + 1, bb + 2, bb, bb + 2, bb + 3); }
-    const bb = BR.P.length / 3; for (const a of q) { BR.P.push(a[0], t1 + .2, -a[1]); BR.C.push(col.r, col.g, col.b); } BR.I.push(bb, bb + 1, bb + 2, bb, bb + 2, bb + 3);
-  }
-}
-const FAC = ['#f2efe6', '#e8e1d3', '#dcd7cf', '#efe3d0', '#e6d8c8', '#dfe6e8', '#f0e0dc', '#d8cfc0', '#e9eadf', '#f3eadb'];
-// 真實的每一棟房子（內政部國土測繪中心 分棟建物框），屋頂顏色取自空拍照
+const FAC = ['#f4f1ea', '#ece4d6', '#e2ddd5', '#f1e6d4', '#e9dccd', '#e3e8ea', '#f2e4e0', '#ddd4c6', '#eceee4', '#f5ecdd'];
 let nHouse = 0;
 const hamlets = D.poi.filter(p => p.t === 'place');
 const roofC = new THREE.Color();
@@ -371,25 +426,21 @@ for (let bi = 0; bi < D.b2.length; bi++) {
   const tin = hsl.s > .18 && (hsl.h > .5 && hsl.h < .7 || hsl.h < .05 || hsl.h > .95);
   const wall = f <= 0 ? '#' + roofC.clone().lerp(new THREE.Color(0xd9d9d4), .55).getHexString() : FAC[bi % FAC.length];
   prism(p, base, base + h, wall, '#' + roofC.clone().multiplyScalar(1.08).getHexString(), f <= 0);
-  if (f >= 3 && !tin && bi % 3 === 0 && b.a < 260) { // 頂樓加蓋（看不到屋頂的鐵皮，用比較常見的藍色）
+  if (f >= 3 && !tin && bi % 3 === 0 && b.a < 260) {
     const cx0 = p.reduce((a, q) => a + q[0], 0) / p.length, cy0 = p.reduce((a, q) => a + q[1], 0) / p.length;
     const sh = p.map(q => [cx0 + (q[0] - cx0) * .7, cy0 + (q[1] - cy0) * .7]);
     prism(sh, base + h, base + h + 2.6, '#cfd6dc', ['#3f73b5', '#4a86c5', '#2f8f8a', '#b8473b'][bi % 4], true);
   }
   nHouse++;
 }
-function winGlow() { // 晚上只有窗戶亮
-  const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 128, 256);
-  for (let f = 0; f < 3; f++) { const y0 = 128 - f * 64 + 14; x.fillStyle = f === 1 ? '#3a2a10' : '#ffcf7a'; x.fillRect(24, y0 + 2, 66, 30); }
-  x.fillStyle = '#6a5030'; x.fillRect(14, 196, 100, 6);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-const wallMat = new THREE.MeshLambertMaterial({ map: wallTex(), emissiveMap: winGlow(), emissive: 0x000000, vertexColors: true, side: THREE.DoubleSide });
-{
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(BW.P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(BW.U, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(BW.C, 3)); geo.setIndex(BW.I); geo.computeVertexNormals();
-  const wm = new THREE.Mesh(geo, wallMat); wm.castShadow = wm.receiveShadow = true; scene.add(wm);
-  const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(BR.P, 3)); g2.setAttribute('color', new THREE.Float32BufferAttribute(BR.C, 3)); g2.setIndex(BR.I); g2.computeVertexNormals();
-  const rm = new THREE.Mesh(g2, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); rm.castShadow = rm.receiveShadow = true; scene.add(rm);
+const texFrom = (im, srgb) => { const t = new THREE.Texture(im); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; return t; };
+const wallMat = new THREE.MeshStandardMaterial({ map: facadeTex(false), normalMap: facadeTex(true), emissiveMap: glowTex(), emissive: 0x000000, vertexColors: true, roughness: .82, metalness: 0, side: THREE.DoubleSide });
+const plainMat = new THREE.MeshStandardMaterial({ map: imPlas ? texFrom(imPlas, true) : null, normalMap: imPlasN ? texFrom(imPlasN) : null, vertexColors: true, roughness: .9, side: THREE.DoubleSide });
+const roofMat = new THREE.MeshStandardMaterial({ map: imConc ? texFrom(imConc, true) : null, vertexColors: true, roughness: .9, side: THREE.DoubleSide });
+for (const [B, mat] of [[BW, wallMat], [BP, plainMat], [BR, roofMat]]) {
+  if (!B.I.length) continue;
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(B.P, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(B.U, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(B.C, 3)); geo.setIndex(B.I); geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; scene.add(m);
 }
 
 // ---------------- 樹 ----------------
@@ -423,15 +474,42 @@ const treeA = [], treeB = [], treeC = []; // A 闊葉樹、B 木麻黃（防風�
   const mk = (geo, mat, all, hs, green) => { const CH = new Map(); all.forEach(t => { const k = Math.floor(t[0] / 400) * 1000 + Math.floor(t[1] / 400); if (!CH.has(k)) CH.set(k, []); CH.get(k).push(t); }); for (const arr of CH.values()) mk1(geo, mat, arr, hs, green); };
   const mk1 = (geo, mat, arr, hs, green) => { if (!arr.length) return; const im = new THREE.InstancedMesh(geo, mat, arr.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
     arr.forEach((t, i) => { E.set(0, rnd(i, 9) * 6.28, 0); Q.setFromEuler(E); M.compose(W2(t[0], t[1], hAt(t[0], t[1]) - .2), Q, new THREE.Vector3(t[2], t[2] * hs, t[2])); im.setMatrixAt(i, M);
-      base.set(green).offsetHSL((rnd(i, 4) - .5) * .04, 0, (rnd(i, 5) - .5) * .1); if (t.length > 3) { pc.setRGB(t[3] / 255, t[4] / 255, t[5] / 255, THREE.SRGBColorSpace); base.lerp(pc.multiplyScalar(1.3), .3); } im.setColorAt(i, base); });
+      base.set(green).offsetHSL((rnd(i, 4) - .5) * .04, 0, (rnd(i, 5) - .5) * .1);  im.setColorAt(i, base); });
     im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); };
   const merge = (parts) => { const P = [], C = [], I = []; for (const [g0, c] of parts) { const g1 = g0.index ? g0.toNonIndexed() : g0; const p = g1.attributes.position.array, b = P.length / 3; col.set(c); for (let i = 0; i < p.length; i += 3) { P.push(p[i], p[i + 1], p[i + 2]); C.push(col.r, col.g, col.b); } for (let i = 0; i < p.length / 3; i++) I.push(b + i); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
-  const tm = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  // 樹幹顏色會被乘上樹的顏色，所以樹幹用比較亮的灰
-  const gA = merge([[new THREE.CylinderGeometry(.22, .32, 3, 5).translate(0, 1.5, 0), '#7a6a5a'], [new THREE.IcosahedronGeometry(2.7, 0).scale(1, .8, 1).translate(0, 4.5, 0), '#ffffff'], [new THREE.IcosahedronGeometry(1.9, 0).translate(1.3, 5.5, .6), '#f0f6ea']]);
-  const gB = merge([[new THREE.CylinderGeometry(.18, .28, 5, 5).translate(0, 2.5, 0), '#7a6a5a'], [new THREE.ConeGeometry(1.5, 8, 6).translate(0, 8.5, 0), '#ffffff'], [new THREE.ConeGeometry(1.2, 5, 6).translate(0, 11.5, 0), '#eef3ea']]);
-  const gC = merge([[new THREE.IcosahedronGeometry(1.5, 0).scale(1.3, .65, 1.3).translate(0, 1.1, 0), '#ffffff']]);
-  mk(gA, tm, treeA, 1, '#4c7a35'); mk(gB, tm, treeB, 1.1, '#5a8452'); mk(gC, tm, treeC, 1, '#46704a');
+  // 樹：用真實 3D 樹模型（Poly Haven，CC0）先拍成照片，再用兩片交叉的板子擺出來
+  const treeTex = await loadTex('assets/trees.webp', true, false);
+  const cross = (f0, f1, nF, W, H) => { const P = [], U = [], N = [], I = [];
+    [[f0, 0], [f1, Math.PI / 2], [f0, Math.PI / 4 * 3]].forEach(([f, a], q) => { const c = Math.cos(a) * W / 2, s2 = Math.sin(a) * W / 2, b = q * 4;
+      P.push(-c, 0, -s2, c, 0, s2, c, H, s2, -c, H, -s2); U.push(f / nF, 0, (f + 1) / nF, 0, (f + 1) / nF, 1, f / nF, 1); for (let k = 0; k < 4; k++) N.push(0, 1, 0); I.push(b, b + 1, b + 2, b, b + 2, b + 3); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); return g; };
+  const tm = new THREE.MeshStandardMaterial({ map: treeTex, color: new THREE.Color(1.25, 1.3, 1.2), alphaTest: .45, side: THREE.DoubleSide, roughness: .9, metalness: 0, envMapIntensity: .6 });
+  const gA = cross(0, 1, 4, 9, 9), gB = cross(2, 3, 4, 8, 8), gC = cross(2, 3, 4, 4, 3);
+  mk(gA, tm, treeA, 1, '#f4f6ee'); mk(gB, tm, treeB, 1.35, '#eef2e8'); mk(gC, tm, treeC, 1, '#e8efe2');
+}
+
+// ---------------- 玩家附近的草（照片裡是草地、田的地方） ----------------
+const grassTex = await loadTex('assets/grass.webp', true, false);
+const clsImg = await loadImg('assets/cls.png'); let CLS = null, CW = 0, CH = 0;
+if (clsImg) { const c = document.createElement('canvas'); CW = c.width = clsImg.width; CH = c.height = clsImg.height; const x = c.getContext('2d'); x.drawImage(clsImg, 0, 0); const d = x.getImageData(0, 0, CW, CH).data; CLS = new Uint8Array(CW * CH); for (let i = 0; i < CW * CH; i++) CLS[i] = d[i * 4] > 127 ? 1 : 0; }
+const isGrass = (x, y) => { if (!CLS) return false; const i = ((x - X0) / XW * CW) | 0, j = ((1 - (y - Y0) / YW) * CH) | 0; return i >= 0 && j >= 0 && i < CW && j < CH && CLS[j * CW + i] === 1; };
+const GRASS_N = 5000;
+const grassMesh = (() => { const P = [], U = [], N = [], I = []; [0, Math.PI / 3, Math.PI * 2 / 3].forEach((a, q) => { const W = .9, H = .7, c = Math.cos(a) * W / 2, s2 = Math.sin(a) * W / 2, b = q * 4, f = q % 2; P.push(-c, 0, -s2, c, 0, s2, c, H, s2, -c, H, -s2); U.push(f / 2, 0, (f + 1) / 2, 0, (f + 1) / 2, 1, f / 2, 1); for (let k = 0; k < 4; k++) N.push(0, 1, 0); I.push(b, b + 1, b + 2, b, b + 2, b + 3); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I);
+  const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ map: grassTex, color: new THREE.Color(1.7, 1.75, 1.5), alphaTest: .4, side: THREE.DoubleSide, roughness: 1, envMapIntensity: .5 }), GRASS_N); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; scene.add(m); return m; })();
+let grassAt = null;
+function updateGrass(force) {
+  if (!force && grassAt && Math.hypot(grassAt[0] - st.x, grassAt[1] - st.y) < 14) return; grassAt = [st.x, st.y];
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0); let n = 0; const R = 55, step = 1.1;
+  const gx0 = Math.floor((st.x - R) / step), gx1 = Math.ceil((st.x + R) / step), gy0 = Math.floor((st.y - R) / step), gy1 = Math.ceil((st.y + R) / step);
+  for (let gy = gy0; gy <= gy1 && n < GRASS_N; gy++) for (let gx = gx0; gx <= gx1 && n < GRASS_N; gx++) {
+    const x = (gx + rnd(gx, gy)) * step, y = (gy + rnd(gy, gx + 7)) * step; const d = Math.hypot(x - st.x, y - st.y); if (d > R) continue;
+    if (rnd(gx * 3, gy) > (d < 25 ? .9 : .5)) continue;
+    if (!isGrass(x, y) || oGet(x, y) !== 0) continue;
+    const sc = .7 + rnd(gx, gy * 5) * .8; Q.setFromAxisAngle(up, rnd(gx + 1, gy) * 6.28); S.set(sc, sc * (.8 + rnd(gx, gy + 3) * .5), sc);
+    M.compose(W2(x, y, hAt(x, y) - .05), Q, S); grassMesh.setMatrixAt(n++, M);
+  }
+  grassMesh.count = n; grassMesh.instanceMatrix.needsUpdate = true;
 }
 
 // ---------------- 電線桿 ----------------
@@ -548,30 +626,47 @@ function roadAt(x, y, yNow) {
 // ---------------- 機車和騎士 ----------------
 const bike = new THREE.Group(); scene.add(bike); const bikeMat = {};
 const lean = new THREE.Group(); bike.add(lean);
+const riderG = new THREE.Group(); lean.add(riderG);
+const dashC = document.createElement('canvas'); dashC.width = 256; dashC.height = 128; const dashX = dashC.getContext('2d'); const dashT = new THREE.CanvasTexture(dashC); dashT.colorSpace = THREE.SRGBColorSpace;
+function drawDash(kmh) {
+  const x = dashX; x.fillStyle = '#0d1114'; x.fillRect(0, 0, 256, 128);
+  x.strokeStyle = '#3a4248'; x.lineWidth = 3; x.beginPath(); x.arc(128, 118, 100, Math.PI, 2 * Math.PI); x.stroke();
+  for (let k = 0; k <= 12; k++) { const a = Math.PI + k / 12 * Math.PI; x.strokeStyle = k % 2 ? '#7d8a92' : '#e8eef2'; x.lineWidth = k % 2 ? 2 : 3; x.beginPath(); x.moveTo(128 + Math.cos(a) * 88, 118 + Math.sin(a) * 88); x.lineTo(128 + Math.cos(a) * 99, 118 + Math.sin(a) * 99); x.stroke(); }
+  const a = Math.PI + Math.min(kmh, 120) / 120 * Math.PI; x.strokeStyle = '#ff5a2a'; x.lineWidth = 4; x.beginPath(); x.moveTo(128, 118); x.lineTo(128 + Math.cos(a) * 90, 118 + Math.sin(a) * 90); x.stroke();
+  x.fillStyle = '#e8eef2'; x.font = 'bold 34px system-ui'; x.textAlign = 'center'; x.fillText(String(Math.round(kmh)), 128, 102); x.font = '12px system-ui'; x.fillText('km/h', 128, 118);
+  x.fillStyle = dayK < .5 ? '#3aa0ff' : '#1d3550'; x.fillRect(22, 104, 14, 8); // 大燈指示
+  dashT.needsUpdate = true;
+}
 {
-  const M = (c) => new THREE.MeshLambertMaterial({ color: c });
-  const body = M(0xe8582a), dark = M(0x2b2b2b), seat = M(0x3a2e28), chrome = M(0xcfd3d6), skin = M(0xf1c9a5), shirt = M(0x3f7fbf), pants = M(0x2f3e55), helm = M(0xffd23f);
+  const M = (c, r = .45, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const body = M(0xe8582a, .32), dark = M(0x222426, .7), rub = M(0x111111, .9), seat = M(0x2a2420, .8), chrome = M(0xd4d8dc, .2, .9), skin = M(0xe9bf9a, .7), shirt = M(0x3f7fbf, .85), pants = M(0x2f3e55, .9), helm = M(0xffd23f, .3), glove = M(0x2c2c2c, .8), glass = M(0x9fb6c8, .05, .6);
   bikeMat.body = body; bikeMat.helm = helm;
-  const add = (g, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.x = rx; lean.add(o); return o; };
-  const wheel = new THREE.CylinderGeometry(.3, .3, .14, 16).rotateZ(Math.PI / 2);
-  add(wheel, dark, 0, .3, -.62); add(wheel, dark, 0, .3, .58);
-  add(new THREE.BoxGeometry(.5, .32, 1.0), body, 0, .52, .2);          // 車身後段
-  add(new THREE.BoxGeometry(.46, .14, .7), body, 0, .34, -.1);        // 踏板
-  add(new THREE.BoxGeometry(.48, .78, .22), body, 0, .72, -.55, -.25); // 前面擋板
-  add(new THREE.BoxGeometry(.44, .14, .62), seat, 0, .74, .25);         // 座墊
-  add(new THREE.CylinderGeometry(.04, .04, .7, 6).rotateZ(Math.PI / 2), chrome, 0, 1.1, -.62); // 把手
-  add(new THREE.BoxGeometry(.3, .2, .12), body, 0, 1.02, -.66);
-  const hl = add(new THREE.CylinderGeometry(.08, .08, .06, 12).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff6cc }), 0, 1.02, -.73);
-  add(new THREE.BoxGeometry(.3, .1, .05), new THREE.MeshBasicMaterial({ color: 0xff3020 }), 0, .62, .72); // 尾燈
-  // 騎士
-  add(new THREE.BoxGeometry(.24, .2, .5), pants, -.12, .9, .05); add(new THREE.BoxGeometry(.24, .2, .5), pants, .12, .9, .05);
-  add(new THREE.BoxGeometry(.2, .5, .2), pants, -.14, .62, -.18); add(new THREE.BoxGeometry(.2, .5, .2), pants, .14, .62, -.18);
-  add(new THREE.BoxGeometry(.5, .62, .3), shirt, 0, 1.28, .2, -.18);
-  add(new THREE.BoxGeometry(.13, .13, .62), shirt, -.3, 1.3, -.18, -.35); add(new THREE.BoxGeometry(.13, .13, .62), shirt, .3, 1.3, -.18, -.35);
-  add(new THREE.SphereGeometry(.07, 8, 6), skin, -.33, 1.12, -.55); add(new THREE.SphereGeometry(.07, 8, 6), skin, .33, 1.12, -.55);
-  add(new THREE.SphereGeometry(.2, 14, 10), skin, 0, 1.78, .14);
-  const h = add(new THREE.SphereGeometry(.25, 16, 10, 0, Math.PI * 2, 0, Math.PI * .58), helm, 0, 1.8, .15);
-  add(new THREE.BoxGeometry(.32, .08, .06), dark, 0, 1.75, -.08);
+  const add = (g, m, x, y, z, rx = 0, par = lean) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; par.add(o); return o; };
+  const wheel = new THREE.TorusGeometry(.25, .08, 10, 24).rotateY(Math.PI / 2), rim = new THREE.CylinderGeometry(.18, .18, .1, 16).rotateZ(Math.PI / 2);
+  add(wheel, rub, 0, .32, -.66); add(wheel, rub, 0, .32, .6); add(rim, chrome, 0, .32, -.66); add(rim, chrome, 0, .32, .6);
+  add(new THREE.CapsuleGeometry(.24, .7, 6, 12).rotateX(Math.PI / 2), body, 0, .55, .32);          // 車身後段
+  add(new THREE.BoxGeometry(.44, .1, .62), dark, 0, .36, -.12);                                     // 踏板
+  add(new THREE.CapsuleGeometry(.2, .55, 6, 12), body, 0, .72, -.56, -.32);                         // 前面擋板
+  add(new THREE.CapsuleGeometry(.2, .5, 6, 12).rotateX(Math.PI / 2), seat, 0, .82, .3);            // 座墊
+  add(new THREE.CylinderGeometry(.03, .03, .78, 8).rotateZ(Math.PI / 2), chrome, 0, 1.12, -.6);    // 把手
+  add(new THREE.CapsuleGeometry(.075, .3, 6, 12).rotateZ(Math.PI / 2), body, 0, 1.12, -.64);       // 把手蓋
+  for (const sx of [-1, 1]) { add(new THREE.CylinderGeometry(.038, .038, .14, 10).rotateZ(Math.PI / 2), rub, sx * .37, 1.12, -.6); // 握把
+    const st2 = add(new THREE.CylinderGeometry(.009, .009, .26, 6), chrome, sx * .33, 1.22, -.66); st2.rotation.z = -sx * .45;  // 後照鏡桿
+    const mr = add(new THREE.CircleGeometry(.06, 18), glass, sx * .4, 1.33, -.68); mr.rotation.y = Math.PI + sx * .3; mr.scale.set(1.4, 1, 1);
+    const mb = add(new THREE.SphereGeometry(.065, 16, 10).scale(1.4, 1, .35), dark, sx * .4, 1.33, -.69); mb.rotation.y = sx * .3; }
+  const dash = new THREE.Mesh(new THREE.PlaneGeometry(.2, .1), new THREE.MeshBasicMaterial({ map: dashT, toneMapped: false })); dash.position.set(0, 1.215, -.6); dash.rotation.x = -.75; lean.add(dash);
+  add(new THREE.BoxGeometry(.24, .13, .03), dark, 0, 1.2, -.625, -.75);
+  add(new THREE.CylinderGeometry(.08, .08, .06, 16).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff6cc }), 0, 1.0, -.76);
+  add(new THREE.BoxGeometry(.3, .08, .05), new THREE.MeshBasicMaterial({ color: 0xff3020 }), 0, .66, .78);
+  // 手（第一人稱也看得到）
+  for (const sx of [-1, 1]) { add(new THREE.SphereGeometry(.055, 12, 8).scale(1, .9, 1.5), glove, sx * .37, 1.14, -.6); const arm = add(new THREE.CylinderGeometry(.045, .05, .55, 10), shirt, sx * .33, 1.3, -.36, 0, riderG); arm.rotation.set(-1.15, 0, -sx * .12); }
+  // 騎士身體（第一人稱時藏起來）
+  add(new THREE.CapsuleGeometry(.1, .4, 6, 10).rotateX(Math.PI / 2), pants, -.13, .92, .05, 0, riderG); add(new THREE.CapsuleGeometry(.1, .4, 6, 10).rotateX(Math.PI / 2), pants, .13, .92, .05, 0, riderG);
+  add(new THREE.CapsuleGeometry(.08, .4, 6, 10), pants, -.15, .62, -.2, 0, riderG); add(new THREE.CapsuleGeometry(.08, .4, 6, 10), pants, .15, .62, -.2, 0, riderG);
+  add(new THREE.CapsuleGeometry(.2, .35, 6, 12), shirt, 0, 1.33, .18, -.18, riderG);
+  add(new THREE.SphereGeometry(.17, 16, 12), skin, 0, 1.8, .14, 0, riderG);
+  add(new THREE.SphereGeometry(.23, 18, 12, 0, Math.PI * 2, 0, Math.PI * .6), helm, 0, 1.82, .15, 0, riderG);
+  add(new THREE.BoxGeometry(.3, .1, .05), dark, 0, 1.76, -.06, 0, riderG);
 }
 const head = new THREE.SpotLight(0xfff0c8, 0, 60, .45, .5, 1); head.position.set(0, 1.0, -.8); bike.add(head); head.target.position.set(0, 0, -12); bike.add(head.target);
 
@@ -618,20 +713,32 @@ function audioStep() {
 }
 
 // ---------------- 天色（跟台灣現在的時間一樣） ----------------
-const skyDay = new THREE.Color(0x9fd0ea), skyDusk = new THREE.Color(0xe6a27a), skyNight = new THREE.Color(0x0f1a2e);
 function twHour() { const d = new Date(Date.now() + clockSkew); return ((d.getUTCHours() + 8) % 24) + d.getUTCMinutes() / 60; }
 let dayK = 1;
+function sunPos(ms) { // 真實太陽位置（新豐），az 從北邊順時針
+  const d = new Date(ms), y0 = Date.UTC(d.getUTCFullYear(), 0, 1), doy = (ms - y0) / 864e5;
+  const g = 2 * Math.PI / 365 * doy;
+  const eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const tst = d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60 + eq + 4 * 120.975;
+  const ha = (tst / 4 - 180) * Math.PI / 180, lat = 24.912 * Math.PI / 180;
+  const cz = Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(ha), zen = Math.acos(Math.max(-1, Math.min(1, cz)));
+  const az = Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(lat) - Math.tan(decl) * Math.cos(lat)) + Math.PI;
+  return { el: Math.PI / 2 - zen, az, am: ha < 0 };
+}
 function updateSky() {
-  const h = twHour(); const e = Math.sin((h - 6) / 12 * Math.PI); // 6 點日出、18 點日落
-  dayK = Math.max(0, Math.min(1, e * 3 + .25));
-  const dusk = Math.max(0, 1 - Math.abs(e) * 5) * (h > 4 && h < 20 ? 1 : 0);
-  const c = skyNight.clone().lerp(skyDay, dayK).lerp(skyDusk, dusk * .55);
-  scene.background = c; scene.fog.color.copy(c);
-  skyU.bot.value.copy(c); skyU.top.value.copy(new THREE.Color(0x0a1426).lerp(new THREE.Color(0x6aa6dc), dayK)).lerp(skyDusk, dusk * .3);
-  hemi.intensity = .2 + dayK * .7; sun.intensity = .1 + dayK * 1.25;
-  const az = (h - 12) / 12 * Math.PI; sun.position.set(st.x + Math.sin(az) * 400, Math.max(e, .15) * 500, -st.y + Math.cos(az) * 120); sun.target.position.set(st.x, 0, -st.y);
-  sun.color.set(dusk > .3 ? 0xffc89a : 0xfff3dd);
-  head.intensity = dayK < .5 ? 40 : 0;
+  const sp = sunPos(Date.now() + clockSkew + (window.__tOff || 0)), elD = sp.el * 180 / Math.PI;
+  let n = elD < -8 ? 'night' : elD < -1 ? (sp.am ? 'dawn' : 'dusk') : elD < 6 ? (sp.am ? 'sunrise' : 'sunset') : elD < 20 ? (sp.am ? 'morning' : 'late') : (sp.am || elD > 45 ? 'day' : 'afternoon');
+  setSky(forcedSky || n);
+  dayK = Math.max(0, Math.min(1, (elD + 6) / 18));
+  const ce = Math.cos(Math.max(sp.el, .06)), dir = new THREE.Vector3(Math.sin(sp.az) * ce, Math.sin(Math.max(sp.el, .06)), -Math.cos(sp.az) * ce);
+  sun.position.set(st.x + dir.x * 500, st.z + dir.y * 500, -st.y + dir.z * 500); sun.target.position.set(st.x, st.z, -st.y);
+  sun.intensity = elD > -1 ? Math.min(2.4, .2 + Math.max(0, elD) / 14) : 0; sun.color.set(elD < 10 ? 0xffbe86 : elD < 25 ? 0xffe2c0 : 0xfff4e6);
+  hemi.intensity = .08 + dayK * .2;
+  // 天空照片裡的太陽轉到真實太陽的方位
+  const u = SKYMETA[skyName] ?? .6; skyDome.rotation.y = 2 * Math.PI * u - Math.atan2(dir.z, dir.x);
+  renderer.toneMappingExposure = dayK < .2 ? 1.25 : 1.0;
+  head.intensity = dayK < .5 ? 60 : 0;
   const glow = Math.max(0, .5 - dayK) * 2; wallMat.emissive.setRGB(glow, glow, glow);
   const d = new Date(Date.now() + clockSkew); $('#clock').textContent = '台灣時間 ' + String((d.getUTCHours() + 8) % 24).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
 }
@@ -915,7 +1022,17 @@ function placeBike() {
   lean.rotation.set(pitch, 0, -st.lean);
   bike.rotation.y = st.th - Math.PI / 2;
 }
+let fp = (() => { try { return localStorage.getItem('ride_view') !== '3'; } catch (e) { return true; } })();
+const _eye = new THREE.Vector3(), _eul = new THREE.Euler(0, 0, 0, 'YXZ');
 function placeCam(dt, snap) {
+  riderG.visible = !fp;
+  const fov = fp ? 74 : 62, near = fp ? .08 : .3; if (camera.fov !== fov || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
+  if (fp) { // 第一人稱：眼睛在安全帽裡
+    bike.updateMatrixWorld(true); const bob = Math.sin(performance.now() / 95) * Math.min(Math.abs(st.v), 10) * .0012;
+    lean.localToWorld(_eye.set(0, 1.74 + bob, .3)); camera.position.copy(_eye);
+    _eul.set(lean.rotation.x - .2, bike.rotation.y, -st.lean * .35); camera.quaternion.setFromEuler(_eul);
+    camPos.copy(_eye); return;
+  }
   const fx = Math.cos(st.th), fy = Math.sin(st.th), back = 6.2 + Math.abs(st.v) * .06;
   const want = new THREE.Vector3(st.x - fx * back, st.z + 2.6 + Math.abs(st.v) * .02, -(st.y - fy * back));
   const gh = hAt(st.x - fx * back, st.y - fy * back); if (want.y < gh + 1.5) want.y = gh + 1.5;
@@ -938,6 +1055,7 @@ function ui() {
   if (sg) { const axis = Math.abs(Math.sin(st.th - sg.a)) < .7 ? 0 : 1; const [c, left] = sigState(sg, axis); L.style.display = 'flex'; L.querySelectorAll('i').forEach((el, k) => el.classList.toggle('on', [0, 1, 2][k] === c)); $('#lightT').textContent = Math.ceil(left) + ' 秒・' + Math.round(sd) + ' 公尺'; }
   else L.style.display = 'none';
   knob.style.left = (42 + st.steer * 40) + 'px';
+  drawDash(Math.abs(st.v) * 3.6);
   jobUI();
 }
 function frame(t) {
@@ -949,7 +1067,7 @@ function frame(t) {
   foamMat.opacity = .35 + Math.sin(t / 900) * .15;
   if ((lampT -= dt) < 0) { lampT = .25; updateLamps(); }
   if ((skyT -= dt) < 0) { skyT = 5; updateSky(); }
-  if ((uiT -= dt) < 0) { uiT = .1; ui(); drawMini(); }
+  if ((uiT -= dt) < 0) { uiT = .1; ui(); drawMini(); updateGrass(); }
   audioStep();
   renderer.render(scene, camera);
   if (photoReq) doPhoto();
@@ -957,7 +1075,7 @@ function frame(t) {
 }
 updateSky(); placeBike(); placeCam(0, true);
 requestAnimationFrame(frame);
-window.__rd = { npcs, get job() { return job; }, offers: () => offers, makeOffers, startJob, MISS, takePhoto, get money() { return money; }, showJobs, showMiss, showShop, st, D, SIG, sigState, hAt, roadAt, respawn, nHouse, keys, sim: (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) step(dt); placeBike(); placeCam(0, true); ui(); drawMini(); }, cam: (x, y, z, lx, ly, lz) => { camPos.set(x, z, -y); camLook.set(lx, lz, -ly); }, info: () => ({ houses: nHouse, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
+window.__rd = { setT: (h) => { window.__tOff = h; updateSky(); }, sky: n => { forcedSky = n; updateSky(); }, updateGrass, get fp() { return fp; }, set fp(v) { fp = v; }, npcs, get job() { return job; }, offers: () => offers, makeOffers, startJob, MISS, takePhoto, get money() { return money; }, showJobs, showMiss, showShop, st, D, SIG, sigState, hAt, roadAt, respawn, nHouse, keys, sim: (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) step(dt); placeBike(); placeCam(0, true); ui(); drawMini(); }, cam: (x, y, z, lx, ly, lz) => { camPos.set(x, z, -y); camLook.set(lx, lz, -ly); }, info: () => ({ houses: nHouse, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
 
 // ---------------- 開始、選單、返回鍵 ----------------
 $('#go').disabled = false; $('#go').textContent = '開始騎';
@@ -967,6 +1085,8 @@ const menu = $('#menu');
 $('#menuB').onclick = () => { menu.style.display = 'flex'; };
 $('#mClose').onclick = () => { menu.style.display = 'none'; };
 $('#mRespawn').onclick = () => { respawn(); placeCam(0, true); menu.style.display = 'none'; };
+$('#mView').onclick = () => { fp = !fp; try { localStorage.setItem('ride_view', fp ? '1' : '3'); } catch (e) { } $('#mView').textContent = '視角：' + (fp ? '第一人稱' : '第三人稱'); placeCam(0, true); };
+$('#mView').textContent = '視角：' + (fp ? '第一人稱' : '第三人稱');
 $('#mJob').onclick = showJobs; $('#mMiss').onclick = showMiss; $('#mShop').onclick = showShop;
 $('#cam').onclick = takePhoto; setMoney(money);
 $('#mSound').onclick = () => { soundOn = !soundOn; $('#mSound').textContent = '聲音：' + (soundOn ? '開' : '關'); if (soundOn) audioOn(); };
