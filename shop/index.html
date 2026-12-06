@@ -82,6 +82,7 @@ hr{border:0;border-top:2px dashed var(--line);margin:10px 0}
   <button data-tab="home" class="on"><b>🏪</b>逛市集</button>
   <button data-tab="board"><b>📋</b>委託板<span class="dot" id="dotB" hidden></span></button>
   <button data-tab="orders"><b>📦</b>訂單<span class="dot" id="dotO" hidden></span></button>
+  <button id="navBp"><b>📐</b>建築圖</button>
   <button data-tab="shop"><b>🧰</b>我的店<span class="dot" id="dotS" hidden></span></button>
   <button data-tab="me"><b>🙂</b>我</button>
 </div></nav>
@@ -295,7 +296,7 @@ function setTitle(t, back) { $('#title').textContent = t; $('#back').hidden = !b
 function go(view, arg) { V.stack.push([view, arg]); render(); scrollTo(0, 0); }
 function goBack() { V.stack.pop(); render(); }
 $('#back').onclick = goBack;
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => { V.tab = b.dataset.tab; V.stack = []; document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b)); render(); scrollTo(0, 0); });
+document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => { V.tab = b.dataset.tab; V.stack = []; document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b)); render(); scrollTo(0, 0); });
 function sheet(html) { $('#sheetBox').innerHTML = html; $('#sheet').classList.add('on'); }
 function closeSheet() { $('#sheet').classList.remove('on'); }
 $('#sheet').onclick = e => { if (e.target.id === 'sheet') { if ($('#sheetBox').querySelector('#sOk,#fOk,#rOk,#oOk,#send') && !confirm('還沒儲存，確定要關掉嗎？')) return; closeSheet(); } };
@@ -349,10 +350,10 @@ const VIEWS = {
     const seg = V.bseg || 'open', mine = r => r.owner === API.uid || r.taker === API.uid;
     const L = seg === 'open' ? rs.filter(r => r.status === 'open') : seg === 'going' ? rs.filter(r => ['taken', 'delivered'].includes(r.status)) : rs.filter(mine);
     V.seenB = Object.fromEntries(rs.map(r => [r.id, r.status + ':' + r.updated_at])); LS.set('mcshop.seenB', V.seenB); dots();
-    m.innerHTML = `<button class="btn full gold" id="newReq">📋 我要發委託</button><div style="height:8px"></div><button class="btn full ghost" id="bpTool">📐 照片變建築圖</button><div style="height:10px"></div>
+    m.innerHTML = `<button class="btn full gold" id="newReq">📋 我要發委託</button><div style="height:10px"></div>
       <div class="seg"><button data-bs="open" class="${seg === 'open' ? 'on' : ''}">徵求中（${rs.filter(r => r.status === 'open').length}）</button><button data-bs="going" class="${seg === 'going' ? 'on' : ''}">進行中</button><button data-bs="mine" class="${seg === 'mine' ? 'on' : ''}">跟我有關</button></div>
       ${L.length ? L.map(rcard).join('') : `<div class="empty"><b>📋</b>${seg === 'open' ? '現在沒有人在徵求<br>想找人幫忙蓋東西、做機器、挖資源，就發一個委託吧' : '沒有'}</div>`}`;
-    $('#newReq').onclick = () => reqForm(null); $('#bpTool').onclick = () => bpOpen(null);
+    $('#newReq').onclick = () => reqForm(null);
     m.querySelectorAll('[data-bs]').forEach(b => b.onclick = () => { V.bseg = b.dataset.bs; render(); });
     m.querySelectorAll('[data-req]').forEach(e => e.onclick = () => go('req', e.dataset.req)); },
 
@@ -671,6 +672,7 @@ const within = (pr, ms) => Promise.race([pr, new Promise((_, no) => setTimeout((
   window.__S = { DB, V, API, render, go };
 })();
 
+$('#navBp').onclick = () => bpOpen(null);   /* 建築圖有自己的按鈕，不放在委託板裡 */
 /* ---------- 📐 照片變建築圖：照片 → 一格一格的方塊圖（正面照照片、天空草地自動挖掉、往後長成一棟），一層一層看、算材料、存成圖片 ----------
    方塊顏色只用「顏色格子＋名字」，不用遊戲的貼圖 */
 const BPB = [['白色混凝土', '#cfd5d6'], ['淺灰色混凝土', '#7d7d73'], ['灰色混凝土', '#36393d'], ['黑色混凝土', '#080a0f'], ['棕色混凝土', '#603c20'], ['紅色混凝土', '#8e2121'], ['橙色混凝土', '#e06101'], ['黃色混凝土', '#f1af15'],
@@ -770,7 +772,7 @@ function bpDraw() { const cv = $('#bpCv'); if (!cv) return; const { W, H, D } = 
 function bpInfo() { const L = bpCells(), rows = bpMats(L);
   return `<div class="small" style="font-weight:800">寬 ${BP.W} × 高 ${BP.H} × 深 ${BP.D} 格・共 ${L.length} 塊（約 ${bpStack(L.length)}）</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${rows.map(([k, v]) => `<span class="small" style="display:inline-flex;align-items:center;gap:4px;background:#f3eee2;border-radius:8px;padding:3px 7px"><i style="width:14px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.3);background:${BPB[+k.split(':')[0]][1]}"></i>${bpMatName(k)} ${bpStack(v)}</span>`).join('')}</div>`; }
-function bpUI() { const box = $('#bpBox'); if (!box) return; if (BP.mdl) return bpUIModel(box); if (!BP.img) { setTimeout(() => bpRecList(true), 0); box.innerHTML = `<div class="muted small">拍或選一張房子、城堡、雕像的<b>正面照</b>，會變成一格一格的方塊圖。<br>想要四面都準：先到 Meshy 用照片生 3D 模型，下載 <b>.glb</b> 檔，再按「🧩 上傳 3D 模型」。</div>`; return; }
+function bpUI() { const box = $('#bpBox'); if (!box) return; if (BP.mdl) return bpUIModel(box); if (!BP.img) { setTimeout(() => bpRecList(true), 0); box.innerHTML = `<div class="muted small">把 3D 模型變成一格一格的方塊圖，一層一層照著蓋。<br>先到 Meshy 用照片生 3D 模型，下載 <b>.glb</b> 檔，再按「🧩 上傳 3D 模型」。</div>`; return; }
   try { bpCompute(); } catch (e) { box.innerHTML = `<div class="muted small">這張照片讀不到（可能是別的網站的圖），請先存到手機再用「選照片」</div>`; return; }
   const b = (id, t, on) => `<button class="btn sm ${on ? '' : 'ghost'}" id="${id}">${t}</button>`;
   box.innerHTML = `<div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0"><span class="small">寬</span>${b('bpWm', '−')}<b>${BP.W}</b>${b('bpWp', '＋')}<span class="small" style="margin-left:6px">深</span>${b('bpDm', '−')}<b>${BP.D}</b>${b('bpDp', '＋')}</div>
@@ -808,8 +810,8 @@ function bpSave2() { const { W, H, D } = BP, s = Math.max(6, Math.min(16, Math.f
   catch (e) { toast('這張照片是別的網站的圖，存不了，先把照片存到手機再用「選照片」', 4000); } }
 async function bpLoad(src, blob, rec) { const im = new Image(); im.crossOrigin = 'anonymous'; await new Promise((r, j) => { im.onload = r; im.onerror = j; im.src = src; }); BP.img = im; BP.mdl = null; BP.off.clear(); BP.done.clear(); BP.view = '3d'; B3.kept = false; BP.lay = 0;
   if (rec) bpApply(rec); else { Object.assign(BP, { W: 24, D: 24, shape: 'tower' }); BP.rid = null; BP.newSrc = { kind: 'photo', blob, url: src, name: '' }; } bpUI(); }
-function bpOpen(src) { sheet(`<h2 style="margin:0 0 6px">📐 照片變建築圖</h2><div class="row" style="gap:6px"><button class="btn ghost" style="flex:1" id="bpPick">📷 選照片</button><button class="btn ghost" style="flex:1" id="bpGlb">🧩 上傳 3D 模型</button></div><button class="btn full ghost" id="bpRecs" style="margin-top:6px">📁 我的建築圖</button><input type="file" id="bpGlbIn" hidden><div id="bpBox" style="margin-top:8px"></div><div style="height:10px"></div><button class="btn full ghost" id="bpClose">關閉</button>`);
-  $('#bpClose').onclick = () => { b3Stop(); closeSheet(); }; $('#bpPick').onclick = async () => { const f = await pickPhoto(); if (!f) return; const u = URL.createObjectURL(f); try { await bpLoad(u, f); } catch (e) { toast('這張照片打不開，換一張試試'); } }; $('#bpRecs').onclick = () => bpRecList();
+function bpOpen(src) { sheet(`<h2 style="margin:0 0 6px">📐 建築圖</h2><div class="row" style="gap:6px"><button class="btn ghost" style="flex:1" id="bpGlb">🧩 上傳 3D 模型</button><button class="btn ghost" style="flex:1" id="bpRecs">📁 我的建築圖</button></div><input type="file" id="bpGlbIn" hidden><div id="bpBox" style="margin-top:8px"></div><div style="height:10px"></div><button class="btn full ghost" id="bpClose">關閉</button>`);
+  $('#bpClose').onclick = () => { b3Stop(); closeSheet(); }; $('#bpRecs').onclick = () => bpRecList();
   if (src) { BP.img = null; BP.mdl = null; } bpUI(); $('#bpGlb').onclick = () => $('#bpGlbIn').click(); $('#bpGlbIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) bpGlbLoad(f); }; if (src) bpLoad(src, null).catch(() => toast('這張照片讀不到，先存到手機再用「選照片」', 4000)); }
 
 /* 🧊 3D 預覽：可以用手指轉、捏放大；「一層一層」時只顯示到那一層，最上面那層亮起來 */
