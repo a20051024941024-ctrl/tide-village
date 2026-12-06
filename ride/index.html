@@ -59,6 +59,21 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #start ul{text-align:left;color:#2b4a57;font-size:13px;line-height:1.6;margin:14px 0 0;padding-left:18px;max-width:330px}
 #start .att{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));font-size:11px;color:#4a6a78}
 #att{position:fixed;z-index:4;bottom:2px;left:4px;font-size:9px;color:#fffa;pointer-events:none}
+#job{top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:none;align-items:center;gap:10px;background:#1d2a33e6;color:#fff;padding:6px 14px;border-radius:14px;font-weight:700;font-size:15px;white-space:nowrap;margin-top:44px}
+#job b{font-size:26px;color:#ffb020;line-height:1}
+#job small{display:block;font-size:12px;font-weight:600;opacity:.85}
+#money{top:calc(96px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left));color:#fff;font-weight:800;font-size:14px;text-shadow:0 1px 3px #000a}
+#cam{right:calc(36px + env(safe-area-inset-right));bottom:calc(136px + env(safe-area-inset-bottom));width:56px;height:56px;background:#fffe;color:#222;font-size:26px}
+#flash{position:fixed;inset:0;background:#fff;z-index:40;display:none;pointer-events:none}
+#panel{position:fixed;z-index:9;inset:0;background:#0008;display:none;align-items:center;justify-content:center}
+#panel .in{background:#fff;border-radius:16px;padding:14px 16px;width:min(92vw,560px);max-height:88vh;overflow:auto}
+#panel h3{margin:4px 0 8px}
+#panel button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border:none;border-radius:10px;background:#eef3f6;font-size:15px}
+#panel button small{display:block;color:#567;font-size:12px;margin-top:2px}
+#panel p{font-size:12px;color:#666}
+#panel .ms div{padding:5px 0;border-bottom:1px solid #eee;font-size:14px}#panel .ms small{display:block;color:#789;font-size:12px;margin-left:24px}#panel .ms .ok b{color:#2e9d57}
+#panel .al{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}#panel figure{margin:0}#panel figure img{width:100%;border-radius:8px;display:block}#panel figcaption{font-size:11px;color:#567}
+#panel .sh{display:grid;grid-template-columns:1fr 1fr;gap:4px}#panel .sh button{margin:0}#panel .sh button.on{outline:3px solid #2e9d57}#panel .sh i{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:1px solid #0003}
 #msg{position:fixed;z-index:30;left:50%;bottom:150px;transform:translateX(-50%);background:#000b;color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;display:none}
 </style>
 </head>
@@ -78,6 +93,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <button id="menuB">☰</button>
 <div id="menu"><div class="box">
   <h3>海線兜風（暫定名）</h3>
+  <button id="mJob">🛵 接工作（外送、載客）</button>
+  <button id="mMiss">📷 拍照任務、相簿</button>
+  <button id="mShop">🔧 改裝店</button>
   <button id="mRespawn">回到起點</button>
   <button id="mSound">聲音：開</button>
   <button id="mClose">繼續騎</button>
@@ -85,6 +103,11 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 </div></div>
 <div id="att">地圖 © OpenStreetMap 貢獻者｜空拍照、建物、森林：內政部國土測繪中心｜地形 AWS Terrain Tiles</div>
 <div id="msg"></div>
+<div id="job" class="hud"></div>
+<div id="money" class="hud">💰 0</div>
+<button id="cam" class="btn">📷</button>
+<div id="flash"></div>
+<div id="panel"><div class="in"></div></div>
 <div id="turn"><div style="font-size:54px">📱↻</div>請把手機轉成橫的<div style="font-size:13px;font-weight:600;opacity:.85">這個遊戲是橫式的</div></div>
 <div id="start">
   <h1>海線兜風</h1>
@@ -523,11 +546,12 @@ function roadAt(x, y, yNow) {
 }
 
 // ---------------- 機車和騎士 ----------------
-const bike = new THREE.Group(); scene.add(bike);
+const bike = new THREE.Group(); scene.add(bike); const bikeMat = {};
 const lean = new THREE.Group(); bike.add(lean);
 {
   const M = (c) => new THREE.MeshLambertMaterial({ color: c });
   const body = M(0xe8582a), dark = M(0x2b2b2b), seat = M(0x3a2e28), chrome = M(0xcfd3d6), skin = M(0xf1c9a5), shirt = M(0x3f7fbf), pants = M(0x2f3e55), helm = M(0xffd23f);
+  bikeMat.body = body; bikeMat.helm = helm;
   const add = (g, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.x = rx; lean.add(o); return o; };
   const wheel = new THREE.CylinderGeometry(.3, .3, .14, 16).rotateZ(Math.PI / 2);
   add(wheel, dark, 0, .3, -.62); add(wheel, dark, 0, .3, .58);
@@ -620,9 +644,231 @@ const mapBase = await new Promise(ok => { const im = new Image(); im.onload = ()
 function drawMini() {
   const S = (mapBase.width || 600) / XW, W = mini.width, H = mini.height, z = 1.7;
   mx.save(); mx.fillStyle = '#87a85a'; mx.fillRect(0, 0, W, H);
-  mx.translate(W / 2, H / 2); mx.scale(z, z); mx.translate(-(st.x - X0) * S, -(Y1 - st.y) * S); mx.drawImage(mapBase, 0, 0); mx.restore();
+  mx.translate(W / 2, H / 2); mx.scale(z, z); mx.translate(-(st.x - X0) * S, -(Y1 - st.y) * S); mx.drawImage(mapBase, 0, 0);
+  if (typeof job !== 'undefined' && job) { const T = jobTarget(); mx.fillStyle = '#ffb020'; mx.strokeStyle = '#fff'; mx.lineWidth = 1.5 / z; mx.beginPath(); mx.arc((T.x - X0) * S, (Y1 - T.y) * S, 6 / z, 0, 7); mx.fill(); mx.stroke(); }
+  mx.restore();
+  if (typeof job !== 'undefined' && job) { const T = jobTarget(), dx = (T.x - st.x) * S * z, dy = -(T.y - st.y) * S * z, L = Math.hypot(dx, dy); if (Math.abs(dx) > W / 2 - 8 || Math.abs(dy) > H / 2 - 8) { const k = Math.min((W / 2 - 10) / Math.abs(dx || 1), (H / 2 - 10) / Math.abs(dy || 1)); mx.fillStyle = '#ffb020'; mx.beginPath(); mx.arc(W / 2 + dx * k, H / 2 + dy * k, 6, 0, 7); mx.fill(); } }
   mx.save(); mx.translate(W / 2, H / 2); mx.rotate(-st.th + Math.PI / 2); mx.fillStyle = '#e8582a'; mx.strokeStyle = '#fff'; mx.lineWidth = 2; mx.beginPath(); mx.moveTo(0, -11); mx.lineTo(8, 8); mx.lineTo(0, 4); mx.lineTo(-8, 8); mx.closePath(); mx.fill(); mx.stroke(); mx.restore();
 }
+
+// ================= 玩法：路上的車（D）、外送／載客（A）、拍照任務（C） =================
+const store = { get(k, d) { try { const v = localStorage.getItem('ride_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('ride_' + k, JSON.stringify(v)); } catch (e) { } } };
+let money = store.get('money', 0);
+const setMoney = v => { money = v; store.set('money', v); $('#money').textContent = '💰 ' + money; };
+
+// ---------------- D. 路上的車 ----------------
+const NPC_N = 36;
+const npcRoads = D.roads.map((r, i) => i).filter(i => { const r = D.roads[i]; return ['primary', 'primary_link', 'tertiary', 'tertiary_link', 'residential', 'unclassified'].includes(r.k) && r.p.length > 1; });
+const ends = new Map(); const ekey = q => Math.round(q[0] / 3) + ',' + Math.round(q[1] / 3);
+for (const i of npcRoads) { const r = D.roads[i]; for (const [k, atStart] of [[ekey(r.p[0]), 1], [ekey(r.p[r.p.length - 1]), 0]]) { if (!ends.has(k)) ends.set(k, []); ends.get(k).push([i, atStart]); } }
+const roadLen = i => { const r = D.roads[i]; if (r._L) return r._L; let L = [0]; for (let k = 1; k < r.p.length; k++) L.push(L[k - 1] + Math.hypot(r.p[k][0] - r.p[k - 1][0], r.p[k][1] - r.p[k - 1][1])); r._L = L; return L; };
+function roadPos(i, s) { // 沿著路走 s 公尺的位置、方向、高度
+  const r = D.roads[i], L = roadLen(i); s = Math.max(0, Math.min(s, L[L.length - 1]));
+  let k = 1; while (k < L.length - 1 && L[k] < s) k++;
+  const f = (s - L[k - 1]) / ((L[k] - L[k - 1]) || 1), a = r.p[k - 1], c = r.p[k];
+  return { x: a[0] + (c[0] - a[0]) * f, y: a[1] + (c[1] - a[1]) * f, h: r.h[k - 1] + (r.h[k] - r.h[k - 1]) * f, ang: Math.atan2(c[1] - a[1], c[0] - a[0]) };
+}
+const CAR_COL = [0xf2f2f2, 0x1d1f22, 0xb9bec4, 0x9b1d20, 0x2b4f86, 0xd8d2c4, 0x5a6b45, 0xf2f2f2, 0x2a2a2a];
+const npcs = [];
+const iCar = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, .8, 4.3).translate(0, .75, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), NPC_N);
+const iCab = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, .65, 2.3).translate(0, 1.47, .25), new THREE.MeshLambertMaterial({ color: 0x2a3440 }), NPC_N);
+const iWh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.86, .55, 3.0).translate(0, .3, 0), new THREE.MeshLambertMaterial({ color: 0x1a1a1a }), NPC_N);
+const iScoot = new THREE.InstancedMesh(new THREE.BoxGeometry(.45, .75, 1.6).translate(0, .55, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), NPC_N);
+const iRider = new THREE.InstancedMesh(new THREE.BoxGeometry(.48, .7, .38).translate(0, 1.35, .15), new THREE.MeshLambertMaterial({ color: 0xffffff }), NPC_N);
+const iHelm = new THREE.InstancedMesh(new THREE.SphereGeometry(.24, 10, 8).translate(0, 1.9, .12), new THREE.MeshLambertMaterial({ color: 0xffffff }), NPC_N);
+for (const m of [iCar, iCab, iWh, iScoot, iRider, iHelm]) { m.count = 0; m.castShadow = true; m.frustumCulled = false; scene.add(m); }
+function spawnNpc(n, near) {
+  for (let tries = 0; tries < 40; tries++) {
+    const i = npcRoads[(Math.random() * npcRoads.length) | 0], L = roadLen(i), s = Math.random() * L[L.length - 1], p = roadPos(i, s);
+    const d = Math.hypot(p.x - st.x, p.y - st.y);
+    if (d < (near ? 60 : 180) || d > 600) continue;
+    n.road = i; n.s = s; n.dir = Math.random() < .5 ? 1 : -1; n.v = 8; n.car = Math.random() < .5;
+    n.vmax = (D.roads[i].k === 'primary' ? 15 : D.roads[i].k === 'tertiary' ? 12 : 8) * (n.car ? 1 : .85) * (.85 + Math.random() * .3);
+    n.col = new THREE.Color(n.car ? CAR_COL[(Math.random() * CAR_COL.length) | 0] : [0xe8e8e8, 0x2b2b2b, 0xc0392b, 0x3f7fbf, 0x9ad0c2, 0xf3b3c8][(Math.random() * 6) | 0]);
+    n.shirt = new THREE.Color([0x3f7fbf, 0xdddddd, 0x333333, 0xc0504d, 0x6a8f4f][(Math.random() * 5) | 0]); n.hel = new THREE.Color([0xffffff, 0xffd23f, 0x222222, 0xe85a8a, 0x3a7bd5][(Math.random() * 5) | 0]);
+    n.wait = 0; return true;
+  }
+  return false;
+}
+for (let k = 0; k < NPC_N; k++) { const n = {}; if (spawnNpc(n, true)) npcs.push(n); }
+function npcState(n) { const r = D.roads[n.road], p = roadPos(n.road, n.s), w = r.w; const lane = w >= 9 ? w / 4 : w >= 6 ? w / 4 : 1.1; const ang = n.dir > 0 ? p.ang : p.ang + Math.PI; return { x: p.x + Math.sin(ang) * lane, y: p.y - Math.cos(ang) * lane, h: p.h, ang }; }
+const _M = new THREE.Matrix4(), _Q = new THREE.Quaternion(), _U = new THREE.Vector3(0, 1, 0), _S = new THREE.Vector3(1, 1, 1);
+function npcStep(dt) {
+  let nc = 0, ns = 0;
+  for (const n of npcs) {
+    const me = npcState(n); n.me = me;
+    // 太遠了就換到玩家附近
+    if (Math.hypot(me.x - st.x, me.y - st.y) > 700) { spawnNpc(n, false); continue; }
+    let want = n.vmax; const fx = Math.cos(me.ang), fy = Math.sin(me.ang);
+    // 紅綠燈
+    for (const s of SIG) {
+      const dx = s.x - me.x, dy = s.y - me.y, ahead = dx * fx + dy * fy, side = Math.abs(-dx * fy + dy * fx);
+      if (ahead < 9 || ahead > 30 || side > 14) continue;
+      const axis = Math.abs(Math.sin(me.ang - s.a)) < .7 ? 0 : 1, [c, left] = sigState(s, axis);
+      if (c === 0 || (c === 1 && ahead > 16)) want = Math.min(want, Math.max(0, (ahead - 11) * .8));
+    }
+    // 前面有車或玩家
+    const others = npcs.filter(o => o !== n && o.me).map(o => o.me); others.push({ x: st.x, y: st.y });
+    for (const o of others) { const dx = o.x - me.x, dy = o.y - me.y, ahead = dx * fx + dy * fy, side = Math.abs(-dx * fy + dy * fx); if (ahead > 0 && ahead < 12 && side < 2.2) want = Math.min(want, Math.max(0, (ahead - 5) * .9)); }
+    // 轉彎前放慢
+    n.v += Math.max(-8 * dt, Math.min(3 * dt, want - n.v));
+    n.s += n.v * dt * n.dir;
+    const L = roadLen(n.road), end = L[L.length - 1];
+    if (n.s > end || n.s < 0) { // 到路的盡頭：接下一條路，沒路就掉頭
+      const r = D.roads[n.road], q = n.s > end ? r.p[r.p.length - 1] : r.p[0], opts = (ends.get(ekey(q)) || []).filter(o => o[0] !== n.road);
+      if (opts.length) { const [ni, atStart] = opts[(Math.random() * opts.length) | 0]; n.road = ni; n.dir = atStart ? 1 : -1; n.s = atStart ? 0 : roadLen(ni)[roadLen(ni).length - 1]; }
+      else { n.dir = -n.dir; n.s = Math.max(0, Math.min(end, n.s)); }
+    }
+    // 畫出來
+    _Q.setFromAxisAngle(_U, me.ang - Math.PI / 2); _M.compose(W2(me.x, me.y, me.h), _Q, _S);
+    if (n.car) { iCar.setMatrixAt(nc, _M); iCab.setMatrixAt(nc, _M); iWh.setMatrixAt(nc, _M); iCar.setColorAt(nc, n.col); nc++; }
+    else { iScoot.setMatrixAt(ns, _M); iRider.setMatrixAt(ns, _M); iHelm.setMatrixAt(ns, _M); iScoot.setColorAt(ns, n.col); iRider.setColorAt(ns, n.shirt); iHelm.setColorAt(ns, n.hel); ns++; }
+  }
+  iCar.count = iCab.count = iWh.count = nc; iScoot.count = iRider.count = iHelm.count = ns;
+  for (const m of [iCar, iCab, iWh, iScoot, iRider, iHelm]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+}
+let bumpT = 0;
+function npcHit() { // 玩家撞到車
+  for (const n of npcs) { if (!n.me) continue; const d = Math.hypot(n.me.x - st.x, n.me.y - st.y); if (d < (n.car ? 2.4 : 1.4) && Math.abs(st.v) > 2 && performance.now() > bumpT) { bumpT = performance.now() + 1500; st.v = -st.v * .3; toast(n.car ? '撞到車了！' : '撞到機車了！', '小心一點'); if (job) job.hits = (job.hits || 0) + 1; } }
+}
+
+// ---------------- A. 外送、載客 ----------------
+function snapToRoad(x, y) { // 找最近的路邊
+  let best = null, bd = 1e9;
+  for (const s of segs) { const r = s.r; if (r.k === 'trunk' || r.k === 'trunk_link' || r.k === 'footway' || r.k === 'cycleway' || r.k === 'service' || r.b) continue;
+    const dx = s.c[0] - s.a[0], dy = s.c[1] - s.a[1], l2 = dx * dx + dy * dy || 1; let t = ((x - s.a[0]) * dx + (y - s.a[1]) * dy) / l2; t = Math.max(0, Math.min(1, t));
+    const qx = s.a[0] + dx * t, qy = s.a[1] + dy * t, d = Math.hypot(qx - x, qy - y); if (d < bd) { bd = d; best = { x: qx, y: qy, d }; } }
+  return best;
+}
+const PLACES = [];
+for (const p of D.poi) {
+  if (!['temple', 'view', 'shop', 'place'].includes(p.t)) continue;
+  const q = snapToRoad(p.x, p.y); if (!q || q.d > 80) continue;
+  PLACES.push({ x: q.x, y: q.y, n: p.t === 'place' ? p.n + '的雜貨店' : p.n || '便利商店', t: p.t });
+}
+// 住家：隨機挑真實的房子
+const HOMES = [];
+for (let i = 0; i < D.b2.length && HOMES.length < 80; i += 37) {
+  const b = D.b2[i]; if (b.f < 1) continue; const cx = b.p.reduce((a, q) => a + q[0], 0) / b.p.length, cy = b.p.reduce((a, q) => a + q[1], 0) / b.p.length;
+  const q = snapToRoad(cx, cy); if (!q || q.d > 40) continue;
+  let hm = null, hd = 1e9; for (const h of hamlets) { const d = Math.hypot(h.x - cx, h.y - cy); if (d < hd) { hd = d; hm = h; } }
+  HOMES.push({ x: q.x, y: q.y, n: (hm ? hm.n : '新豐') + '的住家' });
+}
+const FOOD = ['雞排', '珍珠奶茶', '便當', '鹹酥雞', '蚵仔煎', '牛肉麵', '滷味', '豆花'];
+const WHO = ['阿嬤', '上班族', '學生', '釣客', '觀光客', '阿伯', '小姐', '外地來的'];
+let job = null, offers = [];
+function makeOffers() {
+  offers = [];
+  for (let k = 0; k < 3; k++) {
+    for (let tries = 0; tries < 30; tries++) {
+      const type = Math.random() < .55 ? 'food' : 'ride';
+      const A = type === 'food' ? PLACES.filter(p => p.t !== 'place' || true)[(Math.random() * PLACES.length) | 0] : (Math.random() < .5 ? HOMES : PLACES)[(Math.random() * (Math.random() < .5 ? HOMES.length : PLACES.length)) | 0];
+      const B = type === 'food' ? HOMES[(Math.random() * HOMES.length) | 0] : PLACES[(Math.random() * PLACES.length) | 0];
+      if (!A || !B) continue; const d = Math.hypot(A.x - B.x, A.y - B.y); if (d < 350 || d > 2600) continue;
+      const what = type === 'food' ? FOOD[(Math.random() * FOOD.length) | 0] : WHO[(Math.random() * WHO.length) | 0];
+      offers.push({ type, A, B, what, dist: d, limit: Math.round(d / 7 + 45), pay: Math.round(d / 18 + 20) }); break;
+    }
+  }
+}
+function startJob(o) { job = { ...o, stage: 0, t0: performance.now() / 1000, hits: 0 }; beam.visible = true; closePanel(); msg(o.type === 'food' ? `先去 ${o.A.n} 拿${o.what}` : `先去 ${o.A.n} 接${o.what}`, 2500); }
+const beam = new THREE.Group(); scene.add(beam); beam.visible = false;
+{ const m = new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: .45, depthWrite: false }); const c = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 60, 20, 1, true), m); c.position.y = 30; beam.add(c);
+  const r = new THREE.Mesh(new THREE.RingGeometry(3, 4, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: .8, side: THREE.DoubleSide })); r.position.y = .3; beam.add(r); }
+function jobTarget() { return job ? (job.stage === 0 ? job.A : job.B) : null; }
+function jobStep() {
+  if (!job) return; const T = jobTarget(); beam.position.copy(W2(T.x, T.y, hAt(T.x, T.y)));
+  const d = Math.hypot(T.x - st.x, T.y - st.y);
+  if (d < 9 && Math.abs(st.v) < 2.5) {
+    if (job.stage === 0) { job.stage = 1; msg(job.type === 'food' ? `拿到${job.what}了，送去 ${job.B.n}` : `${job.what}上車了，載去 ${job.B.n}`, 2500); }
+    else {
+      const used = performance.now() / 1000 - job.t0, late = used > job.limit;
+      let pay = late ? Math.round(job.pay * .5) : job.pay + Math.max(0, Math.round((job.limit - used) / 4));
+      if (job.hits) pay = Math.max(5, pay - job.hits * 10);
+      setMoney(money + pay); toast(late ? '送到了，但遲到了' : '送到了！', `賺到 ${pay} 元` + (job.hits ? `（撞車扣 ${job.hits * 10}）` : '') + (st.redJob ? `，闖紅燈 ${st.redJob} 次` : ''));
+      job = null; beam.visible = false; st.redJob = 0;
+    }
+  }
+}
+function jobUI() {
+  const el = $('#job'); if (!job) { el.style.display = 'none'; return; }
+  const T = jobTarget(), d = Math.hypot(T.x - st.x, T.y - st.y), left = Math.ceil(job.limit - (performance.now() / 1000 - job.t0));
+  const ang = Math.atan2(T.y - st.y, T.x - st.x) - st.th; // 0 = 正前方
+  el.style.display = 'flex';
+  el.innerHTML = `<b style="display:inline-block;transform:rotate(${-ang}rad)">⬆</b><span>${job.stage === 0 ? (job.type === 'food' ? '去拿' : '去接') : (job.type === 'food' ? '送到' : '載到')} ${T.n}<small>${Math.round(d)} 公尺・${left > 0 ? '剩 ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : '遲到了'}</small></span>`;
+}
+
+// ---------------- C. 拍照任務（跟真實時間、地點連動） ----------------
+const mouthPt = (() => { // 新豐溪出海口：離新豐溪橋最近的海岸
+  const br = D.roads.find(r => r.n === '新豐溪橋'); const q = br ? br.p[(br.p.length / 2) | 0] : [-1500, 0]; let best = null, bd = 1e9;
+  for (const cl of D.coast) for (const c of cl) { const d = Math.hypot(q[0] - c[0], q[1] - c[1]); if (d < bd) { bd = d; best = c; } }
+  return best || q;
+})();
+const winds = D.poi.filter(p => p.t === 'wind'), temples = D.poi.filter(p => p.t === 'temple');
+const mangs = D.lu.filter(l => l.k === 'mang').map(l => l.p);
+function facing(x, y, deg) { const a = Math.atan2(y - st.y, x - st.x) - st.th; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < deg * Math.PI / 180; }
+const MISS = [
+  { id: 'wind', n: '風車', h: '騎到風車附近，鏡頭對著它', ok: () => winds.some(w => Math.hypot(w.x - st.x, w.y - st.y) < 260 && facing(w.x, w.y, 30)) },
+  { id: 'mouth', n: '新豐溪出海口', h: '騎到河流進海的地方', ok: () => Math.hypot(mouthPt[0] - st.x, mouthPt[1] - st.y) < 350 },
+  { id: 'mang', n: '紅樹林', h: '騎到紅樹林旁邊', ok: () => mangs.some(p => { for (const q of p) if (Math.hypot(q[0] - st.x, q[1] - st.y) < 50) return true; return false; }) },
+  { id: 'via', n: '台61 高架', h: '騎到高架橋底下', ok: () => pillars.some(q => q[3] > 8 && Math.hypot(q[0] - st.x, q[1] - st.y) < 30) },
+  { id: 'temple', n: '廟', h: '找一間廟', ok: () => temples.some(t => Math.hypot(t.x - st.x, t.y - st.y) < 45) },
+  { id: 'green', n: '剛好綠燈', h: '停在路口，燈是綠的時候拍', ok: () => SIG.some(s => Math.hypot(s.x - st.x, s.y - st.y) < 30 && sigState(s, Math.abs(Math.sin(st.th - s.a)) < .7 ? 0 : 1)[0] === 2) },
+  { id: 'sunset', n: '海邊的夕陽', h: '真實時間傍晚 4:30～6:20，在海邊往西拍', ok: () => { const h = twHour(); return h > 16.5 && h < 18.35 && Math.cos(st.th) < -.6 && hAt(st.x - 400, st.y) < 0; } },
+  { id: 'sunrise', n: '日出', h: '真實時間早上 5:20～7:00，往東拍', ok: () => { const h = twHour(); return h > 5.33 && h < 7 && Math.cos(st.th) > .6; } },
+  { id: 'night', n: '新豐的夜景', h: '真實時間晚上，在新豐街上拍', ok: () => dayK < .3 && hamlets.some(h => h.n === '新豐' && Math.hypot(h.x - st.x, h.y - st.y) < 600) },
+  { id: 'red', n: '乖乖等紅燈', h: '在紅燈前停下來拍', ok: () => Math.abs(st.v) < .5 && SIG.some(s => { const d = Math.hypot(s.x - st.x, s.y - st.y); return d > 8 && d < 30 && facing(s.x, s.y, 40) && sigState(s, Math.abs(Math.sin(st.th - s.a)) < .7 ? 0 : 1)[0] === 0; }) },
+];
+let done = store.get('miss', {}); let album = store.get('album', []);
+let photoReq = false;
+function takePhoto() { photoReq = true; }
+function doPhoto() {
+  photoReq = false;
+  const c = document.createElement('canvas'); c.width = 320; c.height = Math.round(320 * canvas.height / canvas.width); c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+  let url = ''; try { url = c.toDataURL('image/jpeg', .7); } catch (e) { }
+  const hit = MISS.filter(m => m.ok());
+  const newOnes = hit.filter(m => !done[m.id]);
+  newOnes.forEach(m => { done[m.id] = Date.now(); setMoney(money + 30); });
+  store.set('miss', done);
+  const d = new Date(Date.now() + clockSkew);
+  album.unshift({ u: url, t: d.getTime(), m: hit.map(m => m.n).join('、'), w: $('#where').textContent.replace('📍 ', '') });
+  album = album.slice(0, 24); store.set('album', album);
+  const fl = $('#flash'); fl.style.display = 'block'; setTimeout(() => fl.style.display = 'none', 150);
+  if (newOnes.length) toast('📷 任務完成！', newOnes.map(m => m.n).join('、') + '（+' + newOnes.length * 30 + ' 元）');
+  else msg(hit.length ? '拍到了：' + hit.map(m => m.n).join('、') + '（已經完成過）' : '拍好了，存進相簿', 2000);
+}
+
+// ---------------- 商店：機車、安全帽顏色 ----------------
+const SHOP = [
+  { k: 'body', n: '機車：橘紅', c: 0xe8582a, p: 0 }, { k: 'body', n: '機車：珍珠白', c: 0xf0efe8, p: 150 }, { k: 'body', n: '機車：消光黑', c: 0x26282b, p: 250 }, { k: 'body', n: '機車：薄荷綠', c: 0x8fd3c0, p: 350 }, { k: 'body', n: '機車：櫻花粉', c: 0xf1a7c0, p: 450 }, { k: 'body', n: '機車：海線藍', c: 0x2f78a8, p: 600 },
+  { k: 'helm', n: '安全帽：黃', c: 0xffd23f, p: 0 }, { k: 'helm', n: '安全帽：白', c: 0xf4f4f0, p: 80 }, { k: 'helm', n: '安全帽：粉紅', c: 0xf08db0, p: 160 }, { k: 'helm', n: '安全帽：黑', c: 0x1e1f22, p: 240 },
+];
+let owned = store.get('owned', { 0: 1, 6: 1 }), wear = store.get('wear', { body: 0, helm: 6 });
+function applyWear() { bikeMat.body.color.setHex(SHOP[wear.body].c); bikeMat.helm.color.setHex(SHOP[wear.helm].c); }
+applyWear();
+
+// ---------------- 面板 ----------------
+const panel = $('#panel');
+function openPanel(html) { panel.querySelector('.in').innerHTML = html; panel.style.display = 'flex'; menu.style.display = 'none'; }
+function closePanel() { panel.style.display = 'none'; }
+function showJobs() {
+  if (job) { openPanel(`<h3>工作中</h3><p>${job.type === 'food' ? '外送' + job.what : '載' + job.what}：${job.A.n} → ${job.B.n}</p><button data-a="giveup">放棄這單</button><button data-a="close">繼續</button>`); return; }
+  makeOffers();
+  openPanel(`<h3>接工作</h3>` + offers.map((o, i) => `<button data-a="job" data-i="${i}"><b>${o.type === 'food' ? '🍱 外送' + o.what : '🛵 載' + o.what}</b><small>${o.A.n} → ${o.B.n}<br>${(o.dist / 1000).toFixed(1)} 公里・限時 ${Math.floor(o.limit / 60)}:${String(o.limit % 60).padStart(2, '0')}・${o.pay} 元起</small></button>`).join('') + `<button data-a="close">先不要</button><p>到了要停下來（慢到快停）才算到。撞車、闖紅燈會被扣錢。</p>`);
+}
+function showMiss() {
+  const n = MISS.filter(m => done[m.id]).length;
+  openPanel(`<h3>拍照任務 ${n}/${MISS.length}</h3><div class="ms">` + MISS.map(m => `<div class="${done[m.id] ? 'ok' : ''}">${done[m.id] ? '✅' : '⬜'} <b>${m.n}</b><small>${m.h}</small></div>`).join('') + `</div><h3>相簿</h3><div class="al">` + (album.length ? album.map(a => `<figure>${a.u ? `<img src="${a.u}">` : ''}<figcaption>${new Date(a.t).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}・${a.w}${a.m ? '<br>' + a.m : ''}</figcaption></figure>`).join('') : '<p>還沒有照片，按右邊的 📷 拍</p>') + `</div><button data-a="close">關掉</button>`);
+}
+function showShop() {
+  openPanel(`<h3>改裝店　💰 ${money}</h3><div class="sh">` + SHOP.map((s, i) => `<button data-a="buy" data-i="${i}" class="${wear[s.k] === i ? 'on' : ''}"><i style="background:#${s.c.toString(16).padStart(6, '0')}"></i>${s.n}<small>${owned[i] ? (wear[s.k] === i ? '使用中' : '有了，按一下換上') : s.p + ' 元'}</small></button>`).join('') + `</div><button data-a="close">關掉</button><p>錢靠外送、載客、拍照任務賺。</p>`);
+}
+panel.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a, i = +b.dataset.i;
+  if (a === 'close') closePanel();
+  else if (a === 'job') startJob(offers[i]);
+  else if (a === 'giveup') { job = null; beam.visible = false; closePanel(); }
+  else if (a === 'buy') { const s = SHOP[i]; if (!owned[i]) { if (money < s.p) { msg('錢不夠，再去跑幾單'); return; } setMoney(money - s.p); owned[i] = 1; store.set('owned', owned); } wear[s.k] = i; store.set('wear', wear); applyWear(); showShop(); }
+});
 
 // ---------------- 遊戲迴圈 ----------------
 let running = false, last = performance.now(), lampT = 0, skyT = 0, uiT = 0;
@@ -656,8 +902,9 @@ function step(dt) {
   for (const s of SIG) {
     const dx = s.x - st.x, dy = s.y - st.y; if (dx * dx + dy * dy > 36 || sp < 2) continue;
     const axis = Math.abs(Math.sin(st.th - s.a)) < .7 ? 0 : 1; const [c] = sigState(s, axis);
-    if (c === 0 && !(st.lastRed[s.x] > performance.now() - 15000)) { st.lastRed[s.x] = performance.now(); st.red++; toast('闖紅燈！', `這次兜風闖了 ${st.red} 次`); }
+    if (c === 0 && !(st.lastRed[s.x] > performance.now() - 15000)) { st.lastRed[s.x] = performance.now(); st.red++; if (job) { st.redJob = (st.redJob || 0) + 1; job.pay = Math.max(5, job.pay - 10); } toast('闖紅燈！', `這次兜風闖了 ${st.red} 次` + (job ? '（這單扣 10 元）' : '')); }
   }
+  npcHit(); jobStep();
 }
 function toast(t, s) { const el = $('#toast'); el.innerHTML = t + (s ? `<small>${s}</small>` : ''); el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 1800); }
 function placeBike() {
@@ -691,10 +938,11 @@ function ui() {
   if (sg) { const axis = Math.abs(Math.sin(st.th - sg.a)) < .7 ? 0 : 1; const [c, left] = sigState(sg, axis); L.style.display = 'flex'; L.querySelectorAll('i').forEach((el, k) => el.classList.toggle('on', [0, 1, 2][k] === c)); $('#lightT').textContent = Math.ceil(left) + ' 秒・' + Math.round(sd) + ' 公尺'; }
   else L.style.display = 'none';
   knob.style.left = (42 + st.steer * 40) + 'px';
+  jobUI();
 }
 function frame(t) {
   const dt = Math.min(.05, (t - last) / 1000); last = t;
-  if (running) step(dt);
+  if (running) { step(dt); npcStep(dt); }
   placeBike(); if (!window.__camLock) placeCam(dt); else { camera.position.copy(camPos); camera.lookAt(camLook); }
   skyDome.position.copy(camera.position);
   for (const b of blades) b.rotation.z -= dt * 1.4;
@@ -704,11 +952,12 @@ function frame(t) {
   if ((uiT -= dt) < 0) { uiT = .1; ui(); drawMini(); }
   audioStep();
   renderer.render(scene, camera);
+  if (photoReq) doPhoto();
   requestAnimationFrame(frame);
 }
 updateSky(); placeBike(); placeCam(0, true);
 requestAnimationFrame(frame);
-window.__rd = { st, D, SIG, sigState, hAt, roadAt, respawn, nHouse, keys, sim: (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) step(dt); placeBike(); placeCam(0, true); ui(); drawMini(); }, cam: (x, y, z, lx, ly, lz) => { camPos.set(x, z, -y); camLook.set(lx, lz, -ly); }, info: () => ({ houses: nHouse, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
+window.__rd = { npcs, get job() { return job; }, offers: () => offers, makeOffers, startJob, MISS, takePhoto, get money() { return money; }, showJobs, showMiss, showShop, st, D, SIG, sigState, hAt, roadAt, respawn, nHouse, keys, sim: (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) step(dt); placeBike(); placeCam(0, true); ui(); drawMini(); }, cam: (x, y, z, lx, ly, lz) => { camPos.set(x, z, -y); camLook.set(lx, lz, -ly); }, info: () => ({ houses: nHouse, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
 
 // ---------------- 開始、選單、返回鍵 ----------------
 $('#go').disabled = false; $('#go').textContent = '開始騎';
@@ -718,11 +967,13 @@ const menu = $('#menu');
 $('#menuB').onclick = () => { menu.style.display = 'flex'; };
 $('#mClose').onclick = () => { menu.style.display = 'none'; };
 $('#mRespawn').onclick = () => { respawn(); placeCam(0, true); menu.style.display = 'none'; };
+$('#mJob').onclick = showJobs; $('#mMiss').onclick = showMiss; $('#mShop').onclick = showShop;
+$('#cam').onclick = takePhoto; setMoney(money);
 $('#mSound').onclick = () => { soundOn = !soundOn; $('#mSound').textContent = '聲音：' + (soundOn ? '開' : '關'); if (soundOn) audioOn(); };
 history.pushState({ v: 'base' }, '');
 let backAt = 0;
 addEventListener('popstate', () => {
-  if (menu.style.display === 'flex') { menu.style.display = 'none'; history.pushState({ v: 'base' }, ''); return; }
+  if (menu.style.display === 'flex' || panel.style.display === 'flex') { menu.style.display = 'none'; closePanel(); history.pushState({ v: 'base' }, ''); return; }
   if (Date.now() - backAt < 2000) { history.back(); return; }
   backAt = Date.now(); msg('再按一次返回鍵離開'); history.pushState({ v: 'base' }, '');
 });
