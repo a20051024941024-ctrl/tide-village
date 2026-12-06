@@ -57,6 +57,45 @@ h2{margin:0 0 6px;font-size:22px}
 .card.sel{transform:translateY(-12px);box-shadow:0 0 0 4px #ffd23f,0 6px 0 var(--ink)}
 .card.cant{filter:grayscale(.7) brightness(.85)}
 .card.rare{background:linear-gradient(#fff8e6,#ffe9a8)}
+/* 對戰桌 */
+#arena{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.opp{position:relative;height:96px;display:flex;align-items:flex-end;justify-content:center}
+.opp .who{width:92px;height:92px;position:absolute;left:50%;transform:translateX(-50%);bottom:-6px;animation:bob 2.4s ease-in-out infinite;filter:drop-shadow(0 4px 0 #0005)}
+.opp .ohp{position:absolute;left:8px;right:8px;top:0;display:flex;align-items:center;gap:6px;background:#fff8e6;border:3px solid var(--ink);border-radius:12px;padding:2px 8px;font-size:13px;font-weight:900}
+.opp .bubble{position:absolute;right:6px;top:34px;max-width:42%;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:5px 9px;font-weight:800;font-size:13px;z-index:3;animation:pop .3s}
+.opp .bubble:before{content:"";position:absolute;left:-12px;top:12px;border:7px solid transparent;border-right-color:var(--ink)}
+@keyframes bob{50%{transform:translateX(-50%) translateY(-5px)}}
+.stage{position:relative;perspective:760px;perspective-origin:50% 0%;margin:0 4px;height:296px}
+.table{position:absolute;inset:0;transform:rotateX(30deg);transform-origin:50% 40%;transform-style:preserve-3d;background:linear-gradient(#8a5a3a,#6e4630);border:6px solid var(--ink);border-radius:22px;padding:10px 10px;box-shadow:0 14px 0 #3a2418}
+.table.shake{animation:shk .35s}
+@keyframes shk{20%{translate:-6px 0}40%{translate:6px 0}60%{translate:-4px 0}80%{translate:3px 0}}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;transform-style:preserve-3d}
+.mat{position:relative;height:108px;border-radius:12px;background-size:100% 100%;transform-style:preserve-3d;box-shadow:inset 0 0 0 3px #0002}
+.mat.hot{outline:5px solid #ffd23f;outline-offset:-2px;animation:glow .8s ease-in-out infinite alternate}
+@keyframes glow{to{outline-color:#fff6a0}}
+.tlabels{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:6px 0}
+.tlabels span{text-align:center;font-weight:900;color:#fff;border:3px solid var(--ink);border-radius:8px;font-size:12px}
+.fig{position:absolute;left:50%;bottom:16%;width:78px;height:78px;margin-left:-39px;transform:rotateX(-30deg);transform-origin:50% 100%;transform-style:preserve-3d}
+.fig .body{width:100%;height:100%;animation:idle 1.8s ease-in-out infinite}
+.fig.en .body svg{transform:scaleX(-1)}
+.fig .shadow{position:absolute;left:14%;right:14%;bottom:-4px;height:14px;border-radius:50%;background:#0005}
+.fig .tag{position:absolute;left:-10px;right:-10px;bottom:-4px;display:flex;justify-content:space-between;font-weight:900;font-size:13px;transform:translateZ(2px)}
+.fig .tag b{background:#fff;border:2.5px solid var(--ink);border-radius:9px;padding:0 4px}.fig .tag b.atk{background:#ffcf9a}.fig .tag b.hp{background:#ff9aa8}
+.fig .star{position:absolute;top:-6px;right:-4px;font-style:normal;color:#ffd23f;font-size:20px;-webkit-text-stroke:1.5px var(--ink)}
+.fig .fl{position:absolute;top:-10px;left:50%;transform:translateX(-50%);font-style:normal;font-weight:900;font-size:11px;background:#c98aff;color:#fff;border:2px solid var(--ink);border-radius:8px;padding:0 5px}
+.fig.flipped .body{filter:drop-shadow(0 0 8px #c98aff) drop-shadow(0 0 3px #fff)}
+.fig.pop{animation:summon .5s cubic-bezier(.2,1.8,.4,1)}
+@keyframes summon{from{transform:rotateX(-30deg) translateY(-50px) scale(.2);opacity:0}}
+@keyframes idle{50%{transform:translateY(-4px) scaleY(1.03)}}
+.fig.pl.lunge{animation:lungeUp .5s}
+.fig.en.lunge{animation:lungeDown .5s}
+@keyframes lungeUp{40%{transform:rotateX(-30deg) translateY(-120px) scale(1.15)}}
+@keyframes lungeDown{40%{transform:rotateX(-30deg) translateY(120px) scale(1.15)}}
+.bld{position:absolute;right:4px;top:4px;width:34px;height:34px;transform:rotateX(-30deg);transform-origin:50% 100%;filter:drop-shadow(0 3px 0 #0006)}
+.fan{position:relative;display:flex;justify-content:center;height:150px;margin-top:4px;padding-bottom:env(safe-area-inset-bottom)}
+.fc{width:54px;flex:none;transform:translateY(var(--y)) rotate(var(--r));transform-origin:50% 120%;transition:transform .15s}
+.fc .card{width:94px;margin-left:-20px}
+.fc:has(.sel){transform:translateY(-22px) rotate(0)}
 /* 戰鬥 */
 #battle{flex:1;display:flex;flex-direction:column;padding:6px 8px 0;margin:0 6px;background:#2b2118cc;border:4px solid var(--ink);border-radius:18px 18px 0 0}
 .foe{display:flex;align-items:center;gap:8px;background:#fff8e6e6;border:3.5px solid var(--ink);border-radius:14px;padding:4px 8px;margin-bottom:4px}
@@ -77,7 +116,7 @@ h2{margin:0 0 6px;font-size:22px}
 .bslot svg{width:20px;height:20px}
 .terr{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:3px 0}
 .terr span{text-align:center;font-weight:900;color:#fff;border:3px solid var(--ink);border-radius:9px;padding:1px 0;font-size:13px}
-.me{display:flex;align-items:center;gap:8px;margin-top:4px;color:#fff;font-weight:900}
+.me{position:relative;z-index:60;display:flex;align-items:center;gap:8px;margin:20px 10px 0;color:#fff;font-weight:900;background:#2b2118cc;border-radius:12px;padding:4px 8px}
 .me .bar i{background:#5ad07a}
 .energy{display:flex;gap:3px}.energy i{width:18px;height:18px;border-radius:50%;background:#7ad0ff;border:3px solid var(--ink)}.energy i.off{background:#0004}
 .hand{display:flex;gap:6px;overflow-x:auto;padding:14px 4px calc(8px + env(safe-area-inset-bottom));min-height:162px}
@@ -227,7 +266,7 @@ function startBattle(kind) {
     sel: null, busy: false, log: '' };
   seen(lead);
   for (let i = 0; i < 4; i++) draw('me'); for (let i = 0; i < 3; i++) draw('foe');
-  myTurn();
+  say('start'); myTurn();
 }
 function draw(side) { const S = B[side]; if (!S.deck.length) { S.deck = shuffle(S.disc); S.disc = []; } if (!S.deck.length || S.hand.length >= 7) return; S.hand.push(S.deck.pop()); }
 function myTurn() {
@@ -237,36 +276,70 @@ function myTurn() {
   B.log = B.turn === 1 ? '點手牌，再點要放的地方。點自己的異獸可以「翻開」用技能（翻開的這回合不攻擊）。' : '';
   renderBattle();
 }
+// 地形墊：小小的地形模型（從斜上方看）
+const MAT = {};
+function matBG(t) {
+  if (MAT[t]) return MAT[t];
+  const K = '#2b2118'; let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none">`;
+  if (t === '山') { s += `<rect width="100" height="100" fill="#9cc36a"/><path d="M0 70 Q20 55 40 68 T80 62 T100 66 V100 H0Z" fill="#86b257"/>`; for (const [x, y, r] of [[18, 30, 9], [70, 24, 12], [50, 80, 8], [86, 74, 7]]) s += `<path d="M${x - r} ${y + r * .6} L${x} ${y - r} L${x + r} ${y + r * .6}Z" fill="#8a8f7a" stroke="${K}" stroke-width="2"/><path d="M${x - r * .35} ${y - r * .3} L${x} ${y - r} L${x + r * .35} ${y - r * .3}Z" fill="#fff"/>`; }
+  if (t === '海') { s += `<rect width="100" height="100" fill="#4fa3d8"/>`; for (let y = 10; y < 100; y += 16) s += `<path d="M0 ${y} Q12.5 ${y - 6} 25 ${y} T50 ${y} T75 ${y} T100 ${y}" fill="none" stroke="#bfe6ff" stroke-width="3"/>`; s += `<ellipse cx="80" cy="80" rx="12" ry="6" fill="#f2dc9a" stroke="${K}" stroke-width="2"/>`; }
+  if (t === '林') { s += `<rect width="100" height="100" fill="#4f9a5a"/>`; for (const [x, y] of [[14, 18], [40, 10], [72, 16], [88, 44], [12, 62], [30, 88], [70, 86], [90, 82]]) s += `<circle cx="${x}" cy="${y}" r="9" fill="#2f7a44" stroke="${K}" stroke-width="2"/><circle cx="${x - 3}" cy="${y - 3}" r="3" fill="#5fb06a"/>`; }
+  if (t === '荒') { s += `<rect width="100" height="100" fill="#e6b860"/><path d="M0 40 Q30 30 60 42 T100 36" fill="none" stroke="#c9963e" stroke-width="4"/><path d="M0 75 Q30 65 60 78 T100 70" fill="none" stroke="#c9963e" stroke-width="4"/>`; for (const [x, y] of [[20, 20], [78, 58], [40, 88]]) s += `<path d="M${x} ${y + 8} v-14 m0 6 h-5 v-5 m5 3 h5 v-6" fill="none" stroke="#5a8a3a" stroke-width="4" stroke-linecap="round"/>`; }
+  s += `<rect x="1.5" y="1.5" width="97" height="97" rx="8" fill="none" stroke="${K}" stroke-width="3"/></svg>`;
+  return MAT[t] = `url('data:image/svg+xml;utf8,${encodeURIComponent(s)}')`;
+}
+const TALK = {
+  start: ['上了這節車廂，就別想走！', '又來一個送死的？', '讓你看看這段路誰說了算！', '我的異獸可是很餓的喔～'],
+  kill: ['嘿嘿，吃掉了！', '太弱啦！', '下一隻是誰？', '這就是實力的差距！'],
+  lose: ['可、可惡！', '那是我最喜歡的一隻耶！', '你剛剛一定是作弊！', '好啦算你厲害……一點點。'],
+  hurt: ['唔！', '有本事再來啊！', '一點都不痛！……好痛。'],
+  low: ['等一下，我還沒準備好！', '不、不要過來！', '我們可以談談嗎？'],
+};
+function say(kind) { if (!B) return; B.say = pickOne(TALK[kind]); B.sayT = Date.now(); }
 function renderBattle() {
   const me = B.me, foe = B.foe, ld = CARDS[B.lead], sel = B.sel != null ? CARDS[me.hand[B.sel].id] : null;
-  const laneHTML = (side, i) => { const L = B[side].lanes[i], hotC = side === 'me' && sel && sel.k === 'c', hotT = side === 'foe' && sel && sel.k === 's' && sel.tgt === 'foe' && L.c, hotB = side === 'me' && sel && sel.k === 'b' && !L.b;
-    const card = L.c ? cardHTML(L.c.id, L.c.up, L.c.flip ? 'flip' : '', { a: L.c.a + L.c.tmp, h: L.c.h }) : '';
-    const bs = `<div class="bslot ${L.b ? 'has' : ''} ${hotB ? 'hot' : ''}" data-b="${side}${i}">${L.b ? artSVG(CARDS[L.b].art, '20px') + CARDS[L.b].n : ''}</div>`;
-    return `<div class="lane">${side === 'me' ? '' : bs}<div class="slot ${hotC || hotT ? 'hot' : ''}" id="s-${side}${i}" data-s="${side}${i}">${card}</div>${side === 'me' ? bs : ''}</div>`; };
-  $('#main').innerHTML = `<div id="battle">
-    <div class="foe"><div class="pic">${artSVG(ld.art, '42px')}</div><div style="flex:1"><b>${B.kind === 'boss' ? '👑 ' : B.kind === 'elite' ? '😈 ' : ''}${ld.n}${B.kind === 'boss' ? '（魔王）' : '的群體'}</b><div class="bar"><i style="width:${foe.hp / foe.max * 100}%"></i></div></div><b id="foeHp">❤ ${foe.hp}</b></div>
-    <div class="lanes">${[0, 1, 2].map(i => laneHTML('foe', i)).join('')}</div>
-    <div class="terr">${B.terr.map(t => `<span style="background:${TC[t]}">${t}</span>`).join('')}</div>
-    <div class="lanes">${[0, 1, 2].map(i => laneHTML('me', i)).join('')}</div>
-    <div class="me"><span id="meHp">❤ ${me.hp}</span><div class="bar"><i style="width:${me.hp / me.max * 100}%"></i></div><div class="energy">${[...Array(5)].map((_, k) => k < me.en ? '<i></i>' : k < Math.min(3 + Math.floor(B.turn / 3), 5) ? '<i class="off"></i>' : '').join('')}</div><button class="endbtn" id="endT" ${B.busy ? 'disabled' : ''}>結束回合</button></div>
+  const mat = (side, i) => {
+    const L = B[side].lanes[i], t = B.terr[i];
+    const hot = (side === 'me' && sel && (sel.k === 'c' || (sel.k === 'b' && !L.b))) || (side === 'foe' && sel && sel.k === 's' && sel.tgt === 'foe' && L.c);
+    let fig = '';
+    if (L.c) { const cd = CARDS[L.c.id];
+      fig = `<div class="fig ${side === 'me' ? 'pl' : 'en'} ${L.c.flip ? 'flipped' : ''} ${L.c.fresh ? 'pop' : ''}" id="f-${side}${i}"><div class="shadow"></div><div class="body">${artSVG(cd.art, '100%')}</div>
+        <div class="tag"><b class="atk">⚔${L.c.a + L.c.tmp}</b><b class="hp">❤${L.c.h}</b></div>${L.c.match ? '<i class="star">★</i>' : ''}${L.c.flip ? '<i class="fl">翻開</i>' : ''}</div>`;
+      L.c.fresh = false; }
+    const bld = L.b ? `<div class="bld">${artSVG(CARDS[L.b].art, '100%')}</div>` : '';
+    return `<div class="mat ${hot ? 'hot' : ''}" id="s-${side}${i}" data-s="${side}${i}" style="background-image:${matBG(t)}">${bld}${fig}</div>`;
+  };
+  const talk = B.say && Date.now() - B.sayT < 3500 ? `<div class="bubble">${B.say}</div>` : '';
+  const n = me.hand.length, mid = (n - 1) / 2;
+  $('#main').innerHTML = `<div id="arena">
+    <div class="opp"><div class="who">${artSVG(ld.art, '100%')}</div>${talk}
+      <div class="ohp"><b>${B.kind === 'boss' ? '👑 ' : B.kind === 'elite' ? '😈 ' : ''}${ld.n}</b><div class="bar"><i style="width:${Math.max(0, foe.hp) / foe.max * 100}%"></i></div><b id="foeHp">❤ ${foe.hp}</b></div></div>
+    <div class="stage"><div class="table" id="table">
+      <div class="row">${[0, 1, 2].map(i => mat('foe', i)).join('')}</div>
+      <div class="tlabels">${B.terr.map(t => `<span style="background:${TC[t]}">${t}</span>`).join('')}</div>
+      <div class="row">${[0, 1, 2].map(i => mat('me', i)).join('')}</div>
+    </div></div>
+    <div class="me"><span id="meHp">❤ ${me.hp}</span><div class="bar"><i style="width:${Math.max(0, me.hp) / me.max * 100}%"></i></div><div class="energy">${[...Array(5)].map((_, k) => k < me.en ? '<i></i>' : k < Math.min(3 + Math.floor(B.turn / 3), 5) ? '<i class="off"></i>' : '').join('')}</div><button class="endbtn" id="endT" ${B.busy ? 'disabled' : ''}>結束回合</button></div>
     <div class="log">${B.log}</div>
-    <div class="hand">${me.hand.map((c, i) => `<div data-h="${i}">${cardHTML(c.id, c.up, (B.sel === i ? 'sel ' : '') + (CARDS[c.id].c > me.en ? 'cant' : ''))}</div>`).join('')}</div></div>`;
+    <div class="fan">${me.hand.map((c, i) => { const o = i - mid; return `<div data-h="${i}" class="fc" style="--r:${o * 6}deg;--y:${Math.abs(o) * 6}px;z-index:${B.sel === i ? 50 : 10 + i}">${cardHTML(c.id, c.up, (B.sel === i ? 'sel ' : '') + (CARDS[c.id].c > me.en ? 'cant' : ''))}</div>`; }).join('')}</div></div>`;
   $('#endT').onclick = endTurn;
   document.querySelectorAll('[data-h]').forEach(el => el.onclick = () => { if (B.busy) return; const i = +el.dataset.h, cd = CARDS[me.hand[i].id];
     if (cd.c > me.en) { msg('能量不夠'); return; }
     if (cd.k === 's' && !cd.tgt) { castSpell(i); return; }
     B.sel = B.sel === i ? null : i; renderBattle(); });
   document.querySelectorAll('[data-s]').forEach(el => el.onclick = () => clickSlot(el.dataset.s.slice(0, -1), +el.dataset.s.slice(-1)));
-  document.querySelectorAll('[data-b]').forEach(el => el.onclick = () => clickB(el.dataset.b.slice(0, -1), +el.dataset.b.slice(-1)));
 }
+function shake() { const t = document.getElementById('table'); if (!t) return; t.classList.remove('shake'); void t.offsetWidth; t.classList.add('shake'); }
 function pay(i) { const c = B.me.hand.splice(i, 1)[0]; B.me.en -= CARDS[c.id].c; B.me.disc.push(c); B.sel = null; return c; }
 function clickSlot(side, i) {
   if (B.busy) return; const me = B.me, L = B[side].lanes[i];
   if (B.sel != null) { const cd = CARDS[me.hand[B.sel].id];
-    if (cd.k === 'c' && side === 'me') { const c = pay(B.sel); me.disc.pop(); if (L.c) me.disc.push({ id: L.c.id, up: L.c.up }); L.c = mkUnit(c.id, c.up, B.terr[i]); L.c.card = c; applyBld('me', i); if (L.c.match) msg(`${cd.n} 在「${B.terr[i]}」地形，攻擊和血 +1！`); renderBattle(); return; }
+    if (cd.k === 'b' && side === 'me') { if (L.b) { msg('這塊地已經有建築了'); return; } const c = pay(B.sel); L.b = c.id; applyBld('me', i); renderBattle(); return; }
+    if (cd.k === 'c' && side === 'me') { const c = pay(B.sel); me.disc.pop(); if (L.c) me.disc.push({ id: L.c.id, up: L.c.up }); L.c = mkUnit(c.id, c.up, B.terr[i]); L.c.card = c; L.c.fresh = true; applyBld('me', i); if (L.c.match) msg(`${cd.n} 在「${B.terr[i]}」地形，攻擊和血 +1！`); renderBattle(); return; }
     if (cd.k === 's' && cd.tgt === 'foe' && side === 'foe' && L.c) { const idx = B.sel; if (cd.art === 'wind' && L.c.h > 4) { msg('這隻太強了，吹不走'); return; } pay(idx); spellOn(cd, 'foe', i); return; }
     return;
   }
+  if (B.sel != null) return;
   if (side === 'me' && L.c && !L.c.flip) { const ab = AB[CARDS[L.c.id].ab]; popup(`<h2>翻開 ${CARDS[L.c.id].n}？</h2><p>${ab.n}：${ab.d}</p><p class="small">翻開之後，這回合它不會攻擊。</p><button class="big" id="doF">翻開！</button><button class="big gray" id="noF">算了</button>`); $('#doF').onclick = () => { closePop(); flip('me', i); }; $('#noF').onclick = closePop; }
 }
 function clickB(side, i) { if (B.busy || B.sel == null || side !== 'me') return; const cd = CARDS[B.me.hand[B.sel].id]; if (cd.k !== 'b' || B.me.lanes[i].b) return; const c = pay(B.sel); B.me.lanes[i].b = c.id; applyBld('me', i); renderBattle(); }
@@ -290,15 +363,15 @@ function flip(side, i) {
   if (ab === 'swift') hurtHero(side === 'me' ? 'foe' : 'me', 2);
   if (side === 'me') renderBattle();
 }
-function hurtUnit(side, i, n) { const L = B[side].lanes[i]; if (!L.c) return; L.c.h -= n; floatTxt('s-' + side + i, '-' + n); if (L.c.h <= 0) { B[side].disc.push({ id: L.c.id, up: L.c.up }); L.c = null; } }
-function hurtHero(side, n) { B[side].hp -= n; floatTxt(side === 'me' ? 'meHp' : 'foeHp', '-' + n); }
+function hurtUnit(side, i, n) { const L = B[side].lanes[i]; if (!L.c) return; L.c.h -= n; floatTxt('s-' + side + i, '-' + n); if (L.c.h <= 0) { B[side].disc.push({ id: L.c.id, up: L.c.up }); L.c = null; say(side === 'me' ? 'kill' : 'lose'); } }
+function hurtHero(side, n) { B[side].hp -= n; floatTxt(side === 'me' ? 'meHp' : 'foeHp', '-' + n); shake(); if (side === 'foe') say(B.foe.hp < B.foe.max * .3 ? 'low' : 'hurt'); }
 function floatTxt(id, t, g) { const el = document.getElementById(id); if (!el) return; const r = el.getBoundingClientRect(); const d = document.createElement('div'); d.className = 'dmg' + (g ? ' g' : ''); d.textContent = t; d.style.left = (r.left + r.width / 2 - 14) + 'px'; d.style.top = (r.top + r.height / 3) + 'px'; d.style.position = 'fixed'; document.body.appendChild(d); setTimeout(() => d.remove(), 800); }
 async function attackPhase(side) {
   const S = B[side], oside = side === 'me' ? 'foe' : 'me', O = B[oside];
   for (let i = 0; i < 3; i++) {
     const u = S.lanes[i].c; if (!u || u.flip) continue; const dmg = u.a + u.tmp;
-    const el = document.getElementById('s-' + side + i); if (el) { el.style.setProperty('--dy', side === 'me' ? '-16px' : '16px'); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
-    await sleep(220);
+    const el = document.getElementById('f-' + side + i); if (el) { el.classList.remove('lunge'); void el.offsetWidth; el.classList.add('lunge'); }
+    await sleep(260);
     if (O.lanes[i].c) { hurtUnit(oside, i, dmg); } else hurtHero(oside, dmg);
     renderBattle(); await sleep(260);
     if (B.foe.hp <= 0 || B.me.hp <= 0) return;
@@ -321,7 +394,7 @@ async function foeTurn() {
     if (x.cd.k === 'c') {
       const empty = [0, 1, 2].filter(i => !F.lanes[i].c); if (!empty.length) { F.hand.splice(x.i, 1); F.disc.push(x.c); continue; }
       const i = empty.sort((a, b) => ((me.lanes[b].c ? 1 : 0) - (me.lanes[a].c ? 1 : 0)) || ((B.terr[b] === x.cd.t) - (B.terr[a] === x.cd.t)))[0];
-      F.hand.splice(x.i, 1); F.en -= x.cd.c; F.lanes[i].c = mkUnit(x.c.id, x.c.up, B.terr[i]); applyBld('foe', i); seen(x.c.id);
+      F.hand.splice(x.i, 1); F.en -= x.cd.c; F.lanes[i].c = mkUnit(x.c.id, x.c.up, B.terr[i]); F.lanes[i].c.fresh = true; applyBld('foe', i); seen(x.c.id);
     } else if (x.cd.k === 's') {
       const tg = [0, 1, 2].filter(i => me.lanes[i].c).sort((a, b) => me.lanes[b].c.a - me.lanes[a].c.a)[0];
       F.hand.splice(x.i, 1); F.en -= x.cd.c; F.disc.push(x.c); if (x.cd.art === 'thunder' && tg != null) hurtUnit('me', tg, 3); else if (x.cd.art === 'heal') F.hp = Math.min(F.max, F.hp + 5);
