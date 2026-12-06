@@ -152,7 +152,7 @@ nav button .dot{position:absolute;top:4px;left:56%;background:var(--bad);color:#
 <div id="cheer"><img alt=""></div>
 <script>
 'use strict';
-const VER = '1796577347';
+const VER = '1796577539';
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => { v = v.trim(); if (/^\d+$/.test(v) && v !== VER && !sessionStorage.getItem('shift_reload_' + v)) { sessionStorage.setItem('shift_reload_' + v, 1); location.replace(location.pathname + '?v=' + v); } }).catch(() => { });
 
 /* ---------- 小工具 ---------- */
@@ -342,7 +342,7 @@ function renderPay() { const G = groups(), A = G.filter(g => g.due > 0 && !g.pay
 function renderSet() { $('#main').innerHTML = `<div class="card"><h3>場地</h3>${S.places.map(p => `<div class="row" data-act="place" data-id="${p.id}"><i class="bar" style="background:${COLORS[p.color % COLORS.length]}"></i><div class="rt"><b>${esc(p.name)}</b><span>時薪 ${money(p.rate)} 元　${CYC[p.cycle]}${p.brk ? `　休息扣 ${p.brk} 分` : ''}</span></div><div class="rm muted">›</div></div>`).join('') || '<div class="empty">還沒有場地。</div>'}<button class="btn ghost wide" data-act="place">加一個場地</button></div>
   <div class="card"><h3>這個月想賺多少</h3><div class="inl"><input id="goal" type="number" inputmode="numeric" placeholder="不設定就留空" value="${S.goal || ''}"><button class="btn sm" data-act="goal">存</button></div><div class="small muted" style="margin-top:6px">首頁會顯示離目標還差多少。</div></div>
   <div class="card"><h3>備份</h3><div class="small muted">記錄只存在這支手機的瀏覽器裡。清除瀏覽器資料或換手機就會不見，偶爾備份一下。</div><div class="btns"><button class="btn sm ghost" data-act="exp">下載備份檔</button><button class="btn sm ghost" data-act="expCopy">複製備份文字</button></div><div class="btns"><button class="btn sm ghost" data-act="imp">從備份檔還原</button><button class="btn sm ghost" data-act="impText">貼上備份文字還原</button></div><input id="impFile" type="file" accept=".json,application/json,text/plain" hidden></div>
-  <div class="card"><h3>帳號（可不用）</h3>${ME ? `<div class="small muted">已登入：<b style="color:var(--ink)">${esc((ME.user_metadata || {}).login || '')}</b>。改了東西會自己存到雲端；換手機用同一個名稱和密碼登入，記錄就回來了。</div><div class="btns"><button class="btn sm ghost" data-act="acSync">現在同步</button><button class="btn sm ghost" data-act="acOut">登出</button></div>` : `<div class="small muted">不登入也能用。想換手機也看得到記錄，才需要帳號。名稱和密碼自己取，不用信箱；密碼忘了沒辦法找回來，要記好。</div><label>名稱<input id="aN" type="text" maxlength="20" autocomplete="username" autocapitalize="off"></label><label>密碼（至少 6 個字）<input id="aP" type="password" maxlength="40" autocomplete="current-password"></label><div class="btns"><button class="btn sm" data-act="acNew">第一次用，建立帳號</button><button class="btn sm ghost" data-act="acIn">已經有帳號，登入</button></div>`}</div>
+  <div class="card"><h3>帳號（可不用）</h3>${ME ? `<div class="small muted">已登入：<b style="color:var(--ink)">${esc((ME.user_metadata || {}).login || '')}</b>。改了東西會自己存到雲端；換手機用同一個名稱和密碼登入，記錄就回來了。</div><div class="btns"><button class="btn sm ghost" data-act="acSync">現在同步</button><button class="btn sm ghost" data-act="acOut">登出</button></div>` : `<div class="small muted">不登入也能用。想換手機也看得到記錄，才需要帳號。名稱和密碼自己取，不用信箱；密碼忘了沒辦法找回來，要記好。</div><label>名稱<input id="aN" type="text" maxlength="20" autocomplete="username" autocapitalize="off"></label><label>密碼（至少 6 個字）<span class="inl" style="margin-top:4px"><input id="aP" type="password" maxlength="40" autocomplete="current-password"><button type="button" class="btn sm ghost" data-act="acEye">看密碼</button></span></label><div class="btns"><button class="btn sm" data-act="acNew">第一次用，建立帳號</button><button class="btn sm ghost" data-act="acIn">已經有帳號，登入</button></div>`}</div>
   <div class="card"><h3>全部清掉</h3><div class="small muted">場地、班、對帳記錄全部刪掉，沒辦法復原。</div><div class="btns"><button class="btn red sm" data-act="wipe">刪掉所有記錄</button></div></div>
   <div class="foot small muted">接班記帳本　版本 ${VER}</div>`; }
 
@@ -598,6 +598,7 @@ const A = {
   copy: async d => { const g = groups().find(x => x.k === d.k); if (!g) return; if (!g.done.length) return toast('這一期還沒有做完的班'); toast(await copyText(detailText(g)) ? '明細複製了，可以直接貼到 LINE' : '複製失敗'); },
   /* 帳號 */
   acNew: () => acGo(false), acIn: () => acGo(true),
+  acEye: (d, el) => { const i = $('#aP'), show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.textContent = show ? '藏起來' : '看密碼'; },
   acSync: async () => { try { const r = await reconcile(); render(); toast({ up: '手機上的傳到雲端了', down: '換成雲端的記錄了', same: '兩邊一樣，不用動', keep: '先不動' }[r]); } catch (e) { toast(acErr(e), 4000); } },
   acOut: async () => { if (!confirm('要登出嗎？手機上的記錄會留著。')) return; try { await sb.auth.signOut(); } catch (e) { } ME = null; lsDel('shift_synced'); lsDel('shift_dirty'); render(); toast('登出了'); },
   /* 設定 */
