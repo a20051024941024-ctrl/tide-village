@@ -152,7 +152,7 @@ nav button .dot{position:absolute;top:4px;left:56%;background:var(--bad);color:#
 <div id="cheer"><img alt=""></div>
 <script>
 'use strict';
-const VER = '1796575918';
+const VER = '1796576135';
 fetch('version.txt?' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => { v = v.trim(); if (/^\d+$/.test(v) && v !== VER && !sessionStorage.getItem('shift_reload_' + v)) { sessionStorage.setItem('shift_reload_' + v, 1); location.replace(location.pathname + '?v=' + v); } }).catch(() => { });
 
 /* ---------- 小工具 ---------- */
@@ -350,7 +350,7 @@ function drawShift() { const f = F, ed = !!f.id, t = today(); let days = '';
   <div class="two"><label>幾點上班${tIn('fS', f.s)}</label><label>幾點下班${f.mark === 'done' || f.st === 'done' ? '' : '（可先空著）'}${tIn('fE', f.e, f.mark === 'done' && !f.e)}</label></div>
   ${rec.length ? `<div class="chips">${rec.map(([s, e]) => `<button type="button" class="chip sm" data-act="fTime" data-s="${s}" data-e="${e}">${e ? `${s}–${e}` : `${s} 上班`}</button>`).join('')}</div>` : ''}
   <div class="two"><label>時薪（元）<input id="fR" type="number" inputmode="numeric" value="${f.r}"></label><label>休息要扣（分鐘）<input id="fB" type="number" inputmode="numeric" value="${f.b || ''}" placeholder="0"></label></div>
-  <label>備註（可不填）<input id="fN" type="text" maxlength="30" value="${esc(f.n)}" placeholder="例如：午宴、婚宴"></label>
+  <label>備註（可不填）<input id="fN" type="text" maxlength="30" value="${esc(f.n)}" placeholder=""></label>
   <div class="calc" id="fCalc"></div>
   <button class="btn wide" data-act="fSave">${ed ? '存起來' : '記下來'}</button>
   ${ed && !f.mark ? `<div class="btns">${f.st === 'plan' ? '<button class="btn sm ok" data-act="fMark" data-st="done">這班做完了</button><button class="btn sm red" data-act="fMark" data-st="cancel">這班取消了</button>' : f.st === 'cancel' ? '<button class="btn sm ghost" data-act="fMark" data-st="plan">恢復這一班</button>' : '<button class="btn sm ghost" data-act="fMark" data-st="plan">改回還沒做</button>'}<button class="btn sm red" data-act="fDel">刪掉</button></div>` : ''}`);
