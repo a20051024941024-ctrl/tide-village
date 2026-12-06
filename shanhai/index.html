@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>山海列車</title>
+<meta name="theme-color" content="#2d2340">
+<meta name="description" content="搭上沒有盡頭的列車，用卡牌收服山海經的異獸，看你能衝到第幾節車廂。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="山海列車">
+<meta property="og:description" content="搭上沒有盡頭的列車，用卡牌收服山海經的異獸，看你能衝到第幾節車廂。">
+<meta property="og:url" content="https://a20051024941024-ctrl.github.io/tide-village/shanhai/">
+<meta property="og:image" content="https://a20051024941024-ctrl.github.io/tide-village/shanhai/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--ink:#2b2118;--paper:#fff8e6;--山:#8fae5a;--海:#4fa3d8;--林:#3f9a5a;--荒:#d9a54a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#2d2340;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;color:var(--ink)}
+#app{position:fixed;inset:0;max-width:520px;margin:0 auto;display:flex;flex-direction:column}
+/* 車廂背景 */
+#bg{position:absolute;inset:0;z-index:0;overflow:hidden;background:#6b4a3a}
+#bg .win{position:absolute;top:calc(64px + env(safe-area-inset-top));left:4%;right:4%;height:130px;border-radius:18px;border:6px solid var(--ink);overflow:hidden;background:#9fd8ff}
+#bg .scene{position:absolute;inset:0;width:200%;animation:scroll 12s linear infinite}
+@keyframes scroll{to{transform:translateX(-50%)}}
+#bg .floor{position:absolute;left:0;right:0;bottom:0;height:42%;background:repeating-linear-gradient(90deg,#8a5a3a 0 40px,#7a4e32 40px 80px);border-top:6px solid var(--ink)}
+#bg .wall{position:absolute;inset:0;background:repeating-linear-gradient(0deg,#c96a4a 0 8px,#b85e42 8px 16px)}
+header{position:relative;z-index:2;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 6px;color:#fff;font-weight:800}
+header .car{background:var(--ink);border-radius:12px;padding:4px 10px;font-size:14px}
+header .pill{background:#0006;border-radius:12px;padding:4px 9px;font-size:13px}
+header .sp{flex:1}
+header button{background:#fff8e6;border:3px solid var(--ink);border-radius:10px;font-weight:800;font-size:13px;padding:3px 8px}
+#strip{position:relative;z-index:2;display:flex;gap:6px;padding:0 10px 6px;overflow:hidden}
+#strip span{flex:none;min-width:44px;height:30px;border:3px solid var(--ink);border-radius:8px;background:#fff8e6;display:flex;align-items:center;justify-content:center;font-size:16px}
+#strip span.now{background:#ffd23f}
+#strip span.boss{background:#ff7a7a}
+main{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;overflow:hidden}
+.panel{background:var(--paper);border:4px solid var(--ink);border-radius:18px;margin:8px 10px;padding:12px;box-shadow:0 5px 0 var(--ink)}
+.big{display:block;width:100%;border:4px solid var(--ink);border-radius:14px;padding:12px;font-size:18px;font-weight:900;background:#ffd23f;box-shadow:0 4px 0 var(--ink);margin-top:10px;color:var(--ink)}
+.big:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.big.gray{background:#e6dccb}.big:disabled{opacity:.45}
+h2{margin:0 0 6px;font-size:22px}
+.small{font-size:12.5px;color:#6a5a4a;line-height:1.55}
+/* 卡牌 */
+.card{position:relative;flex:none;width:94px;height:138px;border:3.5px solid var(--ink);border-radius:12px;background:var(--paper);box-shadow:0 3px 0 var(--ink);overflow:hidden;font-size:11px}
+.card .top{height:10px;background:var(--c,#ccc);border-bottom:3px solid var(--ink)}
+.card .cost{position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#7ad0ff;border:3px solid var(--ink);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;z-index:2}
+.card .tr{position:absolute;right:4px;top:13px;font-size:13px;font-weight:900;color:var(--c);text-shadow:0 0 2px #fff}
+.card .pic{height:56px;display:flex;align-items:center;justify-content:center;padding:2px 6px 0}
+.card .nm{text-align:center;font-weight:900;font-size:12.5px;line-height:1.1}
+.card .ab{text-align:center;font-size:9.5px;color:#6a5a4a;line-height:1.15;padding:1px 3px;height:23px;overflow:hidden;margin-top:1px}
+.card .st{position:absolute;bottom:3px;left:4px;right:4px;display:flex;justify-content:space-between;font-weight:900;font-size:13px}
+.card .st b{background:#fff;border:2.5px solid var(--ink);border-radius:9px;padding:0 5px}
+.card .st b.atk{background:#ffcf9a}.card .st b.hp{background:#ff9aa8}
+.card.sel{transform:translateY(-12px);box-shadow:0 0 0 4px #ffd23f,0 6px 0 var(--ink)}
+.card.cant{filter:grayscale(.7) brightness(.85)}
+.card.rare{background:linear-gradient(#fff8e6,#ffe9a8)}
+/* 戰鬥 */
+#battle{flex:1;display:flex;flex-direction:column;padding:6px 8px 0;margin:0 6px;background:#2b2118cc;border:4px solid var(--ink);border-radius:18px 18px 0 0}
+.foe{display:flex;align-items:center;gap:8px;background:#fff8e6e6;border:3.5px solid var(--ink);border-radius:14px;padding:4px 8px;margin-bottom:4px}
+.foe .pic{width:42px;height:42px}
+.bar{flex:1;height:14px;background:#0002;border:3px solid var(--ink);border-radius:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:#ff5a5a;transition:width .3s}
+.lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.lane{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px}
+.slot{width:100%;max-width:100px;height:122px;border:3px dashed #fff8;border-radius:12px;display:flex;align-items:center;justify-content:center;position:relative}
+.slot.hot{border-color:#ffd23f;background:#ffd23f33;border-style:solid}
+.slot .card{width:100%;height:100%;transform:scale(.96)}
+.slot .card .ab{display:none}
+.slot .card.flip{filter:sepia(.6) brightness(.9)}
+.slot .card.flip:after{content:"已翻開";position:absolute;inset:auto 0 26px;text-align:center;font-weight:900;font-size:11px;color:#fff;background:#0009}
+.bslot{width:100%;max-width:100px;height:26px;border:2.5px dashed #fff6;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;font-weight:800;gap:2px}
+.bslot.has{background:#fff8e6;border:2.5px solid var(--ink);color:var(--ink)}
+.bslot.hot{border-color:#ffd23f;background:#ffd23f44}
+.bslot svg{width:20px;height:20px}
+.terr{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:3px 0}
+.terr span{text-align:center;font-weight:900;color:#fff;border:3px solid var(--ink);border-radius:9px;padding:1px 0;font-size:13px}
+.me{display:flex;align-items:center;gap:8px;margin-top:4px;color:#fff;font-weight:900}
+.me .bar i{background:#5ad07a}
+.energy{display:flex;gap:3px}.energy i{width:18px;height:18px;border-radius:50%;background:#7ad0ff;border:3px solid var(--ink)}.energy i.off{background:#0004}
+.hand{display:flex;gap:6px;overflow-x:auto;padding:14px 4px calc(8px + env(safe-area-inset-bottom));min-height:162px}
+.hand::-webkit-scrollbar{display:none}
+.endbtn{border:4px solid var(--ink);border-radius:12px;background:#ff7a5a;color:#fff;font-weight:900;font-size:15px;padding:8px 12px;box-shadow:0 3px 0 var(--ink)}
+.log{color:#fff;font-size:12px;text-align:center;min-height:16px;text-shadow:0 1px 2px #000}
+.dmg{position:absolute;z-index:9;font-weight:900;font-size:24px;color:#ff3b3b;-webkit-text-stroke:2px #fff;animation:up .8s forwards;pointer-events:none}
+.dmg.g{color:#2bbf5a}
+@keyframes up{to{transform:translateY(-36px);opacity:0}}
+.hit{animation:hit .25s}
+@keyframes hit{50%{transform:translateY(var(--dy,-14px)) scale(1.05)}}
+.pick{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.pick .card{cursor:pointer}
+.deckv{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-height:62vh;overflow:auto}
+#pop{position:fixed;inset:0;z-index:20;background:#000a;display:none;align-items:center;justify-content:center;padding:14px}
+#pop .panel{max-width:480px;width:100%;max-height:90vh;overflow:auto}
+#msg{position:fixed;z-index:30;left:50%;top:40%;transform:translate(-50%,-50%);background:#2b2118ee;color:#fff;padding:10px 18px;border-radius:14px;font-weight:800;display:none;text-align:center}
+.title{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;text-align:center;color:#fff}
+.title h1{font-size:46px;margin:0;color:#ffd23f;-webkit-text-stroke:3px var(--ink);letter-spacing:4px}
+.title .row{display:flex;gap:6px;margin:12px 0}
+.title .row div{width:70px;height:70px;background:#fff8e6;border:3px solid var(--ink);border-radius:14px;padding:4px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bg"><div class="wall"></div><div class="win"><div class="scene" id="scene"></div></div><div class="floor"></div></div>
+  <header><span class="car" id="carN">山海列車</span><span class="pill" id="hpP">❤ 30</span><span class="pill" id="goldP">🪙 0</span><span class="sp"></span><button id="deckB">牌組</button></header>
+  <div id="strip"></div>
+  <main id="main"></main>
+</div>
+<div id="pop"><div class="panel" id="popIn"></div></div>
+<div id="msg"></div>
+<script src="art.js"></script>
+<script>
+// ======================= 卡牌資料 =======================
+const TERR = ['山', '海', '林', '荒'], TC = { 山: '#8fae5a', 海: '#4fa3d8', 林: '#3f9a5a', 荒: '#d9a54a' };
+const AB = {
+  zap: { n: '吐火', d: '對面受到 2 點傷害' }, heal: { n: '療傷', d: '主角回復 3 點血' }, shield: { n: '硬殼', d: '自己的血 +3' },
+  draw: { n: '靈感', d: '抽 1 張牌' }, energy: { n: '鼓氣', d: '這回合能量 +1' }, roar: { n: '怒吼', d: '敵方每隻 1 點傷害' },
+  rally: { n: '號召', d: '我方全部攻擊 +1（這回合）' }, swift: { n: '飛撲', d: '直接打敵方主角 2 點' },
+};
+// 異獸（名字和樣子照《山海經》的描述）
+const CARDS = {
+  zhuyan: { n: '朱厭', k: 'c', t: '山', c: 1, a: 2, h: 2, ab: 'rally', art: 'zhuyan', note: '白頭紅腳的猴子' },
+  xiezhi: { n: '獬豸', k: 'c', t: '山', c: 2, a: 2, h: 4, ab: 'shield', art: 'xiezhi', note: '一隻角，分得清是非' },
+  kui: { n: '夔', k: 'c', t: '山', c: 2, a: 2, h: 5, ab: 'roar', art: 'kui', note: '一隻腳，叫聲像打雷' },
+  qiongqi: { n: '窮奇', k: 'c', t: '山', c: 3, a: 4, h: 4, ab: 'swift', art: 'qiongqi', note: '長翅膀的老虎', r: 1 },
+  wenyao: { n: '文鰩魚', k: 'c', t: '海', c: 1, a: 1, h: 2, ab: 'swift', art: 'wenyao', note: '長鳥翅膀的魚' },
+  jingwei: { n: '精衛', k: 'c', t: '海', c: 1, a: 1, h: 1, ab: 'zap', art: 'jingwei', note: '銜石頭想把海填平的小鳥' },
+  xuangui: { n: '旋龜', k: 'c', t: '海', c: 2, a: 1, h: 6, ab: 'shield', art: 'xuangui', note: '鳥頭、蛇尾的烏龜' },
+  kun: { n: '鯤', k: 'c', t: '海', c: 4, a: 5, h: 7, ab: 'roar', art: 'kun', note: '大到不知道有幾千里的魚', r: 1 },
+  xingxing: { n: '狌狌', k: 'c', t: '林', c: 1, a: 1, h: 3, ab: 'draw', art: 'xingxing', note: '白耳朵，會走路' },
+  dangkang: { n: '當康', k: 'c', t: '林', c: 1, a: 1, h: 3, ab: 'heal', art: 'dangkang', note: '一出現就會豐收的豬' },
+  lushu: { n: '鹿蜀', k: 'c', t: '林', c: 2, a: 3, h: 3, ab: 'energy', art: 'lushu', note: '白頭、虎紋、紅尾巴的馬' },
+  jiuweihu: { n: '九尾狐', k: 'c', t: '林', c: 3, a: 3, h: 5, ab: 'heal', art: 'jiuweihu', note: '九條尾巴的狐狸', r: 1 },
+  jiao: { n: '狡', k: 'c', t: '荒', c: 1, a: 2, h: 2, ab: 'zap', art: 'jiao', note: '豹紋、牛角的狗' },
+  dijiang: { n: '帝江', k: 'c', t: '荒', c: 2, a: 2, h: 4, ab: 'draw', art: 'dijiang', note: '沒有臉、六隻腳、四片翅膀，很會跳舞' },
+  bifang: { n: '畢方', k: 'c', t: '荒', c: 2, a: 3, h: 2, ab: 'zap', art: 'bifang', note: '一隻腳的鳥，出現的地方會起火' },
+  taotie: { n: '饕餮', k: 'c', t: '荒', c: 4, a: 5, h: 6, ab: 'roar', art: 'taotie', note: '什麼都吃的大嘴巴', r: 1 },
+  zhulong: { n: '燭龍', k: 'c', t: '荒', c: 5, a: 6, h: 9, ab: 'rally', art: 'zhulong', note: '眼睛張開是白天、閉上是黑夜', r: 1 },
+  // 法術
+  thunder: { n: '天雷', k: 's', c: 2, art: 'thunder', d: '敵方一隻異獸受到 3 點傷害', tgt: 'foe' },
+  heal5: { n: '仙草', k: 's', c: 1, art: 'heal', d: '主角回復 5 點血' },
+  gale: { n: '狂風', k: 's', c: 2, art: 'wind', d: '吹走敵方一隻血 4 以下的異獸', tgt: 'foe' },
+  scroll: { n: '古書', k: 's', c: 1, art: 'scroll', d: '抽 2 張牌' },
+  // 建築（放在異獸下面）
+  wall: { n: '城牆', k: 'b', c: 1, art: 'wall', d: '這條路的異獸血 +3' },
+  tower: { n: '烽火台', k: 'b', c: 1, art: 'tower', d: '這條路的異獸攻擊 +1' },
+  altar: { n: '祭壇', k: 'b', c: 2, art: 'altar', d: '每回合開始主角回 1 血' },
+  shrine: { n: '山神廟', k: 'b', c: 2, art: 'shrine', d: '地形對了的話，攻擊和血再 +1' },
+};
+const REGION = [{ t: '山', n: '崑崙山段', boss: 'qiongqi' }, { t: '海', n: '東海段', boss: 'kun' }, { t: '林', n: '青丘森林段', boss: 'jiuweihu' }, { t: '荒', n: '大荒段', boss: 'taotie' }];
+const START = ['zhuyan', 'xingxing', 'wenyao', 'jiao', 'dangkang', 'jingwei', 'thunder', 'heal5', 'wall'];
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rnd = n => (Math.random() * n) | 0, pickOne = a => a[rnd(a.length)], shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1);[a[i], a[j]] = [a[j], a[i]]; } return a; };
+const msg = (t, ms = 1500) => { const m = $('#msg'); m.innerHTML = t; m.style.display = 'block'; clearTimeout(msg.t); msg.t = setTimeout(() => m.style.display = 'none', ms); };
+
+// ======================= 存檔 =======================
+const META = (() => { try { return JSON.parse(localStorage.getItem('shanhai_v1')) || {}; } catch (e) { return {}; } })();
+META.best = META.best || 0; META.runs = META.runs || 0; META.dex = META.dex || {};
+let RUN = META.run || null;
+function save() { META.run = RUN; try { localStorage.setItem('shanhai_v1', JSON.stringify(META)); } catch (e) { } }
+function seen(id, own) { if (!CARDS[id] || CARDS[id].k !== 'c') return; META.dex[id] = Math.max(META.dex[id] || 0, own ? 2 : 1); }
+
+// ======================= 車廂 =======================
+const regionOf = n => REGION[Math.floor((n - 1) / 10) % 4], loop = n => Math.floor((n - 1) / 40);
+function carType(n) {
+  if (n % 10 === 0) return 'boss'; if (n === 1) return 'fight';
+  const r = Math.random(); return r < .48 ? 'fight' : r < .58 && n > 3 ? 'elite' : r < .7 ? 'chest' : r < .8 ? 'shop' : r < .9 ? 'rest' : 'event';
+}
+const ICONS = { fight: '👾', elite: '😈', boss: '👑', chest: '🎁', shop: '🏮', rest: '🍵', event: '❓' };
+function newRun() { RUN = { car: 1, hp: 30, max: 30, gold: 20, deck: START.map(id => ({ id, up: 0 })), next: [] }; for (let i = 1; i <= 6; i++) RUN.next.push(carType(i)); META.runs++; START.forEach(id => seen(id, true)); save(); }
+function hud() {
+  if (!RUN) { $('#carN').textContent = '山海列車'; $('#hpP').textContent = '🏆 最遠 ' + META.best + ' 節'; $('#goldP').textContent = '📖 ' + Object.values(META.dex).filter(v => v === 2).length + ' 隻'; $('#strip').innerHTML = ''; return; }
+  const rg = regionOf(RUN.car);
+  $('#carN').textContent = `第 ${RUN.car} 節・${rg.n}`; $('#hpP').textContent = `❤ ${RUN.hp}/${RUN.max}`; $('#goldP').textContent = `🪙 ${RUN.gold}`;
+  $('#strip').innerHTML = RUN.next.slice(0, 6).map((t, i) => `<span class="${i === 0 ? 'now' : ''} ${t === 'boss' ? 'boss' : ''}">${ICONS[t]}${i === 0 ? '' : ''}</span>`).join('');
+  sceneBG(rg.t);
+}
+function sceneBG(t) {
+  const sky = { 山: '#a8dcff', 海: '#8fd0ff', 林: '#b6e8c4', 荒: '#ffd9a0' }[t], hill = { 山: '#6f9a4a', 海: '#2f7ab0', 林: '#2f7a44', 荒: '#c98a3a' }[t];
+  let s = `<svg width="100%" height="100%" viewBox="0 0 800 130" preserveAspectRatio="none"><rect width="800" height="130" fill="${sky}"/>`;
+  for (let k = 0; k < 2; k++) { const o = k * 400;
+    if (t === '海') s += `<path d="M${o} 80 Q${o + 50} 70 ${o + 100} 80 T${o + 200} 80 T${o + 300} 80 T${o + 400} 80 V130 H${o}Z" fill="${hill}"/><circle cx="${o + 300}" cy="30" r="16" fill="#fff6a0"/>`;
+    else if (t === '林') for (let i = 0; i < 8; i++) s += `<path d="M${o + i * 50 + 25} ${40 + (i % 3) * 8} l18 70 h-36Z" fill="${hill}" stroke="#2b2118" stroke-width="3"/>`;
+    else if (t === '荒') s += `<path d="M${o} 100 L${o + 60} 70 L${o + 130} 95 L${o + 220} 60 L${o + 300} 92 L${o + 400} 75 V130 H${o}Z" fill="${hill}"/><circle cx="${o + 120}" cy="34" r="14" fill="#ff9a5a"/>`;
+    else s += `<path d="M${o} 110 L${o + 70} 40 L${o + 140} 100 L${o + 220} 30 L${o + 300} 105 L${o + 360} 60 L${o + 400} 110 V130 H${o}Z" fill="${hill}" stroke="#2b2118" stroke-width="3"/><path d="M${o + 212} 40 l8 -10 l8 10" fill="#fff"/>`;
+  }
+  $('#scene').innerHTML = s + '</svg>';
+}
+
+// ======================= 卡牌畫面 =======================
+function cardStat(cd, up) { return { a: (cd.a || 0) + (up || 0), h: (cd.h || 0) + (up || 0) }; }
+function cardHTML(id, up = 0, extra = '', live) {
+  const cd = CARDS[id], c = cd.k === 'c' ? TC[cd.t] : cd.k === 's' ? '#c98aff' : '#c9a07a';
+  const s = live || cardStat(cd, up);
+  return `<div class="card ${cd.r ? 'rare' : ''} ${extra}" style="--c:${c}"><div class="top"></div><div class="cost">${cd.c}</div>${cd.k === 'c' ? `<div class="tr">${cd.t}</div>` : `<div class="tr" style="color:${c}">${cd.k === 's' ? '法術' : '建築'}</div>`}
+    <div class="pic">${artSVG(cd.art, '58px')}</div><div class="nm">${cd.n}${up ? '+' : ''}</div><div class="ab">${cd.k === 'c' ? '翻開：' + AB[cd.ab].n + '<br>' + AB[cd.ab].d : cd.d}</div>
+    ${cd.k === 'c' ? `<div class="st"><b class="atk">⚔${s.a}</b><b class="hp">❤${s.h}</b></div>` : ''}</div>`;
+}
+
+// ======================= 戰鬥 =======================
+let B = null;
+function mkUnit(id, up, terr, bld) {
+  const cd = CARDS[id], s = cardStat(cd, up); const u = { id, up, a: s.a, h: s.h, max: s.h, flip: false, tmp: 0 };
+  if (cd.t === terr) { u.a++; u.h++; u.max++; u.match = true; }
+  return u;
+}
+function applyBld(side, i) { const L = B[side].lanes[i]; if (!L.c || !L.b) return; const u = L.c; if (u.bApplied === L.b) return; u.bApplied = L.b;
+  if (L.b === 'wall') { u.h += 3; u.max += 3; } if (L.b === 'tower') u.a += 1; if (L.b === 'shrine' && u.match) { u.a++; u.h++; u.max++; } }
+function startBattle(kind) {
+  const n = RUN.car, rg = regionOf(n), lp = loop(n), depth = n + lp * 40;
+  const terr = shuffle([...TERR]).slice(0, 3); if (!terr.includes(rg.t)) terr[rnd(3)] = rg.t;
+  const pool = Object.keys(CARDS).filter(k => CARDS[k].k === 'c' && !CARDS[k].r && (CARDS[k].t === rg.t || Math.random() < .25));
+  let fdeck = []; for (let i = 0; i < 10; i++) fdeck.push(pickOne(pool));
+  const bossId = kind === 'boss' ? (lp > 0 && n % 40 === 0 ? 'zhulong' : rg.boss) : null;
+  if (kind === 'elite') fdeck.push(pickOne(Object.keys(CARDS).filter(k => CARDS[k].k === 'c' && CARDS[k].r)), pickOne(pool));
+  if (bossId) fdeck.push(bossId, bossId);
+  fdeck.push(...(depth > 6 ? ['thunder'] : []), ...(depth > 12 ? ['wall', 'tower'] : []));
+  const lead = bossId || pickOne(fdeck.filter(k => CARDS[k].k === 'c'));
+  const scale = Math.floor(depth / 7);
+  const fhp = kind === 'boss' ? 26 + depth * .8 : kind === 'elite' ? 16 + depth * .5 : 9 + depth * .45;
+  B = { turn: 0, terr, kind, lead, scale,
+    me: { hp: RUN.hp, max: RUN.max, deck: shuffle(RUN.deck.map(c => ({ ...c }))), hand: [], disc: [], en: 0, lanes: [0, 1, 2].map(() => ({ c: null, b: null })) },
+    foe: { hp: Math.round(fhp), max: Math.round(fhp), deck: shuffle(fdeck.map(id => ({ id, up: scale }))), hand: [], disc: [], en: 0, lanes: [0, 1, 2].map(() => ({ c: null, b: null })) },
+    sel: null, busy: false, log: '' };
+  seen(lead);
+  for (let i = 0; i < 4; i++) draw('me'); for (let i = 0; i < 3; i++) draw('foe');
+  myTurn();
+}
+function draw(side) { const S = B[side]; if (!S.deck.length) { S.deck = shuffle(S.disc); S.disc = []; } if (!S.deck.length || S.hand.length >= 7) return; S.hand.push(S.deck.pop()); }
+function myTurn() {
+  B.turn++; const me = B.me; me.en = Math.min(3 + Math.floor(B.turn / 3), 5);
+  me.lanes.forEach(L => { if (L.c) { L.c.flip = false; L.c.tmp = 0; } if (L.b === 'altar') me.hp = Math.min(me.max, me.hp + 1); });
+  draw('me'); if (B.turn > 1) draw('me');
+  B.log = B.turn === 1 ? '點手牌，再點要放的地方。點自己的異獸可以「翻開」用技能（翻開的這回合不攻擊）。' : '';
+  renderBattle();
+}
+function renderBattle() {
+  const me = B.me, foe = B.foe, ld = CARDS[B.lead], sel = B.sel != null ? CARDS[me.hand[B.sel].id] : null;
+  const laneHTML = (side, i) => { const L = B[side].lanes[i], hotC = side === 'me' && sel && sel.k === 'c', hotT = side === 'foe' && sel && sel.k === 's' && sel.tgt === 'foe' && L.c, hotB = side === 'me' && sel && sel.k === 'b' && !L.b;
+    const card = L.c ? cardHTML(L.c.id, L.c.up, L.c.flip ? 'flip' : '', { a: L.c.a + L.c.tmp, h: L.c.h }) : '';
+    const bs = `<div class="bslot ${L.b ? 'has' : ''} ${hotB ? 'hot' : ''}" data-b="${side}${i}">${L.b ? artSVG(CARDS[L.b].art, '20px') + CARDS[L.b].n : ''}</div>`;
+    return `<div class="lane">${side === 'me' ? '' : bs}<div class="slot ${hotC || hotT ? 'hot' : ''}" id="s-${side}${i}" data-s="${side}${i}">${card}</div>${side === 'me' ? bs : ''}</div>`; };
+  $('#main').innerHTML = `<div id="battle">
+    <div class="foe"><div class="pic">${artSVG(ld.art, '42px')}</div><div style="flex:1"><b>${B.kind === 'boss' ? '👑 ' : B.kind === 'elite' ? '😈 ' : ''}${ld.n}${B.kind === 'boss' ? '（魔王）' : '的群體'}</b><div class="bar"><i style="width:${foe.hp / foe.max * 100}%"></i></div></div><b id="foeHp">❤ ${foe.hp}</b></div>
+    <div class="lanes">${[0, 1, 2].map(i => laneHTML('foe', i)).join('')}</div>
+    <div class="terr">${B.terr.map(t => `<span style="background:${TC[t]}">${t}</span>`).join('')}</div>
+    <div class="lanes">${[0, 1, 2].map(i => laneHTML('me', i)).join('')}</div>
+    <div class="me"><span id="meHp">❤ ${me.hp}</span><div class="bar"><i style="width:${me.hp / me.max * 100}%"></i></div><div class="energy">${[...Array(5)].map((_, k) => k < me.en ? '<i></i>' : k < Math.min(3 + Math.floor(B.turn / 3), 5) ? '<i class="off"></i>' : '').join('')}</div><button class="endbtn" id="endT" ${B.busy ? 'disabled' : ''}>結束回合</button></div>
+    <div class="log">${B.log}</div>
+    <div class="hand">${me.hand.map((c, i) => `<div data-h="${i}">${cardHTML(c.id, c.up, (B.sel === i ? 'sel ' : '') + (CARDS[c.id].c > me.en ? 'cant' : ''))}</div>`).join('')}</div></div>`;
+  $('#endT').onclick = endTurn;
+  document.querySelectorAll('[data-h]').forEach(el => el.onclick = () => { if (B.busy) return; const i = +el.dataset.h, cd = CARDS[me.hand[i].id];
+    if (cd.c > me.en) { msg('能量不夠'); return; }
+    if (cd.k === 's' && !cd.tgt) { castSpell(i); return; }
+    B.sel = B.sel === i ? null : i; renderBattle(); });
+  document.querySelectorAll('[data-s]').forEach(el => el.onclick = () => clickSlot(el.dataset.s.slice(0, -1), +el.dataset.s.slice(-1)));
+  document.querySelectorAll('[data-b]').forEach(el => el.onclick = () => clickB(el.dataset.b.slice(0, -1), +el.dataset.b.slice(-1)));
+}
+function pay(i) { const c = B.me.hand.splice(i, 1)[0]; B.me.en -= CARDS[c.id].c; B.me.disc.push(c); B.sel = null; return c; }
+function clickSlot(side, i) {
+  if (B.busy) return; const me = B.me, L = B[side].lanes[i];
+  if (B.sel != null) { const cd = CARDS[me.hand[B.sel].id];
+    if (cd.k === 'c' && side === 'me') { const c = pay(B.sel); me.disc.pop(); if (L.c) me.disc.push({ id: L.c.id, up: L.c.up }); L.c = mkUnit(c.id, c.up, B.terr[i]); L.c.card = c; applyBld('me', i); if (L.c.match) msg(`${cd.n} 在「${B.terr[i]}」地形，攻擊和血 +1！`); renderBattle(); return; }
+    if (cd.k === 's' && cd.tgt === 'foe' && side === 'foe' && L.c) { const idx = B.sel; if (cd.art === 'wind' && L.c.h > 4) { msg('這隻太強了，吹不走'); return; } pay(idx); spellOn(cd, 'foe', i); return; }
+    return;
+  }
+  if (side === 'me' && L.c && !L.c.flip) { const ab = AB[CARDS[L.c.id].ab]; popup(`<h2>翻開 ${CARDS[L.c.id].n}？</h2><p>${ab.n}：${ab.d}</p><p class="small">翻開之後，這回合它不會攻擊。</p><button class="big" id="doF">翻開！</button><button class="big gray" id="noF">算了</button>`); $('#doF').onclick = () => { closePop(); flip('me', i); }; $('#noF').onclick = closePop; }
+}
+function clickB(side, i) { if (B.busy || B.sel == null || side !== 'me') return; const cd = CARDS[B.me.hand[B.sel].id]; if (cd.k !== 'b' || B.me.lanes[i].b) return; const c = pay(B.sel); B.me.lanes[i].b = c.id; applyBld('me', i); renderBattle(); }
+function castSpell(i) { const cd = CARDS[B.me.hand[i].id]; pay(i);
+  if (cd.art === 'heal') { B.me.hp = Math.min(B.me.max, B.me.hp + 5); floatTxt('meHp', '+5', true); }
+  if (cd.art === 'scroll') { draw('me'); draw('me'); }
+  renderBattle(); }
+function spellOn(cd, side, i) { const L = B[side].lanes[i];
+  if (cd.art === 'thunder') { hurtUnit(side, i, 3); }
+  if (cd.art === 'wind') { B[side].disc.push({ id: L.c.id, up: L.c.up }); L.c = null; msg('狂風把牠吹走了！'); }
+  renderBattle(); }
+function flip(side, i) {
+  const S = B[side], O = B[side === 'me' ? 'foe' : 'me'], u = S.lanes[i].c, ab = CARDS[u.id].ab; u.flip = true;
+  if (ab === 'zap') { if (O.lanes[i].c) hurtUnit(side === 'me' ? 'foe' : 'me', i, 2); else hurtHero(side === 'me' ? 'foe' : 'me', 2); }
+  if (ab === 'heal') { S.hp = Math.min(S.max, S.hp + 3); }
+  if (ab === 'shield') { u.h += 3; u.max += 3; }
+  if (ab === 'draw') draw(side);
+  if (ab === 'energy') S.en += 1;
+  if (ab === 'roar') O.lanes.forEach((L, k) => { if (L.c) hurtUnit(side === 'me' ? 'foe' : 'me', k, 1); });
+  if (ab === 'rally') S.lanes.forEach(L => { if (L.c) L.c.tmp += 1; });
+  if (ab === 'swift') hurtHero(side === 'me' ? 'foe' : 'me', 2);
+  if (side === 'me') renderBattle();
+}
+function hurtUnit(side, i, n) { const L = B[side].lanes[i]; if (!L.c) return; L.c.h -= n; floatTxt('s-' + side + i, '-' + n); if (L.c.h <= 0) { B[side].disc.push({ id: L.c.id, up: L.c.up }); L.c = null; } }
+function hurtHero(side, n) { B[side].hp -= n; floatTxt(side === 'me' ? 'meHp' : 'foeHp', '-' + n); }
+function floatTxt(id, t, g) { const el = document.getElementById(id); if (!el) return; const r = el.getBoundingClientRect(); const d = document.createElement('div'); d.className = 'dmg' + (g ? ' g' : ''); d.textContent = t; d.style.left = (r.left + r.width / 2 - 14) + 'px'; d.style.top = (r.top + r.height / 3) + 'px'; d.style.position = 'fixed'; document.body.appendChild(d); setTimeout(() => d.remove(), 800); }
+async function attackPhase(side) {
+  const S = B[side], oside = side === 'me' ? 'foe' : 'me', O = B[oside];
+  for (let i = 0; i < 3; i++) {
+    const u = S.lanes[i].c; if (!u || u.flip) continue; const dmg = u.a + u.tmp;
+    const el = document.getElementById('s-' + side + i); if (el) { el.style.setProperty('--dy', side === 'me' ? '-16px' : '16px'); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
+    await sleep(220);
+    if (O.lanes[i].c) { hurtUnit(oside, i, dmg); } else hurtHero(oside, dmg);
+    renderBattle(); await sleep(260);
+    if (B.foe.hp <= 0 || B.me.hp <= 0) return;
+  }
+}
+async function endTurn() {
+  if (B.busy) return; B.busy = true; B.sel = null; renderBattle();
+  await attackPhase('me'); if (await checkEnd()) return;
+  B.log = '敵方回合…'; renderBattle(); await sleep(400);
+  await foeTurn(); if (await checkEnd()) return;
+  await attackPhase('foe'); if (await checkEnd()) return;
+  B.busy = false; myTurn();
+}
+async function foeTurn() {
+  const F = B.foe, me = B.me; F.en = Math.min(2 + Math.floor(B.turn / 2) + (B.kind !== 'fight' ? 1 : 0), 6); draw('foe'); draw('foe');
+  F.lanes.forEach(L => { if (L.c) { L.c.flip = false; L.c.tmp = 0; } if (L.b === 'altar') F.hp = Math.min(F.max, F.hp + 1); });
+  for (let guard = 0; guard < 8; guard++) {
+    const can = F.hand.map((c, i) => ({ c, i, cd: CARDS[c.id] })).filter(x => x.cd.c <= F.en); if (!can.length) break;
+    const x = can.sort((a, b) => b.cd.c - a.cd.c)[0];
+    if (x.cd.k === 'c') {
+      const empty = [0, 1, 2].filter(i => !F.lanes[i].c); if (!empty.length) { F.hand.splice(x.i, 1); F.disc.push(x.c); continue; }
+      const i = empty.sort((a, b) => ((me.lanes[b].c ? 1 : 0) - (me.lanes[a].c ? 1 : 0)) || ((B.terr[b] === x.cd.t) - (B.terr[a] === x.cd.t)))[0];
+      F.hand.splice(x.i, 1); F.en -= x.cd.c; F.lanes[i].c = mkUnit(x.c.id, x.c.up, B.terr[i]); applyBld('foe', i); seen(x.c.id);
+    } else if (x.cd.k === 's') {
+      const tg = [0, 1, 2].filter(i => me.lanes[i].c).sort((a, b) => me.lanes[b].c.a - me.lanes[a].c.a)[0];
+      F.hand.splice(x.i, 1); F.en -= x.cd.c; F.disc.push(x.c); if (x.cd.art === 'thunder' && tg != null) hurtUnit('me', tg, 3); else if (x.cd.art === 'heal') F.hp = Math.min(F.max, F.hp + 5);
+    } else { const i = [0, 1, 2].find(i => F.lanes[i].c && !F.lanes[i].b); F.hand.splice(x.i, 1); F.disc.push(x.c); if (i != null) { F.en -= x.cd.c; F.lanes[i].b = x.c.id; applyBld('foe', i); } }
+    renderBattle(); await sleep(380);
+  }
+  // 有時候翻開技能
+  for (let i = 0; i < 3; i++) { const u = F.lanes[i].c; if (u && Math.random() < .28) { flip('foe', i); B.log = `${CARDS[u.id].n} 翻開了：${AB[CARDS[u.id].ab].n}！`; renderBattle(); await sleep(500); } }
+}
+async function checkEnd() {
+  if (B.foe.hp <= 0) { B.busy = true; RUN.hp = Math.max(1, B.me.hp); await sleep(400); winBattle(); return true; }
+  if (B.me.hp <= 0) { await sleep(400); gameOver(); return true; }
+  return false;
+}
+
+// ======================= 車廂事件 =======================
+function enterCar() {
+  hud(); save(); const t = RUN.next[0];
+  if (t === 'fight' || t === 'elite' || t === 'boss') { $('#main').innerHTML = `<div class="panel" style="text-align:center"><h2>${t === 'boss' ? '👑 魔王車廂' : t === 'elite' ? '😈 強敵車廂' : '👾 有異獸！'}</h2><p class="small">${t === 'boss' ? '這段路的主人擋在前面。' : '車廂門打開，裡面有異獸在等你。'}</p><button class="big" id="go">開打</button></div>`; $('#go').onclick = () => startBattle(t); return; }
+  if (t === 'chest') { const g = 25 + rnd(30); const rare = Math.random() < .35; RUN.gold += g; let h = `<h2>🎁 寶箱</h2><p>拿到 🪙 ${g}</p>`;
+    if (rare) { const id = pickOne(Object.keys(CARDS).filter(k => CARDS[k].k !== 'c' || (CARDS[k].t === regionOf(RUN.car).t))); RUN.deck.push({ id, up: 0 }); seen(id, true); h += `<p>還有一張牌：</p><div class="pick">${cardHTML(id)}</div>`; }
+    $('#main').innerHTML = `<div class="panel" style="text-align:center">${h}<button class="big" id="go">往下一節</button></div>`; $('#go').onclick = nextCar; hud(); return; }
+  if (t === 'rest') { $('#main').innerHTML = `<div class="panel" style="text-align:center"><h2>🍵 休息車廂</h2><p class="small">熱茶和軟軟的座位。選一個：</p><button class="big" id="r1">休息：回 ${Math.round(RUN.max * .35)} 血</button><button class="big gray" id="r2">練功：一張異獸 攻擊和血 +1</button></div>`;
+    $('#r1').onclick = () => { RUN.hp = Math.min(RUN.max, RUN.hp + Math.round(RUN.max * .35)); nextCar(); };
+    $('#r2').onclick = () => pickFromDeck('選一張要練功的異獸', c => CARDS[c.id].k === 'c', c => { c.up = (c.up || 0) + 1; nextCar(); }); return; }
+  if (t === 'shop') { const rg = regionOf(RUN.car); const pool = Object.keys(CARDS).filter(k => CARDS[k].k !== 'c' || CARDS[k].t === rg.t || Math.random() < .3);
+    const items = [0, 1, 2, 3].map(() => { const id = pickOne(pool); return { id, p: 30 + CARDS[id].c * 18 + (CARDS[id].r ? 40 : 0) }; });
+    const draw = () => { $('#main').innerHTML = `<div class="panel"><h2>🏮 行商車廂</h2><p class="small">你有 🪙 ${RUN.gold}</p><div class="pick">${items.map((x, i) => `<div data-buy="${i}" style="text-align:center">${x.sold ? '<div class="card" style="opacity:.3"></div>' : cardHTML(x.id)}<b>${x.sold ? '賣掉了' : '🪙 ' + x.p}</b></div>`).join('')}</div>
+      <button class="big gray" id="rm" ${RUN.gold < 50 ? 'disabled' : ''}>丟掉一張牌 🪙 50</button><button class="big gray" id="hl" ${RUN.gold < 30 ? 'disabled' : ''}>吃包子回 10 血 🪙 30</button><button class="big" id="go">往下一節</button></div>`;
+      document.querySelectorAll('[data-buy]').forEach(el => el.onclick = () => { const x = items[+el.dataset.buy]; if (x.sold) return; if (RUN.gold < x.p) { msg('錢不夠'); return; } RUN.gold -= x.p; x.sold = 1; RUN.deck.push({ id: x.id, up: 0 }); seen(x.id, true); hud(); draw(); });
+      $('#rm').onclick = () => { if (RUN.gold < 50) return; pickFromDeck('選一張要丟掉的牌', () => true, c => { RUN.gold -= 50; RUN.deck.splice(RUN.deck.indexOf(c), 1); hud(); draw(); }); };
+      $('#hl').onclick = () => { if (RUN.gold < 30) return; RUN.gold -= 30; RUN.hp = Math.min(RUN.max, RUN.hp + 10); hud(); draw(); };
+      $('#go').onclick = nextCar; };
+    draw(); return; }
+  if (t === 'event') { const ev = pickOne(EVENTS); $('#main').innerHTML = `<div class="panel"><h2>❓ ${ev.n}</h2><p>${ev.d}</p>${ev.opts.map((o, i) => `<button class="big ${i ? 'gray' : ''}" data-o="${i}">${o.t}</button>`).join('')}</div>`;
+    document.querySelectorAll('[data-o]').forEach(el => el.onclick = () => { const r = ev.opts[+el.dataset.o].f(); hud(); $('#main').innerHTML = `<div class="panel" style="text-align:center"><p>${r}</p><button class="big" id="go">往下一節</button></div>`; $('#go').onclick = nextCar; }); }
+}
+const EVENTS = [
+  { n: '神秘旅客', d: '一個戴斗笠的旅客說：「用你的一點血，換一張稀有的牌吧？」', opts: [{ t: '換（-6 血）', f: () => { RUN.hp = Math.max(1, RUN.hp - 6); const id = pickOne(Object.keys(CARDS).filter(k => CARDS[k].r)); RUN.deck.push({ id, up: 0 }); seen(id, true); return `拿到稀有異獸「${CARDS[id].n}」！`; } }, { t: '不要', f: () => '旅客聳聳肩，消失在下一節車廂。' }] },
+  { n: '列車長', d: '列車長在查票。你沒有票……', opts: [{ t: '付錢（🪙 20）', f: () => { if (RUN.gold >= 20) { RUN.gold -= 20; return '列車長點點頭，還送你一顆包子（+5 血）。' + ((RUN.hp = Math.min(RUN.max, RUN.hp + 5)), ''); } RUN.hp = Math.max(1, RUN.hp - 4); return '錢不夠，被趕到行李架上睡（-4 血）。'; } }, { t: '躲進廁所', f: () => Math.random() < .5 ? '成功躲過了！還在地上撿到 🪙 15。' + ((RUN.gold += 15), '') : '被抓到了，罰站整段路（-5 血）。' + ((RUN.hp = Math.max(1, RUN.hp - 5)), '') }] },
+  { n: '窗外的光', d: '窗外有一道奇怪的光，好像有什麼在跟著列車跑。', opts: [{ t: '打開窗戶', f: () => { const id = pickOne(Object.keys(CARDS).filter(k => CARDS[k].k === 'c' && CARDS[k].t === regionOf(RUN.car).t && !CARDS[k].r)); RUN.deck.push({ id, up: 0 }); seen(id, true); return `一隻「${CARDS[id].n}」跳進來，跟定你了！`; } }, { t: '拉上窗簾', f: () => { RUN.hp = Math.min(RUN.max, RUN.hp + 4); return '你好好睡了一覺（+4 血）。'; } }] },
+  { n: '古老的書架', d: '車廂裡有一個書架，上面放著一本《山海經》。', opts: [{ t: '讀一讀', f: () => { RUN.max += 3; RUN.hp += 3; return '你認識了更多異獸，最大血量 +3。'; } }, { t: '拿去賣', f: () => { RUN.gold += 35; return '賣了 🪙 35。'; } }] },
+];
+function pickFromDeck(title, ok, done) {
+  popup(`<h2>${title}</h2><div class="deckv">${RUN.deck.map((c, i) => ok(c) ? `<div data-k="${i}">${cardHTML(c.id, c.up)}</div>` : '').join('')}</div><button class="big gray" id="cl">取消</button>`);
+  document.querySelectorAll('[data-k]').forEach(el => el.onclick = () => { closePop(); done(RUN.deck[+el.dataset.k]); }); $('#cl').onclick = closePop;
+}
+function winBattle() {
+  const k = B.kind, g = (k === 'boss' ? 60 : k === 'elite' ? 35 : 12) + rnd(10); RUN.gold += g;
+  if (k === 'boss') { RUN.max += 5; RUN.hp = Math.min(RUN.max, RUN.hp + 12); }
+  // 收服：三選一，常常有剛剛打的那隻
+  const rg = regionOf(RUN.car); const pool = Object.keys(CARDS).filter(x => (CARDS[x].k === 'c' && (CARDS[x].t === rg.t || Math.random() < .3) && (!CARDS[x].r || k !== 'fight')) || (CARDS[x].k !== 'c' && Math.random() < .5));
+  const opts = new Set(); if (Math.random() < (k === 'fight' ? .45 : 1)) opts.add(B.lead); while (opts.size < 3) opts.add(pickOne(pool));
+  const arr = [...opts];
+  $('#main').innerHTML = `<div class="panel" style="text-align:center"><h2>${k === 'boss' ? '👑 打倒魔王了！' : '勝利！'}</h2><p>拿到 🪙 ${g}${k === 'boss' ? '，最大血量 +5' : ''}</p><p class="small">選一張收進牌組${arr.includes(B.lead) ? `（「${CARDS[B.lead].n}」願意跟你走）` : ''}：</p>
+    <div class="pick">${arr.map((id, i) => `<div data-c="${i}">${cardHTML(id)}</div>`).join('')}</div><button class="big gray" id="skip">都不要</button></div>`;
+  document.querySelectorAll('[data-c]').forEach(el => el.onclick = () => { const id = arr[+el.dataset.c]; RUN.deck.push({ id, up: 0 }); seen(id, true); msg(`收服了「${CARDS[id].n}」！`); nextCar(); });
+  $('#skip').onclick = nextCar; B = null; hud();
+}
+function nextCar() { RUN.car++; RUN.next.shift(); RUN.next.push(carType(RUN.car + RUN.next.length)); META.best = Math.max(META.best, RUN.car - 1); save(); enterCar(); }
+function gameOver() {
+  const n = RUN.car; META.best = Math.max(META.best, n - 1); RUN = null; B = null; save(); hud();
+  $('#main').innerHTML = `<div class="panel" style="text-align:center"><h2>你在第 ${n} 節車廂倒下了</h2><p>最遠紀錄：第 ${META.best} 節</p><p class="small">收服過的異獸都記在圖鑑裡。下一趟會遇到更多新的異獸。</p><button class="big" id="again">再搭一次</button><button class="big gray" id="home">回到月台</button></div>`;
+  $('#again').onclick = () => { newRun(); enterCar(); }; $('#home').onclick = title;
+}
+function popup(h) { $('#popIn').innerHTML = h; $('#pop').style.display = 'flex'; }
+function closePop() { $('#pop').style.display = 'none'; }
+$('#pop').onclick = e => { if (e.target.id === 'pop') closePop(); };
+$('#deckB').onclick = () => {
+  if (!RUN) { showDex(); return; }
+  popup(`<h2>我的牌組（${RUN.deck.length} 張）</h2><div class="deckv">${RUN.deck.map(c => cardHTML(c.id, c.up)).join('')}</div><button class="big gray" id="cl">關掉</button><button class="big gray" id="dx">異獸圖鑑</button>`); $('#cl').onclick = closePop; $('#dx').onclick = showDex;
+};
+function showDex() {
+  const ids = Object.keys(CARDS).filter(k => CARDS[k].k === 'c');
+  popup(`<h2>異獸圖鑑 ${ids.filter(k => META.dex[k] === 2).length}/${ids.length}</h2><p class="small">打過的會留下影子，收服的會出現。</p><div class="deckv">${ids.map(k => META.dex[k] === 2 ? `<div title="${CARDS[k].note}">${cardHTML(k)}<div class="small" style="width:92px;text-align:center">${CARDS[k].note}</div></div>` : `<div class="card" style="--c:#999;filter:${META.dex[k] ? 'brightness(.4)' : 'brightness(0) opacity(.25)'}"><div class="top"></div><div class="pic">${META.dex[k] ? artSVG(CARDS[k].art, '58px') : ''}</div><div class="nm" style="color:#fff">${META.dex[k] ? CARDS[k].n : '？？？'}</div></div>`).join('')}</div><button class="big gray" id="cl">關掉</button>`); $('#cl').onclick = closePop;
+}
+function title() {
+  RUN = META.run || null; hud(); sceneBG('山');
+  $('#main').innerHTML = `<div class="title"><h1>山海列車</h1><div class="row">${['jiuweihu', 'taotie', 'dijiang', 'kun'].map(k => `<div>${artSVG(k, '62px')}</div>`).join('')}</div>
+    <p style="max-width:320px;line-height:1.6;font-weight:700;text-shadow:0 1px 3px #000">一列沒有盡頭的列車，每節車廂都住著《山海經》裡的異獸。用卡牌打敗牠們、收服牠們，看你能衝到第幾節。</p>
+    <div style="width:min(86vw,360px)">${RUN ? `<button class="big" id="cont">繼續（第 ${RUN.car} 節）</button>` : ''}<button class="big ${RUN ? 'gray' : ''}" id="new">${RUN ? '重新出發' : '上車'}</button><button class="big gray" id="dex">異獸圖鑑</button></div>
+    <p class="small" style="color:#fff9">最遠紀錄：第 ${META.best} 節・搭過 ${META.runs} 次</p></div>`;
+  if ($('#cont')) $('#cont').onclick = enterCar;
+  $('#new').onclick = () => { newRun(); enterCar(); }; $('#dex').onclick = showDex;
+}
+history.pushState({ v: 1 }, ''); let backAt = 0;
+addEventListener('popstate', () => { if ($('#pop').style.display === 'flex') { closePop(); history.pushState({ v: 1 }, ''); return; } if (Date.now() - backAt < 2000) { history.back(); return; } backAt = Date.now(); msg('再按一次返回鍵離開'); history.pushState({ v: 1 }, ''); });
+window.__sh = { get B() { return B; }, get RUN() { return RUN; }, startBattle, endTurn, enterCar, newRun, nextCar, CARDS };
+title();
+</script>
+</body>
+</html>
