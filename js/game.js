@@ -457,6 +457,11 @@ const DEEP_Q = [
   { id:'cockeyed_albino', spot:'abyss', of:'cockeyed', sub:true, name:'白化草莓魷魚', rarity:'稀有', color:'#f4f2f2', min:0.05, max:0.3, power:0.3, w:0.03, depth:300, desc:'全身粉白色，像一顆還沒熟的白草莓，兩隻大小不一樣的眼睛是淡粉紅色的。' },
   { id:'cockeyed_glow', spot:'abyss', of:'cockeyed', sub:true, name:'螢光草莓魷魚', rarity:'稀有', color:'#5ab8ff', min:0.05, max:0.3, power:0.3, w:0.02, depth:300, desc:'全身的小發光點一起亮起藍光，像一顆插滿小燈泡的草莓。' },
   { id:'cockeyed_web', spot:'abyss', of:'cockeyed', sub:true, name:'傘膜魷魚', rarity:'稀有', color:'#5a1430', min:0.1, max:0.5, power:0.3, w:0.05, depth:500, desc:'草莓魷魚的近親，住在大西洋。八隻腕之間連著一大片深紫紅色的薄膜，張開時像一把小傘；牠的兩隻眼睛也是一大一小。' },
+  /* 每週新增：棺材魚（Chaunax endeavouri，furry coffinfish）；藍色海蟾魚是近親 Chaunacops coloratus（小時候藍色、長大變紅） */
+  { id:'coffinfish', spot:'abyss', sub:true, name:'棺材魚', rarity:'稀有', color:'#888888', min:0.1, max:0.6, power:0.3, depth:300, desc:'圓滾滾的粉紅色身體、滿身黃色小斑點，大約 25 公分長，會用兩片像小腳的胸鰭在海底慢慢「走路」。牠能把一大口海水含在鰓裡，讓身體鼓起來，然後憋氣最久將近四分鐘！頭上還有一根小小的釣竿，用來引誘小蝦。' },
+  { id:'coffinfish_albino', spot:'abyss', of:'coffinfish', sub:true, name:'白化棺材魚', rarity:'稀有', color:'#f4f2f2', min:0.1, max:0.6, power:0.3, w:0.03, depth:300, desc:'全身白白的，像一顆軟軟的大湯圓，身上的斑點變成淡淡的奶油色，眼睛是淡粉紅色。' },
+  { id:'coffinfish_glow', spot:'abyss', of:'coffinfish', sub:true, name:'螢光棺材魚', rarity:'稀有', color:'#c8ff5a', min:0.1, max:0.6, power:0.3, w:0.02, depth:300, desc:'身上的小斑點和頭上的小釣竿一起發出黃綠色的光，鼓起來的時候像一顆貼滿小燈的氣球。' },
+  { id:'coffinfish_blue', spot:'abyss', of:'coffinfish', sub:true, name:'藍色海蟾魚', rarity:'稀有', color:'#3a7ad8', min:0.05, max:0.3, power:0.3, w:0.05, depth:2000, desc:'棺材魚的親戚，住在兩千多公尺深的海底。牠小時候全身是亮亮的藍色，長大以後會慢慢變成紅色；科學家是從海底影片裡看到大大小小、顏色不一樣的牠們，才發現這個祕密。' },
 ];
 var DeepQ = { got:new Set(), at:0 };
 for (const d of DEEP_Q) FISH_BY_ID[d.id] = d;   /* 查得到（魚缸裡已經有的不會被當成不認識的魚丟掉），但還不在 FISH 名單裡（圖鑑、清單看不到） */

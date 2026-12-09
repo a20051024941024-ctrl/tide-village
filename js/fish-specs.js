@@ -523,6 +523,12 @@ export const SPECS = {
 
 /* ---------------- 變種：同一種魚、長得不一樣（從原本那種魚的外形改顏色和一點點形狀） ---------------- */
 const VAR = (base, c, p, extra) => Object.assign({}, SPECS[base], extra || {}, { c: Object.assign({}, SPECS[base].c, c), p: Object.assign({}, SPECS[base].p, p) });
+/* 棺材魚（Chaunax）的身形：借 angler 改成大圓頭、尾巴小小的；頭上一根很短的小釣竿（藏在兩眼中間），小小的牙齒，胸鰭垂在下面像腳，滿身小斑點 */
+const COFFIN_P = { depth:0.68, wr:1.0, tm:0.3, nose:0.3, up:[[0,0.72],[0.08,0.95],[0.25,1],[0.55,0.68],[1,0.18]], lo:[[0,0.8],[0.12,1],[0.4,0.92],[0.7,0.5],[1,0.18]],
+  dorsal:{ s:0.48, e:0.72, h:0.1, shape:'round' }, anal:{ s:0.62, e:0.76, h:0.09, shape:'round' }, pect:{ t:0.42, y:-0.55, size:0.22, shape:'round' }, eye:EYE(0.17, 0.6, 0.032, { ring:true }),
+  dots:{ n:34, t0:0.08, t1:0.8, y0:-0.2, y1:0.95, r:0.022, part:'Spots' },
+  extra:[{ k:'limb', pts:[{ t:0.1, yn:1 }, { x:0.8, y:0.44, z:0 }, { x:0.84, y:0.4, z:0 }], r0:0.008, r1:0.006, part:'Fins' }, { k:'ellip', c:{ x:0.85, y:0.39, z:0 }, r:[0.022, 0.02, 0.024], part:'Glow' },
+    ...Array.from({ length:5 }, (_, i) => ({ k:'cone', sym:true, a:{ x:0.805, y:0.06, z:0.03 + i * 0.03 }, b:{ x:0.805, y:0.0, z:0.032 + i * 0.03 }, r:0.004, n:4, part:'Teeth' }))] };
 Object.assign(SPECS, {
   koi_sanke: VAR('koi', { Spots:'#151515' }, { dots:{ n:10, t0:0.15, t1:0.85, y0:0.3, y1:0.95, r:0.025, part:'Spots' } }),
   koi_showa: VAR('koi', { Top:'#1a1a1a', Bottom:'#f2efe8', Accent:'#d8231c', Spots:'#f4f0ea', Fins:'#2a2a2a' }, { cs:0.1, dots:{ n:8, t0:0.2, t1:0.8, y0:0.0, y1:0.6, r:0.05, part:'Spots' } }),
@@ -724,6 +730,11 @@ Object.assign(SPECS, {
   cockeyed_albino: VAR('squid', { Top:'#f4e8ec', Bottom:'#f8f0f2', Spots:'#fcf6f8', Fins:'#f0e2e6', Arms:'#efe0e4', Eye:'#d07080', EyeW:'#f6e4e8' }, { mantle:0.42, R:0.1, armLen:0.26, tentLen:0.42, finS:0.55, finW:1.2, spots:70, eye:1.5 }, { glow:true }),
   cockeyed_glow: VAR('squid', { Top:'#1a0e1e', Bottom:'#2a1630', Spots:'#5ab8ff', Fins:'#24142a', Arms:'#1e1024', Eye:'#9ad8ff', EyeW:'#d0ecff' }, { mantle:0.42, R:0.1, armLen:0.26, tentLen:0.42, finS:0.55, finW:1.2, spots:70, eye:1.5 }, { glow:true, glowParts:['Spots', 'Eye'] }),
   cockeyed_web: VAR('squid', { Top:'#5a1430', Bottom:'#7a2444', Spots:'#e8d0dc', Fins:'#4a0e26', Arms:'#4a0e26', Eye:'#e8c030', EyeW:'#f4e0a0' }, { mantle:0.4, R:0.11, armLen:0.34, tentLen:0.38, finS:0.55, finW:1.3, spots:60, eye:1.5 }, { glow:true }),
+  // 每週新增：棺材魚（Chaunax endeavouri）粉紅身體＋黃色斑點；藍色海蟾魚（Chaunacops coloratus 的小時候）
+  coffinfish: VAR('angler', { Top:'#e07a78', Bottom:'#f4b8a8', Fins:'#e8908a', Spots:'#e8d060', Glow:'#a8c870', Teeth:'#f6e8e0', Eye:'#1a1414', EyeW:'#e8d8b0' }, COFFIN_P, { glow:true, glowParts:[] }),
+  coffinfish_albino: VAR('angler', { Top:'#f6eeec', Bottom:'#fcf6f4', Fins:'#f2e6e4', Spots:'#f4ecd2', Glow:'#f4e0e4', Teeth:'#fcf8f6', Eye:'#d07080', EyeW:'#f6e8ea' }, COFFIN_P, { glow:true, glowParts:[] }),
+  coffinfish_glow: VAR('angler', { Top:'#1e1418', Bottom:'#2e2024', Fins:'#2a1c20', Spots:'#c8ff5a', Glow:'#e0ff90', Teeth:'#3a2c30', Eye:'#c8ff5a', EyeW:'#e8ffc0' }, COFFIN_P, { glow:true, glowParts:['Spots', 'Glow'] }),
+  coffinfish_blue: VAR('angler', { Top:'#2a5ac0', Bottom:'#6a9ae8', Fins:'#3a6ad0', Spots:'#8ab8f4', Glow:'#a8d0ff', Teeth:'#d8e4f4', Eye:'#101420', EyeW:'#c8d8f0' }, Object.assign({}, COFFIN_P, { dots:{ n:16, t0:0.1, t1:0.75, y0:0.1, y1:0.95, r:0.015, part:'Spots' } }), { glow:true, glowParts:[] }),
   fangtooth_gold: VAR('fangtooth', { Top:'#a07820', Mid:'#c89830', Bottom:'#e8c860', Spots:'#806010', Fins:'#a07820' }, {}, { glow:true }),
   goblinshark_albino: VAR('goblinshark', { Top:'#f4ecec', Mid:'#f8f0f0', Bottom:'#fcf8f8', Accent:'#e8d8d8', Gill:'#d8c0c0', Fins:'#f0e4e4', Eye:'#c0303a' }, {}, { glow:true }),
   sixgill_albino: VAR('sixgill', { Top:'#ece8e0', Mid:'#f0ece6', Bottom:'#f8f6f2', Gill:'#d0c8c0', Eye:'#c0303a' }, {}, { glow:true }),
