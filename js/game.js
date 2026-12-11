@@ -16202,7 +16202,7 @@ function rigidMerge(root){ const keep = new Set(); const mark = v => { if (!v) r
 /* ===== v761 精美貓：作者「我們應該做精美寵物模型了」「要非常的像家貓一樣」=====
    外型是作者用 Meshy 做的橘貓（減面到 8 千面，花紋重新烤成一張貼圖）；骨頭是程式照身體的位置接上去的（骨盆、胸、脖子、頭、兩隻耳朵、四隻腳各兩節、尾巴四節）。
    走路是對角步（左前跟右後一起），停下來幾秒會坐下、尾巴繞到旁邊，看著主人，耳朵偶爾抖一下。模型用到才下載，下載好之前先用原本的貓。 */
-const Cat3 = { V: 1, p: null, a: null, S: 0.42, VARS: { a: 1, b: 1, c: 1, d: 1, e: 1, f: 1, g: 1 }, M: {} };
+const Cat3 = { V: 2, p: null, a: null, S: 0.42, VARS: { a: 1, b: 1, c: 1, d: 1, e: 1, f: 1, g: 1 }, M: {} };
 /* 其他花色用同一個模型換貼圖（灰虎斑、三花、黑貓、白貓、賓士、暹羅是照橘貓的貼圖用程式重新上色的），用到哪個才下載哪張 */
 function cat3Mat(v){ if (!v || v === 'a' || !Cat3.VARS[v]) return Cat3.a.mat; if (Cat3.M[v]) return Cat3.M[v]; const m = Cat3.a.mat.clone(); Cat3.M[v] = m; new THREE.TextureLoader().load('models/pets/cat_' + v + '.jpg?v=' + Cat3.V, tx => { tx.flipY = false; tx.colorSpace = THREE.SRGBColorSpace; tx.generateMipmaps = false; tx.minFilter = THREE.LinearFilter; tx.magFilter = THREE.LinearFilter; tx.wrapS = tx.wrapT = THREE.ClampToEdgeWrapping; m.map = tx; m.needsUpdate = true; }); return m; }
 const CAT3_B = [['pelvis', -1, 0, 0.50, -0.20], ['chest', 0, 0, 0.50, 0.17], ['neck', 1, 0, 0.60, 0.20], ['head', 2, 0, 0.70, 0.28], ['earL', 3, 0.13, 0.88, 0.30], ['earR', 3, -0.13, 0.88, 0.30],
