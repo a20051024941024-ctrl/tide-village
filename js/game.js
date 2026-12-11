@@ -16214,7 +16214,7 @@ function cat3Load(){ if (!Cat3.p) Cat3.p = new GLTFLoader().loadAsync('models/pe
     for (let q = 0; q < n; q++){ const x = P.getX(q), y = P.getY(q), z = P.getZ(q), W = new Map(), add = (k, w) => { if (w > 0.001) W.set(ix[k], (W.get(ix[k]) || 0) + w); }; let rem = 1;
       const tw = sm(-0.30, -0.36, z) * sm(0.46, 0.54, y);   /* 尾巴：照高度分給四節 */
       if (tw > 0){ const k = clamp((y - 0.55) / 0.117, 0, 2.999), i0 = Math.floor(k), fr = k - i0; add('t' + i0, tw * (1 - fr)); add('t' + (i0 + 1), tw * fr); rem -= tw; }
-      const hw = rem * sm(0.56, 0.66, y) * sm(0.06, 0.16, z);   /* 頭和耳朵 */
+      const hw = rem * Math.max(sm(0.56, 0.66, y), sm(0.36, 0.40, z) * sm(0.53, 0.56, y)) * sm(0.06, 0.16, z);   /* 頭和耳朵 */
       if (hw > 0){ const ew = sm(0.84, 0.90, y) * sm(0.045, 0.075, Math.abs(x)); add(x > 0 ? 'earL' : 'earR', hw * ew); add('head', hw * (1 - ew)); rem -= hw; }
       const nw = rem * 0.6 * sm(0.50, 0.58, y) * sm(0.04, 0.14, z); if (nw > 0){ add('neck', nw); rem -= nw; }
       if (rem > 0.001 && y < 0.44){ const front = z > 0, L = x > 0, nm = (front ? 'F' : 'B') + (L ? 'L' : 'R'), lz = CAT3_B[ix[nm + 'u']][4];   /* 腳：肚子以下整隻算腳，往上到肩膀、屁股慢慢交給身體 */
@@ -16275,7 +16275,7 @@ function dog3Load(){ if (!Dog3.p) Dog3.p = new GLTFLoader().loadAsync('models/pe
     for (let q = 0; q < n; q++){ const x = P.getX(q), y = P.getY(q), z = P.getZ(q), W = new Map(), add = (k, w) => { if (w > 0.001) W.set(ix[k], (W.get(ix[k]) || 0) + w); }; let rem = 1;
       const tw = sm(0.55, 0.62, y) * sm(-0.17, -0.25, z);   /* 捲尾巴：在背上、屁股上面；照離哪一節近分 */
       if (tw > 0){ const D = [0, 1, 2, 3].map(i => { const b = DOG3_B[ix['t' + i]]; return [i, 1 / (0.0004 + (x - b[2]) ** 2 + (y - b[3]) ** 2 + (z - b[4]) ** 2)]; }).sort((a, b) => b[1] - a[1]).slice(0, 2), ts = D[0][1] + D[1][1]; for (const [i, w] of D) add('t' + i, tw * w / ts); rem -= tw; }
-      const hw = rem * sm(0.52, 0.62, y) * sm(0.0, 0.10, z);   /* 頭和耳朵 */
+      const hw = rem * Math.max(sm(0.52, 0.62, y), sm(0.33, 0.37, z) * sm(0.50, 0.54, y)) * sm(0.0, 0.10, z);   /* 頭和耳朵 */
       if (hw > 0){ const ew = sm(0.82, 0.88, y) * sm(0.03, 0.07, Math.abs(x)); add(x > 0 ? 'earL' : 'earR', hw * ew); add('head', hw * (1 - ew)); rem -= hw; }
       const nw = rem * 0.6 * sm(0.46, 0.54, y) * sm(-0.08, 0.02, z); if (nw > 0){ add('neck', nw); rem -= nw; }
       if (rem > 0.001 && y < 0.42){ const front = z > -0.08, L = x > 0, nm = (front ? 'F' : 'B') + (L ? 'L' : 'R'), lz = DOG3_B[ix[nm + 'u']][4];   /* 腳 */
