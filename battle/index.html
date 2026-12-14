@@ -931,6 +931,21 @@ function foeHint(F) {
   const top = Object.entries(bases).sort((a, b) => b[1] - a[1])[0], counter = top ? Object.keys(BEATS).find(k => BEATS[k] === top[0]) : null;
   return counter ? `💡 對面多是${BNAME[top[0]]}，帶${BNAME[counter]}比較好打` : '';
 }
+// 敵軍情報：各兵種幾個人（例：步兵×14、弓兵×6）
+function foeComp(F) { const b = {}; F.teams.forEach(u => { for (const [t, n] of Object.entries(u)) { const k = TY[t].base; b[k] = (b[k] || 0) + n; } }); B.foeBases = b; return Object.entries(b).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${BNAME[k] || TY[k]?.n || k}×${n}`).join('、'); }
+// 一鍵推薦：武將挑戰力最高的五位；副本裡兩隊兵換成最剋對面的（要兵營裡有那種兵）
+function prepAuto() {
+  const top = prepPool().sort((a, b) => power(b) - power(a)).slice(0, LUMAX); B.pick.splice(0, B.pick.length, ...top);
+  let msg = `武將：戰力最高的 ${top.length} 位`;
+  if (B.stage) {
+    const want = []; for (const [e] of Object.entries(B.foeBases || {}).sort((x, y) => y[1] - x[1])) { const c = Object.keys(BEATS).find(k => BEATS[k] === e); if (c && !want.includes(c)) want.push(c); }
+    for (const t of ['inf', 'arc', 'cav']) if (!want.includes(t)) want.push(t);
+    const have = want.filter(t => (C.reserve[t] || 0) > 0).slice(0, 2), L = B.lu; L.sqSet = true;
+    L.sq = [0, 1].map(i => have[i] ? { t: have[i], mode: TY[have[i]].base === 'arc' ? 'all' : 'atk' } : null); save();
+    msg += have.length ? `；兵團：${have.map(t => BNAME[t]).join('＋')}` : '；兵營裡沒有兵';
+  }
+  relayout(); toast(msg); sfx('card');
+}
 function stageInfo(S) { luDefault(); save(); startStage(S); }   // 直接進戰場，在場上看著敵人選將
 function startStage(S) {
   closePanel(); $('#sel').hidden = true; $('#alert').hidden = true;
@@ -949,7 +964,7 @@ function startStage(S) {
   if (S.boss) setupSiege(1, Math.round(700 + S.k * 45));
   B.start = [0, 1].map(s => armyHp(s)); B.men0 = B.U.filter(u => u.side === 0 && !u.gen && !u.onWall).length; B.used = {}; for (const q of B.sq) B.used[q.t] = (B.used[q.t] || 0) + q.n;
   const st = stStars(S.id), owned = !!C.gens[S.gen];
-  B.prepTxt = `${S.boss ? '👑 ' : ''}${S.id} ${S.rn}・敵將 ${g}・敵人 ${S.men} 人・獎勵 💰${st ? Math.round(S.gold / 3) : S.gold}${!st && S.boss ? `＋收服${S.gen}${owned ? '（已有，改升級）' : ''}` : ''}`; B.hint = foeHint(F);
+  B.prepTxt = `${S.boss ? '👑 ' : ''}${S.id} ${S.rn}・敵將 ${g}・敵人 ${S.men} 人・獎勵 💰${st ? Math.round(S.gold / 3) : S.gold}${!st && S.boss ? `＋收服${S.gen}${owned ? '（已有，改升級）' : ''}` : ''}`; B.hint = foeHint(F); B.comp = foeComp(F);
   prepGens(); resize(); music(S.boss ? 'boss' : 'battle');
   herald(`${S.boss ? '👑 頭目關 ' : ''}${S.id}　${S.rn}`, '看清楚敵人，點下面的武將上陣，再按「開戰」');
 }
@@ -1745,7 +1760,7 @@ function startBattle(ri, att, def, defending, ai, from, cnt, F) {
   // 敵方援軍：從旁邊敵人自己的地派過來，大地圖上看得到他們在路上
   B.from = from; B.str = str; B.local = local; B.pre = pre;
   if (!MP.on || MP.host) { let k = 0; for (const j of [...ADJ[ri]].sort(() => Math.random() - .5)) { if (k >= 2 || C.regions[j].o !== foe || foe === 0) continue; const J = C.regions[j]; if ((J.gar || 0) >= 14 && Math.random() < (foe === 3 ? 0.3 : 0.6)) { const c = Math.min(10, Math.floor(J.gar - 8)); J.gar -= c; MA.push({ o: foe, from: j, to: ri, t: 0, dur: 12 + rdist(j, ri) * 0.5 + Math.random() * 10, rein: true, cnt: c }); k++; } } }
-  B.prepTxt = `${defending ? '🛡 守住' : '⚔ 進攻'}${reg.n}・敵人 ${Math.min(30, B.foeN)} 人${B.siege ? '・有城牆' : ''}`; B.hint = foeHint(F);
+  B.prepTxt = `${defending ? '🛡 守住' : '⚔ 進攻'}${reg.n}・敵人 ${Math.min(30, B.foeN)} 人${B.siege ? '・有城牆' : ''}`; B.hint = foeHint(F); B.comp = foeComp(F);
   prepGens(); resize(); music(B.siege ? 'boss' : 'battle');
   herald(defending ? `守住${reg.n}！` : `進攻${reg.n}！`, '看清楚敵人，點下面的武將上陣，再按「開戰」');
 }
@@ -1821,6 +1836,7 @@ $('#cards').addEventListener('click', e => {   // 選將用 click，手指左右
     if (n >= ROWMAX[want]) { toast(`${ROWN[want]}最多 ${ROWMAX[want]} 位，先把那排的人換過來`); return; }
     C.rows = C.rows || {}; C.rows[k] = want; save(); const sx = $('#prep .pool').scrollLeft; prepGens(); sfx('card'); $('#prep .pool').scrollLeft = sx; return; }
   if (b.dataset.tab) { B.tab = b.dataset.tab; renderDeck(); sfx('card'); return; }
+  if (b.dataset.pauto) { prepAuto(); return; }
   if (b.dataset.pg) { const sx = $('#prep .pool').scrollLeft; prepToggle(b.dataset.pg); const pl = $('#prep .pool'); if (pl) pl.scrollLeft = sx; } else if (b.dataset.pq) { const sx = $('#prep .pool').scrollLeft; prepSquad(+b.dataset.pq); $('#prep .pool').scrollLeft = sx; } else if (b.dataset.ps) prepSquad(+b.dataset.ps, true); else if (b.dataset.pgo) prepGo(); else if (b.dataset.pb) prepBack();
 });
 // 援軍進場：敵人從右邊後面、你的從左邊後面
@@ -1865,8 +1881,8 @@ function renderDeck() {
     const sq = B.stage ? '' : B.sq.map(q => `${TY[q.ut || q.t].i} ${TY[q.ut || q.t].n} ${q.n}`).join('　');
     const sqb = B.stage ? [0, 1].map(i => { const q = B.lu.sq[i], on = B.sq.find(x => x.i === i), hasSt = q && stylesOf(q.t).some(unlocked); return `<button class="pg pq" data-pq="${i}" style="width:74px"><i>${on ? TY[on.ut].i : '➕'}</i><b>${on ? TY[on.ut].n : '不帶'}</b><small style="color:#6b4a2a">第${i + 1}隊${on ? `・${on.n}人` : ''}</small></button>${hasSt ? `<button class="pg" data-ps="${i}" style="width:40px"><i style="font-size:16px">🎨</i><small style="color:#6b4a2a">外觀</small></button>` : ''}`; }).join('') + '<span style="flex:0 0 6px"></span>' : '';
     const tab = B.tab || 'g';
-    $('#cards').innerHTML = `<div id="prep"><div class="row1"><button class="tab ${tab === 'g' ? 'on' : ''}" data-tab="g">武將 ${B.pick.length}/${LUMAX}</button><button class="tab ${tab === 's' ? 'on' : ''}" data-tab="s">兵團</button><span>${B.prepTxt || ''}<br><small style="font-weight:500;opacity:.85">在戰場上拖武將或兵團，往前往後換位置${sq ? `・士兵：${sq}` : ''}${B.hint ? `　<span style="color:#9fe08a">${B.hint}</span>` : ''}</small></span>
-      ${B.defending ? '' : `<button class="bk" data-pb="1">${B.stage ? '↩ 返回' : '撤退'}</button>`}<button class="go" data-pgo="1">⚔ 開戰</button></div>
+    $('#cards').innerHTML = `<div id="prep"><div class="row1"><button class="tab ${tab === 'g' ? 'on' : ''}" data-tab="g">武將 ${B.pick.length}/${LUMAX}</button><button class="tab ${tab === 's' ? 'on' : ''}" data-tab="s">兵團</button><span>${B.prepTxt || ''}<br><small style="font-weight:500;opacity:.85">在戰場上拖武將或兵團，往前往後換位置${sq ? `・士兵：${sq}` : ''}${B.comp ? `<br>敵軍：${B.comp}` : ''}${B.hint ? `　<span style="color:#9fe08a">${B.hint}</span>` : ''}</small></span>
+      ${B.defending ? '' : `<button class="bk" data-pb="1">${B.stage ? '↩ 返回' : '撤退'}</button>`}<button class="bk" data-pauto="1">⭐ 推薦</button><button class="go" data-pgo="1">⚔ 開戰</button></div>
       <div class="pool">${tab === 's' ? (sqb || '<small style="color:#fff;padding:20px">這一仗的兵團照出征時帶的</small>') : pool.map(k => { const d = GEN_DEF[k]; return `<button class="pg ${B.pick.includes(k) ? 'on' : ''}" data-pg="${k}">${B.pick.includes(k) ? `<span class="rw m">✓</span>` : ''}<i>${gFace(k, 34)}</i><small>${'★'.repeat(starOf(k))}</small><b>${d.s}</b><small style="color:#6b4a2a">${BNAME[d.kind]}・${power(k)}</small></button>`; }).join('') || '<small style="color:#fff">沒有武將</small>'}</div></div>`;
     return;
   }
