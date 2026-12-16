@@ -5408,6 +5408,12 @@ function surfaceAt(x, z){
   if (Math.hypot((x - 40) / 1.0, (z + 6) / 1.6) < 9) return 'sand';
   return 'ground';
 }
+/* v1135 腳步聲用的地面：mud 泥灘、wood 木板（碼頭、棧橋、屋子裡）、sand 沙灘、stone 石板路和廣場、grass 其他 */
+function footSurf(x, z){
+  try { if (me.surf === 'wade') return 'mud'; if (deckAt(x, z) || (typeof Room !== 'undefined' && Room.inside)) return 'wood';
+    if (me.surf === 'sand') return 'sand'; if (paved(x, z)) return 'stone'; } catch(e){}
+  return 'grass';
+}
 /* ===================== 正式 3D 角色（2026-11-04）=====================
    models/tide_kid.glb：本專案自己做的 Q 版角色（tools/character/build_character.js 產生），骨架和大部分動作是 KayKit Character Animations（CC0）。
    模型載好以後，每個角色把程式做的身體換成這個模型：衣服顏色、髮色膚色、自己設計的圖案照樣能換；帽子、臉、髮型、配件黏在對應的骨頭上跟著動。
@@ -6275,6 +6281,7 @@ function kidJuice(f, dt, t, P){ const a = f.av, K = a.kid, B = K.B, w = K.w, ac 
     const loco = Math.min(1, (w.walk || 0) + (w.run || 0) + (w.sprint || 0)), fast = Math.min(1, (w.run || 0) * 0.7 + (w.sprint || 0));
     if (best && loco > 0.02){ const ph = best.time / best.getClip().duration * Math.PI * 2, s2 = Math.cos(ph * 2 + KJ_OFF), amp = (0.02 + 0.032 * fast) * loco * KJ.bob;
       bob = (0.5 + 0.5 * s2) * amp * 2; sy = 1 + s2 * (0.012 + 0.03 * fast) * loco;
+      if (f === me){ const q = Math.floor((ph * 2 + KJ_OFF - Math.PI) / (Math.PI * 2)); if (q !== f._footQ){ f._footQ = q; f._foot = (f._foot | 0) + 1; f._fast = fast; } }   /* v1135 腳落地（身體壓到最低）的那一刻記一下，腳步聲照這個播 */
       { const lean = (0.03 + 0.15 * fast) * loco * KJ.lean + clamp(f.accL || 0, -0.12, 0.14) * 0.9; B.spine.rotateX(lean * 0.6); B.chest.rotateX(lean * 0.4); }   /* v452 玩家回報「腳會卡進去」：以前是整個人以腳底為軸往前倒，跨出去的那隻腳就被壓到地面下。改成從腰往前彎，腳留在地上 */
       B.hips.rotateZ(Math.sin(ph + KJ_OFF * 0.5) * (0.03 - 0.012 * fast) * loco);
       B.chest.rotateY(Math.sin(ph + KJ_OFF * 0.5) * (0.07 + 0.1 * fast) * loco); B.head.rotateX(-(0.02 + 0.1 * fast) * loco - s2 * 0.035 * loco); B.head.rotateY(-Math.sin(ph + KJ_OFF * 0.5) * 0.05 * loco); }
@@ -6705,13 +6712,22 @@ const SFX = {
   whoosh(){ noise(0.2, 0.07, 700, 2600, 1.2); },   /* 揚竿刺魚：竿子劃過空氣 */
   fanfare(lv){ const n = lv >= 3 ? [523, 659, 784, 1047, 1319] : lv >= 2 ? [659, 784, 1047] : [784, 1047]; n.forEach((f, i) => setTimeout(() => tone(f, i === n.length - 1 ? 0.5 : 0.14, 'triangle', 0.06), i * 110)); },   /* v855 釣到好東西的小號角：越稀有越長 */
   coin(){ tone(1568, 0.08, 'square', 0.04); setTimeout(() => tone(2093, 0.16, 'square', 0.04), 70); },
-  click(){ tone(700, 0.04, 'triangle', 0.04); },
+  click(){ if (performance.now() - SFX._ui < 300) return; tone(700, 0.04, 'triangle', 0.04); },   /* v1135 剛按過按鍵（已經有按鍵聲）就不再多響一次 */
+  /* v1135 按鍵聲：木頭輕輕「叩」一下；任何按鈕按下去都會有（見最下面的 pointerdown） */
+  _ui: 0,
+  tap(){ SFX._ui = performance.now(); const f = 500 + Math.random() * 60; tone(f, 0.05, 'triangle', 0.045, f * 0.7); noise(0.018, 0.022, 2600, 0, 2.2); },
   squeak(){ const f = 900 + Math.random() * 300; tone(f, 0.12, 'square', 0.025, f * 1.4); setTimeout(() => tone(f * 1.2, 0.1, 'square', 0.02, f * 0.9), 130); },
   gull(){ const f = 1300 + Math.random() * 300; tone(f, 0.25, 'sawtooth', 0.012, f * 0.7); setTimeout(() => tone(f * 1.05, 0.3, 'sawtooth', 0.012, f * 0.65), 280); },
   wind(){ noise(2.5, 0.05, 300, 700, 0.6, 'lowpass'); },
   bubble(){ tone(500 + Math.random() * 500, 0.06, 'sine', 0.03, 1200); },
   door(){ tone(180, 0.18, 'triangle', 0.08, 120); setTimeout(() => tone(140, 0.1, 'triangle', 0.06), 160); },
-  step(){ noise(0.05, 0.025, 900, 0, 1.5); },
+  /* v1135 腳步聲照腳下的地面換：草地、沙灘、石板、木板（碼頭、屋裡）、泥灘。k＝力道（跑步大聲一點），foot＝左右腳（音高差一點點，才不會像機關槍） */
+  step(kind, foot, k){ k = k || 1; const r = (0.92 + Math.random() * 0.16) * (foot ? 1.05 : 0.96);
+    if (kind === 'sand') noise(0.11, 0.03 * k, 2600 * r, 1200 * r, 0.6);
+    else if (kind === 'stone'){ noise(0.035, 0.034 * k, 1900 * r, 0, 2.4); tone(190 * r, 0.04, 'sine', 0.018 * k); }
+    else if (kind === 'wood'){ tone(150 * r, 0.075, 'triangle', 0.05 * k, 95 * r); noise(0.03, 0.02 * k, 1100 * r, 0, 2); }
+    else if (kind === 'mud'){ noise(0.14, 0.04 * k, 500 * r, 1400 * r, 1.2); tone(120 * r, 0.08, 'sine', 0.03 * k, 70 * r); }
+    else noise(0.07, 0.03 * k, 1400 * r, 700 * r, 0.9); },
   cast(){ tone(900, 0.25, 'triangle', 0.08, 300); },
   plop(){ tone(520, 0.18, 'sine', 0.18, 160); },
   slap(h){ h = h || 1; noise(0.07, 0.1 * h, 2600, 500, 1.3); tone(150, 0.07, 'sine', 0.07 * h, 70); },   /* v835 魚在地上拍一下：濕濕的「啪」 */
@@ -6723,6 +6739,8 @@ const SFX = {
 };
 function renderSoundIcon(){ $('#soundIco').innerHTML = soundOn ? '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9a4 4 0 0 1 0 6"/>' : '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/>'; }
 renderSoundIcon();
+/* v1135 按任何按鈕都有按鍵聲。釣魚的大按鈕（一直連按收線）和搖桿不算，不然太吵 */
+document.addEventListener('pointerdown', e => { try { const b = e.target && e.target.closest && e.target.closest('button, [role="button"], .tbtn'); if (!b || b.disabled || b.closest('#actRow, #joy, #joyZone')) return; ensureAudio(); SFX.tap(); } catch(err){} }, true);
 $('#soundBtn').addEventListener('click', () => { soundOn = !soundOn; LS.set('tide.sound', soundOn); if (soundOn) ensureAudio(); renderSoundIcon(); });
 
 /* ================= MUSIC：程式即時演奏的背景音樂（會跟著地方和狀況換曲子）================= */
@@ -17632,7 +17650,10 @@ function updateAmbient(dt, t, nearI){
   if (nearI && !Dive.on){ Amb.wind -= dt; if (Amb.wind < 0){ SFX.wind(); Amb.wind = 2 + Math.random() * 2; }
     Amb.sq -= dt; if (Amb.sq < 0){ if (Venue.penguins.some(p => Math.hypot(p.g.position.x - me.pos.x, p.g.position.z - me.pos.z) < 9)) SFX.squeak(); Amb.sq = 3 + Math.random() * 6; } }
   if (Dive.on){ Amb.bub -= dt; if (Amb.bub < 0){ SFX.bubble(); Amb.bub = 0.6 + Math.random() * 1.6; } }
-  if (!Dive.on && !myBoat && me.speed > 1.5 && Jump.air <= 0){ Amb.step -= dt * me.speed; if (Amb.step < 0){ if (inSwash(me.pos.x, me.pos.z)){ ripple(me.pos.x, me.pos.z); noise(0.22, 0.05, 900, 2600, 0.7); } else SFX.step(); Amb.step = 2.3; } }   /* v425 踩在淹上來的淺水裡：水花和踩水聲 */
+  if (!Dive.on && !myBoat && !Bike.on && me.speed > 1.5 && Jump.air <= 0){ const fc = me._foot | 0; let hit = false;
+    if (fc !== Amb.foot){ Amb.foot = fc; Amb.step = 2.3; hit = true; }   /* v1135 腳步聲跟著走路動畫落地的那一刻；動畫沒在跑的時候（看不到自己）才照走了多遠算 */
+    else { Amb.step -= dt * me.speed; if (Amb.step < 0){ Amb.step = 1.2; Amb.alt = !Amb.alt; hit = true; } }
+    if (hit){ if (inSwash(me.pos.x, me.pos.z)){ ripple(me.pos.x, me.pos.z); noise(0.22, 0.05, 900, 2600, 0.7); } else SFX.step(footSurf(me.pos.x, me.pos.z), (fc & 1) ^ (Amb.alt ? 1 : 0), 0.85 + 0.5 * (me._fast || 0)); } }   /* v425 踩在淹上來的淺水裡：水花和踩水聲 */
   if (!Dive.on && !House.on && !nearI){ const sd = 2 - shoreD; if (sd > -10 && sd < 16){ const sw = Math.sin(fishTime.value * 0.8 + Math.sin(me.pos.x * 0.21) * 2 + Math.sin(me.pos.z * 0.17) * 2); if (sw > 0 && Amb.sw <= 0) surfSound(0.05 * seaSurf() * (1 - Math.min(1, Math.abs(sd - 1) / 13))); Amb.sw = sw; } }   /* v425 浪聲：跟著這一段海岸的每一道浪 */
 }
 function renderShrimpChip(ih){
@@ -27034,6 +27055,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1135', d:'12/16', items:[['👣','腳步聲會照腳下的地面換：草地、沙灘、石板路、木頭碼頭、泥灘聽起來都不一樣，而且跟走路的動作對得上'], ['🔘','按按鈕會有輕輕的「叩」一聲']] },
   { id:'u1132', d:'12/10', items:[['🪑','阿木做家具多了一種新花樣「小碎花」：一朵一朵五瓣小花配兩片小葉子，之後做的家具有機會用上']] },
   { id:'u1130', d:'12/5', items:[['📷','小島蓋東西多了「📷 照片」：選一張房子的正面照，會變成一格一格的方塊設計圖，天空自動挖掉、往後長成一間屋子；可以一層一層看怎麼蓋，也可以直接放在面前']] },
   { id:'u1129', d:'12/3', items:[['🪑','阿木做家具多了一種新花樣「扇浪紋」：一圈一圈的小扇形像海浪一層一層疊上去，之後做的家具有機會用上']] },
