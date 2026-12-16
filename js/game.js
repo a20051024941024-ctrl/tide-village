@@ -462,6 +462,10 @@ const DEEP_Q = [
   { id:'coffinfish_albino', spot:'abyss', of:'coffinfish', sub:true, name:'白化棺材魚', rarity:'稀有', color:'#f4f2f2', min:0.1, max:0.6, power:0.3, w:0.03, depth:300, desc:'全身白白的，像一顆軟軟的大湯圓，身上的斑點變成淡淡的奶油色，眼睛是淡粉紅色。' },
   { id:'coffinfish_glow', spot:'abyss', of:'coffinfish', sub:true, name:'螢光棺材魚', rarity:'稀有', color:'#c8ff5a', min:0.1, max:0.6, power:0.3, w:0.02, depth:300, desc:'身上的小斑點和頭上的小釣竿一起發出黃綠色的光，鼓起來的時候像一顆貼滿小燈的氣球。' },
   { id:'coffinfish_blue', spot:'abyss', of:'coffinfish', sub:true, name:'藍色海蟾魚', rarity:'稀有', color:'#3a7ad8', min:0.05, max:0.3, power:0.3, w:0.05, depth:2000, desc:'棺材魚的親戚，住在兩千多公尺深的海底。牠小時候全身是亮亮的藍色，長大以後會慢慢變成紅色；科學家是從海底影片裡看到大大小小、顏色不一樣的牠們，才發現這個祕密。' },
+  /* 每週新增：大鰭魷魚（Magnapinna，bigfin squid） */
+  { id:'bigfin', spot:'abyss', sub:true, name:'大鰭魷魚', rarity:'稀有', color:'#888888', min:0.5, max:5, power:0.5, depth:1900, desc:'頭上兩片大大的鰭像大象耳朵，十隻又細又長的腳一開始往兩邊伸，然後突然往下折，像彎著手肘一樣。腳可以長到身體的十幾倍長，整隻加起來比一台車還長！科學家到現在只看過大約七十次，有一次在六千多公尺深的海溝裡被拍到，是最深的魷魚紀錄。' },
+  { id:'bigfin_albino', spot:'abyss', of:'bigfin', sub:true, name:'白化大鰭魷魚', rarity:'稀有', color:'#f4f2f2', min:0.5, max:5, power:0.5, w:0.03, depth:1900, desc:'全身雪白，長長的腳像一條條白色的絲線垂在黑暗裡，眼睛是淡粉紅色的。' },
+  { id:'bigfin_glow', spot:'abyss', of:'bigfin', sub:true, name:'螢光大鰭魷魚', rarity:'稀有', color:'#ff7ad8', min:0.5, max:5, power:0.5, w:0.02, depth:1900, desc:'兩片大鰭的邊緣和十隻長腳發出粉紫色的光，像一盞掛著好多條燈串的吊燈。' },
 ];
 var DeepQ = { got:new Set(), at:0 };
 for (const d of DEEP_Q) FISH_BY_ID[d.id] = d;   /* 查得到（魚缸裡已經有的不會被當成不認識的魚丟掉），但還不在 FISH 名單裡（圖鑑、清單看不到） */

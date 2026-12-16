@@ -529,6 +529,8 @@ const COFFIN_P = { depth:0.68, wr:1.0, tm:0.3, nose:0.3, up:[[0,0.72],[0.08,0.95
   dots:{ n:34, t0:0.08, t1:0.8, y0:-0.2, y1:0.95, r:0.022, part:'Spots' },
   extra:[{ k:'limb', pts:[{ t:0.1, yn:1 }, { x:0.8, y:0.44, z:0 }, { x:0.84, y:0.4, z:0 }], r0:0.008, r1:0.006, part:'Fins' }, { k:'ellip', c:{ x:0.85, y:0.39, z:0 }, r:[0.022, 0.02, 0.024], part:'Glow' },
     ...Array.from({ length:5 }, (_, i) => ({ k:'cone', sym:true, a:{ x:0.805, y:0.06, z:0.03 + i * 0.03 }, b:{ x:0.805, y:0.0, z:0.032 + i * 0.03 }, r:0.004, n:4, part:'Teeth' }))] };
+/* 大鰭魷魚：外套膜小、鰭很大（快跟外套膜一樣長）、8 隻腕和 2 條觸手一樣長、往四周張開 */
+const BIGFIN_P = { mantle:0.3, R:0.08, armLen:0.55, tentLen:0.55, spread:0.6, finS:0.12, finW:2.2, spots:12, eye:1.2 };
 Object.assign(SPECS, {
   koi_sanke: VAR('koi', { Spots:'#151515' }, { dots:{ n:10, t0:0.15, t1:0.85, y0:0.3, y1:0.95, r:0.025, part:'Spots' } }),
   koi_showa: VAR('koi', { Top:'#1a1a1a', Bottom:'#f2efe8', Accent:'#d8231c', Spots:'#f4f0ea', Fins:'#2a2a2a' }, { cs:0.1, dots:{ n:8, t0:0.2, t1:0.8, y0:0.0, y1:0.6, r:0.05, part:'Spots' } }),
@@ -735,6 +737,10 @@ Object.assign(SPECS, {
   coffinfish_albino: VAR('angler', { Top:'#f6eeec', Bottom:'#fcf6f4', Fins:'#f2e6e4', Spots:'#f4ecd2', Glow:'#f4e0e4', Teeth:'#fcf8f6', Eye:'#d07080', EyeW:'#f6e8ea' }, COFFIN_P, { glow:true, glowParts:[] }),
   coffinfish_glow: VAR('angler', { Top:'#1e1418', Bottom:'#2e2024', Fins:'#2a1c20', Spots:'#c8ff5a', Glow:'#e0ff90', Teeth:'#3a2c30', Eye:'#c8ff5a', EyeW:'#e8ffc0' }, COFFIN_P, { glow:true, glowParts:['Spots', 'Glow'] }),
   coffinfish_blue: VAR('angler', { Top:'#2a5ac0', Bottom:'#6a9ae8', Fins:'#3a6ad0', Spots:'#8ab8f4', Glow:'#a8d0ff', Teeth:'#d8e4f4', Eye:'#101420', EyeW:'#c8d8f0' }, Object.assign({}, COFFIN_P, { dots:{ n:16, t0:0.1, t1:0.75, y0:0.1, y1:0.95, r:0.015, part:'Spots' } }), { glow:true, glowParts:[] }),
+  // 每週新增：大鰭魷魚（Magnapinna），大大的半透明鰭＋十隻一樣長、細細白白的長腳
+  bigfin: VAR('squid', { Top:'#d8a890', Bottom:'#ecd0c0', Spots:'#c08a74', Fins:'#f0dcd0', Arms:'#f4ece6', Eye:'#141010', EyeW:'#d8c0b0' }, BIGFIN_P, { glow:true }),
+  bigfin_albino: VAR('squid', { Top:'#f6f0ee', Bottom:'#fcf8f6', Spots:'#f0e4e2', Fins:'#faf6f4', Arms:'#fcfafa', Eye:'#d07080', EyeW:'#f6e8ea' }, BIGFIN_P, { glow:true }),
+  bigfin_glow: VAR('squid', { Top:'#1a1020', Bottom:'#2a1a30', Spots:'#24162a', Fins:'#ff7ad8', Arms:'#ff9ae4', Eye:'#ffb8ec', EyeW:'#ffe0f6' }, BIGFIN_P, { glow:true, glowParts:['Fins', 'Arms'] }),
   fangtooth_gold: VAR('fangtooth', { Top:'#a07820', Mid:'#c89830', Bottom:'#e8c860', Spots:'#806010', Fins:'#a07820' }, {}, { glow:true }),
   goblinshark_albino: VAR('goblinshark', { Top:'#f4ecec', Mid:'#f8f0f0', Bottom:'#fcf8f8', Accent:'#e8d8d8', Gill:'#d8c0c0', Fins:'#f0e4e4', Eye:'#c0303a' }, {}, { glow:true }),
   sixgill_albino: VAR('sixgill', { Top:'#ece8e0', Mid:'#f0ece6', Bottom:'#f8f6f2', Gill:'#d0c8c0', Eye:'#c0303a' }, {}, { glow:true }),
