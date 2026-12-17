@@ -145,6 +145,7 @@ supabase/283_deep_cockeyed.sql 🍓 每週新深海生物：草莓魷魚（白�
 supabase/305_deep_coffinfish.sql 🐡 每週新深海生物：棺材魚（白化、螢光、藍色海蟾魚），排在 deep_queue 第 17 週（ord 16）。
 supabase/308_deep_bigfin.sql 🦑 每週新深海生物：大鰭魷魚（白化、螢光），排在 deep_queue 第 18 週（ord 17）。
 supabase/307_weekly_designs.sql 🪑 設計師每週新作品：阿木的新花樣「小碎花」（_mu_make 的 pats 加 flower，畫法在 game.js 的 fzTex），可以重複執行。
+supabase/310_weekly_designs.sql 🪑 設計師每週新作品：阿木的新花樣「千鳥格」（_mu_make 的 pats 加 tooth，畫法在 game.js 的 fzTex），可以重複執行。
 supabase/101_bluewhale_hourly.sql 🐋 藍鯨浮上來改成每小時一次（原本每 20 分鐘）。
 supabase/102_craft.sql 🔧 阿鐵師傅的工坊：craft_item 用魚缸裡的魚＋金幣做竿子造型（rs_）和釣線顏色（lc_），set_rod_look 裝上；一天最多 10 件。
 supabase/103_craft_bait.sql 🪱 阿鐵師傅做活餌：craft_bait 用 2 條常見魚＋30 金幣做 4 個活餌（吸引掠食魚）；020 重產：餌的 k（吸引哪一類魚）、_sign_hit 多 p_bk。
@@ -343,6 +344,7 @@ v1119：維護室：名片稱號直接點就換（拿掉「換稱號 ›」，�
 v1121：維護室：圖鑑 rec.best[f.id] 沒有值時 toFixed 會整個出錯（存檔有 count 沒 best）→ 沒重量就只寫幾條。缺 best 的源頭還沒查到（可能是雲端同步）
 v1129：🪑 設計師每週新作品：阿木的新花樣「扇浪紋」（資料庫 302_weekly_designs.sql，可以重複執行；畫法在 fzTex 的 scallop）。阿萍、阿綾的店還在整修中（新人物用不到舊髮型、舊衣服），這週沒有新作品。
 v1132：🪑 設計師每週新作品：阿木的新花樣「小碎花」（資料庫 307_weekly_designs.sql，可以重複執行；畫法在 fzTex 的 flower）。阿萍、阿綾的店還在整修中（新人物用不到舊髮型、舊衣服），這週沒有新作品。
+v1138：🪑 設計師每週新作品：阿木的新花樣「千鳥格」（資料庫 310_weekly_designs.sql，可以重複執行；畫法在 fzTex 的 tooth）。阿萍、阿綾的店還在整修中（新人物用不到舊髮型、舊衣服），這週沒有新作品。
 supabase/123_isle_decor.sql 🌸 _isle_item 加 24 種小島裝飾的價錢和大小。
 supabase/020_fair_fishing.sql 重新產生（v247）：roll_fish 多了 p_bx、p_bz、p_sl（浮標落點和徵兆批次），_sign_hit 判斷有沒有落在水面徵兆旁邊。
 supabase/008_wardrobe.sql 服飾（帽子、衣服、褲子、鞋子、襪子、配件、背飾、表情）

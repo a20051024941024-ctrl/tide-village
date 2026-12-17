@@ -11027,6 +11027,7 @@ function fzTex(pat, col, base){ const k = pat + col + base; let t = FZ.tex.get(k
       c.fillStyle = dk; c.globalAlpha = 0.55; for (const s of [-1, 1]){ c.beginPath(); c.ellipse(xx + s * 5.5, y + 4.5, 2.6, 1.2, s * 0.6, 0, 7); c.fill(); } c.globalAlpha = 1;   /* 兩片小葉子 */
       c.fillStyle = lt; for (let i = 0; i < 5; i++){ const a = rot + i * Math.PI * 2 / 5; c.beginPath(); c.ellipse(xx + Math.cos(a) * 2.6, y + Math.sin(a) * 2.6, 2.4, 1.6, a, 0, 7); c.fill(); }   /* 五片花瓣 */
       c.fillStyle = dk; c.beginPath(); c.arc(xx, y, 1.3, 0, 7); c.fill(); } }   /* 阿木的新花樣：小碎花（一朵一朵五瓣小花配兩片葉子，交錯排開，307_weekly_designs.sql） */
+  else if (pat === 'tooth'){ const cc = new THREE.Color(col); c.fillStyle = cc.r * 0.3 + cc.g * 0.59 + cc.b * 0.11 > 0.35 ? shade(col, -0.45) : shade(col, 0.5);   /* 淺色布配深色鋸齒、深色布配淺色鋸齒，才看得清楚 */ for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++){ const up = (x + y) % 4 < 2, dark = up ? x % 8 < 4 : y % 8 < 4; if (dark) c.fillRect(x * 2, y * 2, 2, 2); } }   /* 阿木的新花樣：千鳥格（2/2 斜紋織法：4 條深線 4 條淺線交錯，織出一排排小鋸齒，310_weekly_designs.sql） */
   t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); FZ.tex.set(k, t); return t; }
 // ---- 阿彩的畫（058_cai.sql）：畫架上一幅畫；背景照畫的風格用筆觸畫出來，魚是遊戲裡同一隻魚的模型，扁扁的貼在畫布上 ----
 function paintTex(d){ const k = d.pat + d.main; let t = Cai.tex.get(k); if (t) return t; const cv = document.createElement('canvas'); cv.width = 128; cv.height = 96; const c = cv.getContext('2d');
@@ -27059,6 +27060,7 @@ const PHONE_APPS = [
    UPD：新的放最前面，每一批 id 不能重複，一批最多 3 項，每項一句話＋要打開的頁面。只寫玩家看得到的新東西，修 bug 不寫。
    進遊戲時沒看過最新一批的老玩家會跳一張小卡（第一次玩的人不跳）；看過就記在 tide.updSeen。手機「最近更新」可以翻以前的。 ===== */
 const UPD = [
+  { id:'u1138', d:'12/17', items:[['🪑','阿木做家具多了一種新花樣「千鳥格」：深淺兩色交錯織出一排排小鋸齒格子，之後做的家具有機會用上']] },
   { id:'u1137', d:'12/17', items:[['💰','常見的魚賣價變高了：基本價 10 → 15'], ['🎣','釣竿降價：手竿 500 → 300，路亞軟竿、磯釣硬竿、遠投竿 800 → 500；升級要的金幣也少了大約三成（已經買過、升過的不退差價）']] },
   { id:'u1135', d:'12/16', items:[['👣','腳步聲會照腳下的地面換：草地、沙灘、石板路、木頭碼頭、泥灘聽起來都不一樣，而且跟走路的動作對得上'], ['🔘','按按鈕會有輕輕的「叩」一聲']] },
   { id:'u1132', d:'12/10', items:[['🪑','阿木做家具多了一種新花樣「小碎花」：一朵一朵五瓣小花配兩片小葉子，之後做的家具有機會用上']] },
