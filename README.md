@@ -144,6 +144,7 @@ supabase/223_deep_glassocto.sql 🐙 每週新深海生物：玻璃章魚（白�
 supabase/283_deep_cockeyed.sql 🍓 每週新深海生物：草莓魷魚（白化、螢光、傘膜魷魚），排在 deep_queue 第 16 週（ord 15）。
 supabase/305_deep_coffinfish.sql 🐡 每週新深海生物：棺材魚（白化、螢光、藍色海蟾魚），排在 deep_queue 第 17 週（ord 16）。
 supabase/308_deep_bigfin.sql 🦑 每週新深海生物：大鰭魷魚（白化、螢光），排在 deep_queue 第 18 週（ord 17）。
+supabase/311_deep_lizardfish.sql 🦎 每週新深海生物：深海狗母魚（白化、螢光、高鰭深海狗母魚），排在 deep_queue 第 19 週（ord 18）。
 supabase/307_weekly_designs.sql 🪑 設計師每週新作品：阿木的新花樣「小碎花」（_mu_make 的 pats 加 flower，畫法在 game.js 的 fzTex），可以重複執行。
 supabase/310_weekly_designs.sql 🪑 設計師每週新作品：阿木的新花樣「千鳥格」（_mu_make 的 pats 加 tooth，畫法在 game.js 的 fzTex），可以重複執行。
 supabase/101_bluewhale_hourly.sql 🐋 藍鯨浮上來改成每小時一次（原本每 20 分鐘）。

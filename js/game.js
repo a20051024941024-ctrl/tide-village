@@ -466,6 +466,11 @@ const DEEP_Q = [
   { id:'bigfin', spot:'abyss', sub:true, name:'大鰭魷魚', rarity:'稀有', color:'#888888', min:0.5, max:5, power:0.5, depth:1900, desc:'頭上兩片大大的鰭像大象耳朵，十隻又細又長的腳一開始往兩邊伸，然後突然往下折，像彎著手肘一樣。腳可以長到身體的十幾倍長，整隻加起來比一台車還長！科學家到現在只看過大約七十次，有一次在六千多公尺深的海溝裡被拍到，是最深的魷魚紀錄。' },
   { id:'bigfin_albino', spot:'abyss', of:'bigfin', sub:true, name:'白化大鰭魷魚', rarity:'稀有', color:'#f4f2f2', min:0.5, max:5, power:0.5, w:0.03, depth:1900, desc:'全身雪白，長長的腳像一條條白色的絲線垂在黑暗裡，眼睛是淡粉紅色的。' },
   { id:'bigfin_glow', spot:'abyss', of:'bigfin', sub:true, name:'螢光大鰭魷魚', rarity:'稀有', color:'#ff7ad8', min:0.5, max:5, power:0.5, w:0.02, depth:1900, desc:'兩片大鰭的邊緣和十隻長腳發出粉紫色的光，像一盞掛著好多條燈串的吊燈。' },
+  /* 每週新增：深海狗母魚（Bathysaurus ferox，deepsea lizardfish）；高鰭深海狗母魚是真實的近親 Bathysaurus mollis */
+  { id:'lizardfish', spot:'abyss', sub:true, name:'深海狗母魚', rarity:'稀有', color:'#6e665c', min:0.3, max:2.5, power:0.55, depth:600, desc:'頭扁扁的像一隻蜥蜴，嘴巴超級大，裡面長滿一排排像針一樣的尖牙，連閉著嘴都看得到。牠平常把頭抬高、一動也不動地趴在海底等，有東西游過去就「啪」一下衝上去咬住，是住在最深地方的大胃王獵人之一。牠的肝很大，吃飽一頓可以撐很久。' },
+  { id:'lizardfish_albino', spot:'abyss', of:'lizardfish', sub:true, name:'白化深海狗母魚', rarity:'稀有', color:'#f4f2f2', min:0.3, max:2.5, power:0.55, w:0.03, depth:600, desc:'全身白白的，連平常黑黑的鰭都變成淡淡的奶油色，嘴巴裡是粉紅色，眼睛是淡粉紅色的。' },
+  { id:'lizardfish_glow', spot:'abyss', of:'lizardfish', sub:true, name:'螢光深海狗母魚', rarity:'稀有', color:'#3affc8', min:0.3, max:2.5, power:0.55, w:0.02, depth:600, desc:'身體側面那排大大的鱗片和一口尖牙一起發出青綠色的光，趴在黑漆漆的海底時，像一條亮著燈的小跑道。' },
+  { id:'lizardfish_high', spot:'abyss', of:'lizardfish', sub:true, name:'高鰭深海狗母魚', rarity:'稀有', color:'#e8e4de', min:0.3, max:2.5, power:0.55, w:0.05, depth:1500, desc:'深海狗母魚的近親，身體是淡淡的白色，背上的鰭比較高，尾巴前面還多了一片小小的肉鰭。牠住得更深，可以到快五千公尺的海底，常常一隻自己趴在那裡等獵物。' },
 ];
 var DeepQ = { got:new Set(), at:0 };
 for (const d of DEEP_Q) FISH_BY_ID[d.id] = d;   /* 查得到（魚缸裡已經有的不會被當成不認識的魚丟掉），但還不在 FISH 名單裡（圖鑑、清單看不到） */

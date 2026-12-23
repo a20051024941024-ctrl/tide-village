@@ -531,6 +531,14 @@ const COFFIN_P = { depth:0.68, wr:1.0, tm:0.3, nose:0.3, up:[[0,0.72],[0.08,0.95
     ...Array.from({ length:5 }, (_, i) => ({ k:'cone', sym:true, a:{ x:0.805, y:0.06, z:0.03 + i * 0.03 }, b:{ x:0.805, y:0.0, z:0.032 + i * 0.03 }, r:0.004, n:4, part:'Teeth' }))] };
 /* 大鰭魷魚：外套膜小、鰭很大（快跟外套膜一樣長）、8 隻腕和 2 條觸手一樣長、往四周張開 */
 const BIGFIN_P = { mantle:0.3, R:0.08, armLen:0.55, tentLen:0.55, spread:0.6, finS:0.12, finW:2.2, spots:12, eye:1.2 };
+/* 深海狗母魚（Bathysaurus）：借 barracuda 改成又細又長、頭扁扁寬寬的（像蜥蜴），背鰭一片在身體中間，嘴角拉到眼睛後面，上下兩排針狀尖牙 */
+const LIZARD_P = { bl:0.86, depth:0.13, wr:1.0, ped:0.3, cs:-0.2, yc:[[0,-0.1],[0.15,0],[1,0]],
+  up:[[0,0.25],[0.08,0.5],[0.3,1],[0.7,0.62],[1,0.25]], lo:[[0,0.35],[0.1,0.8],[0.35,1],[0.7,0.62],[1,0.25]], wd:[[0,0.6],[0.08,1],[0.25,0.9],[0.6,0.55],[1,0.25]],
+  pat:[{ k:'band', t0:0.1, t1:1, y0:-0.3, y1:0.4, part:'Mid' }, { k:'line', t0:0.14, t1:1, y:[[0,0.0],[1,0.0]], w:0.06, part:'Stripes' }], dots:[],
+  dorsal:[{ s:0.38, e:0.5, h:0.45, shape:'tri', peak:0.3 }], anal:{ s:0.68, e:0.8, h:0.3, shape:'flat' },
+  pect:{ t:0.18, y:-0.45, size:0.55 }, pelv:{ t:0.42, size:0.4 }, caudal:{ type:'forked', notch:0.3, hk:1.05 }, eye:EYE(0.1, 0.55, 0.075, { ring:true }),
+  extra:[...[0.063, 0.073, 0.083, 0.087, 0.086, 0.085].map((z, i) => ({ k:'cone', sym:true, a:{ t:0.025 + i * 0.022, yn:-0.02, z }, b:{ t:0.027 + i * 0.022, yn:-0.45, z:z * 1.02 }, r:0.004, n:4, part:'Teeth' })),
+    ...[0.063, 0.073, 0.083, 0.087, 0.086, 0.085].map((z, i) => ({ k:'cone', sym:true, a:{ t:0.035 + i * 0.022, yn:-0.5, z:z * 0.98 }, b:{ t:0.033 + i * 0.022, yn:-0.12, z }, r:0.0035, n:4, part:'Teeth' }))] };
 Object.assign(SPECS, {
   koi_sanke: VAR('koi', { Spots:'#151515' }, { dots:{ n:10, t0:0.15, t1:0.85, y0:0.3, y1:0.95, r:0.025, part:'Spots' } }),
   koi_showa: VAR('koi', { Top:'#1a1a1a', Bottom:'#f2efe8', Accent:'#d8231c', Spots:'#f4f0ea', Fins:'#2a2a2a' }, { cs:0.1, dots:{ n:8, t0:0.2, t1:0.8, y0:0.0, y1:0.6, r:0.05, part:'Spots' } }),
@@ -741,6 +749,11 @@ Object.assign(SPECS, {
   bigfin: VAR('squid', { Top:'#d8a890', Bottom:'#ecd0c0', Spots:'#c08a74', Fins:'#f0dcd0', Arms:'#f4ece6', Eye:'#141010', EyeW:'#d8c0b0' }, BIGFIN_P, { glow:true }),
   bigfin_albino: VAR('squid', { Top:'#f6f0ee', Bottom:'#fcf8f6', Spots:'#f0e4e2', Fins:'#faf6f4', Arms:'#fcfafa', Eye:'#d07080', EyeW:'#f6e8ea' }, BIGFIN_P, { glow:true }),
   bigfin_glow: VAR('squid', { Top:'#1a1020', Bottom:'#2a1a30', Spots:'#24162a', Fins:'#ff7ad8', Arms:'#ff9ae4', Eye:'#ffb8ec', EyeW:'#ffe0f6' }, BIGFIN_P, { glow:true, glowParts:['Fins', 'Arms'] }),
+  // 每週新增：深海狗母魚（Bathysaurus ferox），扁扁的蜥蜴頭、大嘴、閉著嘴也看得到的針狀尖牙；鰭幾乎是黑的，肚子比背更黑
+  lizardfish: VAR('barracuda', { Top:'#6e665c', Mid:'#7c7468', Bottom:'#2e2a28', Stripes:'#4a443e', Spots:'#4a443e', Fins:'#1e1c1c', Teeth:'#f2eee4', Mouth:'#101010', Eye:'#0c0c0c', EyeW:'#3a3a3a' }, LIZARD_P, { glow:true }),
+  lizardfish_albino: VAR('barracuda', { Top:'#f4f0ec', Mid:'#f8f4f0', Bottom:'#fcf8f6', Stripes:'#ece4dc', Spots:'#ece4dc', Fins:'#f2e8dc', Teeth:'#fcfaf6', Mouth:'#e8b8c0', Eye:'#d07080', EyeW:'#f6e8ea' }, LIZARD_P, { glow:true, glowParts:[] }),
+  lizardfish_glow: VAR('barracuda', { Top:'#16141a', Mid:'#1c1a22', Bottom:'#100e14', Stripes:'#3affc8', Spots:'#3affc8', Fins:'#1a1820', Teeth:'#9affe8', Mouth:'#0a0a0e', Eye:'#3affc8', EyeW:'#c0fff0' }, LIZARD_P, { glow:true, glowParts:['Stripes', 'Teeth'] }),
+  lizardfish_high: VAR('barracuda', { Top:'#e0dcd6', Mid:'#ebe7e1', Bottom:'#f2eee8', Stripes:'#d0c8be', Spots:'#d0c8be', Fins:'#c8c2ba', Teeth:'#f6f4ee', Mouth:'#1a1416', Eye:'#141414', EyeW:'#5a5a5a' }, Object.assign({}, LIZARD_P, { dorsal:[{ s:0.36, e:0.5, h:0.75, shape:'tri', peak:0.35 }, { s:0.8, e:0.85, h:0.22, shape:'round' }] }), { glow:true, glowParts:[] }),
   fangtooth_gold: VAR('fangtooth', { Top:'#a07820', Mid:'#c89830', Bottom:'#e8c860', Spots:'#806010', Fins:'#a07820' }, {}, { glow:true }),
   goblinshark_albino: VAR('goblinshark', { Top:'#f4ecec', Mid:'#f8f0f0', Bottom:'#fcf8f8', Accent:'#e8d8d8', Gill:'#d8c0c0', Fins:'#f0e4e4', Eye:'#c0303a' }, {}, { glow:true }),
   sixgill_albino: VAR('sixgill', { Top:'#ece8e0', Mid:'#f0ece6', Bottom:'#f8f6f2', Gill:'#d0c8c0', Eye:'#c0303a' }, {}, { glow:true }),
@@ -1011,7 +1024,7 @@ const MOUTH = {
   sturgeon:{ type:'sub', t:0.1, y:-0.8, t0:0.07 }, whaleshark:{ t:0.06, y:-0.05, open:0.5 }, baskingshark:{ type:'sub', t:0.16, y:-0.3, t0:0.035, open:0.9 }, greatwhite:{ type:'sub', t:0.13, y:-0.5, t0:0.05 }, manta:false, stingray:false, flounder:{ t:0.05, y:0.1 },
   arowana:{ type:'sup', t:0.1, y:0.2 }, angler:{ type:'sup', t:0.18, y:0.15, open:1.0 }, barramundi:{ type:'sup', t:0.09, y:-0.05 }, snakehead:{ t:0.1, y:-0.15 },
   bass:{ t:0.1, y:-0.15 }, grouper:{ t:0.11, y:-0.15, open:0.3 }, scorpion:{ t:0.09, y:-0.1 }, lionfish:{ t:0.08, y:-0.1 }, mangsnapper:{ t:0.08, y:-0.15 }, perch:{ t:0.08, y:-0.15 },
-  barracuda:{ t:0.12, y:-0.05 }, catfish:{ t:0.07, y:-0.2, th:1.3 }, eel:{ t:0.06, y:-0.05 }, marlin:{ t:0.05, y:-0.3 }, tuna:{ t:0.06, y:-0.15 }, trevally:{ t:0.07, y:-0.15 },
+  barracuda:{ t:0.12, y:-0.05 }, lizardfish:{ t:0.16, y:-0.08, th:1.2 }, catfish:{ t:0.07, y:-0.2, th:1.3 }, eel:{ t:0.06, y:-0.05 }, marlin:{ t:0.05, y:-0.3 }, tuna:{ t:0.06, y:-0.15 }, trevally:{ t:0.07, y:-0.15 },
   scat:{ t:0.03, y:-0.1 }, butterfly:{ t:0.025, y:-0.05 }, bluetang:{ t:0.025, y:-0.1 }, clown:{ t:0.03, y:-0.1 }, goldfish:{ t:0.03, y:-0.1, lip:'Mid' }, koi:{ t:0.04, y:-0.2 }, carp:{ t:0.04, y:-0.25 },
   puffer:{ t:0.025, y:-0.05, th:1.4 }, parrot:{ t:0.035, y:-0.1, th:1.6, part:'EyeW' }, sunfish:{ t:0.03, y:-0.05, open:0.4 }, milkfish:{ t:0.035, y:-0.15 }, mullet:{ t:0.035, y:-0.2 },
   mudskipper:{ t:0.06, y:-0.35, th:1.2 }, bigskipper:{ t:0.06, y:-0.35, th:1.2 }, anchovy:{ type:'sub', t:0.09, y:-0.4, t0:0.02 }, loach:{ type:'sub', t:0.05, y:-0.6, t0:0.02 },
